@@ -19,7 +19,7 @@ HireD is composed of four distinct application surfaces working over a single ce
                                      v
                   +--------------------------------------+
                   |      Backend Modular Monolith        |
-                  |       (Node.js + Express + TS)       |
+                  |          (NestJS + TypeScript)       |
                   +------------------+-------------------+
                                      | SQL Pool
                                      v
@@ -54,7 +54,8 @@ backend/src/
 │   ├── wallet/         # Wallet balance & transaction log management
 │   ├── invoices/       # Monthly statement consolidation & 2-person verification
 │   └── reports/        # Admin analytics and metrics aggregation
-├── app.ts              # Express application configuration
+├── routes/             # Root-level route registration
+├── app.ts              # NestJS application configuration
 └── server.ts           # HTTP Server bootstrap
 ```
 
@@ -64,6 +65,22 @@ Each business module follows standard layering:
 - `controller.ts`: Handles HTTP request parameters, body, and status responses.
 - `service.ts`: Implements domain business logic and atomic transactions.
 - `repository.ts`: SQL queries & database interaction abstraction.
+
+### Module Independence
+Each module should ideally contain its own:
+
+```text
+module/
+├── controller/
+├── service/
+├── repository/
+├── model/
+├── routes/
+├── validation/
+└── types/
+```
+
+
 
 ---
 
