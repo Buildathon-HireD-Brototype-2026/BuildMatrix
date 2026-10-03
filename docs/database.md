@@ -72,11 +72,11 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 - **Why it Exists**: Replaces unmanaged inline OTP strings with a dedicated, secure OTP verification engine that enforces rate limiting, attempt tracking, and automatic expiration to prevent brute-force trip closing or unauthorized access.
 
 #### 2.4 `drivers`
-- **Purpose**: Stores operational profiles for registered transport drivers, including vehicle classification (Sedan, SUV, Van, Truck), vehicle registration numbers, driving license details, and operational status.
-- **Why it Exists**: Separates driver operational data from generic user credentials in [`users`](#31-users), enabling driver tracking, vehicle matching, and status management (`active`, `blocked`, `pending`).
+- **Purpose**: Stores operational profiles for registered transport drivers, including driving license number, license type classification (`bike`, `car`, `heavy_vehicle`, `three_wheeler`), license expiration date, date of birth, and operational status.
+- **Why it Exists**: Separates driver qualification and license category data from generic user credentials in [`users`](#31-users), enabling license compliance auditing, driver qualification matching, and availability status management (`active`, `blocked`, `pending`). Vehicle details are decoupled from driver profiles and assigned dynamically per order/trip.
 
 #### 2.5 `driver_documents`
-- **Purpose**: Stores metadata and file storage references for onboarding verification documents (Driving License, Insurance, Vehicle RC, Aadhaar/PAN, Police Clearance Certificate).
+- **Purpose**: Stores metadata and file storage references for onboarding verification documents (Driving License, Identity Verification - Aadhaar/PAN).
 - **Why it Exists**: Enforces mandatory compliance verification before a driver is marked active and assigned to live trips.
 
 #### 2.6 `orders`
@@ -166,8 +166,7 @@ Stores driver profiles linked to user accounts.
 - `date_of_birth` (DATE): Date of birth.
 - `license_number` (VARCHAR): Driving license number.
 - `license_expiry` (DATE): Driving license expiration date.
-- `vehicle_type` (VARCHAR): Assigned vehicle type (Sedan, SUV, Van, Truck).
-- `vehicle_number` (VARCHAR): Registration number of vehicle.
+- `license_type` (VARCHAR NOT NULL DEFAULT 'car'): Type / category of driving license held by driver (`bike`, `car`, `heavy_vehicle`, `three_wheeler`).
 - `status` (VARCHAR NOT NULL DEFAULT 'pending'): Driver status (`active`, `inactive`, `blocked`, `pending`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver update timestamp.
@@ -176,7 +175,7 @@ Stores driver profiles linked to user accounts.
 Stores driver document uploads during onboarding and verification updates.
 - `id` (SERIAL PRIMARY KEY): Unique document identifier.
 - `driver_id` (INTEGER NOT NULL REFERENCES [`drivers(id)`](#34-drivers) ON DELETE CASCADE): Foreign Key to driver.
-- `document_type` (VARCHAR NOT NULL): Document type (`license`, `insurance`, `rc`, `identity`).
+- `document_type` (VARCHAR NOT NULL): Document type (`license`, `identity`).
 - `document_url` (VARCHAR NOT NULL): File URL / storage path.
 - `expiry_date` (DATE): Document expiration date.
 - `verification_status` (VARCHAR NOT NULL DEFAULT 'pending'): Status (`pending`, `verified`, `rejected`).

@@ -13,7 +13,7 @@ HireD bridges the operational gap between enterprise clients, fleet managers, an
 ## Features
 
 - **Order Management & Intake**: B2B partner self-service order placement and manual admin order creation (for offline/phone bookings).
-- **Driver Onboarding & Identity Verification**: Verification of driver credentials (License, Aadhaar, PAN, PCC) with mandatory selfie check before trip initiation.
+- **Driver Onboarding & Identity Verification**: Verification of driver credentials (License, Aadhaar, PAN) with mandatory selfie check before trip initiation.
 - **Trip Lifecycle Management**: OTP-secured trip start and closing flows with real-time status updates and trip expense logging (tolls, fuel, parking).
 - **Automated Payout Engine**: Instant calculation of driver revenue shares upon trip completion with immediate wallet credit.
 - **Two-Person Invoice Verification**: Dual-admin sign-off workflow (Admin 1 + Admin 2) required to approve month-end B2B financial statements before publishing.
@@ -48,7 +48,7 @@ HireD bridges the operational gap between enterprise clients, fleet managers, an
 - **Role**: Mobile application for drivers to handle trip execution and wallet management.
 - **Tech Stack**: React Native (Expo / React Native Web), TailwindCSS.
 - **Key Capabilities**:
-  - **Driver Onboarding**: Upload identity and qualification documents (License, Aadhaar, PAN, PCC).
+  - **Driver Onboarding**: Upload identity and qualification documents (License, Aadhaar, PAN).
   - **Availability Toggle**: Set online/offline status and schedule availability calendars.
   - **Trip Execution**: View assigned trips, upload pre-trip verification selfies, start trips, and log expenses.
   - **OTP Trip Closure**: Complete trips by entering the 6-digit closing OTP received from the B2B partner.

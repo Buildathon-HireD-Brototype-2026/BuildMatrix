@@ -16,26 +16,26 @@ This document illustrates the entities, primary keys, foreign keys, and cardinal
 
 ```mermaid
 erDiagram
-    companies ||--o{ users : "employs"
-    users ||--o| drivers : "profile for"
-    users ||--o{ otps : "issued for"
-    trips ||--o{ otps : "verified by"
-    drivers ||--o{ driver_documents : "uploads"
-    companies ||--o{ orders : "places"
-    orders ||--o| trips : "converts to"
-    drivers ||--o{ trips : "assigned to"
-    trips ||--o{ trip_expenses : "incurs"
-    drivers ||--o| wallets : "owns"
-    wallets ||--o{ wallet_transactions : "logs"
-    trips ||--o| wallet_transactions : "generates credit"
-    trips ||--o| payroll_records : "calculates"
-    drivers ||--o{ payroll_records : "earns"
-    companies ||--o{ payroll_records : "records"
-    companies ||--o{ monthly_statements : "billed via"
-    monthly_statements ||--o{ statement_trips : "contains"
-    trips ||--o{ statement_trips : "included in"
-    monthly_statements ||--o{ statement_verifications : "approved by"
-    users ||--o{ statement_verifications : "verifies"
+    companies ||--o{ users : ""
+    users ||--o| drivers : ""
+    users ||--o{ otps : ""
+    trips ||--o{ otps : ""
+    drivers ||--o{ driver_documents : ""
+    companies ||--o{ orders : ""
+    orders ||--o| trips : ""
+    drivers ||--o{ trips : ""
+    trips ||--o{ trip_expenses : ""
+    drivers ||--o| wallets : ""
+    wallets ||--o{ wallet_transactions : ""
+    trips ||--o| wallet_transactions : ""
+    trips ||--o| payroll_records : ""
+    drivers ||--o{ payroll_records : ""
+    companies ||--o{ payroll_records : ""
+    companies ||--o{ monthly_statements : ""
+    monthly_statements ||--o{ statement_trips : ""
+    trips ||--o{ statement_trips : ""
+    monthly_statements ||--o{ statement_verifications : ""
+    users ||--o{ statement_verifications : ""
 
     users {
         integer id PK
@@ -83,8 +83,7 @@ erDiagram
         date date_of_birth
         varchar license_number
         date license_expiry
-        varchar vehicle_type
-        varchar vehicle_number
+        varchar license_type
         varchar status
         timestamp created_at
         timestamp updated_at
