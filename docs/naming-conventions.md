@@ -4,6 +4,16 @@ This document defines the naming standards across backend services, database sch
 
 ---
 
+## 🔗 Documentation Links
+
+- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
+- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
+- [Database Documentation (Collection & Table Purposes)](database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
+- [Architecture & System Design Document](architecture.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md))
+- [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
+
+---
+
 ## 1. Summary Matrix
 
 | Domain | Style | Example |

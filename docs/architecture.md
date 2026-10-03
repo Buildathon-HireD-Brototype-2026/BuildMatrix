@@ -1,6 +1,16 @@
 # HireD Architecture & System Design
 
-This document details the software architecture, modular monolith backend design, frontend folder structures, layer boundaries, and API conventions for the HireD Transportation Management System.
+This document details the software architecture, NestJS modular monolith backend design, frontend folder structures, layer boundaries, and API response message handling rules for the HireD Transportation Management System (TMS).
+
+---
+
+## 🔗 Documentation Links
+
+- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
+- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
+- [Database Schema Documentation](../docs/database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
+- [Entity-Relationship (ER) Diagram](../docs/er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
+- [Naming Conventions Document](../docs/naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
 
 ---
 
@@ -30,55 +40,45 @@ HireD is composed of four distinct application surfaces working over a single ce
 
 ---
 
-## 2. Modular Monolith Backend Architecture
+## 2. Modular Monolith Backend Architecture (NestJS)
 
-The backend repository (`backend/`) is structured as a **Modular Monolith**. Every business domain resides in an isolated module inside `backend/src/modules/`.
+The backend repository (`backend/`) is structured as a **Modular Monolith** using **NestJS**. Every business domain resides in an isolated NestJS module inside `backend/src/modules/`.
 
 ```text
 backend/src/
-├── config/             # Database connection, env vars, JWT secrets
-├── shared/             # Shared middleware, errors, DB client, utils
-│   ├── database/       # Pool configuration, migrations & seeders
-│   ├── middleware/     # Auth, RBAC, Request Logger, Error Handler
-│   ├── utils/          # Token helpers, response formatters, OTP generator
-│   └── errors/         # Custom HTTP error classes
-├── modules/
-│   ├── auth/           # Login, JWT issuing, password hashing
-│   ├── users/          # User profile operations & password reset
-│   ├── companies/      # B2B Company management & revenue split config
-│   ├── orders/         # Order intake, inbox, accept/reject workflows
-│   ├── trips/          # Trip lifecycle, driver assignment, OTP validation
-│   ├── drivers/        # Driver onboarding, documents, availability
-│   ├── expenses/       # Trip expense logging
-│   ├── payroll/        # Atomic driver payout & payroll calculations
-│   ├── wallet/         # Wallet balance & transaction log management
-│   ├── invoices/       # Monthly statement consolidation & 2-person verification
-│   └── reports/        # Admin analytics and metrics aggregation
-├── routes/             # Root-level route registration
-├── app.ts              # NestJS application configuration
-└── server.ts           # HTTP Server bootstrap
+├── main.ts                             # NestJS application bootstrap & global pipe config
+├── app.module.ts                       # Root application module
+├── config/                             # Database pool config, JWT config, environment validation
+├── shared/                             # Shared middleware, guards, filters, interceptors, constants
+│   ├── constants/                      # Centralized Message Variable definitions
+│   │   └── messages.ts                 # MESSAGES & ERROR_CODES variables
+│   ├── database/                       # PostgreSQL pool configuration, migrations & seeders
+│   ├── filters/                        # Global NestJS Exception Filters (HttpExceptionFilter)
+│   ├── interceptors/                   # Global NestJS Response Interceptors (TransformInterceptor)
+│   ├── guards/                         # JwtAuthGuard, RolesGuard (RBAC)
+│   └── utils/                          # Password hashing, token generators, OTP helpers
+└── modules/                            # NestJS Feature Modules (@Module)
+    ├── auth/                           # AuthModule (Login, JWT, Registration)
+    ├── users/                          # UsersModule (User profiles & company linkage)
+    ├── companies/                      # CompaniesModule (B2B Partner config & revenue splits)
+    ├── otps/                           # OtpsModule (OTP generation, attempt tracking & verification)
+    ├── orders/                         # OrdersModule (Order intake, accept/reject workflows)
+    ├── trips/                          # TripsModule (Trip lifecycle & OTP close verification)
+    ├── drivers/                        # DriversModule (Driver onboarding & document verification)
+    ├── expenses/                       # ExpensesModule (Trip expense logging)
+    ├── payroll/                        # PayrollModule (Atomic driver payout calculations)
+    ├── wallet/                         # WalletModule (Driver wallet balances & transactions)
+    ├── invoices/                       # InvoicesModule (Monthly statement & 2-person sign-off)
+    └── reports/                        # ReportsModule (Admin analytics & metrics)
 ```
 
-### Module Structure
-Each business module follows standard layering:
-- `routes.ts`: Maps HTTP routes to controller methods and applies auth middlewares.
-- `controller.ts`: Handles HTTP request parameters, body, and status responses.
-- `service.ts`: Implements domain business logic and atomic transactions.
-- `repository.ts`: SQL queries & database interaction abstraction.
-
-### Module Independence
-Each module contains its own isolated layers:
-
-```text
-module/
-├── controller/
-├── service/
-├── repository/
-├── model/
-├── routes/
-├── validation/
-└── types/
-```
+### Module Layering Structure (NestJS Standards)
+Each NestJS feature module follows standard dependency injection layering:
+- `*.module.ts`: `@Module()` decorator declaring controllers, providers, and imports.
+- `*.controller.ts`: `@Controller()` mapping HTTP routes (`@Get`, `@Post`, `@Put`, `@Delete`), receiving DTO bodies, and invoking services.
+- `*.service.ts`: `@Injectable()` domain business logic, atomic SQL transactions, and exception throwing.
+- `*.repository.ts`: SQL query execution and database abstraction layer.
+- `dto/*.dto.ts`: Request payload Data Transfer Objects with `class-validator` decorators.
 
 ---
 
@@ -107,78 +107,31 @@ admin-portal/ (or b2b-portal/)
     ├── context/            # React Contexts (AuthContext, ThemeContext)
     ├── hooks/              # Custom React hooks (useAuth, useOrders, useTrips)
     ├── pages/              # Top-level view routes
-    │   ├── DashboardPage.tsx
-    │   ├── OrdersPage.tsx
-    │   ├── TripsPage.tsx
-    │   ├── InvoicesPage.tsx
-    │   └── LoginPage.tsx
     ├── services/           # REST API client integration
-    │   ├── api.ts          # Axios instance with auth interceptors
-    │   ├── auth.service.ts
-    │   ├── orders.service.ts
-    │   └── trips.service.ts
     ├── types/              # Domain interfaces & TypeScript definitions
-    ├── utils/              # Formatters (currency, date, status helpers)
-    ├── App.tsx             # Root router & application contexts
-    └── main.tsx            # DOM mounting entry point
+    └── utils/              # Formatters (currency, date, status helpers)
 ```
 
 ---
 
-### 3.2 Driver Mobile App Architecture (`driver-app/`) — Mobile-Optimized Pattern
+### 3.2 Driver Mobile App Architecture (`driver-app/`)
 
-The Driver App is built using **React Native + Expo**. Unlike web portals, the mobile app is structured around **navigation stacks, device hardware integrations (Camera, Location, Secure Storage), and offline-ready mobile workflows**.
-
-#### Recommended Mobile Folder Structure:
+The Driver App is built using **React Native + Expo**, structured around navigation stacks, native device hardware integrations (Camera, Location, Secure Storage), and offline-ready mobile workflows.
 
 ```text
 driver-app/
-├── assets/                 # App icons, splash screens, custom fonts, audio/vibration clips
+├── assets/                 # App icons, splash screens, custom fonts
 ├── src/
     ├── constants/          # App constants (Colors, Theme, Config, API_ENDPOINTS)
-    ├── navigation/         # React Navigation setup
-    │   ├── AppNavigator.tsx       # Root Navigation Container
-    │   ├── AuthNavigator.tsx      # Login & Register Stack
-    │   ├── MainTabNavigator.tsx   # Bottom Tab Navigator (Home, Trips, Expenses, Wallet)
-    │   └── types.ts               # Navigation prop & screen param list types
-    ├── screens/            # Mobile Screen Views (grouped by navigation flow)
-    │   ├── auth/           # LoginScreen, PasswordResetScreen
-    │   ├── onboarding/     # DocumentUploadScreen, IdentityCheckScreen
-    │   ├── home/           # DriverHomeScreen, AvailabilityToggleModal
-    │   ├── trips/          # AssignedTripsScreen, ActiveTripScreen, SelfieUploadModal, CloseTripOTPModal
-    │   ├── expenses/       # AddExpenseScreen, ExpenseHistoryScreen
-    │   └── wallet/         # WalletOverviewScreen, TransactionHistoryScreen
-    ├── components/         # Mobile-optimized UI components
-    │   ├── ui/             # Card, Badge, CustomButton, InputField, ScreenWrapper
-    │   ├── camera/         # CameraPreview, SelfieScannerModal, DocumentCameraOverlay
-    │   └── trip/           # TripCard, OTPInputGrid, ExpenseItemRow, WalletBalanceCard
-    ├── services/           # Native device & API services
-    │   ├── api/            # Axios API client with Bearer token injection
-    │   ├── storage/        # Expo SecureStore wrapper for persistent encrypted tokens
-    │   ├── camera/         # Expo Camera & ImagePicker photo compression services
-    │   └── location/       # Expo Location GPS background/foreground tracking service
-    ├── store/ (or context/)# Mobile State Management
-    │   ├── AuthContext.tsx # Driver authentication & session state
-    │   ├── TripContext.tsx # Current active trip state & OTP validation state
-    │   └── WalletContext.tsx # Real-time wallet balance & payout credits state
+    ├── navigation/         # React Navigation stack setup
+    ├── screens/            # Mobile Screen Views (auth, onboarding, home, trips, expenses, wallet)
+    ├── components/         # Mobile UI components & camera overlays
+    ├── services/           # Native device & API services (SecureStore, Camera, Location)
+    ├── store/              # Mobile State Management (AuthContext, TripContext, WalletContext)
     ├── hooks/              # Custom mobile hooks
-    │   ├── useDriverAuth.ts
-    │   ├── useActiveTrip.ts
-    │   ├── useCameraPermissions.ts
-    │   └── useLocationTracking.ts
-    ├── types/              # TypeScript definitions (Driver, Trip, Expense, Wallet, API Envelopes)
-    └── utils/              # Helper utilities (image compressor, currency formatter, date parser)
-├── App.tsx                 # Expo entry point, font loader, & root context providers
-├── app.json                # Expo config (permissions for Camera, Location, Storage)
-└── package.json
+    ├── types/              # TypeScript definitions
+    └── utils/              # Helper utilities
 ```
-
-#### Why This Mobile Architecture is Optimal for Drivers:
-
-1. **Separation of Navigation (`navigation/`) and Screens (`screens/`)**: Cleanly decouples React Navigation stack declarations from screen rendering components, allowing typed navigation parameters.
-2. **Native Device Services (`services/storage/`, `services/camera/`, `services/location/`)**: Encapsulates Expo native APIs (`expo-secure-store`, `expo-camera`, `expo-location`) into dedicated service modules so components remain pure UI renderers.
-3. **Dedicated Camera Component Overlay (`components/camera/`)**: Provides purpose-built overlays for driver selfie identity checks and document scanning (License/Aadhaar/PAN/PCC).
-4. **Focused Mobile State (`store/` / `context/`)**: Isolates instant trip status updates (e.g. `ongoing` -> `completed` on OTP entry) and real-time wallet credits without unnecessary web DOM overhead.
 
 ---
 
@@ -191,10 +144,10 @@ When a driver submits the closing 6-digit OTP code:
 [Driver App] -> POST /api/v1/trips/:id/close { otp: "123456" }
     |
     v
-[Trips Controller] -> Validate OTP matching trip.close_otp & status == 'ongoing'
+[TripsController] -> Validate OTP matching trip.close_otp & status == 'ongoing'
     |
     v
-[Trips Service (DB Transaction)]
+[TripsService (NestJS DB Transaction)]
     |--> 1. Lock trip row & update status to 'completed', set end_time = NOW()
     |--> 2. Fetch Company payout rate (driver_share_percent, e.g., 30.00%)
     |--> 3. Calculate:
@@ -205,7 +158,7 @@ When a driver submits the closing 6-digit OTP code:
     |--> 6. Insert into `wallet_transactions` (type = 'credit', amount = driver_amount)
     |
     v
-[Response] 200 OK -> Wallet updated instantly
+[Response] 200 OK -> Wallet updated instantly with message variable response
 ```
 
 ### 4.2 Two-Person Invoice Verification Workflow
@@ -217,7 +170,62 @@ For month-end B2B company statements:
 
 ---
 
-## 5. Standard Response Contracts
+## 5. Centralized Success & Error Message Handling (Variable-Based Strategy)
+
+### Rule & Architecture Standard
+**Success and error message strings must NEVER be hardcoded as raw literals inside controllers or services.**
+
+All messages are stored in strongly-typed constant variables in [`backend/src/shared/constants/messages.ts`](../backend/src/shared/constants/messages.ts) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/src/shared/constants/messages.ts)). Developers **only call/reference variable names**.
+
+### Message Variable Definition Structure
+Messages are grouped logically into namespaces (`AUTH`, `USERS`, `COMPANIES`, `DRIVERS`, `ORDERS`, `TRIPS`, `WALLET`, `INVOICES`, `VALIDATION`):
+
+```typescript
+export const ERROR_CODES = {
+  INVALID_OTP: 'INVALID_OTP',
+  SAME_ADMIN_VERIFICATION_DENIED: 'SAME_ADMIN_VERIFICATION_DENIED',
+} as const;
+
+export const MESSAGES = {
+  TRIPS: {
+    CLOSED_SUCCESSFULLY: 'Trip closed successfully with 6-digit OTP verification.',
+    INVALID_OTP: 'The closing OTP provided does not match the active trip close code.',
+  },
+  INVOICES: {
+    SAME_ADMIN_VERIFICATION_DENIED: 'Second verification must be performed by a different admin user.',
+  }
+} as const;
+```
+
+### Code Implementation Pattern
+
+```typescript
+// NestJS Service Method using message variables only
+@Injectable()
+export class TripsService {
+  async closeTrip(tripId: number, otp: string) {
+    const trip = await this.tripsRepo.findById(tripId);
+
+    if (trip.close_otp !== otp) {
+      // Calling variable reference only!
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: MESSAGES.TRIPS.INVALID_OTP,
+      });
+    }
+
+    // Execute atomic completion...
+    return {
+      message: MESSAGES.TRIPS.CLOSED_SUCCESSFULLY,
+      tripId,
+    };
+  }
+}
+```
+
+---
+
+## 6. Standard API Response Envelopes
 
 All API endpoints return JSON conforming to standard envelope formats.
 
@@ -226,7 +234,7 @@ All API endpoints return JSON conforming to standard envelope formats.
 {
   "success": true,
   "data": { ... },
-  "message": "Operation completed successfully"
+  "message": "Trip closed successfully with 6-digit OTP verification."
 }
 ```
 
@@ -236,7 +244,7 @@ All API endpoints return JSON conforming to standard envelope formats.
   "success": false,
   "error": {
     "code": "INVALID_OTP",
-    "message": "The OTP provided does not match the active trip close code."
+    "message": "The closing OTP provided does not match the active trip close code."
   }
 }
 ```

@@ -1,37 +1,138 @@
 # HireD Database Documentation
 
-This document describes the relational database schema for the HireD Transportation Management System. The database uses PostgreSQL as the primary SQL storage engine.
+This document describes the database schema, collection/table purposes, foreign key relationships, performance indexes, and data integrity constraints for the HireD Transportation Management System (TMS). The database uses PostgreSQL as the primary relational SQL storage engine (with schema design compatible with document/collection representations).
+
+---
+
+## 🔗 Documentation Links
+
+- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
+- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
+- [Architecture & System Design Document](architecture.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md))
+- [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
+- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
+
+---
 
 ## Table of Contents
-1. [Overview](#overview)
-2. [Tables & Schema Definitions](#tables--schema-definitions)
-3. [Foreign Key Relationships](#foreign-key-relationships)
-4. [Indexes & Performance Considerations](#indexes--performance-considerations)
-5. [Data Integrity & Precision Rules](#data-integrity--precision-rules)
+1. [Overview](#1-overview)
+2. [Purpose of Each Collection / Table](#2-purpose-of-each-collection--table)
+3. [Tables & Schema Definitions](#3-tables--schema-definitions)
+4. [Foreign Key Relationships](#4-foreign-key-relationships)
+5. [Indexes & Performance Considerations](#5-indexes--performance-considerations)
+6. [Data Integrity & Precision Rules](#6-data-integrity--precision-rules)
 
 ---
 
 ## 1. Overview
 
-The HireD database consists of **14 relational tables** supporting user management, partner company configurations, driver onboarding & documents, order intake, trip execution, driver expenses, driver wallet balances & transaction logs, payroll records, and monthly invoice consolidation with two-person admin verifications.
+The HireD database consists of **14 relational tables (collections)** designed to manage user authentication, B2B enterprise client accounts, driver onboarding compliance, transport order intake, real-time trip execution, operational expense logging, driver wallet balances, financial payroll settlements, month-end corporate invoicing with mandatory dual-admin verifications, and secure **OTP verification management**.
+
+> **Schema Update**: The junction table `company_users` has been removed in favor of a direct `company_id` foreign key on `users`. A dedicated `otps` collection/table has been created for secure OTP lifecycle management.
 
 ---
 
-## 2. Tables & Schema Definitions
+## 2. Purpose of Each Collection / Table
 
-### 2.1 `users`
+Below is an exhaustive summary table followed by detailed purpose descriptions for every database collection / table in the HireD ecosystem.
+
+### Summary Matrix: Collection / Table Purposes
+
+| Collection / Table | Primary Business Purpose | Primary Data Producer | Key Consumers | Related Collections |
+|---|---|---|---|---|
+| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications) |
+| [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
+| [`otps`](#33-otps) | Secure storage, attempt tracking, and expiration lifecycle management for numeric 6-digit OTP codes. | OTP Engine / Trips | Trips Module, Auth Module, Mobile App | [`users`](#31-users), [`trips`](#37-trips) |
+| [`drivers`](#34-drivers) | Operational driver profile, vehicle details, and active status. | Driver App Onboarding | Admin Portal, Driver App, Trips | [`users`](#31-users), [`driver_documents`](#35-driver_documents), [`trips`](#37-trips), [`wallets`](#39-wallets) |
+| [`driver_documents`](#35-driver_documents) | Onboarding compliance docs (License, Aadhaar, PAN, PCC) & verification state. | Driver App Uploads | Admin Verification Service | [`drivers`](#34-drivers) |
+| [`orders`](#36-orders) | B2B transport service orders intake ledger & status pipeline. | B2B Portal / Admin | Orders Module, Trips Module | [`companies`](#32-companies), [`trips`](#37-trips) |
+| [`trips`](#37-trips) | Active trip execution ledger, linked to OTP verification records, and timing timestamps. | Admin (Order Acceptance) | Driver App, B2B Tracker, Wallet | [`orders`](#36-orders), [`drivers`](#34-drivers), [`otps`](#33-otps), [`trip_expenses`](#38-trip_expenses), [`payroll_records`](#311-payroll_records) |
+| [`trip_expenses`](#38-trip_expenses) | Operational expenses incurred during trips (tolls, fuel, parking). | Driver Mobile App | Expenses Module, Invoices Module | [`trips`](#37-trips) |
+| [`wallets`](#39-wallets) | Driver digital balance ledger holding earnings & payout credits. | System (Trip Completion) | Driver App, Wallet Service | [`drivers`](#34-drivers), [`wallet_transactions`](#310-wallet_transactions) |
+| [`wallet_transactions`](#310-wallet_transactions) | Immutable audit log of all credit/debit transactions for driver wallets. | Payout Engine / Admin | Driver Wallet View, Financial Audit | [`wallets`](#39-wallets), [`trips`](#37-trips) |
+| [`payroll_records`](#311-payroll_records) | Financial breakdown records of driver vs company payout shares per trip. | Atomic Payout Engine | Payroll Reports, Accounting | [`trips`](#37-trips), [`drivers`](#34-drivers), [`companies`](#32-companies) |
+| [`monthly_statements`](#312-monthly_statements) | Consolidated monthly financial invoices generated for corporate clients. | Invoice Generator Job | B2B Portal, Admin Invoicing | [`companies`](#32-companies), [`statement_trips`](#313-statement_trips), [`statement_verifications`](#314-statement_verifications) |
+| [`statement_trips`](#313-statement_trips) | Junction mapping linking individual closed trips to a monthly invoice. | Invoice Generator Job | Invoice Service | [`monthly_statements`](#312-monthly_statements), [`trips`](#37-trips) |
+| [`statement_verifications`](#314-statement_verifications) | Dual-admin approval audit trail (2-person sign-off rule) before publishing invoices. | Admin 1 & Admin 2 | Invoices Verification Guard | [`monthly_statements`](#312-monthly_statements), [`users`](#31-users) |
+
+---
+
+### Detailed Purpose Descriptions
+
+#### 2.1 `users`
+- **Purpose**: Acts as the single source of truth for user credentials, authentication tokens, system roles (`admin`, `partner`, `driver`), account status (`active`, `blocked`, `pending`), and direct B2B company association (`company_id`).
+- **Why it Exists**: Secures access across all three application portals (Admin Web Portal, B2B Business Portal, and Driver Mobile App) with Role-Based Access Control (RBAC), directly linking partner accounts to enterprise companies without an extra junction table.
+
+#### 2.2 `companies`
+- **Purpose**: Represents corporate enterprise clients who order logistics services. Stores contact details, physical address, active status, and custom financial revenue-split parameters (`driver_share_percent` and `company_share_percent`).
+- **Why it Exists**: Enables dynamic pricing splits per partner (e.g. 30% driver / 70% company) and forms the target entity for monthly billing statements.
+
+#### 2.3 `otps`
+- **Purpose**: Manages the end-to-end lifecycle of 6-digit numeric OTP codes, capturing target user or trip IDs, purpose types (`trip_close`, `trip_start`, `driver_login`, `phone_verification`), verification status (`pending`, `verified`, `expired`), attempt counters (max 3), and expiration timestamps (10-min lifetime).
+- **Why it Exists**: Replaces unmanaged inline OTP strings with a dedicated, secure OTP verification engine that enforces rate limiting, attempt tracking, and automatic expiration to prevent brute-force trip closing or unauthorized access.
+
+#### 2.4 `drivers`
+- **Purpose**: Stores operational profiles for registered transport drivers, including vehicle classification (Sedan, SUV, Van, Truck), vehicle registration numbers, driving license details, and operational status.
+- **Why it Exists**: Separates driver operational data from generic user credentials in [`users`](#31-users), enabling driver tracking, vehicle matching, and status management (`active`, `blocked`, `pending`).
+
+#### 2.5 `driver_documents`
+- **Purpose**: Stores metadata and file storage references for onboarding verification documents (Driving License, Insurance, Vehicle RC, Aadhaar/PAN, Police Clearance Certificate).
+- **Why it Exists**: Enforces mandatory compliance verification before a driver is marked active and assigned to live trips.
+
+#### 2.6 `orders`
+- **Purpose**: Maintains the service order lifecycle from initial request to acceptance or rejection. Captures pickup/drop locations, requested dates/times, required vehicle types, estimated fare amounts, and rejection reasons.
+- **Why it Exists**: Serves as the order inbox for Admins and B2B clients, bridging client demand with transport execution.
+
+#### 2.7 `trips`
+- **Purpose**: Tracks live trip execution details created when an order is accepted and assigned to a driver. Stores final trip fare, actual start/end timestamps, ongoing operational notes, and linkages to security OTP records in [`otps`](#33-otps).
+- **Why it Exists**: Core operational entity that drives trip tracking, OTP verification on completion, expense aggregation, and automatic financial payout generation.
+
+#### 2.8 `trip_expenses`
+- **Purpose**: Logs itemized operational expenses incurred by the driver during trip execution, such as highway tolls, parking fees, and fuel charges, along with receipt image URLs.
+- **Why it Exists**: Enables accurate reimbursement tracking and inclusion of trip expenses into month-end B2B corporate invoices.
+
+#### 2.9 `wallets`
+- **Purpose**: Holds current digital wallet balances (in INR) for registered drivers.
+- **Why it Exists**: Provides instant access to accumulated driver earnings immediately upon trip completion, decoupling real-time wallet credits from periodic bank transfers.
+
+#### 2.10 `wallet_transactions`
+- **Purpose**: An immutable transaction ledger recording every financial credit (trip payout share) or debit (withdrawal/adjustment) affecting a driver's wallet.
+- **Why it Exists**: Ensures full financial traceability, balance auditing, and prevention of double-crediting through unique transaction records.
+
+#### 2.11 `payroll_records`
+- **Purpose**: Stores immutable financial split calculations for completed trips, snapshotting applied driver rates, driver payout amount, company revenue share, and payout status (`credited`, `processed`).
+- **Why it Exists**: Protects financial historical data against future changes to company split percentages, guaranteeing audit integrity for accounting and tax reporting.
+
+#### 2.12 `monthly_statements`
+- **Purpose**: Consolidated month-end billing invoice statements for B2B partner companies, aggregating total trips, base amounts, incurred expenses, net payable totals, and approval status (`draft`, `pending_second_verification`, `verified`, `sent`).
+- **Why it Exists**: Replaces manual invoicing with automated month-end consolidation for corporate billing.
+
+#### 2.13 `statement_trips`
+- **Purpose**: Junction table linking individual closed trips in [`trips`](#37-trips) to a generated [`monthly_statements`](#312-monthly_statements), storing snapshotted trip amounts.
+- **Why it Exists**: Provides granular line-item auditing for corporate invoices, allowing B2B clients to inspect every trip included in their monthly statement.
+
+#### 2.14 `statement_verifications`
+- **Purpose**: Logs individual admin approval actions on monthly statements, recording verifier user IDs, approval status (`approved`, `rejected`), comments, and timestamps.
+- **Why it Exists**: Enforces the mandatory **Two-Person Verification Rule** (Admin 1 + Admin 2 sign-off) before an enterprise invoice can be published or distributed to clients.
+
+---
+
+## 3. Tables & Schema Definitions
+
+### 3.1 `users`
 Stores user accounts for Admins, B2B Partners, and Drivers.
 - `id` (SERIAL PRIMARY KEY): Unique user identifier.
+- `company_id` (INTEGER REFERENCES [`companies(id)`](#32-companies) ON DELETE SET NULL): Foreign Key to B2B partner company (null for Admins/Drivers).
 - `name` (VARCHAR NOT NULL): Full name of the user.
 - `email` (VARCHAR NOT NULL UNIQUE): Unique email address used for login.
 - `phone` (VARCHAR): Contact phone number.
-- `password_hash` (VARCHAR NOT NULL): Password hash (Bcrypt).
+- `password_hash` (VARCHAR NOT NULL): Password hash (Argon2 / Bcrypt).
 - `role` (VARCHAR NOT NULL): User role (`admin`, `partner`, `driver`).
 - `status` (VARCHAR NOT NULL DEFAULT 'active'): Account status (`active`, `blocked`, `pending`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Account creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Account update timestamp.
 
-### 2.2 `companies`
+### 3.2 `companies`
 Stores B2B Partner companies and their revenue sharing rules.
 - `id` (SERIAL PRIMARY KEY): Unique company identifier.
 - `name` (VARCHAR NOT NULL): Company legal/operating name.
@@ -45,30 +146,36 @@ Stores B2B Partner companies and their revenue sharing rules.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Record creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Record update timestamp.
 
-### 2.3 `company_users`
-Maps B2B Partner users to their respective companies.
-- `id` (SERIAL PRIMARY KEY): Unique relation identifier.
-- `company_id` (INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE): FK to company.
-- `user_id` (INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE): FK to user.
-- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Association timestamp.
+### 3.3 `otps`
+Stores 6-digit verification codes, attempt counters, and expiration lifecycle data.
+- `id` (SERIAL PRIMARY KEY): Unique OTP record identifier.
+- `user_id` (INTEGER REFERENCES [`users(id)`](#31-users) ON DELETE CASCADE): Foreign Key to target user (optional).
+- `trip_id` (INTEGER REFERENCES [`trips(id)`](#37-trips) ON DELETE CASCADE): Foreign Key to associated trip (optional).
+- `otp_code` (VARCHAR(6) NOT NULL): 6-digit numeric verification OTP code.
+- `purpose` (VARCHAR NOT NULL): Verification purpose (`trip_close`, `trip_start`, `driver_login`, `phone_verification`).
+- `status` (VARCHAR NOT NULL DEFAULT 'pending'): Verification status (`pending`, `verified`, `expired`).
+- `attempts` (INTEGER NOT NULL DEFAULT 0): Number of verification attempts recorded (max 3 attempts).
+- `expires_at` (TIMESTAMP NOT NULL): Timestamp when OTP expires (10-minute lifetime).
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Generation timestamp.
+- `verified_at` (TIMESTAMP): Verification timestamp.
 
-### 2.4 `drivers`
+### 3.4 `drivers`
 Stores driver profiles linked to user accounts.
 - `id` (SERIAL PRIMARY KEY): Unique driver identifier.
-- `user_id` (INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE): FK to user account.
+- `user_id` (INTEGER NOT NULL UNIQUE REFERENCES [`users(id)`](#31-users) ON DELETE CASCADE): Foreign Key to user account.
 - `date_of_birth` (DATE): Date of birth.
 - `license_number` (VARCHAR): Driving license number.
 - `license_expiry` (DATE): Driving license expiration date.
-- `vehicle_type` (VARCHAR): Assigned or owned vehicle type (e.g., Sedan, SUV, Van, Truck).
+- `vehicle_type` (VARCHAR): Assigned vehicle type (Sedan, SUV, Van, Truck).
 - `vehicle_number` (VARCHAR): Registration number of vehicle.
 - `status` (VARCHAR NOT NULL DEFAULT 'pending'): Driver status (`active`, `inactive`, `blocked`, `pending`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver update timestamp.
 
-### 2.5 `driver_documents`
-Stores driver document uploads during onboarding and updates.
+### 3.5 `driver_documents`
+Stores driver document uploads during onboarding and verification updates.
 - `id` (SERIAL PRIMARY KEY): Unique document identifier.
-- `driver_id` (INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE): FK to driver.
+- `driver_id` (INTEGER NOT NULL REFERENCES [`drivers(id)`](#34-drivers) ON DELETE CASCADE): Foreign Key to driver.
 - `document_type` (VARCHAR NOT NULL): Document type (`license`, `insurance`, `rc`, `identity`).
 - `document_url` (VARCHAR NOT NULL): File URL / storage path.
 - `expiry_date` (DATE): Document expiration date.
@@ -76,71 +183,69 @@ Stores driver document uploads during onboarding and updates.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Upload timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
-### 2.6 `orders`
-Stores service orders placed by B2B partners or logged by Admin on their behalf.
+### 3.6 `orders`
+Stores service orders placed by B2B partners or logged by Admin.
 - `id` (SERIAL PRIMARY KEY): Unique order identifier.
-- `company_id` (INTEGER NOT NULL REFERENCES companies(id) ON DELETE RESTRICT): FK to company.
-- `pickup_location` (TEXT NOT NULL): Pickup address / instructions.
+- `company_id` (INTEGER NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
+- `pickup_location` (TEXT NOT NULL): Pickup address & instructions.
 - `drop_location` (TEXT NOT NULL): Destination drop address.
 - `requested_date` (DATE NOT NULL): Date for requested service.
 - `requested_time` (TIME NOT NULL): Requested time for service.
 - `vehicle_type` (VARCHAR): Requested vehicle category.
-- `passenger_count` (INTEGER DEFAULT 1): Estimated passenger / passenger count.
-- `estimated_amount` (DECIMAL(10,2)): Estimated order price.
+- `passenger_count` (INTEGER DEFAULT 1): Estimated passenger count.
+- `estimated_amount` (DECIMAL(10,2)): Estimated order fare.
 - `status` (VARCHAR NOT NULL DEFAULT 'received'): Order status (`received`, `accepted`, `rejected`, `cancelled`).
 - `rejection_reason` (TEXT): Optional reason recorded if rejected by Admin.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Order timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
-### 2.7 `trips`
+### 3.7 `trips`
 Stores active, ongoing, and closed trip records created when orders are accepted.
 - `id` (SERIAL PRIMARY KEY): Unique trip identifier.
-- `order_id` (INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT): FK to order.
-- `driver_id` (INTEGER NOT NULL REFERENCES drivers(id) ON DELETE RESTRICT): FK to assigned driver.
-- `notes` (TEXT): Trip operational notes.
-- `trip_amount` (DECIMAL(10,2) NOT NULL): Final trip total price agreed/set by Admin.
+- `order_id` (INTEGER NOT NULL UNIQUE REFERENCES [`orders(id)`](#36-orders) ON DELETE RESTRICT): Foreign Key to order.
+- `driver_id` (INTEGER NOT NULL REFERENCES [`drivers(id)`](#34-drivers) ON DELETE RESTRICT): Foreign Key to assigned driver.
+- `notes` (TEXT): Operational notes.
+- `trip_amount` (DECIMAL(10,2) NOT NULL): Final agreed trip total price.
 - `start_time` (TIMESTAMP): Actual trip start timestamp.
 - `end_time` (TIMESTAMP): Actual trip completion timestamp.
-- `start_otp` (VARCHAR(6)): OTP code for trip start (optional/internal).
-- `close_otp` (VARCHAR(6)): 6-digit numeric OTP generated for trip closing.
 - `status` (VARCHAR NOT NULL DEFAULT 'assigned'): Status (`assigned`, `ongoing`, `completed`, `cancelled`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Trip creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
-### 2.8 `trip_expenses`
+### 3.8 `trip_expenses`
 Stores expenses logged by the driver during a trip prior to trip completion.
 - `id` (SERIAL PRIMARY KEY): Unique expense identifier.
-- `trip_id` (INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE): FK to trip.
+- `trip_id` (INTEGER NOT NULL REFERENCES [`trips(id)`](#37-trips) ON DELETE CASCADE): Foreign Key to trip.
 - `expense_type` (VARCHAR NOT NULL): Expense classification (`toll`, `parking`, `fuel`, `other`).
 - `amount` (DECIMAL(10,2) NOT NULL): Expense amount.
 - `description` (TEXT): Description / note.
 - `receipt_url` (VARCHAR): Receipt image URL / storage reference.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Expense logging timestamp.
 
-### 2.9 `wallets`
-Stores current wallet balances for drivers.
+### 3.9 `wallets`
+Stores current digital wallet balances for drivers.
 - `id` (SERIAL PRIMARY KEY): Unique wallet identifier.
-- `driver_id` (INTEGER NOT NULL UNIQUE REFERENCES drivers(id) ON DELETE CASCADE): FK to driver.
+- `driver_id` (INTEGER NOT NULL UNIQUE REFERENCES [`drivers(id)`](#34-drivers) ON DELETE CASCADE): Foreign Key to driver.
 - `balance` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Current wallet balance in INR.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Wallet creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
-### 2.10 `wallet_transactions`
+### 3.10 `wallet_transactions`
 Audit log of all credits and debits to driver wallets.
 - `id` (SERIAL PRIMARY KEY): Unique transaction identifier.
-- `wallet_id` (INTEGER NOT NULL REFERENCES wallets(id) ON DELETE CASCADE): FK to wallet.
-- `trip_id` (INTEGER REFERENCES trips(id) ON DELETE SET NULL): FK to trip (null for manual adjustments).
+- `wallet_id` (INTEGER NOT NULL REFERENCES [`wallets(id)`](#39-wallets) ON DELETE CASCADE): Foreign Key to wallet.
+- `trip_id` (INTEGER REFERENCES [`trips(id)`](#37-trips) ON DELETE SET NULL): Foreign Key to trip (null for manual adjustments).
 - `transaction_type` (VARCHAR NOT NULL): Transaction type (`credit`, `debit`).
 - `amount` (DECIMAL(10,2) NOT NULL): Transaction amount.
 - `description` (TEXT): Transaction narrative (e.g., "Trip #101 payout share (30%)").
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Transaction timestamp.
 
-### 2.11 `payroll_records`
+### 3.11 `payroll_records`
 Immutable financial payroll records produced upon trip completion.
 - `id` (SERIAL PRIMARY KEY): Unique record identifier.
-- `trip_id` (INTEGER NOT NULL UNIQUE REFERENCES trips(id) ON DELETE RESTRICT): FK to trip.
-- `driver_id` (INTEGER NOT NULL REFERENCES drivers(id) ON DELETE RESTRICT): FK to driver.
-- `company_id` (INTEGER NOT NULL REFERENCES companies(id) ON DELETE RESTRICT): FK to company.
+- `trip_id` (INTEGER NOT NULL UNIQUE REFERENCES [`trips(id)`](#37-trips) ON DELETE RESTRICT): Foreign Key to trip.
+- `driver_id` (INTEGER NOT NULL REFERENCES [`drivers(id)`](#34-drivers) ON DELETE RESTRICT): Foreign Key to driver.
+- `company_id` (INTEGER NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
 - `trip_amount` (DECIMAL(10,2) NOT NULL): Total trip price.
 - `applied_rate` (DECIMAL(5,2) NOT NULL): Driver percentage rate applied at close.
 - `driver_amount` (DECIMAL(10,2) NOT NULL): Calculated driver payout amount.
@@ -151,77 +256,81 @@ Immutable financial payroll records produced upon trip completion.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
-### 2.12 `monthly_statements`
+### 3.12 `monthly_statements`
 Consolidated month-end invoices for B2B partner companies.
 - `id` (SERIAL PRIMARY KEY): Unique statement identifier.
-- `company_id` (INTEGER NOT NULL REFERENCES companies(id) ON DELETE RESTRICT): FK to company.
+- `company_id` (INTEGER NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
 - `month` (INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12)): Calendar month (1-12).
 - `year` (INTEGER NOT NULL): Calendar year (e.g., 2026).
 - `total_trips` (INTEGER NOT NULL DEFAULT 0): Total closed trips count in statement.
 - `total_amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Sum of trip amounts.
 - `total_expenses` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Sum of trip expenses.
 - `net_amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Net payable amount.
-- `status` (VARCHAR NOT NULL DEFAULT 'draft'): Statement status (`draft`, `verified`, `sent`).
+- `status` (VARCHAR NOT NULL DEFAULT 'draft'): Statement status (`draft`, `pending_second_verification`, `verified`, `sent`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
-### 2.13 `statement_trips`
+### 3.13 `statement_trips`
 Junction table mapping individual closed trips to a monthly statement.
-- `id` (SERIAL PRIMARY KEY): Unique statement-trip line item identifier.
-- `statement_id` (INTEGER NOT NULL REFERENCES monthly_statements(id) ON DELETE CASCADE): FK to statement.
-- `trip_id` (INTEGER NOT NULL REFERENCES trips(id) ON DELETE RESTRICT): FK to trip.
+- `id` (SERIAL PRIMARY KEY): Unique line item identifier.
+- `statement_id` (INTEGER NOT NULL REFERENCES [`monthly_statements(id)`](#312-monthly_statements) ON DELETE CASCADE): Foreign Key to statement.
+- `trip_id` (INTEGER NOT NULL REFERENCES [`trips(id)`](#37-trips) ON DELETE RESTRICT): Foreign Key to trip.
 - `trip_amount` (DECIMAL(10,2) NOT NULL): Snapshotted trip price.
 
-### 2.14 `statement_verifications`
+### 3.14 `statement_verifications`
 Audit record of admin approvals for monthly statements (requires 2 distinct admins).
 - `id` (SERIAL PRIMARY KEY): Unique verification log identifier.
-- `statement_id` (INTEGER NOT NULL REFERENCES monthly_statements(id) ON DELETE CASCADE): FK to statement.
-- `verified_by` (INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT): FK to admin user.
+- `statement_id` (INTEGER NOT NULL REFERENCES [`monthly_statements(id)`](#312-monthly_statements) ON DELETE CASCADE): Foreign Key to statement.
+- `verified_by` (INTEGER NOT NULL REFERENCES [`users(id)`](#31-users) ON DELETE RESTRICT): Foreign Key to admin user.
 - `status` (VARCHAR NOT NULL DEFAULT 'approved'): Action (`approved`, `rejected`).
 - `comments` (TEXT): Verification notes / remarks.
 - `verified_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Approval timestamp.
 
 ---
 
-## 3. Foreign Key Relationships
+## 4. Foreign Key Relationships
 
-| Parent Table | Parent Field | Child Table | Child Field | Constraint Type |
+See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md)).
+
+| Parent Collection / Table | Parent Field | Child Collection / Table | Child Field | Constraint Type |
 |---|---|---|---|---|
-| `users` | `id` | `company_users` | `user_id` | ON DELETE CASCADE |
-| `companies` | `id` | `company_users` | `company_id` | ON DELETE CASCADE |
-| `users` | `id` | `drivers` | `user_id` | ON DELETE CASCADE |
-| `drivers` | `id` | `driver_documents` | `driver_id` | ON DELETE CASCADE |
-| `companies` | `id` | `orders` | `company_id` | ON DELETE RESTRICT |
-| `orders` | `id` | `trips` | `order_id` | ON DELETE RESTRICT |
-| `drivers` | `id` | `trips` | `driver_id` | ON DELETE RESTRICT |
-| `trips` | `id` | `trip_expenses` | `trip_id` | ON DELETE CASCADE |
-| `drivers` | `id` | `wallets` | `driver_id` | ON DELETE CASCADE |
-| `wallets` | `id` | `wallet_transactions` | `wallet_id` | ON DELETE CASCADE |
-| `trips` | `id` | `wallet_transactions` | `trip_id` | ON DELETE SET NULL |
-| `trips` | `id` | `payroll_records` | `trip_id` | ON DELETE RESTRICT |
-| `drivers` | `id` | `payroll_records` | `driver_id` | ON DELETE RESTRICT |
-| `companies` | `id` | `payroll_records` | `company_id` | ON DELETE RESTRICT |
-| `companies` | `id` | `monthly_statements` | `company_id` | ON DELETE RESTRICT |
-| `monthly_statements` | `id` | `statement_trips` | `statement_id` | ON DELETE CASCADE |
-| `trips` | `id` | `statement_trips` | `trip_id` | ON DELETE RESTRICT |
-| `monthly_statements` | `id` | `statement_verifications` | `statement_id` | ON DELETE CASCADE |
-| `users` | `id` | `statement_verifications` | `verified_by` | ON DELETE RESTRICT |
+| [`companies`](#32-companies) | `id` | [`users`](#31-users) | `company_id` | ON DELETE SET NULL |
+| [`users`](#31-users) | `id` | [`otps`](#33-otps) | `user_id` | ON DELETE CASCADE |
+| [`trips`](#37-trips) | `id` | [`otps`](#33-otps) | `trip_id` | ON DELETE CASCADE |
+| [`users`](#31-users) | `id` | [`drivers`](#34-drivers) | `user_id` | ON DELETE CASCADE |
+| [`drivers`](#34-drivers) | `id` | [`driver_documents`](#35-driver_documents) | `driver_id` | ON DELETE CASCADE |
+| [`companies`](#32-companies) | `id` | [`orders`](#36-orders) | `company_id` | ON DELETE RESTRICT |
+| [`orders`](#36-orders) | `id` | [`trips`](#37-trips) | `order_id` | ON DELETE RESTRICT |
+| [`drivers`](#34-drivers) | `id` | [`trips`](#37-trips) | `driver_id` | ON DELETE RESTRICT |
+| [`trips`](#37-trips) | `id` | [`trip_expenses`](#38-trip_expenses) | `trip_id` | ON DELETE CASCADE |
+| [`drivers`](#34-drivers) | `id` | [`wallets`](#39-wallets) | `driver_id` | ON DELETE CASCADE |
+| [`wallets`](#39-wallets) | `id` | [`wallet_transactions`](#310-wallet_transactions) | `wallet_id` | ON DELETE CASCADE |
+| [`trips`](#37-trips) | `id` | [`wallet_transactions`](#310-wallet_transactions) | `trip_id` | ON DELETE SET NULL |
+| [`trips`](#37-trips) | `id` | [`payroll_records`](#311-payroll_records) | `trip_id` | ON DELETE RESTRICT |
+| [`drivers`](#34-drivers) | `id` | [`payroll_records`](#311-payroll_records) | `driver_id` | ON DELETE RESTRICT |
+| [`companies`](#32-companies) | `id` | [`payroll_records`](#311-payroll_records) | `company_id` | ON DELETE RESTRICT |
+| [`companies`](#32-companies) | `id` | [`monthly_statements`](#312-monthly_statements) | `company_id` | ON DELETE RESTRICT |
+| [`monthly_statements`](#312-monthly_statements) | `id` | [`statement_trips`](#313-statement_trips) | `statement_id` | ON DELETE CASCADE |
+| [`trips`](#37-trips) | `id` | [`statement_trips`](#313-statement_trips) | `trip_id` | ON DELETE RESTRICT |
+| [`monthly_statements`](#312-monthly_statements) | `id` | [`statement_verifications`](#314-statement_verifications) | `statement_id` | ON DELETE CASCADE |
+| [`users`](#31-users) | `id` | [`statement_verifications`](#314-statement_verifications) | `verified_by` | ON DELETE RESTRICT |
 
 ---
 
-## 4. Indexes & Performance Considerations
+## 5. Indexes & Performance Considerations
 
-1. `idx_orders_company_status` (`company_id`, `status`): Fast lookup for B2B portal orders list.
-2. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of active/assigned trips for drivers.
-3. `idx_trips_order` (`order_id`): Quick 1-to-1 lookup from order to trip.
-4. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent verification during trip closure.
-5. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate monthly statements for the same billing cycle.
-6. `idx_statement_verifications_stmt_user` (`statement_id`, `verified_by`): Enforces unique admin verification per statement.
+1. `idx_users_company` (`company_id`): Fast retrieval of partner users associated with an enterprise company.
+2. `idx_otps_trip_purpose` (`trip_id`, `purpose`, `status`): Sub-millisecond lookup for active trip closing OTP validation.
+3. `idx_otps_user_purpose` (`user_id`, `purpose`, `status`): Rapid authentication and phone OTP verification lookup.
+4. `idx_orders_company_status` (`company_id`, `status`): Fast filtering of active/closed orders on the B2B portal.
+5. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
+6. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
+7. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
 
 ---
 
-## 5. Data Integrity & Precision Rules
+## 6. Data Integrity & Precision Rules
 
-- All financial calculations (`trip_amount`, `driver_amount`, `company_amount`, `balance`) use `DECIMAL(10,2)` or `DECIMAL(12,2)` to prevent floating-point rounding errors.
-- Driver shares use `DECIMAL(5,2)` storing percentages (e.g. 30.00 = 30.0%).
-- Atomic DB transactions lock `trips` and `wallets` records during OTP trip close to guarantee single credit payout.
+- **OTP Security Rules**: OTPs expire automatically after 10 minutes (`expires_at < NOW()`). A maximum of 3 failed attempts is allowed (`attempts >= 3` transitions status to `expired`).
+- **Financial Precision**: All monetary values (`trip_amount`, `driver_amount`, `company_amount`, `balance`, `net_amount`) use `DECIMAL(10,2)` or `DECIMAL(12,2)` to prevent floating-point rounding errors.
+- **Atomic DB Transactions**: Trip closing operations use PostgreSQL row locking (`SELECT FOR UPDATE`) on [`trips`](#37-trips), [`otps`](#33-otps), and [`wallets`](#39-wallets) to prevent concurrent double-crediting.

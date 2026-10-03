@@ -1,12 +1,25 @@
 # HireD Entity Relationship (ER) Diagram
 
-The diagram below illustrates the entities, primary keys, foreign keys, and cardinalities across the HireD Transportation Management System database.
+This document illustrates the entities, primary keys, foreign keys, and cardinalities across the HireD Transportation Management System database.
+
+---
+
+## 🔗 Documentation Links
+
+- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
+- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
+- [Database Documentation (Collection & Table Purposes)](database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
+- [Architecture & System Design Document](architecture.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md))
+- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
+
+---
 
 ```mermaid
 erDiagram
-    users ||--o{ company_users : "belongs to"
-    companies ||--o{ company_users : "has users"
+    companies ||--o{ users : "employs"
     users ||--o| drivers : "profile for"
+    users ||--o{ otps : "issued for"
+    trips ||--o{ otps : "verified by"
     drivers ||--o{ driver_documents : "uploads"
     companies ||--o{ orders : "places"
     orders ||--o| trips : "converts to"
@@ -26,6 +39,7 @@ erDiagram
 
     users {
         integer id PK
+        integer company_id FK
         varchar name
         varchar email UK
         varchar phone
@@ -50,11 +64,17 @@ erDiagram
         timestamp updated_at
     }
 
-    company_users {
+    otps {
         integer id PK
-        integer company_id FK
         integer user_id FK
+        integer trip_id FK
+        varchar otp_code
+        varchar purpose
+        varchar status
+        integer attempts
+        timestamp expires_at
         timestamp created_at
+        timestamp verified_at
     }
 
     drivers {
@@ -105,8 +125,6 @@ erDiagram
         decimal trip_amount
         timestamp start_time
         timestamp end_time
-        varchar start_otp
-        varchar close_otp
         varchar status
         timestamp created_at
         timestamp updated_at

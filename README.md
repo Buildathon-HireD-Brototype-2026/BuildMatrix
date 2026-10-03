@@ -56,7 +56,7 @@ HireD bridges the operational gap between enterprise clients, fleet managers, an
 
 ### Backend
 - **Role**: Central API server and business logic engine.
-- **Tech Stack**: Node.js, Express / NestJS, TypeScript, PostgreSQL.
+- **Tech Stack**: NestJS, TypeScript, Node.js, PostgreSQL.
 - **Key Capabilities**:
   - **Modular Monolith Architecture**: Domain-driven modules (`auth`, `companies`, `orders`, `trips`, `drivers`, `payroll`, `wallet`, `invoices`).
   - **Atomic Financial Transactions**: Secure calculations for driver payouts and wallet balances during trip completion.
@@ -85,10 +85,11 @@ BuildMatrix/
 ├── admin-portal/          # Admin Control Web Portal (React + Vite + TypeScript)
 ├── b2b-portal/            # B2B Partner Web Portal (React + Vite + TypeScript)
 ├── driver-app/            # Driver Mobile Application (React Native)
-├── backend/               # Modular Monolith SQL API Server (Node.js + Express / NestJS)
+├── backend/               # Modular Monolith SQL API Server (NestJS + TypeScript)
+│   └── README.md          # NestJS Backend server setup & message variable guidelines
 ├── docs/                  # Technical & Architecture Documentation
 │   ├── architecture.md    # System architecture, modular monolith design & API contracts
-│   ├── database.md        # PostgreSQL database schema & 14 table definitions
+│   ├── database.md        # Database schema, collection/table purposes & 14 table definitions
 │   ├── er-diagram.md      # Mermaid Entity-Relationship diagram
 │   └── naming-conventions.md # Naming standards for DB, API, components & environment
 └── README.md              # Root project overview & setup guide
@@ -264,10 +265,11 @@ npm test
 
 ## Documentation
 
-Detailed technical documentation and architecture design files are located in the [`docs/`](docs/) directory:
+Detailed technical documentation and architecture design files are located in the [`docs/`](docs/) directory and backend package:
 
+- [NestJS Backend Server Documentation](backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md)) — Complete NestJS API guide, module structure, and response message variable strategy.
 - [System Architecture & API Design](docs/architecture.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md)) — Details the modular monolith design, layer boundaries, execution workflows, and standard response envelopes.
-- [Database Schema Documentation](docs/database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md)) — Exhaustive PostgreSQL schema specification for all 14 database tables.
+- [Database Schema Documentation](docs/database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md)) — Exhaustive database documentation detailing the **business purpose of each of the 14 collections/tables**, schema specifications, foreign key links, and data integrity constraints.
 - [Entity-Relationship (ER) Diagram](docs/er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md)) — Visual Mermaid ER diagram depicting table relationships, foreign keys, and cardinalities.
 - [Naming Conventions](docs/naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md)) — Standardized naming rules for database columns, API endpoints, code variables, and environment settings.
 
