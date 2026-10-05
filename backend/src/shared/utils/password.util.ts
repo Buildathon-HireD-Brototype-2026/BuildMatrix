@@ -1,12 +1,15 @@
-import * as bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 
 export class PasswordUtil {
   static async hash(password: string): Promise<string> {
-    const saltRounds = 10;
-    return bcrypt.hash(password, saltRounds);
+    return argon2.hash(password);
   }
 
   static async compare(password: string, hash: string): Promise<boolean> {
-    return bcrypt.compare(password, hash);
+    try {
+      return await argon2.verify(hash, password);
+    } catch {
+      return false;
+    }
   }
 }

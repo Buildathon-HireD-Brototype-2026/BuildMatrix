@@ -43,4 +43,25 @@ export class CompaniesRepository {
     const res = await pool.query<Company>(query, [driverShare, companyShare, id]);
     return res.rows[0] || null;
   }
+
+  async updateCompany(id: number, data: Partial<Company>): Promise<Company | null> {
+    const query = `
+      UPDATE companies
+      SET name = COALESCE($1, name),
+          contact_name = COALESCE($2, contact_name),
+          phone = COALESCE($3, phone),
+          address = COALESCE($4, address),
+          updated_at = NOW()
+      WHERE id = $5
+      RETURNING *
+    `;
+    const res = await pool.query<Company>(query, [
+      data.name || null,
+      data.contact_name || null,
+      data.phone || null,
+      data.address || null,
+      id,
+    ]);
+    return res.rows[0] || null;
+  }
 }

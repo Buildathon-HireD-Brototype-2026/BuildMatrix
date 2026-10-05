@@ -50,4 +50,16 @@ export class CompaniesService {
 
     return updated;
   }
+
+  async updateCompany(id: number, data: Partial<Company>): Promise<Company> {
+    await this.getCompanyById(id);
+    const updated = await this.companiesRepository.updateCompany(id, data);
+    if (!updated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    return updated;
+  }
 }

@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { AuthController } from './controller/auth.controller';
+import { AdminAuthController, CompanyAuthController, DriverAuthController } from './controller/auth.controller';
 import { AuthService } from './service/auth.service';
 import { AuthRepository } from './repository/auth.repository';
 import { JwtStrategy } from './jwt.strategy';
 import { jwtConfig } from '../../config/jwt.config';
+import { CompaniesModule } from '../companies/companies.module';
+import { OrdersModule } from '../orders/orders.module';
+import { ReportsModule } from '../reports/reports.module';
+import { OtpsModule } from '../otps/otps.module';
 
 const config = jwtConfig();
 
@@ -16,8 +20,12 @@ const config = jwtConfig();
       secret: config.secret,
       signOptions: { expiresIn: config.expiresIn },
     }),
+    CompaniesModule,
+    OrdersModule,
+    ReportsModule,
+    OtpsModule,
   ],
-  controllers: [AuthController],
+  controllers: [AdminAuthController, CompanyAuthController, DriverAuthController],
   providers: [AuthService, AuthRepository, JwtStrategy],
   exports: [AuthService, AuthRepository, JwtStrategy, JwtModule],
 })

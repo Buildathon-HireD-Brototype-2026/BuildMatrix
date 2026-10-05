@@ -14,6 +14,44 @@ export class OtpsService {
     return this.otpsRepository.createOtp(code, dto.purpose, dto.user_id, dto.trip_id);
   }
 
+  async sendPhoneOtp(phone: string, purpose: string = 'driver_registration'): Promise<{ message: string }> {
+    const code = OtpUtil.generateNumericOtp(6);
+    await this.otpsRepository.createOtpByPhone(phone, code, purpose);
+    return {
+      message: MESSAGES.OTP.GENERATED,
+    };
+  }
+
+  async verifyPhoneOtp(phone: string, otpCode: string, purpose: string = 'driver_registration'): Promise<boolean> {
+    const otp = await this.otpsRepository.findActiveOtpByPhone(phone, purpose);
+
+    if (!otp) {
+      throw new BadRequestException({
+        code: ERROR_CODES.OTP_EXPIRED,
+        message: MESSAGES.OTP.EXPIRED,
+      });
+    }
+
+    if (otp.attempts >= 3) {
+      await this.otpsRepository.markExpired(otp.id);
+      throw new BadRequestException({
+        code: ERROR_CODES.OTP_MAX_ATTEMPTS_EXCEEDED,
+        message: MESSAGES.OTP.MAX_ATTEMPTS,
+      });
+    }
+
+    if (otp.otp_code !== otpCode) {
+      await this.otpsRepository.incrementAttempts(otp.id);
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: MESSAGES.OTP.INVALID,
+      });
+    }
+
+    await this.otpsRepository.markVerified(otp.id);
+    return true;
+  }
+
   async verifyOtp(dto: VerifyOtpDto): Promise<{ success: boolean; message: string }> {
     const otp = await this.otpsRepository.findActiveOtp(dto.purpose, dto.user_id, dto.trip_id);
 
