@@ -1,0 +1,53 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { CompaniesRepository } from '../repository/companies.repository';
+import { Company } from '../model/companies.model';
+import { CreateCompanyDto, UpdateCompanySplitDto } from '../validation/companies.dto';
+import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+
+@Injectable()
+export class CompaniesService {
+  constructor(private readonly companiesRepository: CompaniesRepository) {}
+
+  async getAllCompanies(): Promise<Company[]> {
+    return this.companiesRepository.findAll();
+  }
+
+  async getCompanyById(id: number): Promise<Company> {
+    const company = await this.companiesRepository.findById(id);
+    if (!company) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    return company;
+  }
+
+  async createCompany(dto: CreateCompanyDto): Promise<Company> {
+    return this.companiesRepository.create(dto);
+  }
+
+  async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {
+    if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
+      });
+    }
+
+    const updated = await this.companiesRepository.updateSplit(
+      id,
+      dto.driver_share_percent,
+      dto.company_share_percent,
+    );
+
+    if (!updated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+
+    return updated;
+  }
+}

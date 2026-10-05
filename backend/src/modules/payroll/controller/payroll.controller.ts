@@ -1,0 +1,39 @@
+import { Controller, Get, Param, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { PayrollService } from '../service/payroll.service';
+import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { MESSAGES } from '../../../shared/constants/messages';
+import { PAYROLL_ROUTES } from '../routes/payroll.routes';
+
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller(PAYROLL_ROUTES.ROOT)
+export class PayrollController {
+  constructor(private readonly payrollService: PayrollService) {}
+
+  @Get()
+  async getAllPayrollRecords() {
+    const data = await this.payrollService.getAllPayrollRecords();
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get(PAYROLL_ROUTES.TRIP_RECORD)
+  async getPayrollByTrip(@Param('tripId', ParseIntPipe) tripId: number) {
+    const data = await this.payrollService.getPayrollByTrip(tripId);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get(PAYROLL_ROUTES.DRIVER_RECORDS)
+  async getDriverPayroll(@Param('driverId', ParseIntPipe) driverId: number) {
+    const data = await this.payrollService.getDriverPayroll(driverId);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+}

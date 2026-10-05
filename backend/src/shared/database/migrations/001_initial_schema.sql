@@ -1,0 +1,176 @@
+-- HireD TMS Relational Database Initial Schema (PostgreSQL)
+
+CREATE TABLE IF NOT EXISTS companies (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  contact_name VARCHAR(255),
+  email VARCHAR(255),
+  phone VARCHAR(50),
+  address TEXT,
+  status VARCHAR(50) NOT NULL DEFAULT 'active',
+  driver_share_percent DECIMAL(5,2) NOT NULL DEFAULT 30.00,
+  company_share_percent DECIMAL(5,2) NOT NULL DEFAULT 70.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  phone VARCHAR(50),
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL,
+  status VARCHAR(50) NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS drivers (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  date_of_birth DATE,
+  license_number VARCHAR(100),
+  license_expiry DATE,
+  license_type VARCHAR(50) NOT NULL DEFAULT 'car',
+  status VARCHAR(50) NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS driver_documents (
+  id SERIAL PRIMARY KEY,
+  driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+  document_type VARCHAR(50) NOT NULL,
+  document_url VARCHAR(500) NOT NULL,
+  expiry_date DATE,
+  verification_status VARCHAR(50) NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE RESTRICT,
+  pickup_location TEXT NOT NULL,
+  drop_location TEXT NOT NULL,
+  requested_date DATE NOT NULL,
+  requested_time TIME NOT NULL,
+  vehicle_type VARCHAR(50),
+  passenger_count INTEGER DEFAULT 1,
+  estimated_amount DECIMAL(10,2),
+  status VARCHAR(50) NOT NULL DEFAULT 'received',
+  rejection_reason TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS trips (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
+  driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE RESTRICT,
+  notes TEXT,
+  trip_amount DECIMAL(10,2) NOT NULL,
+  start_time TIMESTAMP,
+  end_time TIMESTAMP,
+  status VARCHAR(50) NOT NULL DEFAULT 'assigned',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS otps (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  trip_id INTEGER REFERENCES trips(id) ON DELETE CASCADE,
+  otp_code VARCHAR(6) NOT NULL,
+  purpose VARCHAR(50) NOT NULL,
+  status VARCHAR(50) NOT NULL DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  verified_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS trip_expenses (
+  id SERIAL PRIMARY KEY,
+  trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  expense_type VARCHAR(50) NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  description TEXT,
+  receipt_url VARCHAR(500),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS wallets (
+  id SERIAL PRIMARY KEY,
+  driver_id INTEGER NOT NULL UNIQUE REFERENCES drivers(id) ON DELETE CASCADE,
+  balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+  id SERIAL PRIMARY KEY,
+  wallet_id INTEGER NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+  trip_id INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  transaction_type VARCHAR(50) NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  description TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS payroll_records (
+  id SERIAL PRIMARY KEY,
+  trip_id INTEGER NOT NULL UNIQUE REFERENCES trips(id) ON DELETE RESTRICT,
+  driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE RESTRICT,
+  company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE RESTRICT,
+  trip_amount DECIMAL(10,2) NOT NULL,
+  applied_rate DECIMAL(5,2) NOT NULL,
+  driver_amount DECIMAL(10,2) NOT NULL,
+  company_amount DECIMAL(10,2) NOT NULL,
+  total_amount DECIMAL(10,2) NOT NULL,
+  payment_status VARCHAR(50) NOT NULL DEFAULT 'pending',
+  payout_status VARCHAR(50) NOT NULL DEFAULT 'credited',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS monthly_statements (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE RESTRICT,
+  month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  year INTEGER NOT NULL,
+  total_trips INTEGER NOT NULL DEFAULT 0,
+  total_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  total_expenses DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  net_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  status VARCHAR(50) NOT NULL DEFAULT 'draft',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS statement_trips (
+  id SERIAL PRIMARY KEY,
+  statement_id INTEGER NOT NULL REFERENCES monthly_statements(id) ON DELETE CASCADE,
+  trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE RESTRICT,
+  trip_amount DECIMAL(10,2) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS statement_verifications (
+  id SERIAL PRIMARY KEY,
+  statement_id INTEGER NOT NULL REFERENCES monthly_statements(id) ON DELETE CASCADE,
+  verified_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  status VARCHAR(50) NOT NULL DEFAULT 'approved',
+  comments TEXT,
+  verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Performance Indexes
+CREATE INDEX IF NOT EXISTS idx_users_company ON users(company_id);
+CREATE INDEX IF NOT EXISTS idx_otps_trip_purpose ON otps(trip_id, purpose, status);
+CREATE INDEX IF NOT EXISTS idx_otps_user_purpose ON otps(user_id, purpose, status);
+CREATE INDEX IF NOT EXISTS idx_orders_company_status ON orders(company_id, status);
+CREATE INDEX IF NOT EXISTS idx_trips_driver_status ON trips(driver_id, status);
+CREATE INDEX IF NOT EXISTS idx_payroll_trip ON payroll_records(trip_id);
+CREATE INDEX IF NOT EXISTS idx_monthly_statements_company_period ON monthly_statements(company_id, year, month);
