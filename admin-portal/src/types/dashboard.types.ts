@@ -1,0 +1,53 @@
+import { Trip } from './trip.types';
+
+export interface KpiMetric {
+  id: string;
+  title: string;
+  value: string | number;
+  subtitle: string;
+  trendLabel?: string;
+  trendType?: 'positive' | 'negative' | 'neutral' | 'warning';
+  icon: string;
+  iconBgColor?: string;
+  iconColor?: string;
+}
+
+export interface OrderDistribution {
+  pendingCount: number;
+  pendingPercent: number;
+  scheduledCount: number;
+  scheduledPercent: number;
+  inProgressCount: number;
+  inProgressPercent: number;
+  completedCount: number;
+  completedPercent: number;
+  totalOrders: number;
+}
+
+export interface TripStatusSummaryItem {
+  label: string;
+  count: number;
+  percent: number;
+  colorClass: string;
+  dotColorClass: string;
+}
+
+export interface ActivityEvent {
+  id: string;
+  title: string;
+  description: string;
+  timeAgo: string;
+  icon: string;
+  iconBgClass: string;
+  iconColorClass: string;
+  metaHighlight?: string;
+}
+
+export interface DashboardData {
+  reportingPeriod: string;
+  kpis: KpiMetric[];
+  orderOverview: OrderDistribution;
+  tripStatusSummary: TripStatusSummaryItem[];
+  activeTrips: Trip[];
+  recentActivities: ActivityEvent[];
+}
