@@ -28,8 +28,8 @@ export class AuthRepository {
       data.email,
       data.phone || null,
       data.password_hash,
-      data.role,
-      data.status || 'active',
+      data.role || 'driver',
+      data.status || 'pending',
     ];
     const result = await pool.query<UserEntity>(query, values);
     return result.rows[0];

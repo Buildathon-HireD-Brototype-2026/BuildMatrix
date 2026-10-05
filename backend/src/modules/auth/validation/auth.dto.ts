@@ -25,8 +25,9 @@ export class RegisterDto {
   @MinLength(6)
   password: string;
 
+  @IsOptional()
   @IsEnum(['admin', 'partner', 'driver'])
-  role: 'admin' | 'partner' | 'driver';
+  role?: 'admin' | 'partner' | 'driver' = 'driver';
 
   @IsOptional()
   @IsInt()

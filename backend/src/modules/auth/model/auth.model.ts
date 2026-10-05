@@ -7,6 +7,6 @@ export interface UserEntity {
   password_hash: string;
   role: 'admin' | 'partner' | 'driver';
   status: 'active' | 'blocked' | 'pending';
-  created_at: Date;
-  updated_at: Date;
+  created_at: Date | string;
+  updated_at: Date | string;
 }

@@ -23,6 +23,7 @@ export class AuthService {
     }
 
     const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
+
     if (!isValid) {
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,

@@ -17,6 +17,7 @@ export class AuthController {
   async login(@Body() dto: LoginDto) {
     const data = await this.authService.login(dto);
     return {
+      success: true,
       message: MESSAGES.AUTH.LOGIN_SUCCESS,
       data,
     };
@@ -28,6 +29,7 @@ export class AuthController {
   async register(@Body() dto: RegisterDto) {
     const data = await this.authService.register(dto);
     return {
+      success: true,
       message: MESSAGES.AUTH.REGISTER_SUCCESS,
       data,
     };
@@ -39,6 +41,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Get current user profile' })
   async getProfile(@Req() req: any) {
     return {
+      success: true,
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data: req.user,
     };
