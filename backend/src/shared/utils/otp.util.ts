@@ -1,10 +1,15 @@
+import * as crypto from 'crypto';
+
 export class OtpUtil {
   static generateNumericOtp(length: number = 6): string {
-    let digits = '0123456789';
-    let otp = '';
-    for (let i = 0; i < length; i++) {
-      otp += digits[Math.floor(Math.random() * 10)];
+    const isProduction = process.env.NODE_ENV === 'production';
+    if (!isProduction) {
+      return '123456'; // Development fixed test OTP for easy testing
     }
-    return otp;
+
+    // Production: Cryptographically secure random 6-digit OTP
+    const min = Math.pow(10, length - 1);
+    const max = Math.pow(10, length) - 1;
+    return crypto.randomInt(min, max + 1).toString();
   }
 }

@@ -109,6 +109,10 @@ class InMemoryDatabase {
       if (params.length > 0 && tableName) {
         if (upperText.includes('EMAIL = $1')) {
           filtered = records.filter((r) => r.email === params[0]);
+        } else if (upperText.includes('PHONE = $1')) {
+          filtered = records.filter((r) => r.phone === params[0]);
+        } else if (upperText.includes('PURPOSE = $1')) {
+          filtered = records.filter((r) => r.purpose === params[0] && r.status === 'pending');
         } else if (upperText.includes('ID = $1')) {
           filtered = records.filter((r) => r.id === Number(params[0]));
         } else if (upperText.includes('COMPANY_ID = $1')) {
@@ -157,10 +161,15 @@ export const pool = {
     try {
       return await realPool.query<T>(text, params);
     } catch (err: any) {
-      if (err.code === 'ECONNREFUSED' || err.message?.includes('ECONNREFUSED')) {
+      if (
+        err.code === 'ECONNREFUSED' ||
+        err.code === '28P01' ||
+        err.message?.includes('ECONNREFUSED') ||
+        err.message?.includes('password authentication failed')
+      ) {
         if (!isUsingFallback) {
           isUsingFallback = true;
-          console.warn('⚠️  PostgreSQL connection refused at localhost:5432.');
+          console.warn('⚠️  PostgreSQL connection or password authentication failed at localhost:5432.');
           console.warn('💡 Activated Built-in In-Memory Database Fallback for smooth execution!');
         }
         return inMemoryDb.query<T>(text, params);

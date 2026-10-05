@@ -1,49 +1,144 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from '../service/auth.service';
-import { LoginDto, RegisterDto } from '../validation/auth.dto';
+import { CompaniesService } from '../../companies/service/companies.service';
+import { OrdersService } from '../../orders/service/orders.service';
+import { ReportsService } from '../../reports/service/reports.service';
+import { OtpsService } from '../../otps/service/otps.service';
+import { AdminLoginDto, CompanyLoginDto, DriverLoginDto, DriverRegisterDto, DriverSendOtpDto, DriverVerifyOtpDto } from '../validation/auth.dto';
+import { CreateCompanyDto } from '../../companies/validation/companies.dto';
+import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { MESSAGES } from '../../../shared/constants/messages';
 import { AUTH_ROUTES } from '../routes/auth.routes';
+import { ResponseUtil } from '../../../shared/utils/response.util';
 
-@ApiTags('Auth')
-@Controller(AUTH_ROUTES.ROOT)
-export class AuthController {
+@ApiTags('Admin Auth')
+@Controller(AUTH_ROUTES.ADMIN_ROOT)
+export class AdminAuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'User authentication & login' })
-  async login(@Body() dto: LoginDto) {
-    const data = await this.authService.login(dto);
-    return {
-      success: true,
-      message: MESSAGES.AUTH.LOGIN_SUCCESS,
-      data,
-    };
-  }
-
-  @Post(AUTH_ROUTES.REGISTER)
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Register a new user account' })
-  async register(@Body() dto: RegisterDto) {
-    const data = await this.authService.register(dto);
-    return {
-      success: true,
-      message: MESSAGES.AUTH.REGISTER_SUCCESS,
-      data,
-    };
+  @ApiOperation({ summary: 'Admin login (POST /api/v1/admin/login)' })
+  async login(@Body() dto: AdminLoginDto) {
+    const data = await this.authService.loginAdmin(dto);
+    return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
   @Get(AUTH_ROUTES.PROFILE)
-  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiOperation({ summary: 'Get current admin profile (GET /api/v1/admin/profile)' })
   async getProfile(@Req() req: any) {
-    return {
-      success: true,
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-      data: req.user,
-    };
+    return ResponseUtil.success(req.user, MESSAGES.SUCCESS.DATA_RETRIEVED);
+  }
+}
+
+@ApiTags('Company Auth & Portal')
+@Controller(AUTH_ROUTES.COMPANY_ROOT)
+export class CompanyAuthController {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly companiesService: CompaniesService,
+    private readonly ordersService: OrdersService,
+    private readonly reportsService: ReportsService,
+  ) {}
+
+  @Post(AUTH_ROUTES.LOGIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Company account login (POST /api/v1/company/login)' })
+  async login(@Body() dto: CompanyLoginDto) {
+    const data = await this.authService.loginCompany(dto);
+    return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Get(AUTH_ROUTES.PROFILE)
+  @ApiOperation({ summary: 'Get current company profile (GET /api/v1/company/profile)' })
+  async getProfile(@Req() req: any) {
+    const companyId = req.user?.company_id || 1;
+    const data = await this.companiesService.getCompanyById(companyId);
+    return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Patch(AUTH_ROUTES.PROFILE)
+  @ApiOperation({ summary: 'Update company profile (PATCH /api/v1/company/profile)' })
+  async updateProfile(@Req() req: any, @Body() dto: Partial<CreateCompanyDto>) {
+    const companyId = req.user?.company_id || 1;
+    const data = await this.companiesService.updateCompany(companyId, dto);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.SPLIT_UPDATED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Get('dashboard')
+  @ApiOperation({ summary: 'Get company dashboard analytics (GET /api/v1/company/dashboard)' })
+  async getDashboard() {
+    const data = await this.reportsService.getDashboardMetrics();
+    return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Post('orders')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Company create transport order (POST /api/v1/company/orders)' })
+  async createCompanyOrder(@Req() req: any, @Body() dto: CreateOrderDto) {
+    const companyId = req.user?.company_id || dto.company_id || 1;
+    const data = await this.ordersService.createOrder({ ...dto, company_id: companyId });
+    return ResponseUtil.success(data, MESSAGES.ORDERS.CREATED);
+  }
+}
+
+@ApiTags('Driver Auth')
+@Controller(AUTH_ROUTES.DRIVER_ROOT)
+export class DriverAuthController {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly otpsService: OtpsService,
+  ) {}
+
+  @Post('send-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send OTP to driver phone number (POST /api/v1/driver/send-otp)' })
+  async sendOtp(@Body() dto: DriverSendOtpDto) {
+    const data = await this.otpsService.sendPhoneOtp(dto.phone, 'driver_registration');
+    return ResponseUtil.success(data, MESSAGES.OTP.GENERATED);
+  }
+
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify driver OTP code (POST /api/v1/driver/verify-otp)' })
+  async verifyOtp(@Body() dto: DriverVerifyOtpDto) {
+    await this.otpsService.verifyPhoneOtp(dto.phone, dto.otp_code, 'driver_registration');
+    return ResponseUtil.success({ verified: true }, MESSAGES.OTP.VERIFIED);
+  }
+
+  @Post(AUTH_ROUTES.LOGIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
+  async login(@Body() dto: DriverLoginDto) {
+    const data = await this.authService.loginDriver(dto);
+    return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+  }
+
+  @Post(AUTH_ROUTES.REGISTER)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Driver registration (POST /api/v1/driver/register)' })
+  async register(@Body() dto: DriverRegisterDto) {
+    const data = await this.authService.registerDriver(dto);
+    return ResponseUtil.success(data, MESSAGES.AUTH.REGISTER_SUCCESS);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Get(AUTH_ROUTES.PROFILE)
+  @ApiOperation({ summary: 'Get current driver profile (GET /api/v1/driver/profile)' })
+  async getProfile(@Req() req: any) {
+    return ResponseUtil.success(req.user, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
 }

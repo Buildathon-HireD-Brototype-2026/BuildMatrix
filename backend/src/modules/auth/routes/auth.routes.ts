@@ -1,5 +1,7 @@
 export const AUTH_ROUTES = {
-  ROOT: 'auth',
+  ADMIN_ROOT: 'admin',
+  COMPANY_ROOT: 'company',
+  DRIVER_ROOT: 'driver',
   LOGIN: 'login',
   REGISTER: 'register',
   PROFILE: 'profile',

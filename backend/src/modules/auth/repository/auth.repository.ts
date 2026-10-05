@@ -10,6 +10,12 @@ export class AuthRepository {
     return result.rows[0] || null;
   }
 
+  async findByPhone(phone: string): Promise<UserEntity | null> {
+    const query = 'SELECT * FROM users WHERE phone = $1 LIMIT 1';
+    const result = await pool.query<UserEntity>(query, [phone]);
+    return result.rows[0] || null;
+  }
+
   async findById(id: number): Promise<UserEntity | null> {
     const query = 'SELECT * FROM users WHERE id = $1 LIMIT 1';
     const result = await pool.query<UserEntity>(query, [id]);
@@ -25,7 +31,7 @@ export class AuthRepository {
     const values = [
       data.company_id || null,
       data.name,
-      data.email,
+      data.email || null,
       data.phone || null,
       data.password_hash,
       data.role || 'driver',
