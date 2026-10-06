@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityEvent } from '../../../types/dashboard.types';
+import { ActivityEvent } from '../types';
 
 export interface RecentActivityFeedProps {
   activities?: ActivityEvent[];

@@ -1,4 +1,2 @@
-// Reports feature domain
-export interface ReportFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/ReportsPage';

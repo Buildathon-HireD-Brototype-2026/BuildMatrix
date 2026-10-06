@@ -8,6 +8,7 @@ export abstract class Messages {
     LOGIN_SUCCESS: 'Login successful',
     REGISTER_SUCCESS: 'Registration successful',
     INVALID_CREDENTIALS: 'Invalid email or password',
+    INVALID_PHONE_CREDENTIALS: 'Invalid phone number or password',
     UNAUTHORIZED: 'Unauthorized access',
     FORBIDDEN: 'Access forbidden',
   });
@@ -31,7 +32,17 @@ export abstract class Messages {
   public static readonly DRIVERS = Object.freeze({
     ONBOARDED: 'Driver profile created successfully',
     DOCUMENTS_UPLOADED: 'Driver document uploaded successfully',
+    DOCUMENT_RETRIEVED: 'Document retrieved successfully',
+    DOCUMENT_NOT_FOUND: 'Document not found',
     NOT_FOUND: 'Driver not found',
+    NO_FILE_PROVIDED: 'No file was provided in the upload request',
+    UNSUPPORTED_FILE_TYPE: 'File type is not supported. Allowed types: PDF, JPG, JPEG, PNG',
+    INVALID_MIME_TYPE: 'File MIME type does not match the file content',
+    FILE_TOO_LARGE: 'File size exceeds the maximum allowed limit',
+    DANGEROUS_FILE_DETECTED: 'Executable or script files are not allowed',
+    INVALID_DOCUMENT_TYPE: 'Invalid document type. Allowed types: license, identity, selfie',
+    STORAGE_FAILURE: 'Failed to store the uploaded document',
+    DOCUMENT_ACCESS_DENIED: 'You are not authorized to access this document',
   });
 
   public static readonly TRIPS = Object.freeze({
@@ -95,6 +106,13 @@ export abstract class ErrorCodes {
   public static readonly INSUFFICIENT_WALLETS = 'INSUFFICIENT_WALLETS';
   public static readonly VALIDATION_ERROR = 'VALIDATION_ERROR';
   public static readonly INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR';
+  public static readonly UNSUPPORTED_FILE_TYPE = 'UNSUPPORTED_FILE_TYPE';
+  public static readonly INVALID_MIME_TYPE = 'INVALID_MIME_TYPE';
+  public static readonly FILE_TOO_LARGE = 'FILE_TOO_LARGE';
+  public static readonly DANGEROUS_FILE = 'DANGEROUS_FILE';
+  public static readonly INVALID_DOCUMENT_TYPE = 'INVALID_DOCUMENT_TYPE';
+  public static readonly STORAGE_FAILURE = 'STORAGE_FAILURE';
+  public static readonly DOCUMENT_ACCESS_DENIED = 'DOCUMENT_ACCESS_DENIED';
 }
 
 // Aliases for backward compatibility across modules

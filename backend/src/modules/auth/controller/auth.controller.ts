@@ -1,5 +1,7 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from '../service/auth.service';
 import { CompaniesService } from '../../companies/service/companies.service';
 import { OrdersService } from '../../orders/service/orders.service';
@@ -13,6 +15,8 @@ import {
   DriverSendOtpDto,
   DriverVerifyOtpDto,
   RefreshTokenDto,
+  CompanyForgotPasswordDto,
+  CompanyResetPasswordDto,
 } from '../validation/auth.dto';
 import { CreateCompanyDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
@@ -26,20 +30,37 @@ import { ResponseUtil } from '../../../shared/utils/response.util';
 export class AdminAuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login (POST /api/v1/admin/login)' })
-  async login(@Req() req: any, @Body() dto: AdminLoginDto) {
+  async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: AdminLoginDto) {
     const data = await this.authService.loginAdmin(dto, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      res.cookie('refreshToken', data.refreshToken, {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+      });
+    }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
-  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
     const token = dto.refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      res.cookie('refreshToken', data.refreshToken, {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+      });
+    }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
 
@@ -48,8 +69,9 @@ export class AdminAuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin logout (POST /api/v1/admin/logout)' })
-  async logout(@Req() req: any) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
+    res.clearCookie('refreshToken', { path: '/' });
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
@@ -72,12 +94,29 @@ export class CompanyAuthController {
     private readonly reportsService: ReportsService,
   ) {}
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Company account login (POST /api/v1/company/login)' })
   async login(@Req() req: any, @Body() dto: CompanyLoginDto) {
     const data = await this.authService.loginCompany(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request company password reset OTP (POST /api/v1/company/forgot-password)' })
+  async forgotPassword(@Body() dto: CompanyForgotPasswordDto) {
+    const data = await this.authService.companyForgotPassword(dto);
+    return ResponseUtil.success(data, data.message);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset company password with OTP (POST /api/v1/company/reset-password)' })
+  async resetPassword(@Body() dto: CompanyResetPasswordDto) {
+    const data = await this.authService.companyResetPassword(dto);
+    return ResponseUtil.success(data, data.message);
   }
 
   @Post('refresh')
@@ -164,6 +203,7 @@ export class DriverAuthController {
     return ResponseUtil.success({ verified: true }, MESSAGES.OTP.VERIFIED);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })

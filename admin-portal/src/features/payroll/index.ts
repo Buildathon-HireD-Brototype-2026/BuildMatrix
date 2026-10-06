@@ -1,4 +1,2 @@
-// Payroll feature domain
-export interface PayrollFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/PayrollPage';

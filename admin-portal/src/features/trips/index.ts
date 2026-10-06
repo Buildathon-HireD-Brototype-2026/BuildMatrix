@@ -1,4 +1,2 @@
-// Trips feature domain
-export interface TripFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/TripsPage';

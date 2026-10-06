@@ -1,4 +1,2 @@
-// Companies feature domain
-export interface CompanyFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/CompaniesPage';

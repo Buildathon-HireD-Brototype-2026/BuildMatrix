@@ -7,7 +7,6 @@ export class LoginDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
 
@@ -18,7 +17,6 @@ export class AdminLoginDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
 
@@ -29,7 +27,6 @@ export class CompanyLoginDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
 
@@ -43,7 +40,6 @@ export class DriverLoginDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
 
@@ -133,5 +129,33 @@ export class RefreshTokenDto {
   @IsOptional()
   @IsString()
   refreshToken?: string;
+}
+
+export class CompanyForgotPasswordDto {
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email address is required' })
+  email: string;
+}
+
+export class CompanyResetPasswordDto {
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email address is required' })
+  email: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'OTP code is required' })
+  @MinLength(6, { message: 'OTP code must be 6 digits' })
+  @MaxLength(6, { message: 'OTP code must be 6 digits' })
+  @Matches(/^\d{6}$/, { message: 'OTP code must contain exactly 6 digits' })
+  otp: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'New password is required' })
+  @MinLength(6, { message: 'Password must be at least 6 characters long' })
+  newPassword: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Confirm password is required' })
+  confirmPassword: string;
 }
 
