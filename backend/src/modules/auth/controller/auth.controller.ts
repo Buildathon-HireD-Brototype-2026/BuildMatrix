@@ -13,6 +13,8 @@ import {
   DriverSendOtpDto,
   DriverVerifyOtpDto,
   RefreshTokenDto,
+  CompanyForgotPasswordDto,
+  CompanyResetPasswordDto,
 } from '../validation/auth.dto';
 import { CreateCompanyDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
@@ -78,6 +80,22 @@ export class CompanyAuthController {
   async login(@Req() req: any, @Body() dto: CompanyLoginDto) {
     const data = await this.authService.loginCompany(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request company password reset OTP (POST /api/v1/company/forgot-password)' })
+  async forgotPassword(@Body() dto: CompanyForgotPasswordDto) {
+    const data = await this.authService.companyForgotPassword(dto);
+    return ResponseUtil.success(data, data.message);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset company password with OTP (POST /api/v1/company/reset-password)' })
+  async resetPassword(@Body() dto: CompanyResetPasswordDto) {
+    const data = await this.authService.companyResetPassword(dto);
+    return ResponseUtil.success(data, data.message);
   }
 
   @Post('refresh')
