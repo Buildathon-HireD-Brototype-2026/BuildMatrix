@@ -15,7 +15,7 @@
     "db:migrate": "ts-node src/shared/database/migrate.ts",
     "db:seed": "ts-node src/shared/database/seeders/seed.ts",
     "env:pull": "ts-node src/shared/config/infisical-pull.ts",
-    "infisical:run": "infisical run -- npm run start:dev"
+    "dev:infisical": "infisical run -- npm run start:dev"
   },
   "dependencies": {
     "@infisical/sdk": "^5.0.2",
@@ -28,6 +28,7 @@
     "@nestjs/passport": "^10.0.0",
     "@nestjs/platform-express": "^10.0.0",
     "@nestjs/swagger": "^7.4.2",
+    "@nestjs/throttler": "^6.7.1",
     "argon2": "^0.31.0",
     "bcrypt": "^5.1.0",
     "class-transformer": "^0.5.1",

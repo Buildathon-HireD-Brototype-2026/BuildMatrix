@@ -8,6 +8,7 @@ export abstract class Messages {
     LOGIN_SUCCESS: 'Login successful',
     REGISTER_SUCCESS: 'Registration successful',
     INVALID_CREDENTIALS: 'Invalid email or password',
+    INVALID_PHONE_CREDENTIALS: 'Invalid phone number or password',
     UNAUTHORIZED: 'Unauthorized access',
     FORBIDDEN: 'Access forbidden',
   });
