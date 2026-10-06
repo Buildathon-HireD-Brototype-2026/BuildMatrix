@@ -10,8 +10,20 @@ export class WalletRepository {
 
     // Auto-create wallet if not exists
     const createRes = await pool.query<Wallet>(
-      'INSERT INTO wallets (driver_id, balance) VALUES ($1, 0.00) RETURNING *',
+      'INSERT INTO wallets (driver_id, balance, currency, status) VALUES ($1, 0.00, \'INR\', \'active\') RETURNING *',
       [driverId],
+    );
+    return createRes.rows[0];
+  }
+
+  async findByCompanyId(companyId: number): Promise<Wallet | null> {
+    const res = await pool.query<Wallet>('SELECT * FROM wallets WHERE company_id = $1', [companyId]);
+    if (res.rows[0]) return res.rows[0];
+
+    // Auto-create company wallet if not exists
+    const createRes = await pool.query<Wallet>(
+      'INSERT INTO wallets (company_id, balance, currency, status) VALUES ($1, 0.00, \'INR\', \'active\') RETURNING *',
+      [companyId],
     );
     return createRes.rows[0];
   }
@@ -30,27 +42,57 @@ export class WalletRepository {
     amount: number,
     description?: string,
     tripId?: number,
+    referenceId?: string,
   ): Promise<WalletTransaction> {
-    const query = `
-      INSERT INTO wallet_transactions (wallet_id, trip_id, transaction_type, amount, description)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING *
-    `;
-    const res = await pool.query<WalletTransaction>(query, [
-      walletId,
-      tripId || null,
-      type,
-      amount,
-      description || null,
-    ]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
 
-    // Update wallet balance
-    const balanceChange = type === 'credit' ? amount : -amount;
-    await pool.query(
-      'UPDATE wallets SET balance = balance + $1, updated_at = NOW() WHERE id = $2',
-      [balanceChange, walletId],
-    );
+      // Lock wallet row for atomic update
+      const walletRes = await client.query<Wallet>(
+        'SELECT * FROM wallets WHERE id = $1 FOR UPDATE',
+        [walletId],
+      );
+      if (!walletRes.rows[0]) {
+        throw new Error(`Wallet with ID ${walletId} not found`);
+      }
 
-    return res.rows[0];
+      const currentBalance = Number(walletRes.rows[0].balance);
+      const newBalance = type === 'credit' ? currentBalance + amount : currentBalance - amount;
+
+      if (type === 'debit' && newBalance < 0) {
+        throw new Error('Insufficient wallet balance');
+      }
+
+      // Update wallet balance
+      await client.query(
+        'UPDATE wallets SET balance = $1, updated_at = NOW() WHERE id = $2',
+        [newBalance, walletId],
+      );
+
+      // Record transaction with balance_after
+      const txQuery = `
+        INSERT INTO wallet_transactions (wallet_id, trip_id, transaction_type, amount, balance_after, reference_id, description)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING *
+      `;
+      const txRes = await client.query<WalletTransaction>(txQuery, [
+        walletId,
+        tripId || null,
+        type,
+        amount,
+        newBalance,
+        referenceId || null,
+        description || null,
+      ]);
+
+      await client.query('COMMIT');
+      return txRes.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

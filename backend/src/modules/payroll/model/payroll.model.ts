@@ -13,3 +13,18 @@ export interface PayrollRecord {
   created_at: Date;
   updated_at: Date;
 }
+
+export interface Payroll {
+  id: number;
+  company_id: number;
+  employee_id: number;
+  basic_salary: number;
+  allowances: number;
+  deductions: number;
+  net_salary: number;
+  payroll_month: string;
+  payment_status: 'pending' | 'paid' | 'failed';
+  payment_date?: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}

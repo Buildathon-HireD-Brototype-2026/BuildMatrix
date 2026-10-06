@@ -14,12 +14,17 @@ class InMemoryDatabase {
     trips: [],
     otps: [],
     trip_expenses: [],
+    expenses: [],
     wallets: [],
     wallet_transactions: [],
     payroll_records: [],
+    payroll: [],
     monthly_statements: [],
+    statements: [],
     statement_trips: [],
     statement_verifications: [],
+    invoices: [],
+    invoice_items: [],
     refresh_tokens: [],
   };
 
@@ -156,6 +161,11 @@ const realPool = new Pool({
 const inMemoryDb = new InMemoryDatabase();
 let isUsingFallback = false;
 
+export interface DatabaseClient {
+  query: <T = any>(text: string, params?: any[]) => Promise<QueryResult<T>>;
+  release: () => void;
+}
+
 export const pool = {
   query: async <T = any>(text: string, params: any[] = []): Promise<QueryResult<T>> => {
     if (isUsingFallback) {
@@ -179,6 +189,30 @@ export const pool = {
         return inMemoryDb.query<T>(text, params);
       }
       throw err;
+    }
+  },
+  connect: async (): Promise<DatabaseClient> => {
+    if (isUsingFallback) {
+      return {
+        query: async <T = any>(text: string, params: any[] = []) => inMemoryDb.query<T>(text, params),
+        release: () => {},
+      };
+    }
+    try {
+      const client = await realPool.connect();
+      return {
+        query: async <T = any>(text: string, params: any[] = []) => client.query<T>(text, params),
+        release: () => client.release(),
+      };
+    } catch (err: any) {
+      if (!isUsingFallback) {
+        isUsingFallback = true;
+        console.warn('⚠️  PostgreSQL connection failed, using in-memory client.');
+      }
+      return {
+        query: async <T = any>(text: string, params: any[] = []) => inMemoryDb.query<T>(text, params),
+        release: () => {},
+      };
     }
   },
   end: async () => {

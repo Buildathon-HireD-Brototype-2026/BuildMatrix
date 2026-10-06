@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
-import { TripExpense } from '../model/expenses.model';
+import { TripExpense, Expense } from '../model/expenses.model';
 
 @Injectable()
 export class ExpensesRepository {
@@ -24,6 +24,32 @@ export class ExpensesRepository {
       data.amount,
       data.description || null,
       data.receipt_url || null,
+    ]);
+    return res.rows[0];
+  }
+
+  async findByCompanyId(companyId: number): Promise<Expense[]> {
+    const res = await pool.query<Expense>(
+      'SELECT * FROM expenses WHERE company_id = $1 ORDER BY expense_date DESC, id DESC',
+      [companyId],
+    );
+    return res.rows;
+  }
+
+  async createCompanyExpense(data: Partial<Expense>): Promise<Expense> {
+    const query = `
+      INSERT INTO expenses (company_id, category, amount, description, expense_date, payment_method, created_by)
+      VALUES ($1, $2, $3, $4, COALESCE($5, CURRENT_DATE), $6, $7)
+      RETURNING *
+    `;
+    const res = await pool.query<Expense>(query, [
+      data.company_id,
+      data.category,
+      data.amount,
+      data.description || null,
+      data.expense_date || null,
+      data.payment_method,
+      data.created_by || null,
     ]);
     return res.rows[0];
   }
