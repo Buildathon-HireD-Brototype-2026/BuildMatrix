@@ -209,7 +209,9 @@ export class AuthService {
 
     let decoded: any;
     try {
-      decoded = this.jwtService.verify(providedRefreshToken);
+      decoded = this.jwtService.verify(providedRefreshToken, {
+        secret: config.refreshSecret,
+      });
     } catch (err) {
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
