@@ -50,8 +50,8 @@ async function seed() {
 
     if (driverUserId) {
       const driverRes = await pool.query(
-        `INSERT INTO drivers (user_id, date_of_birth, license_number, license_expiry, license_type, status)
-         VALUES ($1, '1992-05-15', 'DL-1420110012345', '2030-12-31', 'car', 'active')
+        `INSERT INTO drivers (user_id, date_of_birth, license_number, license_expiry, license_types, status)
+         VALUES ($1, '1992-05-15', 'DL-1420110012345', '2030-12-31', '{car,bike}', 'active')
          ON CONFLICT (user_id) DO UPDATE SET status = 'active' RETURNING id`,
         [driverUserId]
       );

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
 import { Trip } from '../model/trips.model';
@@ -7,6 +7,8 @@ import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 
 @Injectable()
 export class TripsService {
+  private readonly logger = new Logger(TripsService.name);
+
   constructor(
     private readonly tripsRepository: TripsRepository,
     private readonly otpsService: OtpsService,
@@ -32,7 +34,11 @@ export class TripsService {
   }
 
   async createTrip(dto: CreateTripDto): Promise<Trip> {
-    return this.tripsRepository.create(dto);
+    const trip = await this.tripsRepository.create(dto);
+    this.logger.log(
+      `[Driver Assignment] Driver ${dto.driver_id} assigned to Order ${dto.order_id} (Trip ID: ${trip.id})`,
+    );
+    return trip;
   }
 
   async startTrip(id: number): Promise<Trip> {
@@ -45,6 +51,7 @@ export class TripsService {
     }
 
     const started = await this.tripsRepository.startTrip(id);
+    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'in_transit'`);
     return started;
   }
 
@@ -65,6 +72,7 @@ export class TripsService {
     });
 
     const completed = await this.tripsRepository.completeTrip(id);
+    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'completed'`);
     return completed;
   }
 }

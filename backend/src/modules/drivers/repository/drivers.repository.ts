@@ -21,7 +21,7 @@ export class DriversRepository {
 
   async create(data: Partial<Driver>): Promise<Driver> {
     const query = `
-      INSERT INTO drivers (user_id, date_of_birth, license_number, license_expiry, license_type, status)
+      INSERT INTO drivers (user_id, date_of_birth, license_number, license_expiry, license_types, status)
       VALUES ($1, $2, $3, $4, $5, 'pending')
       RETURNING *
     `;
@@ -30,7 +30,7 @@ export class DriversRepository {
       data.date_of_birth || null,
       data.license_number || null,
       data.license_expiry || null,
-      data.license_type || 'car',
+      data.license_types || ['car'],
     ]);
     return res.rows[0];
   }

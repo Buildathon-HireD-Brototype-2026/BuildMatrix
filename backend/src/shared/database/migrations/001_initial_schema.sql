@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS drivers (
   date_of_birth DATE,
   license_number VARCHAR(100),
   license_expiry DATE,
-  license_type VARCHAR(50) NOT NULL DEFAULT 'car',
+  license_types TEXT[] NOT NULL DEFAULT '{car}',
   status VARCHAR(50) NOT NULL DEFAULT 'pending',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -174,3 +174,16 @@ CREATE INDEX IF NOT EXISTS idx_orders_company_status ON orders(company_id, statu
 CREATE INDEX IF NOT EXISTS idx_trips_driver_status ON trips(driver_id, status);
 CREATE INDEX IF NOT EXISTS idx_payroll_trip ON payroll_records(trip_id);
 CREATE INDEX IF NOT EXISTS idx_monthly_statements_company_period ON monthly_statements(company_id, year, month);
+
+-- Database Schema Updates: Convert drivers.license_type to drivers.license_types ARRAY
+DO $$ 
+BEGIN 
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='drivers' AND column_name='license_type') THEN
+    ALTER TABLE drivers ADD COLUMN IF NOT EXISTS license_types TEXT[] NOT NULL DEFAULT '{car}';
+    UPDATE drivers SET license_types = ARRAY[license_type]::TEXT[] WHERE license_type IS NOT NULL;
+    ALTER TABLE drivers DROP COLUMN IF EXISTS license_type;
+  ELSE
+    ALTER TABLE drivers ADD COLUMN IF NOT EXISTS license_types TEXT[] NOT NULL DEFAULT '{car}';
+  END IF;
+END $$;
+

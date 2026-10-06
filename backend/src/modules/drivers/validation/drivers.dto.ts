@@ -1,4 +1,5 @@
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { LicenseTypeOption } from '../model/drivers.model';
 
 export class CreateDriverProfileDto {
   @IsInt()
@@ -16,8 +17,12 @@ export class CreateDriverProfileDto {
   @IsString()
   license_expiry?: string;
 
-  @IsEnum(['bike', 'car', 'heavy_vehicle', 'three_wheeler'])
-  license_type: 'bike' | 'car' | 'heavy_vehicle' | 'three_wheeler';
+  @IsArray()
+  @IsEnum(['bike', 'car', 'heavy_vehicle', 'three_wheeler'], {
+    each: true,
+    message: 'Each license type must be one of: bike, car, heavy_vehicle, three_wheeler',
+  })
+  license_types: LicenseTypeOption[];
 }
 
 export class UploadDocumentDto {

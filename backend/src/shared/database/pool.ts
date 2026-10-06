@@ -69,6 +69,9 @@ class InMemoryDatabase {
         record.status = record.status || 'active';
       } else if (tableName === 'users') {
         record.status = record.status || 'active';
+      } else if (tableName === 'drivers') {
+        record.license_types = record.license_types || ['car'];
+        record.status = record.status || 'pending';
       } else if (tableName === 'wallets') {
         record.balance = parseFloat(record.balance || '0.00');
       } else if (tableName === 'otps') {

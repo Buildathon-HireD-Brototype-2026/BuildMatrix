@@ -1,10 +1,12 @@
+export type LicenseTypeOption = 'bike' | 'car' | 'heavy_vehicle' | 'three_wheeler';
+
 export interface Driver {
   id: number;
   user_id: number;
   date_of_birth?: Date | string;
   license_number?: string;
   license_expiry?: Date | string;
-  license_type: 'bike' | 'car' | 'heavy_vehicle' | 'three_wheeler';
+  license_types: LicenseTypeOption[];
   status: 'active' | 'inactive' | 'blocked' | 'pending';
   created_at: Date | string;
   updated_at: Date | string;

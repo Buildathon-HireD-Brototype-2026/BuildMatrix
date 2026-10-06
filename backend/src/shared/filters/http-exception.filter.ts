@@ -4,12 +4,15 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ERROR_CODES } from '../constants/messages';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger('ExceptionFilter');
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -34,8 +37,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
           code = ERROR_CODES.VALIDATION_ERROR;
         }
       }
+
+      if (status >= 400 && status < 500) {
+        this.logger.warn(`[API Error ${status}] Code: ${code} | Message: ${message}`);
+      }
     } else if (exception instanceof Error) {
       message = exception.message;
+      this.logger.error(`[Unexpected System Error] ${exception.message}`, exception.stack);
+    } else {
+      this.logger.error(`[Unexpected System Error] Unknown exception: ${JSON.stringify(exception)}`);
     }
 
     response.status(status).json({

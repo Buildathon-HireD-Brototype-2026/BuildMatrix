@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
 import { AuthModule } from './modules/auth/auth.module';
@@ -13,6 +13,7 @@ import { PayrollModule } from './modules/payroll/payroll.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware';
 
 @Module({
   imports: [
@@ -33,4 +34,8 @@ import { ReportsModule } from './modules/reports/reports.module';
     ReportsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(HttpLoggerMiddleware).forRoutes('*');
+  }
+}
