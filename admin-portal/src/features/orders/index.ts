@@ -1,4 +1,2 @@
-// Orders feature domain
-export interface OrderFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/OrdersPage';

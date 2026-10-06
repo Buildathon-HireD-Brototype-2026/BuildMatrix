@@ -1,4 +1,2 @@
-// Invoices feature domain
-export interface InvoiceFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/InvoicesPage';

@@ -1,4 +1,2 @@
-// Expenses feature domain
-export interface ExpenseFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/ExpensesPage';

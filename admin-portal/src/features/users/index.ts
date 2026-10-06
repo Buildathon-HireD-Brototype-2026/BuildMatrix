@@ -1,4 +1,2 @@
-// Users feature domain
-export interface UserFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/UsersPage';

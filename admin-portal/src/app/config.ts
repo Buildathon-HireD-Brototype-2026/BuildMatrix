@@ -1,0 +1,128 @@
+import { NavSection } from '../types/navigation.types';
+
+export const APP_CONFIG = {
+  name: 'HireD',
+  subtitle: 'Transportation Management System',
+  apiBaseUrl: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || '/api/v1',
+} as const;
+
+export const ROUTES = {
+  ROOT: '/',
+  AUTH: {
+    LOGIN: '/auth/login',
+  },
+  ADMIN: {
+    ROOT: '/admin',
+    LOGIN: '/admin/login',
+    DASHBOARD: '/admin/dashboard',
+    COMPANIES: '/admin/companies',
+    DRIVERS: '/admin/drivers',
+    ORDERS: '/admin/orders',
+    TRIPS: '/admin/trips',
+    EXPENSES: '/admin/expenses',
+    PAYROLL: '/admin/payroll',
+    WALLET: '/admin/wallet',
+    INVOICES: '/admin/invoices',
+    MONTHLY_STATEMENTS: '/admin/monthly-statements',
+    REPORTS: '/admin/reports',
+    USERS: '/admin/users',
+    SETTINGS: '/admin/settings',
+    HELP: '/admin/help',
+  },
+} as const;
+
+export const STORAGE_KEYS = {
+  AUTH_TOKEN: 'hired_admin_token',
+  REFRESH_TOKEN: 'hired_admin_refresh_token',
+  AUTH_USER: 'hired_admin_user',
+  THEME: 'hired_admin_theme',
+} as const;
+
+export const ADMIN_NAV_SECTIONS: NavSection[] = [
+  {
+    items: [
+      {
+        title: 'Dashboard',
+        path: ROUTES.ADMIN.DASHBOARD,
+        icon: 'grid_view',
+      },
+    ],
+  },
+  {
+    title: 'Operations',
+    items: [
+      {
+        title: 'Orders',
+        path: ROUTES.ADMIN.ORDERS,
+        icon: 'local_shipping',
+        badge: 12,
+        badgeVariant: 'primary',
+      },
+      {
+        title: 'Trips',
+        path: ROUTES.ADMIN.TRIPS,
+        icon: 'route',
+      },
+    ],
+  },
+  {
+    title: 'Management',
+    items: [
+      {
+        title: 'Drivers',
+        path: ROUTES.ADMIN.DRIVERS,
+        icon: 'badge',
+      },
+      {
+        title: 'Companies',
+        path: ROUTES.ADMIN.COMPANIES,
+        icon: 'apartment',
+      },
+      {
+        title: 'Users',
+        path: ROUTES.ADMIN.USERS,
+        icon: 'group',
+      },
+    ],
+  },
+  {
+    title: 'Finance',
+    items: [
+      {
+        title: 'Expenses',
+        path: ROUTES.ADMIN.EXPENSES,
+        icon: 'account_balance_wallet',
+      },
+      {
+        title: 'Payroll',
+        path: ROUTES.ADMIN.PAYROLL,
+        icon: 'payments',
+      },
+      {
+        title: 'Wallet',
+        path: ROUTES.ADMIN.WALLET,
+        icon: 'wallet',
+      },
+      {
+        title: 'Invoices',
+        path: ROUTES.ADMIN.INVOICES,
+        icon: 'receipt_long',
+      },
+      {
+        title: 'Monthly Statements',
+        path: ROUTES.ADMIN.MONTHLY_STATEMENTS,
+        icon: 'receipt_long',
+      },
+    ],
+  },
+  {
+    title: 'Analytics',
+    items: [
+      {
+        title: 'Reports',
+        path: ROUTES.ADMIN.REPORTS,
+        icon: 'bar_chart',
+      },
+    ],
+  },
+];

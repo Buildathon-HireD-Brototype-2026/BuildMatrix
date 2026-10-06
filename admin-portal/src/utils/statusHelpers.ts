@@ -1,5 +1,5 @@
-import { TripStatus } from '../types/trip.types';
-import { OrderStatus } from '../types/order.types';
+import { TripStatus } from '../features/trips/types';
+import { OrderStatus } from '../features/orders/types';
 
 export interface StatusBadgeConfig {
   label: string;

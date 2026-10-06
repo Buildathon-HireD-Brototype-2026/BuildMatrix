@@ -1,5 +1,5 @@
 import React from 'react';
-import { OrderDistribution } from '../../../types/dashboard.types';
+import { OrderDistribution } from '../types';
 
 export interface OrderOverviewCardProps {
   data?: OrderDistribution;

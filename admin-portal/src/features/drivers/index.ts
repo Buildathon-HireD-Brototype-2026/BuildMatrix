@@ -1,4 +1,2 @@
-// Drivers feature domain
-export interface DriverFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/DriversPage';

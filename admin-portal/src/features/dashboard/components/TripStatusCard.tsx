@@ -1,5 +1,5 @@
 import React from 'react';
-import { TripStatusSummaryItem } from '../../../types/dashboard.types';
+import { TripStatusSummaryItem } from '../types';
 
 export interface TripStatusCardProps {
   items?: TripStatusSummaryItem[];

@@ -1,4 +1,2 @@
-// Wallet feature domain
-export interface WalletFeatureState {
-  isInitialized: boolean;
-}
+export * from './types';
+export * from './pages/WalletPage';
