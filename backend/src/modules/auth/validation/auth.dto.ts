@@ -1,34 +1,34 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength, IsEnum, IsOptional, IsInt } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength, Matches, IsEnum, IsOptional, IsInt } from 'class-validator';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Must be a valid email address' })
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Password is required' })
   @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
 
 export class AdminLoginDto {
   @IsEmail({}, { message: 'Must be a valid email address' })
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Password is required' })
   @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
 
 export class CompanyLoginDto {
   @IsEmail({}, { message: 'Must be a valid email address' })
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Password is required' })
   @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
@@ -36,10 +36,13 @@ export class CompanyLoginDto {
 export class DriverLoginDto {
   @IsString()
   @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
   phone: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Password is required' })
   @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 }
@@ -47,50 +50,70 @@ export class DriverLoginDto {
 export class DriverSendOtpDto {
   @IsString()
   @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
   phone: string;
 }
 
 export class DriverVerifyOtpDto {
   @IsString()
   @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
   phone: string;
 
   @IsString()
   @IsNotEmpty({ message: 'OTP code is required' })
+  @MinLength(6, { message: 'OTP code must be 6 digits' })
+  @MaxLength(6, { message: 'OTP code must be 6 digits' })
   otp_code: string;
 }
 
 export class DriverRegisterDto {
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Full name is required' })
+  @MinLength(2, { message: 'Full name must be at least 2 characters long' })
+  @MaxLength(100, { message: 'Full name cannot exceed 100 characters' })
+  @Matches(/^[a-zA-Z\s.'-]+$/, {
+    message: 'Full name can only contain letters, spaces, hyphens, and apostrophes',
+  })
   name: string;
 
-  @IsEmail({}, { message: 'Must be a valid email address' })
-  @IsNotEmpty()
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Phone number is required' })
+  @MinLength(10, { message: 'Phone number must be at least 10 digits' })
+  @MaxLength(15, { message: 'Phone number cannot exceed 15 digits' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number format',
+  })
   phone: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Password is required' })
   @MinLength(6, { message: 'Password must be at least 6 characters' })
+  @MaxLength(100, { message: 'Password cannot exceed 100 characters' })
   password: string;
 }
 
 export class RegisterDto {
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Name is required' })
+  @MinLength(2, { message: 'Name must be at least 2 characters long' })
   name: string;
 
-  @IsEmail()
-  @IsNotEmpty()
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
   @IsString()
-  @IsNotEmpty()
-  @MinLength(6)
+  @IsNotEmpty({ message: 'Password is required' })
+  @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 
   @IsOptional()
