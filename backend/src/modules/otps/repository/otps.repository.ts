@@ -29,10 +29,11 @@ export class OtpsRepository {
     phone: string,
     otpCode: string,
     purpose: string = 'driver_registration',
+    expiryMinutes: number = 10,
   ): Promise<Otp> {
     const query = `
-      INSERT INTO otps (otp_code, purpose, status, attempts)
-      VALUES ($1, $2, 'pending', 0)
+      INSERT INTO otps (otp_code, purpose, status, attempts, expires_at)
+      VALUES ($1, $2, 'pending', 0, NOW() + INTERVAL '${expiryMinutes} minutes')
       RETURNING *
     `;
     const res = await pool.query<Otp>(query, [otpCode, `${purpose}_${phone}`]);
@@ -69,7 +70,7 @@ export class OtpsRepository {
   ): Promise<Otp | null> {
     const query = `
       SELECT * FROM otps
-      WHERE purpose = $1 AND status = 'pending'
+      WHERE purpose = $1 AND status = 'pending' AND expires_at > NOW()
       ORDER BY id DESC LIMIT 1
     `;
     const res = await pool.query<Otp>(query, [`${purpose}_${phone}`]);
