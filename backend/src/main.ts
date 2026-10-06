@@ -4,8 +4,12 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { TransformInterceptor } from './shared/interceptors/transform.interceptor';
+import { runMigration } from './shared/database/migrate';
 
 async function bootstrap() {
+  // Run Database Schema Migrations on Startup
+  await runMigration();
+
   const app = await NestFactory.create(AppModule);
 
   // Global API Prefix
