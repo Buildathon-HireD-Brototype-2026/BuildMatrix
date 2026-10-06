@@ -54,6 +54,11 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 | [`monthly_statements`](#312-monthly_statements) | Consolidated monthly financial invoices generated for corporate clients. | Invoice Generator Job | B2B Portal, Admin Invoicing | [`companies`](#32-companies), [`statement_trips`](#313-statement_trips), [`statement_verifications`](#314-statement_verifications) |
 | [`statement_trips`](#313-statement_trips) | Junction mapping linking individual closed trips to a monthly invoice. | Invoice Generator Job | Invoice Service | [`monthly_statements`](#312-monthly_statements), [`trips`](#37-trips) |
 | [`statement_verifications`](#314-statement_verifications) | Dual-admin approval audit trail (2-person sign-off rule) before publishing invoices. | Admin 1 & Admin 2 | Invoices Verification Guard | [`monthly_statements`](#312-monthly_statements), [`users`](#31-users) |
+| [`expenses`](#315-expenses) | Comprehensive store for operational and company-level business expenses. | Company Admin / Finance | Accounting, Profitability Reports | [`companies`](#32-companies), [`users`](#31-users) |
+| [`payroll`](#316-payroll) | Employee salary administration, allowances, deductions, and payout status. | HR / Payroll Engine | Company Finance, Employee Portal | [`companies`](#32-companies), [`users`](#31-users) |
+| [`statements`](#317-statements) | Period-based company financial account statements with wallet opening/closing balances. | Accounting Engine | B2B Portal, Company Finance | [`companies`](#32-companies), [`wallets`](#39-wallets) |
+| [`invoices`](#318-invoices) | Corporate billing invoices for transportation and logistics services rendered. | Billing Service / Admin | B2B Accounts, Client Portal | [`companies`](#32-companies), [`users`](#31-users), [`invoice_items`](#319-invoice_items) |
+| [`invoice_items`](#319-invoice_items) | Itemized line items and quantities tied to specific corporate invoices. | Billing Service | Invoicing Engine | [`invoices`](#318-invoices) |
 
 ---
 
@@ -278,12 +283,79 @@ Junction table mapping individual closed trips to a monthly statement.
 
 ### 3.14 `statement_verifications`
 Audit record of admin approvals for monthly statements (requires 2 distinct admins).
-- `id` (SERIAL PRIMARY KEY): Unique verification log identifier.
-- `statement_id` (INTEGER NOT NULL REFERENCES [`monthly_statements(id)`](#312-monthly_statements) ON DELETE CASCADE): Foreign Key to statement.
-- `verified_by` (INTEGER NOT NULL REFERENCES [`users(id)`](#31-users) ON DELETE RESTRICT): Foreign Key to admin user.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique verification log identifier.
+- `statement_id` (BIGINT NOT NULL REFERENCES [`monthly_statements(id)`](#312-monthly_statements) ON DELETE CASCADE): Foreign Key to statement.
+- `verified_by` (BIGINT NOT NULL REFERENCES [`users(id)`](#31-users) ON DELETE RESTRICT): Foreign Key to admin user.
 - `status` (VARCHAR NOT NULL DEFAULT 'approved'): Action (`approved`, `rejected`).
 - `comments` (TEXT): Verification notes / remarks.
 - `verified_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Approval timestamp.
+
+### 3.15 `expenses`
+Stores all expenses incurred by a company.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique expense identifier.
+- `company_id` (BIGINT NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE CASCADE): Foreign Key to company.
+- `category` (VARCHAR(100) NOT NULL): Expense category (e.g. Fuel, Tolls, Office, Maintenance).
+- `amount` (DECIMAL(12,2) NOT NULL CHECK (amount >= 0)): Monetary expense amount.
+- `description` (TEXT): Expense details / reason.
+- `expense_date` (DATE NOT NULL DEFAULT CURRENT_DATE): Date of expense.
+- `payment_method` (VARCHAR(50) NOT NULL): Cash, bank transfer, UPI, corporate card.
+- `created_by` (BIGINT REFERENCES [`users(id)`](#31-users) ON DELETE SET NULL): User who recorded the expense.
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
+- `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
+
+### 3.16 `payroll`
+Manages employee salaries and payroll payments for each company.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique payroll identifier.
+- `company_id` (BIGINT NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
+- `employee_id` (BIGINT NOT NULL REFERENCES [`users(id)`](#31-users) ON DELETE RESTRICT): Foreign Key to employee.
+- `basic_salary` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (basic_salary >= 0)): Base salary amount.
+- `allowances` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (allowances >= 0)): Additional allowances.
+- `deductions` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (deductions >= 0)): Total deductions.
+- `net_salary` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (net_salary >= 0)): Calculated final payable salary.
+- `payroll_month` (VARCHAR(20) NOT NULL): Salary period (e.g., '2026-10').
+- `payment_status` (VARCHAR(50) NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'paid', 'failed'))): Payout status.
+- `payment_date` (TIMESTAMP): Actual date and time salary was disbursed.
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
+- `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
+
+### 3.17 `statements`
+Stores generated periodic financial account statements for companies tied to their digital wallet.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique statement identifier.
+- `company_id` (BIGINT NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
+- `wallet_id` (BIGINT NOT NULL REFERENCES [`wallets(id)`](#39-wallets) ON DELETE RESTRICT): Foreign Key to company wallet.
+- `start_date` (DATE NOT NULL): Statement period start.
+- `end_date` (DATE NOT NULL): Statement period end.
+- `opening_balance` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Wallet balance at period start.
+- `total_credits` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Total incoming wallet credits.
+- `total_debits` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Total outgoing wallet debits.
+- `closing_balance` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Wallet balance at period end.
+- `generated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Statement generation timestamp.
+
+### 3.18 `invoices`
+Stores invoices generated for company-related payments, client billings, and transportation services.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique invoice identifier.
+- `company_id` (BIGINT NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
+- `invoice_number` (VARCHAR(100) NOT NULL UNIQUE): Unique sequential invoice tracking code.
+- `customer_id` (BIGINT REFERENCES [`users(id)`](#31-users) ON DELETE SET NULL): Reference to billed customer or corporate account.
+- `issue_date` (DATE NOT NULL DEFAULT CURRENT_DATE): Invoice generation date.
+- `due_date` (DATE NOT NULL): Payment due date.
+- `subtotal` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (subtotal >= 0)): Pre-tax subtotal.
+- `tax_amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (tax_amount >= 0)): Tax amount.
+- `discount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (discount >= 0)): Promotional discount.
+- `total_amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (total_amount >= 0)): Final gross invoice amount.
+- `payment_status` (VARCHAR(50) NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'partial', 'paid', 'overdue'))): Payment state.
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
+- `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
+
+### 3.19 `invoice_items`
+Itemized line items and quantities tied to specific corporate invoices.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique line item identifier.
+- `invoice_id` (BIGINT NOT NULL REFERENCES [`invoices(id)`](#318-invoices) ON DELETE CASCADE): Foreign Key to invoice.
+- `description` (TEXT NOT NULL): Service or item description.
+- `quantity` (DECIMAL(10,2) NOT NULL DEFAULT 1.00 CHECK (quantity > 0)): Units or hours.
+- `unit_price` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (unit_price >= 0)): Price per unit.
+- `amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00 CHECK (amount >= 0)): Calculated line total (`quantity * unit_price`).
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
 
 ---
 
@@ -302,6 +374,7 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 | [`orders`](#36-orders) | `id` | [`trips`](#37-trips) | `order_id` | ON DELETE RESTRICT |
 | [`drivers`](#34-drivers) | `id` | [`trips`](#37-trips) | `driver_id` | ON DELETE RESTRICT |
 | [`trips`](#37-trips) | `id` | [`trip_expenses`](#38-trip_expenses) | `trip_id` | ON DELETE CASCADE |
+| [`companies`](#32-companies) | `id` | [`wallets`](#39-wallets) | `company_id` | ON DELETE CASCADE |
 | [`drivers`](#34-drivers) | `id` | [`wallets`](#39-wallets) | `driver_id` | ON DELETE CASCADE |
 | [`wallets`](#39-wallets) | `id` | [`wallet_transactions`](#310-wallet_transactions) | `wallet_id` | ON DELETE CASCADE |
 | [`trips`](#37-trips) | `id` | [`wallet_transactions`](#310-wallet_transactions) | `trip_id` | ON DELETE SET NULL |
@@ -313,6 +386,15 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 | [`trips`](#37-trips) | `id` | [`statement_trips`](#313-statement_trips) | `trip_id` | ON DELETE RESTRICT |
 | [`monthly_statements`](#312-monthly_statements) | `id` | [`statement_verifications`](#314-statement_verifications) | `statement_id` | ON DELETE CASCADE |
 | [`users`](#31-users) | `id` | [`statement_verifications`](#314-statement_verifications) | `verified_by` | ON DELETE RESTRICT |
+| [`companies`](#32-companies) | `id` | [`expenses`](#315-expenses) | `company_id` | ON DELETE CASCADE |
+| [`users`](#31-users) | `id` | [`expenses`](#315-expenses) | `created_by` | ON DELETE SET NULL |
+| [`companies`](#32-companies) | `id` | [`payroll`](#316-payroll) | `company_id` | ON DELETE RESTRICT |
+| [`users`](#31-users) | `id` | [`payroll`](#316-payroll) | `employee_id` | ON DELETE RESTRICT |
+| [`companies`](#32-companies) | `id` | [`statements`](#317-statements) | `company_id` | ON DELETE RESTRICT |
+| [`wallets`](#39-wallets) | `id` | [`statements`](#317-statements) | `wallet_id` | ON DELETE RESTRICT |
+| [`companies`](#32-companies) | `id` | [`invoices`](#318-invoices) | `company_id` | ON DELETE RESTRICT |
+| [`users`](#31-users) | `id` | [`invoices`](#318-invoices) | `customer_id` | ON DELETE SET NULL |
+| [`invoices`](#318-invoices) | `id` | [`invoice_items`](#319-invoice_items) | `invoice_id` | ON DELETE CASCADE |
 
 ---
 

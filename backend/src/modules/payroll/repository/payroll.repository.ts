@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
-import { PayrollRecord } from '../model/payroll.model';
+import { PayrollRecord, Payroll } from '../model/payroll.model';
 
 @Injectable()
 export class PayrollRepository {
@@ -34,6 +34,39 @@ export class PayrollRepository {
       data.driver_amount,
       data.company_amount,
       data.total_amount,
+    ]);
+    return res.rows[0];
+  }
+
+  async findPayrollByCompanyId(companyId: number): Promise<Payroll[]> {
+    const res = await pool.query<Payroll>(
+      'SELECT * FROM payroll WHERE company_id = $1 ORDER BY payroll_month DESC, id DESC',
+      [companyId],
+    );
+    return res.rows;
+  }
+
+  async createPayroll(data: Partial<Payroll>): Promise<Payroll> {
+    const basic = data.basic_salary || 0;
+    const allowances = data.allowances || 0;
+    const deductions = data.deductions || 0;
+    const netSalary = data.net_salary !== undefined ? data.net_salary : (basic + allowances - deductions);
+
+    const query = `
+      INSERT INTO payroll (company_id, employee_id, basic_salary, allowances, deductions, net_salary, payroll_month, payment_status, payment_date)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING *
+    `;
+    const res = await pool.query<Payroll>(query, [
+      data.company_id,
+      data.employee_id,
+      basic,
+      allowances,
+      deductions,
+      netSalary,
+      data.payroll_month,
+      data.payment_status || 'pending',
+      data.payment_date || null,
     ]);
     return res.rows[0];
   }
