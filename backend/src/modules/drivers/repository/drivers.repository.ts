@@ -43,18 +43,31 @@ export class DriversRepository {
     return res.rows;
   }
 
+  async findDocumentById(documentId: number): Promise<DriverDocument | null> {
+    const res = await pool.query<DriverDocument>(
+      'SELECT * FROM driver_documents WHERE id = $1',
+      [documentId],
+    );
+    return res.rows[0] || null;
+  }
+
   async addDocument(driverId: number, data: Partial<DriverDocument>): Promise<DriverDocument> {
     const query = `
-      INSERT INTO driver_documents (driver_id, document_type, document_url, expiry_date, verification_status)
-      VALUES ($1, $2, $3, $4, 'pending')
+      INSERT INTO driver_documents (driver_id, document_type, document_url, original_filename, stored_filename, mime_type, file_size, expiry_date, verification_status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
       RETURNING *
     `;
     const res = await pool.query<DriverDocument>(query, [
       driverId,
       data.document_type,
-      data.document_url,
+      data.document_url || data.stored_filename || '',
+      data.original_filename || null,
+      data.stored_filename || null,
+      data.mime_type || null,
+      data.file_size || null,
       data.expiry_date || null,
     ]);
     return res.rows[0];
   }
 }
+

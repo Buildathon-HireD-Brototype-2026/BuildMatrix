@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { ERROR_CODES } from '../constants/messages';
+import { MESSAGES, ERROR_CODES } from '../constants/messages';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -41,6 +41,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (status >= 400 && status < 500) {
         this.logger.warn(`[API Error ${status}] Code: ${code} | Message: ${message}`);
       }
+    } else if (exception && (exception as any).name === 'MulterError') {
+      const multerErr = exception as any;
+      status = HttpStatus.BAD_REQUEST;
+      if (multerErr.code === 'LIMIT_FILE_SIZE') {
+        code = ERROR_CODES.FILE_TOO_LARGE;
+        message = MESSAGES.DRIVERS.FILE_TOO_LARGE;
+      } else {
+        code = ERROR_CODES.BAD_REQUEST;
+        message = multerErr.message;
+      }
+      this.logger.warn(`[API Error ${status}] Code: ${code} | Message: ${message}`);
     } else if (exception instanceof Error) {
       message = exception.message;
       this.logger.error(`[Unexpected System Error] ${exception.message}`, exception.stack);
