@@ -26,14 +26,13 @@ export class CreateDriverProfileDto {
 }
 
 export class UploadDocumentDto {
-  @IsEnum(['license', 'identity'])
-  document_type: 'license' | 'identity';
-
-  @IsString()
-  @IsNotEmpty()
-  document_url: string;
+  @IsEnum(['license', 'identity', 'selfie'], {
+    message: 'Document type must be one of: license, identity, selfie',
+  })
+  document_type: 'license' | 'identity' | 'selfie';
 
   @IsOptional()
   @IsString()
   expiry_date?: string;
 }
+
