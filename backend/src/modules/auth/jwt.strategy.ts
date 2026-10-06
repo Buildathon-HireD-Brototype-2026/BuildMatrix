@@ -11,14 +11,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: config.secret,
+      secretOrKey: config.accessSecret,
     });
   }
 
   async validate(payload: any) {
-    if (!payload) {
-      throw new UnauthorizedException();
+    if (!payload || payload.type === 'refresh') {
+      throw new UnauthorizedException('Invalid access token payload.');
     }
-    return { id: payload.sub, email: payload.email, role: payload.role };
+    return { id: payload.sub, email: payload.email, role: payload.role, company_id: payload.company_id };
   }
 }

@@ -1,13 +1,18 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthRepository } from '../repository/auth.repository';
 import { LoginDto, RegisterDto, AdminLoginDto, CompanyLoginDto, DriverLoginDto, DriverRegisterDto } from '../validation/auth.dto';
 import { AuthResponse, JwtPayload } from '../types/auth.types';
 import { PasswordUtil } from '../../../shared/utils/password.util';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { jwtConfig } from '../../../config/jwt.config';
+
+const config = jwtConfig();
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
@@ -28,9 +33,43 @@ export class AuthService {
     return result;
   }
 
-  async loginAdmin(dto: AdminLoginDto): Promise<AuthResponse> {
+  private async generateTokens(
+    user: any,
+    ipAddress?: string,
+    userAgent?: string,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      ...(user.company_id ? { company_id: user.company_id } : {}),
+    };
+
+    // Short-lived Access Token (Configurable via JWT_ACCESS_EXPIRES_IN / JWT_ACCESS_SECRET)
+    const accessToken = this.jwtService.sign(payload, {
+      secret: config.accessSecret,
+      expiresIn: config.accessExpiresIn as any,
+    });
+
+    // Long-lived Refresh Token (Configurable via JWT_REFRESH_EXPIRES_IN / JWT_REFRESH_SECRET)
+    const refreshToken = this.jwtService.sign(
+      { sub: user.id, role: user.role, type: 'refresh' },
+      { secret: config.refreshSecret, expiresIn: config.refreshExpiresIn as any },
+    );
+
+    // Hash refresh token using Argon2 & store in PostgreSQL
+    const tokenHash = await PasswordUtil.hash(refreshToken);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await this.authRepository.createRefreshToken(user.id, tokenHash, expiresAt, ipAddress, userAgent);
+
+    return { accessToken, refreshToken };
+  }
+
+  async loginAdmin(dto: AdminLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const user = await this.authRepository.findByEmail(dto.email);
     if (!user || user.role !== 'admin') {
+      this.logger.warn(`[Authentication Failure] Admin login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
@@ -39,30 +78,27 @@ export class AuthService {
 
     const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
     if (!isValid) {
+      this.logger.warn(`[Authentication Failure] Admin invalid password for email: ${dto.email}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
       });
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      ...(user.company_id ? { company_id: user.company_id } : {}),
-    };
-
-    const accessToken = this.jwtService.sign(payload);
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
+    this.logger.log(`[Authentication Success] Admin ${user.email} (ID: ${user.id}) logged in`);
 
     return {
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
     };
   }
 
-  async loginCompany(dto: CompanyLoginDto): Promise<AuthResponse> {
+  async loginCompany(dto: CompanyLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const user = await this.authRepository.findByEmail(dto.email);
     if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
+      this.logger.warn(`[Authentication Failure] Company login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
@@ -71,31 +107,28 @@ export class AuthService {
 
     const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
     if (!isValid) {
+      this.logger.warn(`[Authentication Failure] Company invalid password for email: ${dto.email}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
       });
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      ...(user.company_id ? { company_id: user.company_id } : {}),
-    };
-
-    const accessToken = this.jwtService.sign(payload);
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
+    this.logger.log(`[Authentication Success] Company partner ${user.email} (ID: ${user.id}) logged in`);
 
     return {
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
     };
   }
 
-  async loginDriver(dto: DriverLoginDto): Promise<AuthResponse> {
+  async loginDriver(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedPhone = dto.phone.trim();
     const user = await this.authRepository.findByPhone(normalizedPhone);
     if (!user || user.role !== 'driver') {
+      this.logger.warn(`[Authentication Failure] Driver login failed for phone: ${normalizedPhone}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
@@ -104,27 +137,24 @@ export class AuthService {
 
     const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
     if (!isValid) {
+      this.logger.warn(`[Authentication Failure] Driver invalid password for phone: ${normalizedPhone}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
       });
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
-
-    const accessToken = this.jwtService.sign(payload);
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
+    this.logger.log(`[Authentication Success] Driver ${user.phone} (ID: ${user.id}) logged in`);
 
     return {
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
     };
   }
 
-  async registerDriver(dto: DriverRegisterDto): Promise<AuthResponse> {
+  async registerDriver(dto: DriverRegisterDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedEmail = dto.email.trim().toLowerCase();
     const normalizedPhone = dto.phone.trim();
     const normalizedName = dto.name.trim();
@@ -155,21 +185,86 @@ export class AuthService {
       status: 'pending',
     });
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
-
-    const accessToken = this.jwtService.sign(payload);
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
+    this.logger.log(`[Registration] New driver registered: ${user.name} (${user.email})`);
 
     return {
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
     };
   }
 
-  async login(dto: LoginDto): Promise<AuthResponse> {
+  async refreshTokens(
+    providedRefreshToken: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ): Promise<AuthResponse> {
+    if (!providedRefreshToken) {
+      throw new UnauthorizedException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Refresh token is required.',
+      });
+    }
+
+    let decoded: any;
+    try {
+      decoded = this.jwtService.verify(providedRefreshToken);
+    } catch (err) {
+      throw new UnauthorizedException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid or expired refresh token.',
+      });
+    }
+
+    const userId = decoded.sub;
+    const user = await this.authRepository.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'User not found.',
+      });
+    }
+
+    const activeTokens = await this.authRepository.findActiveRefreshTokensByUser(userId);
+    let matchedTokenRecord: any = null;
+
+    for (const tokenRecord of activeTokens) {
+      const isMatch = await PasswordUtil.compare(providedRefreshToken, tokenRecord.token_hash);
+      if (isMatch) {
+        matchedTokenRecord = tokenRecord;
+        break;
+      }
+    }
+
+    if (!matchedTokenRecord) {
+      this.logger.warn(`[Refresh Token Reuse Attack] Revoking all sessions for User ID: ${userId}`);
+      await this.authRepository.revokeAllUserRefreshTokens(userId);
+      throw new UnauthorizedException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid refresh token session. Please login again.',
+      });
+    }
+
+    // Revoke used refresh token (Token Rotation Security)
+    await this.authRepository.revokeRefreshToken(matchedTokenRecord.id);
+
+    // Generate fresh tokens
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
+
+    return {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      user: this.sanitizeUser(user),
+    };
+  }
+
+  async logout(userId: number): Promise<void> {
+    await this.authRepository.revokeAllUserRefreshTokens(userId);
+    this.logger.log(`[Logout] Revoked all refresh tokens for User ID: ${userId}`);
+  }
+
+  async login(dto: LoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const user = await this.authRepository.findByEmail(dto.email);
     if (!user) {
       throw new UnauthorizedException({
@@ -186,22 +281,16 @@ export class AuthService {
       });
     }
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      ...(user.company_id ? { company_id: user.company_id } : {}),
-    };
-
-    const accessToken = this.jwtService.sign(payload);
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
 
     return {
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
     };
   }
 
-  async register(dto: RegisterDto): Promise<AuthResponse> {
+  async register(dto: RegisterDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const existing = await this.authRepository.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException({
@@ -221,17 +310,11 @@ export class AuthService {
       status: 'active',
     });
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      ...(user.company_id ? { company_id: user.company_id } : {}),
-    };
-
-    const accessToken = this.jwtService.sign(payload);
+    const tokens = await this.generateTokens(user, ipAddress, userAgent);
 
     return {
-      accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
     };
   }

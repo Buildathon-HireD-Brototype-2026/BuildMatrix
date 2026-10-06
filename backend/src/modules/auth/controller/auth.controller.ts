@@ -5,7 +5,15 @@ import { CompaniesService } from '../../companies/service/companies.service';
 import { OrdersService } from '../../orders/service/orders.service';
 import { ReportsService } from '../../reports/service/reports.service';
 import { OtpsService } from '../../otps/service/otps.service';
-import { AdminLoginDto, CompanyLoginDto, DriverLoginDto, DriverRegisterDto, DriverSendOtpDto, DriverVerifyOtpDto } from '../validation/auth.dto';
+import {
+  AdminLoginDto,
+  CompanyLoginDto,
+  DriverLoginDto,
+  DriverRegisterDto,
+  DriverSendOtpDto,
+  DriverVerifyOtpDto,
+  RefreshTokenDto,
+} from '../validation/auth.dto';
 import { CreateCompanyDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -21,9 +29,28 @@ export class AdminAuthController {
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login (POST /api/v1/admin/login)' })
-  async login(@Body() dto: AdminLoginDto) {
-    const data = await this.authService.loginAdmin(dto);
+  async login(@Req() req: any, @Body() dto: AdminLoginDto) {
+    const data = await this.authService.loginAdmin(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
+  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+    const token = dto.refreshToken || req.cookies?.refreshToken;
+    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    return ResponseUtil.success(data, 'Token refreshed successfully');
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin logout (POST /api/v1/admin/logout)' })
+  async logout(@Req() req: any) {
+    await this.authService.logout(req.user.id);
+    return ResponseUtil.success(null, 'Logged out successfully');
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -48,9 +75,28 @@ export class CompanyAuthController {
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Company account login (POST /api/v1/company/login)' })
-  async login(@Body() dto: CompanyLoginDto) {
-    const data = await this.authService.loginCompany(dto);
+  async login(@Req() req: any, @Body() dto: CompanyLoginDto) {
+    const data = await this.authService.loginCompany(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh company tokens (POST /api/v1/company/refresh)' })
+  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+    const token = dto.refreshToken || req.cookies?.refreshToken;
+    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    return ResponseUtil.success(data, 'Token refreshed successfully');
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Company logout (POST /api/v1/company/logout)' })
+  async logout(@Req() req: any) {
+    await this.authService.logout(req.user.id);
+    return ResponseUtil.success(null, 'Logged out successfully');
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -121,17 +167,36 @@ export class DriverAuthController {
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
-  async login(@Body() dto: DriverLoginDto) {
-    const data = await this.authService.loginDriver(dto);
+  async login(@Req() req: any, @Body() dto: DriverLoginDto) {
+    const data = await this.authService.loginDriver(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @Post(AUTH_ROUTES.REGISTER)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Driver registration (POST /api/v1/driver/register)' })
-  async register(@Body() dto: DriverRegisterDto) {
-    const data = await this.authService.registerDriver(dto);
+  async register(@Req() req: any, @Body() dto: DriverRegisterDto) {
+    const data = await this.authService.registerDriver(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.REGISTER_SUCCESS);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh driver tokens (POST /api/v1/driver/refresh)' })
+  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+    const token = dto.refreshToken || req.cookies?.refreshToken;
+    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    return ResponseUtil.success(data, 'Token refreshed successfully');
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Driver logout (POST /api/v1/driver/logout)' })
+  async logout(@Req() req: any) {
+    await this.authService.logout(req.user.id);
+    return ResponseUtil.success(null, 'Logged out successfully');
   }
 
   @ApiBearerAuth('JWT-auth')

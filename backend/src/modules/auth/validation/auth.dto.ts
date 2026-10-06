@@ -128,3 +128,10 @@ export class RegisterDto {
   @IsString()
   phone?: string;
 }
+
+export class RefreshTokenDto {
+  @IsOptional()
+  @IsString()
+  refreshToken?: string;
+}
+

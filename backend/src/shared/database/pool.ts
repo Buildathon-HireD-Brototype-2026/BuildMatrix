@@ -20,6 +20,7 @@ class InMemoryDatabase {
     monthly_statements: [],
     statement_trips: [],
     statement_verifications: [],
+    refresh_tokens: [],
   };
 
   private ids: Record<string, number> = {};

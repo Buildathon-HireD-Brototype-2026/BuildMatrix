@@ -40,4 +40,38 @@ export class AuthRepository {
     const result = await pool.query<UserEntity>(query, values);
     return result.rows[0];
   }
+
+  async createRefreshToken(
+    userId: number,
+    tokenHash: string,
+    expiresAt: Date,
+    ipAddress?: string,
+    userAgent?: string,
+  ): Promise<any> {
+    const query = `
+      INSERT INTO refresh_tokens (user_id, token_hash, expires_at, ip_address, user_agent)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING *
+    `;
+    const result = await pool.query(query, [userId, tokenHash, expiresAt, ipAddress || null, userAgent || null]);
+    return result.rows[0];
+  }
+
+  async findActiveRefreshTokensByUser(userId: number): Promise<any[]> {
+    const query = `
+      SELECT * FROM refresh_tokens 
+      WHERE user_id = $1 AND revoked = FALSE AND expires_at > NOW()
+      ORDER BY id DESC
+    `;
+    const result = await pool.query(query, [userId]);
+    return result.rows;
+  }
+
+  async revokeRefreshToken(id: number): Promise<void> {
+    await pool.query('UPDATE refresh_tokens SET revoked = TRUE, updated_at = NOW() WHERE id = $1', [id]);
+  }
+
+  async revokeAllUserRefreshTokens(userId: number): Promise<void> {
+    await pool.query('UPDATE refresh_tokens SET revoked = TRUE, updated_at = NOW() WHERE user_id = $1', [userId]);
+  }
 }

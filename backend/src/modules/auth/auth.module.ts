@@ -17,8 +17,8 @@ const config = jwtConfig();
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.register({
-      secret: config.secret,
-      signOptions: { expiresIn: config.expiresIn },
+      secret: config.accessSecret,
+      signOptions: { expiresIn: config.accessExpiresIn },
     }),
     CompaniesModule,
     OrdersModule,
