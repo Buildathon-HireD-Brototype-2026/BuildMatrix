@@ -74,4 +74,8 @@ export class AuthRepository {
   async revokeAllUserRefreshTokens(userId: number): Promise<void> {
     await pool.query('UPDATE refresh_tokens SET revoked = TRUE, updated_at = NOW() WHERE user_id = $1', [userId]);
   }
+
+  async updatePassword(userId: number, passwordHash: string): Promise<void> {
+    await pool.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [passwordHash, userId]);
+  }
 }

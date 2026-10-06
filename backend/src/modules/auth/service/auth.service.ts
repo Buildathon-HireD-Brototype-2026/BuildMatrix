@@ -1,7 +1,18 @@
-import { Injectable, UnauthorizedException, ConflictException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, Logger, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthRepository } from '../repository/auth.repository';
-import { LoginDto, RegisterDto, AdminLoginDto, CompanyLoginDto, DriverLoginDto, DriverRegisterDto } from '../validation/auth.dto';
+import { OtpsService } from '../../otps/service/otps.service';
+import { MailService } from '../../../shared/mail/mail.service';
+import {
+  LoginDto,
+  RegisterDto,
+  AdminLoginDto,
+  CompanyLoginDto,
+  DriverLoginDto,
+  DriverRegisterDto,
+  CompanyForgotPasswordDto,
+  CompanyResetPasswordDto,
+} from '../validation/auth.dto';
 import { AuthResponse, JwtPayload } from '../types/auth.types';
 import { PasswordUtil } from '../../../shared/utils/password.util';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
@@ -16,6 +27,8 @@ export class AuthService {
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
+    private readonly otpsService: OtpsService,
+    private readonly mailService: MailService,
   ) {}
 
   private sanitizeUser(user: any) {
@@ -318,6 +331,60 @@ export class AuthService {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: this.sanitizeUser(user),
+    };
+  }
+
+  async companyForgotPassword(dto: CompanyForgotPasswordDto): Promise<{ message: string }> {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(email);
+
+    if (user) {
+      const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
+      await this.mailService.sendPasswordResetOtp(email, otpCode, user.name);
+      this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
+    } else {
+      this.logger.warn(`[Forgot Password] Requested for non-existing email: ${email}`);
+    }
+
+    return {
+      message: 'If an account with this email exists, an OTP code has been sent.',
+    };
+  }
+
+  async companyResetPassword(dto: CompanyResetPasswordDto): Promise<{ message: string }> {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException({
+        code: 'PASSWORDS_DO_NOT_MATCH',
+        message: 'New password and confirm password do not match',
+      });
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(email);
+
+    if (!user) {
+      throw new BadRequestException({
+        code: 'USER_NOT_FOUND',
+        message: 'Invalid email address or user not found',
+      });
+    }
+
+    // Verify OTP for company password reset
+    await this.otpsService.verifyEmailOtp(email, dto.otp, 'company_password_reset');
+
+    // Hash new password with Argon2
+    const passwordHash = await PasswordUtil.hash(dto.newPassword);
+
+    // Update password in PostgreSQL
+    await this.authRepository.updatePassword(user.id, passwordHash);
+
+    // Revoke all active refresh tokens for security
+    await this.authRepository.revokeAllUserRefreshTokens(user.id);
+
+    this.logger.log(`[Reset Password] Password successfully updated for company user: ${email} (ID: ${user.id})`);
+
+    return {
+      message: 'Password has been reset successfully. You can now log in with your new password.',
     };
   }
 }
