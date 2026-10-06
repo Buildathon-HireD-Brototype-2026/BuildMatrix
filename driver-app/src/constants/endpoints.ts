@@ -1,23 +1,28 @@
 export const ENDPOINTS = {
   AUTH: {
-    LOGIN: "/auth/login",
+    LOGIN: "/driver/login",
+    REFRESH: "/driver/refresh",
   },
 
   DRIVER: {
-    PROFILE: "/drivers/me",
-    DOCUMENTS: "/drivers/me/documents",
-    AVAILABILITY: "/drivers/me/availability",
+    PROFILE: "/driver/profile",
+    DOCUMENTS: "/driver/documents",
   },
 
   TRIPS: {
-    LIST: "/trips",
-    DETAIL: (tripId: string) => `/trips/${tripId}`,
-    CLOSE: (tripId: string) => `/trips/${tripId}/close`,
-    EXPENSES: (tripId: string) => `/trips/${tripId}/expenses`,
+    LIST: "/driver/trips",
+    DETAIL: (tripId: string) =>
+      `/driver/trips/${tripId}`,
+    START: (tripId: string) =>
+      `/driver/trips/${tripId}/start`,
+    CLOSE: (tripId: string) =>
+      `/driver/trips/${tripId}/close`,
+    EXPENSES: (tripId: string) =>
+      `/driver/trips/${tripId}/expenses`,
   },
 
   WALLET: {
-    BALANCE: "/wallet",
-    TRANSACTIONS: "/wallet/transactions",
+    BALANCE: "/driver/wallet",
+    TRANSACTIONS: "/driver/wallet/transactions",
   },
 } as const;
