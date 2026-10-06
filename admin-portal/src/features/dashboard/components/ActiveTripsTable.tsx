@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trip } from '../../../types/trip.types';
+import { Trip } from '../../trips/types';
 import { Badge } from '../../../components/common/Badge';
 import { getTripStatusBadgeConfig } from '../../../utils/statusHelpers';
 
