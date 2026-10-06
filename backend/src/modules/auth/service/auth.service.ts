@@ -144,7 +144,7 @@ export class AuthService {
       this.logger.warn(`[Authentication Failure] Driver login failed for phone: ${normalizedPhone}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
-        message: MESSAGES.AUTH.INVALID_CREDENTIALS,
+        message: MESSAGES.AUTH.INVALID_PHONE_CREDENTIALS,
       });
     }
 
@@ -153,7 +153,7 @@ export class AuthService {
       this.logger.warn(`[Authentication Failure] Driver invalid password for phone: ${normalizedPhone}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
-        message: MESSAGES.AUTH.INVALID_CREDENTIALS,
+        message: MESSAGES.AUTH.INVALID_PHONE_CREDENTIALS,
       });
     }
 

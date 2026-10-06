@@ -1,6 +1,7 @@
 import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from '../service/auth.service';
 import { CompaniesService } from '../../companies/service/companies.service';
 import { OrdersService } from '../../orders/service/orders.service';
@@ -29,6 +30,7 @@ import { ResponseUtil } from '../../../shared/utils/response.util';
 export class AdminAuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login (POST /api/v1/admin/login)' })
@@ -92,6 +94,7 @@ export class CompanyAuthController {
     private readonly reportsService: ReportsService,
   ) {}
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Company account login (POST /api/v1/company/login)' })
@@ -200,6 +203,7 @@ export class DriverAuthController {
     return ResponseUtil.success({ verified: true }, MESSAGES.OTP.VERIFIED);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
