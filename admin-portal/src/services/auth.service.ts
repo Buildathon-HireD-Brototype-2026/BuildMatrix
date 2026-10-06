@@ -1,29 +1,56 @@
-import { AdminUser, AuthResponse, LoginCredentials } from '../types/auth.types';
+import { AdminUser, AuthResponse, LoginCredentials, ApiResponse } from '../types/auth.types';
 import { api } from './api';
 
 export class AuthService {
   /**
    * Log in an admin user.
-   * Connects to POST /auth/admin/login once backend is wired.
+   * Endpoint: POST /api/v1/admin/login
    */
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    return api.post<AuthResponse>('/auth/admin/login', credentials);
+    const res = await api.post<ApiResponse<AuthResponse> | AuthResponse>('/admin/login', credentials);
+    if ('data' in res && res.data && 'accessToken' in res.data) {
+      return res.data;
+    }
+    return res as AuthResponse;
   }
 
   /**
-   * Log out the current admin user session.
-   * Connects to POST /auth/admin/logout once backend is wired.
+   * Refresh admin JWT tokens.
+   * Endpoint: POST /api/v1/admin/refresh
+   */
+  async refreshToken(refreshToken?: string): Promise<AuthResponse> {
+    const res = await api.post<ApiResponse<AuthResponse> | AuthResponse>(
+      '/admin/refresh',
+      refreshToken ? { refreshToken } : {}
+    );
+    if ('data' in res && res.data && 'accessToken' in res.data) {
+      return res.data;
+    }
+    return res as AuthResponse;
+  }
+
+  /**
+   * Log out the current admin user session and revoke refresh tokens on backend.
+   * Endpoint: POST /api/v1/admin/logout
    */
   async logout(): Promise<void> {
-    return api.post<void>('/auth/admin/logout');
+    try {
+      await api.post('/admin/logout');
+    } catch {
+      // Best-effort logout if network fails
+    }
   }
 
   /**
    * Retrieve the current authenticated admin user profile.
-   * Connects to GET /auth/admin/me once backend is wired.
+   * Endpoint: GET /api/v1/admin/profile
    */
   async getCurrentAdmin(): Promise<AdminUser> {
-    return api.get<AdminUser>('/auth/admin/me');
+    const res = await api.get<ApiResponse<AdminUser> | AdminUser>('/admin/profile');
+    if ('data' in res && res.data) {
+      return res.data;
+    }
+    return res as AdminUser;
   }
 }
 

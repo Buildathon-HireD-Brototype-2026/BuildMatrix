@@ -5,6 +5,7 @@ export const APP_SUBTITLE = 'Transportation Management System';
 
 export const STORAGE_KEYS = {
   AUTH_TOKEN: 'hired_admin_token',
+  REFRESH_TOKEN: 'hired_admin_refresh_token',
   AUTH_USER: 'hired_admin_user',
   THEME: 'hired_admin_theme',
 } as const;

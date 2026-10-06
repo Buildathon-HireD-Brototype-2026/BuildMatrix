@@ -2,43 +2,74 @@ import React, { useState } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
 import { Input } from '../../../components/common/Input';
 import { Button } from '../../../components/common/Button';
+import { adminLoginSchema } from '../validation/auth.schema';
+import { authService } from '../../../services/auth.service';
 
 export interface AdminLoginFormProps {
   onSuccess?: () => void;
 }
 
 export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => {
-  const { login, isLoading } = useAuth();
+  const { setSession } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [generalError, setGeneralError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const validateForm = (): boolean => {
+    const result = adminLoginSchema.safeParse({ email, password });
+
+    if (!result.success) {
+      const formattedErrors: { email?: string; password?: string } = {};
+      result.error.issues.forEach((issue) => {
+        const fieldName = issue.path[0] as 'email' | 'password';
+        if (fieldName && !formattedErrors[fieldName]) {
+          formattedErrors[fieldName] = issue.message;
+        }
+      });
+      setFieldErrors(formattedErrors);
+      return false;
+    }
+
+    setFieldErrors({});
+    return true;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setGeneralError(null);
 
-    if (!email.trim()) {
-      setError('Please enter your admin email.');
+    if (!validateForm()) {
       return;
     }
 
+    setIsSubmitting(true);
     try {
-      await login({ email, password });
+      const response = await authService.login({ email: email.trim(), password });
+      sessionStorage.setItem('show_login_toast', 'true');
+      setSession(response);
       onSuccess?.();
     } catch (err: unknown) {
+      console.error('[Admin Login Error]:', err);
       if (err instanceof Error) {
-        setError(err.message);
+        setGeneralError(err.message);
       } else {
-        setError('Failed to authenticate. Please check your credentials.');
+        setGeneralError('Authentication failed. Please verify your admin credentials.');
       }
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 sm:gap-5 w-full">
-      {error && (
-        <div className="p-3 rounded-xl bg-error-container text-on-error-container border border-error/30 text-xs font-medium">
-          {error}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 sm:gap-5 w-full" noValidate>
+      {generalError && (
+        <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-600 dark:text-red-400 text-sm font-bold flex items-center gap-2.5 shadow-sm">
+          <svg className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span className="leading-snug font-bold">{generalError}</span>
         </div>
       )}
 
@@ -46,41 +77,48 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
         label="Admin Email"
         type="email"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="elena.vance@hired.internal"
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+        }}
+        error={fieldErrors.email}
+        placeholder="admin@hired.internal"
         leftIcon={<span className="material-symbols-outlined text-[18px]">mail</span>}
         required
       />
 
       <Input
         label="Password"
-        type="password"
+        type={showPassword ? 'text' : 'password'}
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+        }}
+        error={fieldErrors.password}
         placeholder="••••••••••••"
         leftIcon={<span className="material-symbols-outlined text-[18px]">lock</span>}
+        rightIcon={
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="hover:text-on-surface transition-colors cursor-pointer flex items-center justify-center p-0.5"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {showPassword ? 'visibility_off' : 'visibility'}
+            </span>
+          </button>
+        }
         required
       />
-
-      <div className="flex items-center justify-between text-xs text-on-surface-variant pt-1 flex-wrap gap-2">
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            className="w-4 h-4 rounded bg-surface-container-high border-border text-primary focus:ring-primary"
-            defaultChecked
-          />
-          <span>Remember this device</span>
-        </label>
-        <a href="#forgot" className="text-primary hover:underline">
-          Forgot credentials?
-        </a>
-      </div>
 
       <Button
         type="submit"
         variant="primary"
         size="lg"
-        isLoading={isLoading}
+        isLoading={isSubmitting}
+        disabled={isSubmitting}
         className="w-full mt-2"
       >
         Sign in to Command Center
