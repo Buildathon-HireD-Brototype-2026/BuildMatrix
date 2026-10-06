@@ -6,17 +6,36 @@ interface RequestOptions extends RequestInit {
 
 class ApiClient {
   private baseUrl: string;
+  private inMemoryToken: string | null = null;
 
-  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL || '/api') {
+  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL || '/api/v1') {
     this.baseUrl = baseUrl;
   }
 
+  setAuthToken(token: string | null): void {
+    this.inMemoryToken = token;
+  }
+
   private getAuthToken(): string | null {
-    return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    return this.inMemoryToken || localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
   }
 
   private buildUrl(endpoint: string, params?: Record<string, string | number | boolean | undefined>): string {
-    const url = new URL(endpoint.startsWith('http') ? endpoint : `${window.location.origin}${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`);
+    let fullUrlString: string;
+
+    if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
+      fullUrlString = endpoint;
+    } else if (this.baseUrl.startsWith('http://') || this.baseUrl.startsWith('https://')) {
+      const normalizedBase = this.baseUrl.replace(/\/+$/, '');
+      const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+      fullUrlString = `${normalizedBase}${normalizedEndpoint}`;
+    } else {
+      const normalizedBase = this.baseUrl.startsWith('/') ? this.baseUrl : `/${this.baseUrl}`;
+      const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+      fullUrlString = `${window.location.origin}${normalizedBase.replace(/\/+$/, '')}${normalizedEndpoint}`;
+    }
+
+    const url = new URL(fullUrlString);
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined && value !== null) {
@@ -39,14 +58,41 @@ class ApiClient {
       ...headers,
     };
 
-    const response = await fetch(url, {
-      ...restOptions,
-      headers: defaultHeaders,
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        credentials: 'include',
+        ...restOptions,
+        headers: defaultHeaders,
+      });
+    } catch (networkErr: unknown) {
+      const msg = networkErr instanceof Error ? networkErr.message : 'Network request failed';
+      if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('ECONNREFUSED')) {
+        throw new Error('Unable to connect to backend server. Please verify backend is running on port 5000.');
+      }
+      throw new Error(msg);
+    }
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: response.statusText }));
-      throw new Error(errorData.message || `HTTP Error ${response.status}`);
+      const errorData = await response.json().catch(() => null);
+      
+      let errorMessage = `HTTP Error ${response.status}`;
+
+      if (errorData) {
+        if (errorData.error && typeof errorData.error === 'object' && errorData.error.message) {
+          errorMessage = Array.isArray(errorData.error.message)
+            ? errorData.error.message.join(', ')
+            : String(errorData.error.message);
+        } else if (typeof errorData.message === 'string') {
+          errorMessage = errorData.message;
+        } else if (Array.isArray(errorData.message)) {
+          errorMessage = errorData.message.join(', ');
+        } else if (typeof errorData.error === 'string') {
+          errorMessage = errorData.error;
+        }
+      }
+
+      throw new Error(errorMessage);
     }
 
     if (response.status === 204) {

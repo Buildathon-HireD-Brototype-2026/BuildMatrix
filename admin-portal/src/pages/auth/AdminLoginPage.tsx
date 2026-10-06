@@ -7,17 +7,17 @@ export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate();
 
   const handleLoginSuccess = () => {
-    navigate(ADMIN_ROUTES.DASHBOARD, { replace: true });
+    navigate(ADMIN_ROUTES.DASHBOARD, { state: { loginSuccess: true }, replace: true });
   };
 
   return (
-    <div className="min-h-screen w-full bg-background flex flex-col justify-center items-center px-4 py-8 relative overflow-hidden">
+    <div className="min-h-screen w-full bg-background flex flex-col justify-center items-center px-4 py-8 sm:py-12 relative overflow-y-auto">
       {/* Subtle background ambient glows */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-tertiary/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Login Card */}
-      <div className="w-full max-w-md bg-surface-container rounded-2xl p-6 sm:p-8 shadow-2xl border border-border flex flex-col gap-6 z-10">
+      <div className="w-full max-w-md bg-surface-container rounded-2xl p-6 sm:p-8 shadow-2xl border border-border flex flex-col gap-6 z-10 my-auto">
         {/* Header */}
         <div className="flex flex-col items-center text-center gap-2">
           <div className="flex items-center gap-2">

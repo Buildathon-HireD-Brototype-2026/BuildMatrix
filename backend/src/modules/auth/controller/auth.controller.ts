@@ -1,4 +1,5 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from '../service/auth.service';
 import { CompaniesService } from '../../companies/service/companies.service';
@@ -29,17 +30,33 @@ export class AdminAuthController {
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login (POST /api/v1/admin/login)' })
-  async login(@Req() req: any, @Body() dto: AdminLoginDto) {
+  async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: AdminLoginDto) {
     const data = await this.authService.loginAdmin(dto, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      res.cookie('refreshToken', data.refreshToken, {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+      });
+    }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
-  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
     const token = dto.refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      res.cookie('refreshToken', data.refreshToken, {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        path: '/',
+      });
+    }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
 
@@ -48,8 +65,9 @@ export class AdminAuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin logout (POST /api/v1/admin/logout)' })
-  async logout(@Req() req: any) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
+    res.clearCookie('refreshToken', { path: '/' });
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 

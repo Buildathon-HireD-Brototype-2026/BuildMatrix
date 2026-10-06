@@ -6,6 +6,8 @@ import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { TransformInterceptor } from './shared/interceptors/transform.interceptor';
 import { runMigration } from './shared/database/migrate';
 
+import cookieParser from 'cookie-parser';
+
 async function bootstrap() {
   // Run Database Schema Migrations on Startup
   await runMigration();
@@ -15,8 +17,14 @@ async function bootstrap() {
   // Global API Prefix
   app.setGlobalPrefix('api/v1');
 
-  // CORS enablement
-  app.enableCors();
+  // Cookie Parser Middleware
+  app.use(cookieParser());
+
+  // CORS enablement with credentials support
+  app.enableCors({
+    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://127.0.0.1:5174', 'http://localhost:8081'],
+    credentials: true,
+  });
 
   // Global DTO Validation Pipe
   app.useGlobalPipes(
