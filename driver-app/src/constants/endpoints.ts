@@ -2,6 +2,10 @@ export const ENDPOINTS = {
   AUTH: {
     LOGIN: "/driver/login",
     REFRESH: "/driver/refresh",
+
+    SEND_OTP: "/driver/send-otp",
+    VERIFY_OTP: "/driver/verify-otp",
+    REGISTER: "/driver/register",
   },
 
   DRIVER: {

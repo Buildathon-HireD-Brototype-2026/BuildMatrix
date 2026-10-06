@@ -4,139 +4,262 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import axios from "axios";
 import { router } from "expo-router";
+import axios from "axios";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 import { COLORS } from "../../constants/colors";
 import { useAuthStore } from "../../store/auth.store";
+import {
+  loginSchema,
+  type LoginFormData,
+} from "../../validation/login.schema";
 
 
 export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
-const handleLogin = async () => {
-  setErrorMessage("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState("");
 
-  if (!phone.trim()) {
-    setErrorMessage("Please enter your phone number.");
-    return;
-  }
-
-  if (!password) {
-    setErrorMessage("Please enter your password.");
-    return;
-  }
-
-  try {
-   await login({
-    phone: phone.trim(),
-    password,
+  const {
+    control,
+    handleSubmit,
+    clearErrors,
+    formState: { errors },
+  } = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      phone: "",
+      password: "",
+    },
+    mode: "onSubmit",
   });
 
-  router.replace("/(main)/home");
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      const message =
-        error.response?.data?.error?.message ??
-        "Unable to login. Please check your credentials.";
+  const handleLogin = async (data: LoginFormData) => {
+    setServerError("");
 
-      setErrorMessage(message);
-    } else {
-      setErrorMessage("Something went wrong. Please try again.");
+    try {
+      await login({
+        phone: data.phone.trim(),
+        password: data.password,
+      });
+
+      router.replace("/(main)/home");
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const message =
+          error.response?.data?.error?.message ??
+          "Unable to login. Please check your credentials.";
+
+        setServerError(message);
+      } else {
+        setServerError(
+          "Something went wrong. Please try again.",
+        );
+      }
     }
-  }
-};
+  };
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={
+        Platform.OS === "ios" ? "padding" : "height"
+      }
     >
-      <View style={styles.content}>
-        <View style={styles.brandContainer}>
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>H</Text>
-          </View>
-
-          <Text style={styles.brandName}>HireD</Text>
-        </View>
-
-        <View style={styles.header}>
-          <Text style={styles.title}>Driver Login</Text>
-
-          <Text style={styles.subtitle}>
-            Sign in to manage your trips and earnings.
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          <View style={styles.field}>
-            <Text style={styles.label}>Phone Number</Text>
-
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="Enter your phone number"
-              placeholderTextColor={COLORS.textMuted}
-              keyboardType="phone-pad"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.input}
-              editable={!isLoading}
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
-
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Enter your password"
-              placeholderTextColor={COLORS.textMuted}
-              //secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.input}
-              editable={!isLoading}
-            />
-          </View>
-
-          {errorMessage ? (
-            <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.content}>
+          {/* Brand */}
+          <View style={styles.brandContainer}>
+            <View style={styles.logo}>
+              <Text style={styles.logoText}>H</Text>
             </View>
-          ) : null}
 
-          <Pressable
-            onPress={handleLogin}
-            disabled={isLoading}
-            style={({ pressed }) => [
-              styles.loginButton,
-              pressed && styles.loginButtonPressed,
-              isLoading && styles.loginButtonDisabled,
-            ]}
-          >
-            {isLoading ? (
-              <ActivityIndicator
-                size="small"
-                color={COLORS.white}
+            <Text style={styles.brandName}>HireD</Text>
+          </View>
+
+      
+          {/* Header */}
+          <View style={styles.header}>
+            <Text style={styles.title}>Driver Login</Text>
+
+            <Text style={styles.subtitle}>
+              Sign in to manage your trips and earnings.
+            </Text>
+          </View>
+
+          {/* Form */}
+          <View style={styles.form}>
+            {/* Phone Number */}
+            <View style={styles.field}>
+              <Text style={styles.label}>Phone Number</Text>
+
+              <Controller
+                control={control}
+                name="phone"
+                render={({
+                  field: { value, onChange },
+                }) => (
+                  <TextInput
+                    value={value}
+                    onChangeText={(text) => {
+                      const digitsOnly =
+                        text.replace(/\D/g, "");
+
+                      onChange(digitsOnly.slice(0, 10));
+                      setServerError("");
+                      clearErrors("phone");
+                    }}
+                    placeholder="Enter your phone number"
+                    placeholderTextColor={
+                      COLORS.textMuted
+                    }
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    style={[
+                      styles.input,
+                      errors.phone &&
+                        styles.inputError,
+                    ]}
+                    editable={!isLoading}
+                  />
+                )}
               />
-            ) : (
-              <Text style={styles.loginButtonText}>Login</Text>
-            )}
-          </Pressable>
+
+              {errors.phone ? (
+                <Text style={styles.fieldError}>
+                  {errors.phone.message}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Password */}
+            <View style={styles.field}>
+              <Text style={styles.label}>Password</Text>
+
+              <View
+                style={[
+                  styles.passwordContainer,
+                  errors.password &&
+                    styles.inputError,
+                ]}
+              >
+                <Controller
+                  control={control}
+                  name="password"
+                  render={({
+                    field: { value, onChange },
+                  }) => (
+                    <TextInput
+                      value={value}
+                      onChangeText={(text) => {
+                        onChange(text);
+                        setServerError("");
+                        clearErrors("password");
+                      }}
+                      placeholder="Enter your password"
+                      placeholderTextColor={
+                        COLORS.textMuted
+                      }
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.passwordInput}
+                      editable={!isLoading}
+                    />
+                  )}
+                />
+
+                <Pressable
+                  onPress={() =>
+                    setShowPassword(
+                      (previous) => !previous,
+                    )
+                  }
+                  disabled={isLoading}
+                  style={styles.eyeButton}
+                >
+                  <Text style={styles.eyeText}>
+                    {showPassword ? "Hide" : "Show"}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {errors.password ? (
+                <Text style={styles.fieldError}>
+                  {errors.password.message}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Server Error */}
+            {serverError ? (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorText}>
+                  {serverError}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* Login Button */}
+            <Pressable
+              onPress={handleSubmit(handleLogin)}
+              disabled={isLoading}
+              style={({ pressed }) => [
+                styles.loginButton,
+                pressed &&
+                  styles.loginButtonPressed,
+                isLoading &&
+                  styles.loginButtonDisabled,
+              ]}
+            >
+              {isLoading ? (
+                <ActivityIndicator
+                  size="small"
+                  color={COLORS.white}
+                />
+              ) : (
+                <Text style={styles.loginButtonText}>
+                  Login
+                </Text>
+              )}
+            </Pressable>
+
+            {/* Signup */}
+            <View style={styles.signupContainer}>
+              <Text style={styles.signupText}>
+                Don't have an account?
+              </Text>
+
+              <Pressable
+                onPress={() =>
+                  router.push("/signup-phone")
+                }
+                disabled={isLoading}
+              >
+                <Text style={styles.signupLink}>
+                  Create account
+                </Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -147,13 +270,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
 
+  scrollContent: {
+    flexGrow: 1,
+  },
+
   content: {
-    flex: 1,
     width: "100%",
     maxWidth: 480,
     alignSelf: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
+    paddingVertical: 40,
+    flexGrow: 1,
   },
 
   brandContainer: {
@@ -225,6 +353,47 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
+  inputError: {
+    borderColor: COLORS.error,
+  },
+
+  fieldError: {
+    color: COLORS.error,
+    fontSize: 13,
+    marginTop: 2,
+  },
+
+  passwordContainer: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+
+  passwordInput: {
+    flex: 1,
+    height: "100%",
+    paddingHorizontal: 16,
+    color: COLORS.textPrimary,
+    fontSize: 16,
+  },
+
+  eyeButton: {
+    height: "100%",
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  eyeText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+
   errorContainer: {
     padding: 12,
     borderRadius: 10,
@@ -257,6 +426,25 @@ const styles = StyleSheet.create({
   loginButtonText: {
     color: COLORS.white,
     fontSize: 16,
+    fontWeight: "700",
+  },
+
+  signupContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 4,
+  },
+
+  signupText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+  },
+
+  signupLink: {
+    color: COLORS.primary,
+    fontSize: 14,
     fontWeight: "700",
   },
 });
