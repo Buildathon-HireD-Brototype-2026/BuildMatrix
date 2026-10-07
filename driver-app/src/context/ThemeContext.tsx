@@ -18,7 +18,7 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  mode: "system",
+  mode: "light",
   isDark: false,
   theme: LIGHT_COLORS,
   setThemeMode: async () => {},
@@ -27,39 +27,23 @@ const ThemeContext = createContext<ThemeContextType>({
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const deviceColorScheme = useColorScheme();
-  const initialSystemScheme = Appearance.getColorScheme() || "light";
-
-  const [mode, setMode] = useState<ThemeMode>("system");
+  const [mode, setMode] = useState<ThemeMode>("light");
   const [isHydrated, setIsHydrated] = useState(false);
 
-  // Load saved preference or user's stored mobile theme on launch
+  // Load saved preference from localStorage/SecureStore if user previously changed it
   useEffect(() => {
     let isMounted = true;
     async function loadSavedTheme() {
       try {
-        // 1. Check stored explicit preference
         const saved = await storage.getItem(THEME_STORAGE_KEY);
-        if (isMounted && saved && (saved === "system" || saved === "light" || saved === "dark")) {
+        if (isMounted && saved && (saved === "light" || saved === "dark")) {
           setMode(saved as ThemeMode);
           return;
         }
 
-        // 2. If not found, check user profile's device theme from prior login
-        const userRaw = await storage.getItem(USER_KEY);
-        if (userRaw) {
-          try {
-            const userObj = JSON.parse(userRaw);
-            if (userObj?.device_theme && (userObj.device_theme === "light" || userObj.device_theme === "dark")) {
-              if (isMounted) setMode(userObj.device_theme as ThemeMode);
-              return;
-            }
-          } catch {}
-        }
-
-        // 3. Fallback: match device's immediate native theme
+        // Default to light mode
         if (isMounted) {
-          setMode("system");
+          setMode("light");
         }
       } catch (err) {
         console.warn("Could not load stored theme preference", err);
@@ -74,11 +58,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  // Compute active appearance
-  const activeDeviceScheme = deviceColorScheme || initialSystemScheme;
-  const isDark =
-    mode === "dark" || (mode === "system" && activeDeviceScheme === "dark");
-
+  const isDark = mode === "dark";
   const theme = isDark ? DARK_COLORS : LIGHT_COLORS;
 
   const handleSetThemeMode = async (newMode: ThemeMode) => {
@@ -107,29 +87,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   /**
    * Called on Dashboard (HomeScreen) when user first appears:
-   * Collects mobile default color mode and stores it to user data
-   * so the next time on Login screen, the app immediately uses that mode.
+   * Only stores theme if user explicitly changed it.
    */
   const syncUserDeviceTheme = async () => {
     try {
-      const currentNativeScheme = Appearance.getColorScheme() || deviceColorScheme || "light";
-
-      // Check if user already has an explicit preference
       const existing = await storage.getItem(THEME_STORAGE_KEY);
-      if (!existing || existing === "system") {
-        // Save detected mobile default color
-        await storage.setItem(THEME_STORAGE_KEY, currentNativeScheme);
-        setMode(currentNativeScheme as ThemeMode);
-      }
-
-      // Store in user profile data
-      const userRaw = await storage.getItem(USER_KEY);
-      if (userRaw) {
-        try {
-          const userObj = JSON.parse(userRaw);
-          userObj.device_theme = currentNativeScheme;
-          await storage.setItem(USER_KEY, JSON.stringify(userObj));
-        } catch {}
+      if (existing === "light" || existing === "dark") {
+        setMode(existing as ThemeMode);
+      } else {
+        // Default mode is strictly light mode
+        setMode("light");
       }
     } catch (err) {
       console.warn("Could not sync user device theme", err);
