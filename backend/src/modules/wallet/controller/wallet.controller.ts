@@ -6,7 +6,7 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { WALLET_ROUTES } from '../routes/wallet.routes';
 
 @UseGuards(JwtAuthGuard)
-@Controller(WALLET_ROUTES.ROOT)
+@Controller([WALLET_ROUTES.ROOT, WALLET_ROUTES.ADMIN_ROOT])
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}
 

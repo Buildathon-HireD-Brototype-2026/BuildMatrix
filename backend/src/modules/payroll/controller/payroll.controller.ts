@@ -6,7 +6,7 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { PAYROLL_ROUTES } from '../routes/payroll.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller(PAYROLL_ROUTES.ROOT)
+@Controller([PAYROLL_ROUTES.ROOT, PAYROLL_ROUTES.ADMIN_ROOT])
 export class PayrollController {
   constructor(private readonly payrollService: PayrollService) {}
 

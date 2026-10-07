@@ -8,7 +8,7 @@ import { COMPANIES_ROUTES } from '../routes/companies.routes';
 import { ResponseUtil } from '../../../shared/utils/response.util';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller(COMPANIES_ROUTES.ROOT)
+@Controller([COMPANIES_ROUTES.ROOT, COMPANIES_ROUTES.ADMIN_ROOT])
 export class CompaniesController {
   constructor(private readonly companiesService: CompaniesService) {}
 

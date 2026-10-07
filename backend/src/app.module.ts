@@ -13,6 +13,7 @@ import { DriversModule } from './modules/drivers/drivers.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { WalletModule } from './modules/wallet/wallet.module';
+import { HealthModule } from './modules/health/health.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware';
@@ -28,6 +29,7 @@ import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware
         limit: 10,
       },
     ]),
+    HealthModule,
     AuthModule,
     UsersModule,
     CompaniesModule,

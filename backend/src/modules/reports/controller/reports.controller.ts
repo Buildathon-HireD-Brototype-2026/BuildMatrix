@@ -6,7 +6,7 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { REPORTS_ROUTES } from '../routes/reports.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller(REPORTS_ROUTES.ROOT)
+@Controller([REPORTS_ROUTES.ROOT, REPORTS_ROUTES.ADMIN_ROOT])
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 

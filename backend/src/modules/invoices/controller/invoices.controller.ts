@@ -7,7 +7,7 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { INVOICES_ROUTES } from '../routes/invoices.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller(INVOICES_ROUTES.ROOT)
+@Controller([INVOICES_ROUTES.ROOT, INVOICES_ROUTES.ADMIN_ROOT])
 export class InvoicesController {
   constructor(private readonly invoicesService: InvoicesService) {}
 

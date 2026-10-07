@@ -88,7 +88,7 @@ const multerOptions = {
 @ApiTags('Drivers')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller(DRIVERS_ROUTES.ROOT)
+@Controller([DRIVERS_ROUTES.ROOT, DRIVERS_ROUTES.ADMIN_ROOT])
 export class DriversController {
   constructor(private readonly driversService: DriversService) {}
 
