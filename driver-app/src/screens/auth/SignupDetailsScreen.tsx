@@ -29,7 +29,6 @@ import {
   EyeIcon,
   EyeOffIcon,
   ArrowLeftIcon,
-  ShieldCheckIcon,
 } from "../../components/forms/AuthIcons";
 
 export default function SignupDetailsScreen() {
@@ -44,8 +43,6 @@ export default function SignupDetailsScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  // Input focus trackers
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const {
@@ -63,7 +60,6 @@ export default function SignupDetailsScreen() {
     mode: "onSubmit",
   });
 
-  // Guard: User must have verified phone
   useEffect(() => {
     if (!phone || !isPhoneVerified) {
       router.replace("/signup-phone");
@@ -74,7 +70,7 @@ export default function SignupDetailsScreen() {
     setServerError("");
 
     if (!phone || !isPhoneVerified) {
-      setServerError("Phone verification is required. Please start again.");
+      setServerError("Phone verification required.");
       return;
     }
 
@@ -116,57 +112,19 @@ export default function SignupDetailsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.centerWrapper}>
-          {/* Top Bar with Back Button */}
-          <View style={styles.topBar}>
-            <Pressable
-              onPress={() => router.replace("/signup-phone")}
-              disabled={isLoading}
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <ArrowLeftIcon color={theme.textPrimary} size={18} />
-              <Text style={[styles.backText, { color: theme.textPrimary }]}>
-                Restart
-              </Text>
-            </Pressable>
-
-            {/* Stepper Pill */}
-            <View
-              style={[
-                styles.stepPill,
-                {
-                  backgroundColor: theme.primaryLight,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <Text style={[styles.stepPillText, { color: theme.primary }]}>
-                STEP 3 OF 3
-              </Text>
-            </View>
-          </View>
-
-          {/* Stepper Progress Bar */}
-          <View
-            style={[
-              styles.progressBarTrack,
-              { backgroundColor: theme.surfaceVariant },
-            ]}
+          {/* Back Action */}
+          <Pressable
+            onPress={() => router.replace("/signup-phone")}
+            disabled={isLoading}
+            style={styles.backButton}
           >
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: "100%", backgroundColor: theme.primary },
-              ]}
-            />
-          </View>
+            <ArrowLeftIcon color={theme.textPrimary} size={18} />
+            <Text style={[styles.backText, { color: theme.textPrimary }]}>
+              Start Over
+            </Text>
+          </Pressable>
 
-          {/* Elevated Surface Card */}
+          {/* Clean Card */}
           <View
             style={[
               styles.cardContainer,
@@ -177,35 +135,18 @@ export default function SignupDetailsScreen() {
               },
             ]}
           >
-            {/* Header */}
             <View style={styles.cardHeader}>
-              <View
-                style={[
-                  styles.iconBadge,
-                  { backgroundColor: theme.primaryLight },
-                ]}
-              >
-                <UserIcon color={theme.primary} size={24} />
-              </View>
-
               <Text style={[styles.title, { color: theme.textPrimary }]}>
-                Driver Profile
-              </Text>
-
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                Set up your official carrier account details for{" "}
-                <Text style={{ fontWeight: "700", color: theme.textPrimary }}>
-                  +91 {phone}
-                </Text>
+                Driver Details
               </Text>
             </View>
 
             {/* Form */}
             <View style={styles.form}>
-              {/* Full Name Field */}
+              {/* Name */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textPrimary }]}>
-                  Full Legal Name
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Full Name
                 </Text>
 
                 <Controller
@@ -234,7 +175,7 @@ export default function SignupDetailsScreen() {
                               ? theme.primary
                               : theme.textMuted
                           }
-                          size={18}
+                          size={17}
                         />
                       </View>
 
@@ -246,14 +187,11 @@ export default function SignupDetailsScreen() {
                         }}
                         onFocus={() => setFocusedField("name")}
                         onBlur={() => setFocusedField(null)}
-                        placeholder="e.g. Sidharth T"
+                        placeholder="Enter full name"
                         placeholderTextColor={theme.textMuted}
                         autoCapitalize="words"
                         autoCorrect={false}
-                        style={[
-                          styles.inputField,
-                          { color: theme.textPrimary },
-                        ]}
+                        style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
                     </View>
@@ -267,10 +205,10 @@ export default function SignupDetailsScreen() {
                 ) : null}
               </View>
 
-              {/* Email Address Field */}
+              {/* Email */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textPrimary }]}>
-                  Email Address
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Email
                 </Text>
 
                 <Controller
@@ -299,7 +237,7 @@ export default function SignupDetailsScreen() {
                               ? theme.primary
                               : theme.textMuted
                           }
-                          size={18}
+                          size={17}
                         />
                       </View>
 
@@ -311,15 +249,12 @@ export default function SignupDetailsScreen() {
                         }}
                         onFocus={() => setFocusedField("email")}
                         onBlur={() => setFocusedField(null)}
-                        placeholder="driver@example.com"
+                        placeholder="Enter email address"
                         placeholderTextColor={theme.textMuted}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
-                        style={[
-                          styles.inputField,
-                          { color: theme.textPrimary },
-                        ]}
+                        style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
                     </View>
@@ -333,9 +268,9 @@ export default function SignupDetailsScreen() {
                 ) : null}
               </View>
 
-              {/* Password Field */}
+              {/* Password */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
                   Password
                 </Text>
 
@@ -365,7 +300,7 @@ export default function SignupDetailsScreen() {
                               ? theme.primary
                               : theme.textMuted
                           }
-                          size={18}
+                          size={17}
                         />
                       </View>
 
@@ -377,15 +312,12 @@ export default function SignupDetailsScreen() {
                         }}
                         onFocus={() => setFocusedField("password")}
                         onBlur={() => setFocusedField(null)}
-                        placeholder="Create strong password"
+                        placeholder="Create password"
                         placeholderTextColor={theme.textMuted}
                         secureTextEntry={!showPassword}
                         autoCapitalize="none"
                         autoCorrect={false}
-                        style={[
-                          styles.inputField,
-                          { color: theme.textPrimary },
-                        ]}
+                        style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
 
@@ -395,9 +327,9 @@ export default function SignupDetailsScreen() {
                         style={styles.eyeButton}
                       >
                         {showPassword ? (
-                          <EyeOffIcon color={theme.textSecondary} size={20} />
+                          <EyeOffIcon color={theme.textSecondary} size={18} />
                         ) : (
-                          <EyeIcon color={theme.textSecondary} size={20} />
+                          <EyeIcon color={theme.textSecondary} size={18} />
                         )}
                       </Pressable>
                     </View>
@@ -411,9 +343,9 @@ export default function SignupDetailsScreen() {
                 ) : null}
               </View>
 
-              {/* Confirm Password Field */}
+              {/* Confirm Password */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
                   Confirm Password
                 </Text>
 
@@ -443,7 +375,7 @@ export default function SignupDetailsScreen() {
                               ? theme.primary
                               : theme.textMuted
                           }
-                          size={18}
+                          size={17}
                         />
                       </View>
 
@@ -455,29 +387,24 @@ export default function SignupDetailsScreen() {
                         }}
                         onFocus={() => setFocusedField("confirmPassword")}
                         onBlur={() => setFocusedField(null)}
-                        placeholder="Re-enter your password"
+                        placeholder="Re-enter password"
                         placeholderTextColor={theme.textMuted}
                         secureTextEntry={!showConfirmPassword}
                         autoCapitalize="none"
                         autoCorrect={false}
-                        style={[
-                          styles.inputField,
-                          { color: theme.textPrimary },
-                        ]}
+                        style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
 
                       <Pressable
-                        onPress={() =>
-                          setShowConfirmPassword((prev) => !prev)
-                        }
+                        onPress={() => setShowConfirmPassword((prev) => !prev)}
                         disabled={isLoading}
                         style={styles.eyeButton}
                       >
                         {showConfirmPassword ? (
-                          <EyeOffIcon color={theme.textSecondary} size={20} />
+                          <EyeOffIcon color={theme.textSecondary} size={18} />
                         ) : (
-                          <EyeIcon color={theme.textSecondary} size={20} />
+                          <EyeIcon color={theme.textSecondary} size={18} />
                         )}
                       </Pressable>
                     </View>
@@ -522,20 +449,10 @@ export default function SignupDetailsScreen() {
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.actionButtonText}>
-                    Complete Registration
-                  </Text>
+                  <Text style={styles.actionButtonText}>Create Account</Text>
                 )}
               </Pressable>
             </View>
-          </View>
-
-          {/* Security Footer */}
-          <View style={styles.trustFooter}>
-            <ShieldCheckIcon color={theme.textMuted} size={15} />
-            <Text style={[styles.trustText, { color: theme.textMuted }]}>
-              Official Carrier Platform • HireD TMS
-            </Text>
           </View>
         </View>
       </ScrollView>
@@ -552,30 +469,22 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     paddingHorizontal: 20,
-    paddingVertical: 36,
+    paddingVertical: 32,
   },
 
   centerWrapper: {
     width: "100%",
-    maxWidth: 440,
+    maxWidth: 420,
     alignSelf: "center",
-  },
-
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
   },
 
   backButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
+    marginBottom: 12,
+    alignSelf: "flex-start",
   },
 
   backText: {
@@ -583,69 +492,29 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  stepPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  cardContainer: {
     borderRadius: 20,
     borderWidth: 1,
-  },
-
-  stepPillText: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-  },
-
-  progressBarTrack: {
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 20,
-    overflow: "hidden",
-  },
-
-  progressBarFill: {
-    height: "100%",
-    borderRadius: 2,
-  },
-
-  cardContainer: {
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 5,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 4,
   },
 
   cardHeader: {
-    marginBottom: 24,
-  },
-
-  iconBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
+    marginBottom: 20,
   },
 
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "700",
-    letterSpacing: -0.3,
-    marginBottom: 8,
-  },
-
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
+    letterSpacing: -0.2,
   },
 
   form: {
-    gap: 16,
+    gap: 14,
   },
 
   field: {
@@ -653,22 +522,22 @@ const styles = StyleSheet.create({
   },
 
   label: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
   },
 
   inputContainer: {
-    height: 52,
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 14,
-    borderWidth: 1.5,
+    borderRadius: 12,
+    borderWidth: 1,
     overflow: "hidden",
   },
 
   leftIconContainer: {
-    paddingLeft: 14,
-    paddingRight: 6,
+    paddingLeft: 12,
+    paddingRight: 4,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -678,51 +547,42 @@ const styles = StyleSheet.create({
     height: "100%",
     paddingHorizontal: 10,
     fontSize: 15,
-    fontWeight: "500",
   },
 
   eyeButton: {
     height: "100%",
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
 
   fieldError: {
     fontSize: 12,
-    fontWeight: "500",
     marginTop: 2,
   },
 
   errorContainer: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
   },
 
   errorText: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "500",
   },
 
   actionButton: {
-    height: 52,
-    borderRadius: 14,
+    height: 50,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 8,
-    shadowColor: "#4F46E5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
+    marginTop: 6,
   },
 
   actionButtonPressed: {
     opacity: 0.88,
-    transform: [{ scale: 0.99 }],
   },
 
   actionButtonDisabled: {
@@ -731,21 +591,7 @@ const styles = StyleSheet.create({
 
   actionButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-
-  trustFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: 24,
-  },
-
-  trustText: {
-    fontSize: 12,
-    fontWeight: "500",
   },
 });

@@ -19,11 +19,7 @@ import {
   verifyDriverOtp,
 } from "../../services/signup.service";
 import { useSignupStore } from "../../store/signup.store";
-import {
-  ArrowLeftIcon,
-  LockIcon,
-  ShieldCheckIcon,
-} from "../../components/forms/AuthIcons";
+import { ArrowLeftIcon } from "../../components/forms/AuthIcons";
 
 export default function SignupOtpScreen() {
   const { theme, isDark } = useTheme();
@@ -37,14 +33,12 @@ export default function SignupOtpScreen() {
   const [timerSeconds, setTimerSeconds] = useState(30);
   const [isOtpFocused, setIsOtpFocused] = useState(false);
 
-  // If phone is missing, go back to step 1
   useEffect(() => {
     if (!phone) {
       router.replace("/signup-phone");
     }
   }, [phone]);
 
-  // Resend countdown timer
   useEffect(() => {
     if (timerSeconds <= 0) return;
     const interval = setInterval(() => {
@@ -58,7 +52,7 @@ export default function SignupOtpScreen() {
     setErrorMessage("");
 
     if (trimmedOtp.length !== 6) {
-      setErrorMessage("Please enter the complete 6-digit code.");
+      setErrorMessage("Please enter the 6-digit code.");
       return;
     }
 
@@ -96,7 +90,7 @@ export default function SignupOtpScreen() {
     } catch (error: any) {
       const msg =
         error?.response?.data?.error?.message ||
-        "Unable to resend OTP. Please try again.";
+        "Unable to resend code. Please try again.";
       setErrorMessage(msg);
     } finally {
       setIsResending(false);
@@ -114,57 +108,19 @@ export default function SignupOtpScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.centerWrapper}>
-          {/* Top Bar with Back Button */}
-          <View style={styles.topBar}>
-            <Pressable
-              onPress={() => router.back()}
-              disabled={isLoading}
-              style={[
-                styles.backButton,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <ArrowLeftIcon color={theme.textPrimary} size={18} />
-              <Text style={[styles.backText, { color: theme.textPrimary }]}>
-                Change Number
-              </Text>
-            </Pressable>
-
-            {/* Stepper Pill */}
-            <View
-              style={[
-                styles.stepPill,
-                {
-                  backgroundColor: theme.primaryLight,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <Text style={[styles.stepPillText, { color: theme.primary }]}>
-                STEP 2 OF 3
-              </Text>
-            </View>
-          </View>
-
-          {/* Stepper Progress Bar */}
-          <View
-            style={[
-              styles.progressBarTrack,
-              { backgroundColor: theme.surfaceVariant },
-            ]}
+          {/* Back Action */}
+          <Pressable
+            onPress={() => router.back()}
+            disabled={isLoading}
+            style={styles.backButton}
           >
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: "66.6%", backgroundColor: theme.primary },
-              ]}
-            />
-          </View>
+            <ArrowLeftIcon color={theme.textPrimary} size={18} />
+            <Text style={[styles.backText, { color: theme.textPrimary }]}>
+              Change Number
+            </Text>
+          </Pressable>
 
-          {/* Elevated Surface Card */}
+          {/* Clean Card */}
           <View
             style={[
               styles.cardContainer,
@@ -175,36 +131,18 @@ export default function SignupOtpScreen() {
               },
             ]}
           >
-            {/* Header */}
             <View style={styles.cardHeader}>
-              <View
-                style={[
-                  styles.iconBadge,
-                  { backgroundColor: theme.primaryLight },
-                ]}
-              >
-                <LockIcon color={theme.primary} size={24} />
-              </View>
-
               <Text style={[styles.title, { color: theme.textPrimary }]}>
-                Enter Security Code
+                Enter Code
               </Text>
-
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                We sent a 6-digit confirmation code to{" "}
-                <Text style={{ fontWeight: "700", color: theme.textPrimary }}>
-                  +91 {phone || "XXXXXXXXXX"}
-                </Text>
+                Sent to +91 {phone}
               </Text>
             </View>
 
             {/* Form */}
             <View style={styles.form}>
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textPrimary }]}>
-                  6-Digit OTP Code
-                </Text>
-
                 <View
                   style={[
                     styles.inputContainer,
@@ -236,10 +174,7 @@ export default function SignupOtpScreen() {
                     autoFocus
                     autoCapitalize="none"
                     autoCorrect={false}
-                    style={[
-                      styles.otpInput,
-                      { color: theme.textPrimary },
-                    ]}
+                    style={[styles.otpInput, { color: theme.textPrimary }]}
                     editable={!isLoading}
                   />
                 </View>
@@ -271,12 +206,7 @@ export default function SignupOtpScreen() {
                       { color: theme.textSecondary },
                     ]}
                   >
-                    Resend code in{" "}
-                    <Text
-                      style={{ fontWeight: "700", color: theme.textPrimary }}
-                    >
-                      {timerSeconds}s
-                    </Text>
+                    Resend in {timerSeconds}s
                   </Text>
                 ) : (
                   <Pressable
@@ -285,10 +215,7 @@ export default function SignupOtpScreen() {
                     style={styles.resendPressable}
                   >
                     {isResending ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={theme.primary}
-                      />
+                      <ActivityIndicator size="small" color={theme.primary} />
                     ) : (
                       <Text
                         style={[
@@ -311,27 +238,16 @@ export default function SignupOtpScreen() {
                   styles.actionButton,
                   { backgroundColor: theme.primary },
                   pressed && styles.actionButtonPressed,
-                  (isLoading || otp.length !== 6) &&
-                    styles.actionButtonDisabled,
+                  (isLoading || otp.length !== 6) && styles.actionButtonDisabled,
                 ]}
               >
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.actionButtonText}>
-                    Verify & Continue
-                  </Text>
+                  <Text style={styles.actionButtonText}>Verify & Continue</Text>
                 )}
               </Pressable>
             </View>
-          </View>
-
-          {/* Security Footer */}
-          <View style={styles.trustFooter}>
-            <ShieldCheckIcon color={theme.textMuted} size={15} />
-            <Text style={[styles.trustText, { color: theme.textMuted }]}>
-              Secure Two-Factor Authentication • HireD TMS
-            </Text>
           </View>
         </View>
       </ScrollView>
@@ -348,30 +264,22 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     paddingHorizontal: 20,
-    paddingVertical: 36,
+    paddingVertical: 32,
   },
 
   centerWrapper: {
     width: "100%",
-    maxWidth: 440,
+    maxWidth: 420,
     alignSelf: "center",
-  },
-
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 16,
   },
 
   backButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
+    marginBottom: 12,
+    alignSelf: "flex-start",
   },
 
   backText: {
@@ -379,84 +287,44 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  stepPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  cardContainer: {
     borderRadius: 20,
     borderWidth: 1,
-  },
-
-  stepPillText: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-  },
-
-  progressBarTrack: {
-    height: 4,
-    borderRadius: 2,
-    marginBottom: 20,
-    overflow: "hidden",
-  },
-
-  progressBarFill: {
-    height: "100%",
-    borderRadius: 2,
-  },
-
-  cardContainer: {
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 5,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 4,
   },
 
   cardHeader: {
-    marginBottom: 24,
-  },
-
-  iconBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
+    marginBottom: 20,
   },
 
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "700",
-    letterSpacing: -0.3,
-    marginBottom: 8,
+    letterSpacing: -0.2,
+    marginBottom: 4,
   },
 
   subtitle: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 13,
   },
 
   form: {
-    gap: 18,
+    gap: 16,
   },
 
   field: {
-    gap: 8,
-  },
-
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
+    gap: 6,
   },
 
   inputContainer: {
-    height: 56,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -465,28 +333,26 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
     textAlign: "center",
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: "700",
-    letterSpacing: 16,
+    letterSpacing: 14,
   },
 
   errorContainer: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
   },
 
   errorText: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "500",
   },
 
   resendContainer: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 4,
   },
 
   resendTimerText: {
@@ -499,26 +365,20 @@ const styles = StyleSheet.create({
   },
 
   resendActiveText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
   },
 
   actionButton: {
-    height: 52,
-    borderRadius: 14,
+    height: 50,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 4,
-    shadowColor: "#4F46E5",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
+    marginTop: 6,
   },
 
   actionButtonPressed: {
     opacity: 0.88,
-    transform: [{ scale: 0.99 }],
   },
 
   actionButtonDisabled: {
@@ -527,21 +387,7 @@ const styles = StyleSheet.create({
 
   actionButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-
-  trustFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: 24,
-  },
-
-  trustText: {
-    fontSize: 12,
-    fontWeight: "500",
   },
 });
