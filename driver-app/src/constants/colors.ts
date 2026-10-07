@@ -77,7 +77,7 @@ export const LIGHT_COLORS: ThemeColors = {
   outlineVariant: "#CBD5E1",
 
   // Primary brand (HireD Indigo)
-  primary: "#4F46E5",
+  primary: "#5055F7",
   onPrimary: "#FFFFFF",
   primaryContainer: "#E0E7FF",
   onPrimaryContainer: "#312E81",

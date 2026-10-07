@@ -1,6 +1,12 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { LogBox } from "react-native";
 import { ThemeProvider, useTheme } from "../src/context/ThemeContext";
+
+// Suppress known upstream development warning in Expo Router SDK 52 / React 19 Fabric
+LogBox.ignoreLogs([
+  "Can't perform a React state update on a component that hasn't mounted yet",
+]);
 
 function RootNavigation() {
   const { isDark, theme } = useTheme();
