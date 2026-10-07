@@ -69,6 +69,45 @@ Exactly one of `otp` or `token` is sent; frontend-only `verificationMethod` and 
 
 The backend must verify codes/tokens against the account, expiry, and single-use state, enforce password policy, rate-limit recovery, hash passwords, and revoke existing sessions after a reset. Forgot-password responses should not reveal whether an account exists. The old `VITE_PASSWORD_RECOVERY_ENABLED` flag is no longer used.
 
-## Structure
+## 📂 Project & Folder Structure
 
-`assets/`, `components/common/`, `components/layout/`, `components/ui/`, `features/auth/`, `features/orders/`, `features/trips/`, `features/drivers/`, `features/billing/`, `features/reports/`, `context/`, `hooks/`, `pages/`, `services/`, `types/`, and `utils/` follow the proposed feature layout. Domain folders are reserved for subsequent work.
+```text
+b2b-portal/
+├── public/                    # Static public assets
+├── src/
+│   ├── app/                   # App routing & root providers
+│   ├── assets/                # Styling tokens & branding logos
+│   │   ├── logo/              # HireD official brand logos
+│   │   └── theme.css          # Color tokens matching Admin Portal
+│   │
+│   ├── components/            # Reusable UI component library
+│   │   ├── common/            # Shared buttons, inputs, tables, badges
+│   │   ├── layout/            # Navbar, responsive Sidebar, PageContainer
+│   │   └── ui/                # Atomic UI primitives
+│   │
+│   ├── context/               # React Contexts (AuthContext, ThemeContext)
+│   │
+│   ├── features/              # Feature Domain Modules
+│   │   ├── auth/              # B2B client authentication, password recovery
+│   │   │   ├── hooks/
+│   │   │   ├── pages/
+│   │   │   └── services/
+│   │   ├── billing/           # Monthly corporate statements & invoices
+│   │   ├── dashboard/         # Corporate partner overview KPIs & metrics
+│   │   ├── drivers/           # Assigned driver profiles & vehicle data
+│   │   ├── orders/            # Self-service order booking & tracking
+│   │   ├── profile/           # Company profile & preferences
+│   │   ├── reports/           # Logistics cost reports & analytics
+│   │   └── trips/             # Live trip tracking & closing OTP access
+│   │
+│   ├── hooks/                 # Custom React hooks (useAuth, useTheme)
+│   ├── pages/                 # Route destination views
+│   ├── services/              # API clients & Axios interceptors
+│   ├── types/                 # Shared TypeScript interfaces
+│   └── utils/                 # Formatting & helper utilities
+│
+├── index.html                 # HTML entry point
+├── package.json               # Dependencies & build scripts
+├── tsconfig.json              # TypeScript compilation config
+└── vite.config.ts             # Vite bundler & backend proxy config
+```

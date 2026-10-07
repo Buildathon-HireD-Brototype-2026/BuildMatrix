@@ -82,17 +82,64 @@ HireD bridges the operational gap between enterprise clients, fleet managers, an
 
 ```text
 BuildMatrix/
-├── admin-portal/          # Admin Control Web Portal (React + Vite + TypeScript)
-├── b2b-portal/            # B2B Partner Web Portal (React + Vite + TypeScript)
-├── driver-app/            # Driver Mobile Application (React Native)
-├── backend/               # Modular Monolith SQL API Server (NestJS + TypeScript)
-│   └── README.md          # NestJS Backend server setup & message variable guidelines
-├── docs/                  # Technical & Architecture Documentation
-│   ├── architecture.md    # System architecture, modular monolith design & API contracts
-│   ├── database.md        # Database schema, collection/table purposes & 14 table definitions
-│   ├── er-diagram.md      # Mermaid Entity-Relationship diagram
-│   └── naming-conventions.md # Naming standards for DB, API, components & environment
-└── README.md              # Root project overview & setup guide
+├── admin-portal/              # Admin Control Web Portal (React 19 + Vite + TailwindCSS)
+│   ├── src/
+│   │   ├── app/               # Routes & application setup
+│   │   ├── assets/            # Logos, theme color tokens & icons
+│   │   ├── components/        # Atomic UI library, common controls & layout chrome
+│   │   ├── features/          # Domain slices: auth, orders, trips, drivers, companies, invoices, payroll
+│   │   ├── hooks/             # Custom React hooks (useAuth, useTheme)
+│   │   ├── services/          # Axios API clients & interceptors
+│   │   └── utils/             # Formatters & helper utilities
+│   └── README.md              # Admin portal documentation & quick start
+│
+├── b2b-portal/                # B2B Corporate Partner Portal (React 19 + Vite + TailwindCSS)
+│   ├── src/
+│   │   ├── app/               # Routes & application shell
+│   │   ├── assets/            # Branding assets & shared color tokens
+│   │   ├── components/        # Shared components & responsive layout
+│   │   ├── context/           # AuthContext & ThemeContext
+│   │   ├── features/          # Domain slices: auth, orders, trips, billing, profile, reports
+│   │   ├── services/          # API integration services
+│   │   └── utils/             # Helpers & data formatters
+│   └── README.md              # B2B portal documentation & quick start
+│
+├── driver-app/                # Driver Cross-Platform Mobile Application (React Native + Expo 57)
+│   ├── src/
+│   │   ├── components/        # Mobile components (AppHeader, stats cards, active trip card)
+│   │   ├── constants/         # Theme color tokens & typography
+│   │   ├── context/           # ThemeContext (light/dark mode with persistent override)
+│   │   ├── screens/           # Views: home, auth, trips, wallet, profile
+│   │   ├── store/             # Zustand state management (persistent useDutyStore)
+│   │   ├── utils/             # Unified storage (localStorage on Web, SecureStore on Native)
+│   │   └── validation/        # Zod form validation schemas
+│   └── README.md              # Driver app documentation, setup & trip lifecycle
+│
+├── backend/                   # Modular Monolith SQL API Server (NestJS 10 + TypeScript)
+│   ├── src/
+│   │   ├── modules/           # Domain feature modules:
+│   │   │   ├── auth/          # Authentication & JWT tokens
+│   │   │   ├── companies/     # B2B clients & revenue share split
+│   │   │   ├── drivers/       # Driver compliance, documents & availability
+│   │   │   ├── expenses/      # Operational expense management
+│   │   │   ├── invoices/      # Dual-admin verified monthly statements
+│   │   │   ├── orders/        # Order intake, estimations & lifecycle
+│   │   │   ├── otps/          # 6-digit OTP verification engine
+│   │   │   ├── payroll/       # Automated revenue share calculations
+│   │   │   ├── reports/       # Report generation tracking & exports
+│   │   │   ├── trips/         # Dynamic driver assignment, selfies & OTP closure
+│   │   │   ├── users/         # Users & RBAC roles
+│   │   │   └── wallet/        # Driver digital wallets & ledger transactions
+│   │   └── shared/            # Database pool, migrations, guards, interceptors, constants
+│   └── README.md              # Backend documentation & Swagger guide
+│
+├── docs/                      # Comprehensive Architecture & Technical Specifications
+│   ├── architecture.md        # System design, modular architecture & workflow contracts
+│   ├── database.md            # Database schema documentation, 21 tables & performance indexes
+│   ├── er-diagram.md          # Visual Entity-Relationship diagram in Mermaid
+│   └── naming-conventions.md  # Naming standards for database, API routes & code
+│
+└── README.md                  # Root project overview & developer documentation
 ```
 
 ---
