@@ -4,7 +4,7 @@ import { useAuth } from '../features/auth/hooks/useAuth';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { LoginPage } from '../features/auth/pages/LoginPage';
 import { DashboardPage } from '../features/dashboard/pages/DashboardPage';
-import { CompaniesPage } from '../features/companies/pages/CompaniesPage';
+import { CompaniesPage, CompanyDetailsPage } from '../features/companies';
 import { DriversPage } from '../features/drivers/pages/DriversPage';
 import { OrdersPage } from '../features/orders/pages/OrdersPage';
 import { TripsPage } from '../features/trips/pages/TripsPage';
@@ -105,6 +105,10 @@ export const router = createBrowserRouter([
           {
             path: 'companies',
             element: <CompaniesPage />,
+          },
+          {
+            path: 'companies/:id',
+            element: <CompanyDetailsPage />,
           },
           {
             path: 'drivers',
