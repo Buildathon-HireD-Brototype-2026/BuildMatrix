@@ -6,9 +6,10 @@ import {
   ScrollView,
   SafeAreaView,
   Pressable,
-  Platform,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
+import { AppHeader } from "../../components/common/AppHeader";
+import { EarningsIcon } from "../../components/common/DashboardIcons";
 
 export default function WalletScreen() {
   const { theme, isDark } = useTheme();
@@ -38,18 +39,41 @@ export default function WalletScreen() {
   ];
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      {/* Unified Static Header (Branding & Global Controls) */}
+      <AppHeader />
+
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { backgroundColor: theme.background },
+        ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Page Title Section */}
         <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
-            Driver Wallet
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Available earnings and payout transactions
-          </Text>
+          <View style={styles.titleWithIcon}>
+            <View
+              style={[
+                styles.titleIconBadge,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(5, 150, 105, 0.18)"
+                    : "#ECFDF5",
+                },
+              ]}
+            >
+              <EarningsIcon color={theme.tertiary} size={20} />
+            </View>
+            <View>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                Driver Wallet
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                Available earnings and payout transactions
+              </Text>
+            </View>
+          </View>
         </View>
 
         {/* Balance Highlight Card */}
@@ -59,6 +83,7 @@ export default function WalletScreen() {
             {
               backgroundColor: theme.surface,
               borderColor: theme.border,
+              shadowColor: isDark ? "#000000" : "#0F172A",
             },
           ]}
         >
@@ -71,9 +96,10 @@ export default function WalletScreen() {
 
           <View style={styles.balanceActionRow}>
             <Pressable
-              style={[
+              style={({ pressed }) => [
                 styles.withdrawBtn,
                 { backgroundColor: theme.primary },
+                pressed && styles.btnPressed,
               ]}
             >
               <Text style={[styles.withdrawBtnText, { color: theme.onPrimary }]}>
@@ -96,6 +122,7 @@ export default function WalletScreen() {
             {
               backgroundColor: theme.surface,
               borderColor: theme.border,
+              shadowColor: isDark ? "#000000" : "#0F172A",
             },
           ]}
         >
@@ -120,15 +147,20 @@ export default function WalletScreen() {
                     {
                       backgroundColor: isCredit
                         ? isDark
-                          ? "rgba(81, 223, 142, 0.15)"
-                          : theme.tertiaryContainer
+                          ? "rgba(5, 150, 105, 0.16)"
+                          : "#ECFDF5"
                         : isDark
-                        ? "rgba(255, 180, 171, 0.15)"
+                        ? "rgba(220, 38, 38, 0.16)"
                         : theme.errorLight,
                     },
                   ]}
                 >
-                  <Text style={styles.txIconEmoji}>
+                  <Text
+                    style={[
+                      styles.txIconSymbol,
+                      { color: isCredit ? theme.tertiary : theme.error },
+                    ]}
+                  >
                     {isCredit ? "↓" : "↑"}
                   </Text>
                 </View>
@@ -146,7 +178,7 @@ export default function WalletScreen() {
                   style={[
                     styles.txAmount,
                     {
-                      color: isCredit ? theme.tertiary : theme.error,
+                      color: isCredit ? theme.tertiary : theme.textPrimary,
                     },
                   ]}
                 >
@@ -167,55 +199,74 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "android" ? 36 : 16,
+    paddingTop: 18,
     paddingBottom: 40,
   },
+
   headerRow: {
     marginBottom: 20,
   },
+  titleWithIcon: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  titleIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "800",
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
     fontWeight: "500",
     marginTop: 2,
   },
+
   balanceCard: {
     borderRadius: 20,
     padding: 22,
     borderWidth: 1,
-    marginBottom: 26,
-    shadowColor: "#000",
+    marginBottom: 24,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 3,
   },
   balanceCaption: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.5,
-    marginBottom: 6,
   },
   balanceAmount: {
     fontSize: 34,
     fontWeight: "900",
-    marginBottom: 18,
+    marginVertical: 8,
+    letterSpacing: -0.5,
   },
   balanceActionRow: {
-    flexDirection: "row",
+    marginTop: 10,
   },
   withdrawBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    height: 48,
     borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  btnPressed: {
+    opacity: 0.88,
   },
   withdrawBtnText: {
     fontSize: 14,
     fontWeight: "700",
   },
+
   sectionHeader: {
     marginBottom: 12,
   },
@@ -223,16 +274,20 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
   },
+
   historyCard: {
     borderRadius: 20,
-    paddingHorizontal: 16,
     borderWidth: 1,
+    overflow: "hidden",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   txRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 14,
-    gap: 12,
+    padding: 16,
   },
   txIconBox: {
     width: 38,
@@ -240,8 +295,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 14,
   },
-  txIconEmoji: {
+  txIconSymbol: {
     fontSize: 18,
     fontWeight: "800",
   },
@@ -250,14 +306,14 @@ const styles = StyleSheet.create({
   },
   txTitle: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "700",
     marginBottom: 2,
   },
   txDate: {
     fontSize: 12,
   },
   txAmount: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "800",
   },
 });

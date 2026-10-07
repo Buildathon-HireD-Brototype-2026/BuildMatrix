@@ -12,6 +12,7 @@ import {
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
+import { AppHeader } from "../../components/common/AppHeader";
 import {
   SunIcon,
   MoonIcon,
@@ -43,97 +44,8 @@ export default function HomeScreen() {
         { backgroundColor: theme.surface },
       ]}
     >
-      {/* Static Top Header Bar (Pinned & Fixed at Top) */}
-      <View
-        style={[
-          styles.staticHeaderBar,
-          {
-            backgroundColor: theme.surface,
-            borderBottomColor: theme.border,
-            shadowColor: isDark ? "#000000" : "#0F172A",
-          },
-        ]}
-      >
-        {/* Official Brand Logo with Rounded Sides & Border */}
-        <View
-          style={[
-            styles.dashboardLogoWrapper,
-            {
-              backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-              borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
-            },
-          ]}
-        >
-          <Image
-            source={require("../../../assets/images/hired-logo.png")}
-            style={styles.dashboardLogoImage}
-            resizeMode="contain"
-          />
-        </View>
-
-        {/* Header Action Controls: Sun/Moon Theme Toggle & Duty Status */}
-        <View style={styles.headerActionsGroup}>
-          {/* Sleek Sun / Moon Theme Toggle */}
-          <Pressable
-            onPress={toggleTheme}
-            style={({ pressed }) => [
-              styles.themeToggleBtn,
-              {
-                backgroundColor: isDark
-                  ? theme.surfaceElevated
-                  : "#FFFFFF",
-                borderColor: isDark
-                  ? "rgba(255, 255, 255, 0.14)"
-                  : theme.border,
-                shadowColor: isDark ? "#000000" : "#0F172A",
-              },
-              pressed && styles.iconBtnPressed,
-            ]}
-            hitSlop={8}
-            accessibilityLabel={isDark ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {isDark ? (
-              <SunIcon color="#F59E0B" size={19} />
-            ) : (
-              <MoonIcon color="#4F46E5" size={18} />
-            )}
-          </Pressable>
-
-          {/* Duty Online/Offline Pill */}
-          <Pressable
-            onPress={() => setIsOnline(!isOnline)}
-            style={({ pressed }) => [
-              styles.dutyToggle,
-              {
-                backgroundColor: isOnline
-                  ? isDark
-                    ? "rgba(81, 223, 142, 0.15)"
-                    : theme.tertiaryContainer
-                  : isDark
-                  ? "rgba(144, 143, 160, 0.18)"
-                  : theme.surfaceContainer,
-                borderColor: isOnline ? theme.tertiary : theme.border,
-              },
-              pressed && styles.iconBtnPressed,
-            ]}
-          >
-            <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: isOnline ? theme.tertiary : theme.textMuted },
-              ]}
-            />
-            <Text
-              style={[
-                styles.dutyText,
-                { color: isOnline ? theme.tertiary : theme.textMuted },
-              ]}
-            >
-              {isOnline ? "On Duty" : "Offline"}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+      {/* Unified Static Header (Pinned & Fixed at Top) */}
+      <AppHeader />
 
       {/* Scrollable Dashboard Body */}
       <ScrollView

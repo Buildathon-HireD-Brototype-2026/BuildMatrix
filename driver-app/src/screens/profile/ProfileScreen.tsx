@@ -11,6 +11,7 @@ import {
 import { useRouter } from "expo-router";
 import { useTheme, type ThemeMode } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
+import { AppHeader } from "../../components/common/AppHeader";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -56,11 +57,17 @@ export default function ProfileScreen() {
     <SafeAreaView
       style={[
         styles.safeArea,
-        { backgroundColor: theme.background },
+        { backgroundColor: theme.surface },
       ]}
     >
+      {/* Unified Static Header (Branding & Global Controls) */}
+      <AppHeader />
+
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { backgroundColor: theme.background },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Profile Card Header */}
@@ -294,7 +301,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "android" ? 36 : 16,
+    paddingTop: 18,
     paddingBottom: 40,
   },
   card: {
