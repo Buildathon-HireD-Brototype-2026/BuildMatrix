@@ -32,15 +32,38 @@ export class CreateOrderDto {
   @IsOptional()
   @IsNumber()
   estimated_amount?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  estimated_duration_minutes?: number;
+
+  @IsOptional()
+  @IsNumber()
+  estimated_distance_km?: number;
+
+  @IsOptional()
+  @IsString()
+  contact_person?: string;
+
+  @IsOptional()
+  @IsString()
+  contact_phone?: string;
+
+  @IsOptional()
+  @IsString()
+  receiver_phone?: string;
 }
 
 export class AcceptOrderDto {
+  @IsOptional()
   @IsInt()
-  driver_id: number;
+  driver_id?: number;
 
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  trip_amount: number;
+  trip_amount?: number;
 
   @IsOptional()
   @IsString()
@@ -51,4 +74,8 @@ export class RejectOrderDto {
   @IsString()
   @IsNotEmpty()
   rejection_reason: string;
+
+  @IsOptional()
+  @IsInt()
+  rejected_by?: number;
 }

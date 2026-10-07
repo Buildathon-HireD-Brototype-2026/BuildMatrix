@@ -1,12 +1,19 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { OrdersRepository } from '../repository/orders.repository';
+import { TripsRepository } from '../../trips/repository/trips.repository';
 import { Order } from '../model/orders.model';
+import { Trip } from '../../trips/model/trips.model';
 import { CreateOrderDto, AcceptOrderDto, RejectOrderDto } from '../validation/orders.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly ordersRepository: OrdersRepository) {}
+  private readonly logger = new Logger(OrdersService.name);
+
+  constructor(
+    private readonly ordersRepository: OrdersRepository,
+    private readonly tripsRepository: TripsRepository,
+  ) {}
 
   async getAllOrders(): Promise<Order[]> {
     return this.ordersRepository.findAll();
@@ -31,7 +38,7 @@ export class OrdersService {
     return this.ordersRepository.create(dto);
   }
 
-  async rejectOrder(id: number, dto: RejectOrderDto): Promise<Order> {
+  async acceptOrder(id: number, dto: AcceptOrderDto): Promise<{ order: Order; trip: Trip }> {
     const order = await this.getOrderById(id);
     if (order.status !== 'received') {
       throw new BadRequestException({
@@ -40,7 +47,43 @@ export class OrdersService {
       });
     }
 
-    const updated = await this.ordersRepository.updateStatus(id, 'rejected', dto.rejection_reason);
-    return updated;
+    const updatedOrder = await this.ordersRepository.updateStatus(id, 'accepted');
+
+    // Order becomes a trip! Status is 'assigned' if driver provided, or 'unassigned' if driver to be assigned later
+    const initialTripStatus = dto.driver_id ? 'assigned' : 'unassigned';
+    const trip = await this.tripsRepository.create({
+      order_id: id,
+      driver_id: dto.driver_id || null,
+      trip_amount: Number(dto.trip_amount ?? order.estimated_amount ?? 0),
+      notes: dto.notes || `Generated from Order #${id}`,
+      estimated_duration_minutes: order.estimated_duration_minutes,
+      estimated_distance_km: order.estimated_distance_km,
+      status: initialTripStatus,
+    });
+
+    this.logger.log(
+      `[Order -> Trip] Order ${id} accepted and transitioned to Trip ${trip.id} (${initialTripStatus})`,
+    );
+
+    return { order: updatedOrder!, trip };
+  }
+
+  async rejectOrder(id: number, dto: RejectOrderDto, adminUserId?: number): Promise<Order> {
+    const order = await this.getOrderById(id);
+    if (order.status !== 'received') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: MESSAGES.ORDERS.INVALID_STATUS_TRANSITION,
+      });
+    }
+
+    const rejectedBy = dto.rejected_by || adminUserId;
+    const updated = await this.ordersRepository.updateStatus(
+      id,
+      'rejected',
+      dto.rejection_reason,
+      rejectedBy,
+    );
+    return updated!;
   }
 }

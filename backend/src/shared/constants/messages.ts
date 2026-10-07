@@ -57,10 +57,12 @@ export abstract class Messages {
     NOT_FOUND: 'Trip not found',
     ALREADY_COMPLETED: 'Trip has already been completed',
     EXPENSE_LOGGED: 'Trip expense recorded successfully',
+    DRIVER_ASSIGNED: 'Driver assigned successfully',
   });
 
   public static readonly ORDERS = Object.freeze({
     CREATED: 'Order created successfully',
+    ACCEPTED: 'Order accepted and trip created successfully',
     REJECTED: 'Order rejected successfully',
     NOT_FOUND: 'Order not found',
     INVALID_STATUS_TRANSITION: 'Order cannot be modified from current status',
