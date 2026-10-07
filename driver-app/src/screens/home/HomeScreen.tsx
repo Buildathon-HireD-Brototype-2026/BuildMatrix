@@ -53,7 +53,10 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.dashboardLogoWrapper,
-                isDark && styles.dashboardLogoWrapperDark,
+                {
+                  backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
+                  borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
+                },
               ]}
             >
               <Image
@@ -498,23 +501,22 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   dashboardLogoWrapper: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-  },
-  dashboardLogoWrapperDark: {
-    backgroundColor: "#FFFFFF",
+    overflow: "hidden",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.08,
     shadowRadius: 6,
-    elevation: 3,
+    elevation: 2,
   },
   dashboardLogoImage: {
-    width: 120,
-    height: 44,
+    width: 104,
+    height: 36,
   },
   headerTopRow: {
     flexDirection: "row",

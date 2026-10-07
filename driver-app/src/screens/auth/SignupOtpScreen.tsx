@@ -132,7 +132,10 @@ export default function SignupOtpScreen() {
             <View
               style={[
                 styles.logoWrapper,
-                isDark && styles.logoWrapperDark,
+                {
+                  backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
+                  borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
+                },
               ]}
             >
               <Image
@@ -320,25 +323,23 @@ const styles = StyleSheet.create({
   },
 
   logoWrapper: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-  },
-
-  logoWrapperDark: {
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000000",
+    overflow: "hidden",
+    shadowColor: "#0F172A",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.08,
     shadowRadius: 10,
-    elevation: 4,
+    elevation: 3,
   },
 
   logoImage: {
-    width: 150,
-    height: 56,
+    width: 148,
+    height: 50,
   },
 
   backText: {
