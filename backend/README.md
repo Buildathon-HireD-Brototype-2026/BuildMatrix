@@ -18,13 +18,81 @@ JWT_SECRET=super_secret_jwt_key_hired_2026
 # 3. Run development server (Auto-migrates DB schema on startup)
 npm run start:dev
 ```
+
 👉 Interactive API Docs (Swagger): **[http://localhost:5000/api/docs](http://localhost:5000/api/docs)**
 
 ---
 
-## 🛡️ 3-Layer Validation Architecture
+## 📂 Project & Folder Structure
 
-The backend uses a strict 3-layer validation model to guarantee data integrity and security:
+The backend follows a domain-driven **Modular Monolith** pattern. Each domain module encapsulates its own controller, service, repository, model, validation DTOs, routes, and types.
+
+```text
+backend/
+├── src/
+│   ├── app.module.ts              # Root NestJS application module registry
+│   ├── main.ts                    # App bootstrap, Swagger configuration, global pipes
+│   │
+│   ├── modules/                   # Domain Feature Modules
+│   │   ├── auth/                  # Authentication, JWT login/register, token refresh
+│   │   │   ├── controller/
+│   │   │   ├── model/
+│   │   │   ├── repository/
+│   │   │   ├── routes/
+│   │   │   ├── service/
+│   │   │   ├── types/
+│   │   │   └── validation/
+│   │   ├── companies/             # B2B Enterprise Client management & revenue splits
+│   │   │   ├── controller/
+│   │   │   ├── model/
+│   │   │   ├── repository/
+│   │   │   ├── routes/
+│   │   │   ├── service/
+│   │   │   ├── types/
+│   │   │   └── validation/
+│   │   ├── drivers/               # Driver onboarding compliance, documents & availability
+│   │   │   ├── controller/
+│   │   │   ├── model/
+│   │   │   ├── repository/
+│   │   │   ├── routes/
+│   │   │   ├── service/
+│   │   │   ├── types/
+│   │   │   └── validation/
+│   │   ├── expenses/              # Operational & company expense tracking
+│   │   ├── invoices/              # Monthly statements & dual-admin invoice verification
+│   │   ├── orders/                # B2B transport order intake, estimations & lifecycle
+│   │   ├── otps/                  # 6-digit numeric OTP generation, verification & throttling
+│   │   ├── payroll/               # Automated driver vs company revenue share calculations
+│   │   ├── reports/               # Operational reporting & export logs
+│   │   ├── trips/                 # Dynamic driver assignment, selfies & OTP execution
+│   │   ├── users/                 # System actors, RBAC roles & company associations
+│   │   └── wallet/                # Driver digital wallet balances & ledger transactions
+│   │
+│   └── shared/                    # Shared Infrastructure & Utilities
+│       ├── config/                # Environment configuration schemas
+│       ├── constants/             # Centralized message variables & error codes
+│       ├── database/              # PostgreSQL client pool & schema migrations
+│       │   ├── migrations/        # SQL migration scripts (001 - 004)
+│       │   ├── seeders/           # Initial demo seed scripts
+│       │   └── pool.ts            # pg connection pooling with SSL support
+│       ├── filters/               # Global HTTP exception filters
+│       ├── guards/                # JwtAuthGuard, RolesGuard (RBAC)
+│       ├── interceptors/          # Response transformation & performance timing
+│       ├── mail/                  # Mailer client configuration
+│       ├── middleware/            # HTTP logging middleware
+│       ├── storage/               # File uploads & secure local/cloud storage service
+│       └── utils/                 # Cryptography, formatting, date helpers
+│
+├── test/                          # End-to-End integration test suites
+├── neon.ts                        # Neon Postgres connection config
+├── nest-cli.json                  # NestJS CLI configuration
+├── package.json                   # Dependencies, scripts & metadata
+└── tsconfig.json                  # TypeScript compiler settings
+```
+
+---
+
+## 🛡️ 3-Layer Validation Architecture
 
 ```text
 HTTP Request ──► [ Layer 1: DTO Validation ] ──► [ Layer 2: Service Rules ] ──► [ Layer 3: DB Constraints ]
@@ -48,7 +116,7 @@ HTTP Request ──► [ Layer 1: DTO Validation ] ──► [ Layer 2: Service 
 
 ---
 
-## 📂 Project Structure
+## 🗄️ Database Migrations
 
 ```text
 backend/
