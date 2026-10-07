@@ -3,7 +3,7 @@ import { NavSection } from '../types/navigation.types';
 export const APP_CONFIG = {
   name: 'HireD',
   subtitle: 'Transportation Management System',
-  apiBaseUrl: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || '/api/v1',
+  apiBaseUrl: (typeof import.meta !== 'undefined' && (import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL)) || '/api/v1',
 } as const;
 
 export const ROUTES = {

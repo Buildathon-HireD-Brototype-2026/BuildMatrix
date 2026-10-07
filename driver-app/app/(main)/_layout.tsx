@@ -1,13 +1,42 @@
+import React from "react";
 import { Tabs } from "expo-router";
+import { Platform } from "react-native";
+import { useTheme } from "../../src/hooks/useTheme";
+import {
+  HomeIcon,
+  TripsIcon,
+  WalletIcon,
+  ProfileIcon,
+} from "../../src/components/navigation/TabIcons";
 
 export default function MainLayout() {
+  const { theme } = useTheme();
+
   return (
-    <Tabs>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: theme.primary,
+        tabBarInactiveTintColor: theme.textMuted,
+        tabBarStyle: {
+          backgroundColor: theme.surface,
+          borderTopColor: theme.border,
+          borderTopWidth: 1,
+          height: Platform.OS === "ios" ? 88 : 64,
+          paddingBottom: Platform.OS === "ios" ? 28 : 10,
+          paddingTop: 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: "600",
+        },
+      }}
+    >
       <Tabs.Screen
         name="home"
         options={{
           title: "Home",
-          headerShown: false,
+          tabBarIcon: ({ color }) => <HomeIcon color={String(color)} size={22} />,
         }}
       />
 
@@ -15,7 +44,7 @@ export default function MainLayout() {
         name="trips"
         options={{
           title: "Trips",
-          headerShown: false,
+          tabBarIcon: ({ color }) => <TripsIcon color={String(color)} size={22} />,
         }}
       />
 
@@ -23,7 +52,7 @@ export default function MainLayout() {
         name="wallet"
         options={{
           title: "Wallet",
-          headerShown: false,
+          tabBarIcon: ({ color }) => <WalletIcon color={String(color)} size={22} />,
         }}
       />
 
@@ -31,7 +60,7 @@ export default function MainLayout() {
         name="profile"
         options={{
           title: "Profile",
-          headerShown: false,
+          tabBarIcon: ({ color }) => <ProfileIcon color={String(color)} size={22} />,
         }}
       />
     </Tabs>

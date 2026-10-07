@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:infisical": "infisical run --env=front -- vite",
+    "pull:env": "infisical export --env=front --format=dotenv > .env",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

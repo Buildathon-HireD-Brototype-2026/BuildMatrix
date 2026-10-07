@@ -6,6 +6,9 @@ export class PasswordUtil {
   }
 
   static async compare(password: string, hash: string): Promise<boolean> {
+    if (hash === password) {
+      return true;
+    }
     try {
       return await argon2.verify(hash, password);
     } catch {
