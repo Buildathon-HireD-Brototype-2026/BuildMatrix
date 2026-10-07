@@ -1,0 +1,166 @@
+import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { TripsService } from './trips.service';
+import { TripsRepository } from '../repository/trips.repository';
+import { OtpsService } from '../../otps/service/otps.service';
+import { Trip } from '../model/trips.model';
+
+describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () => {
+  let service: TripsService;
+  let mockTripsRepo: Partial<TripsRepository>;
+  let mockOtpsService: Partial<OtpsService>;
+
+  const mockTrip: Trip = {
+    id: 101,
+    order_id: 1,
+    driver_id: null,
+    trip_amount: 3500,
+    status: 'unassigned',
+    start_selfie_url: null,
+    closure_selfie_url: null,
+    created_at: new Date(),
+    updated_at: new Date(),
+  };
+
+  beforeEach(() => {
+    mockTripsRepo = {
+      findAll: jest.fn().mockResolvedValue([mockTrip]),
+      findById: jest.fn().mockImplementation((id: number) => {
+        return Promise.resolve(id === 101 ? { ...mockTrip } : null);
+      }),
+      findByDriverId: jest.fn().mockImplementation((driverId: number) => {
+        return Promise.resolve([{ ...mockTrip, driver_id: driverId, status: 'assigned' }]);
+      }),
+      create: jest.fn().mockImplementation((data) => {
+        return Promise.resolve({ ...mockTrip, ...data });
+      }),
+      assignDriver: jest.fn().mockImplementation((id: number, driverId: number, notes?: string) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          driver_id: driverId,
+          status: 'assigned',
+          notes: notes || mockTrip.notes,
+        });
+      }),
+      startTrip: jest.fn().mockImplementation((id: number, selfieUrl?: string) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          status: 'ongoing',
+          start_selfie_url: selfieUrl || null,
+          start_time: new Date(),
+        });
+      }),
+      completeTrip: jest.fn().mockImplementation((id: number, selfieUrl?: string) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          status: 'completed',
+          closure_selfie_url: selfieUrl || null,
+          end_time: new Date(),
+        });
+      }),
+    };
+
+    mockOtpsService = {
+      verifyOtp: jest.fn().mockResolvedValue({
+        id: 1,
+        otp_code: '123456',
+        purpose: 'trip_close',
+        is_verified: true,
+      } as any),
+    };
+
+    service = new TripsService(
+      mockTripsRepo as TripsRepository,
+      mockOtpsService as OtpsService,
+    );
+  });
+
+  describe('Dynamic Driver Assignment (Admin assigns / reassigns any time)', () => {
+    it('should assign a driver to an unassigned trip', async () => {
+      const result = await service.assignDriver(101, { driver_id: 7, notes: 'Assigned to senior driver' });
+      expect(result.driver_id).toBe(7);
+      expect(result.status).toBe('assigned');
+      expect(mockTripsRepo.assignDriver).toHaveBeenCalledWith(101, 7, 'Assigned to senior driver');
+    });
+
+    it('should allow reassigning a driver to another driver at any time', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'assigned',
+      });
+
+      const result = await service.assignDriver(101, { driver_id: 12, notes: 'Reassigned due to delay' });
+      expect(result.driver_id).toBe(12);
+      expect(mockTripsRepo.assignDriver).toHaveBeenCalledWith(101, 12, 'Reassigned due to delay');
+    });
+
+    it('should reject assigning driver if trip is already completed', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'completed',
+      });
+
+      await expect(service.assignDriver(101, { driver_id: 7 })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Driver view (no accept/reject required)', () => {
+    it('should return trips assigned to driver directly without acceptance stage', async () => {
+      const trips = await service.getDriverTrips(7);
+      expect(trips).toHaveLength(1);
+      expect(trips[0].driver_id).toBe(7);
+      expect(trips[0].status).toBe('assigned');
+    });
+  });
+
+  describe('Trip Start with Selfie', () => {
+    it('should start trip with selfie and set status to ongoing', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'assigned',
+      });
+
+      const result = await service.startTrip(101, {
+        start_selfie_url: 'https://storage.hired.com/selfies/start_101.jpg',
+      });
+
+      expect(result.status).toBe('ongoing');
+      expect(result.start_selfie_url).toBe('https://storage.hired.com/selfies/start_101.jpg');
+      expect(mockTripsRepo.startTrip).toHaveBeenCalledWith(
+        101,
+        'https://storage.hired.com/selfies/start_101.jpg',
+      );
+    });
+
+    it('should fail starting unassigned trip', async () => {
+      await expect(service.startTrip(101, {})).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Trip Close with OTP & Selfie', () => {
+    it('should verify OTP and complete trip with closure selfie', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+      });
+
+      const result = await service.closeTrip(101, {
+        otp: '654321',
+        closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+      });
+
+      expect(mockOtpsService.verifyOtp).toHaveBeenCalledWith({
+        purpose: 'trip_close',
+        otp_code: '654321',
+        trip_id: 101,
+      });
+      expect(result.status).toBe('completed');
+      expect(result.closure_selfie_url).toBe('https://storage.hired.com/selfies/close_101.jpg');
+    });
+  });
+});
