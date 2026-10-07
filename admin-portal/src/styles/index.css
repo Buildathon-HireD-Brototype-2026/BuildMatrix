@@ -30,16 +30,16 @@
     --outline-variant: #464554;
     --border: rgba(70, 69, 84, 0.4);
 
-    /* Primary brand (Indigo) */
-    --primary: #c0c1ff;
-    --on-primary: #1000a9;
+    /* Primary brand (HireD Indigo / Purple - Synced with Driver App) */
+    --primary: #8083ff;
+    --on-primary: #ffffff;
     --primary-container: #8083ff;
     --on-primary-container: #0d0096;
     --primary-fixed: #e1e0ff;
     --primary-fixed-dim: #c0c1ff;
     --on-primary-fixed: #07006c;
     --on-primary-fixed-variant: #2f2ebe;
-    --inverse-primary: #6366f1;
+    --inverse-primary: #5055f7;
 
     /* Secondary telemetry (Cyan / Sky) */
     --secondary: #8bceff;
@@ -82,7 +82,7 @@
     --surface-container-high: #f1f5f9;
     --surface-container-highest: #e2e8f0;
     --surface-variant: #e2e8f0;
-    --surface-tint: #4f46e5;
+    --surface-tint: #5055f7;
 
     /* Text & foregrounds */
     --on-surface: #0f172a;
@@ -96,8 +96,8 @@
     --outline-variant: #cbd5e1;
     --border: #e2e8f0;
 
-    /* Primary brand (Indigo) */
-    --primary: #4f46e5;
+    /* Primary brand (HireD Indigo / Purple - Synced with Driver App) */
+    --primary: #5055f7;
     --on-primary: #ffffff;
     --primary-container: #e0e7ff;
     --on-primary-container: #312e81;
@@ -105,7 +105,7 @@
     --primary-fixed-dim: #c7d2fe;
     --on-primary-fixed: #312e81;
     --on-primary-fixed-variant: #3730a3;
-    --inverse-primary: #6366f1;
+    --inverse-primary: #5055f7;
 
     /* Secondary telemetry (Cyan / Sky) */
     --secondary: #0284c7;

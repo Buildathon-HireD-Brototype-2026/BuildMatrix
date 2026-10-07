@@ -5,9 +5,10 @@ import {
   View,
   ScrollView,
   SafeAreaView,
-  Platform,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
+import { AppHeader } from "../../components/common/AppHeader";
+import { TripsTruckIcon } from "../../components/common/DashboardIcons";
 
 export default function TripsScreen() {
   const { theme, isDark } = useTheme();
@@ -21,6 +22,7 @@ export default function TripsScreen() {
       status: "In Progress",
       fare: "₹1,450",
       statusColor: theme.secondary,
+      badgeBg: isDark ? "rgba(2, 132, 199, 0.18)" : "#E0F2FE",
     },
     {
       id: "#TRP-4089",
@@ -30,6 +32,7 @@ export default function TripsScreen() {
       status: "Completed",
       fare: "₹1,800",
       statusColor: theme.tertiary,
+      badgeBg: isDark ? "rgba(5, 150, 105, 0.18)" : "#DCFCE7",
     },
     {
       id: "#TRP-4082",
@@ -39,24 +42,49 @@ export default function TripsScreen() {
       status: "Completed",
       fare: "₹950",
       statusColor: theme.tertiary,
+      badgeBg: isDark ? "rgba(5, 150, 105, 0.18)" : "#DCFCE7",
     },
   ];
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      {/* Unified Static Header (Branding & Global Controls) */}
+      <AppHeader />
+
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { backgroundColor: theme.background },
+        ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Page Title Section */}
         <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
-            My Trips
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Assigned dispatches and journey logs
-          </Text>
+          <View style={styles.titleWithIcon}>
+            <View
+              style={[
+                styles.titleIconBadge,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(79, 70, 229, 0.18)"
+                    : "#EEF2FF",
+                },
+              ]}
+            >
+              <TripsTruckIcon color={theme.primary} size={20} />
+            </View>
+            <View>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                My Trips
+              </Text>
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                Assigned dispatches and journey logs
+              </Text>
+            </View>
+          </View>
         </View>
 
+        {/* Trips Cards List */}
         {mockTrips.map((trip) => (
           <View
             key={trip.id}
@@ -65,6 +93,7 @@ export default function TripsScreen() {
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
+                shadowColor: isDark ? "#000000" : "#0F172A",
               },
             ]}
           >
@@ -82,9 +111,7 @@ export default function TripsScreen() {
                 style={[
                   styles.statusBadge,
                   {
-                    backgroundColor: isDark
-                      ? "rgba(128, 131, 255, 0.12)"
-                      : theme.primaryContainer,
+                    backgroundColor: trip.badgeBg,
                   },
                 ]}
               >
@@ -94,18 +121,51 @@ export default function TripsScreen() {
               </View>
             </View>
 
+            {/* Route Timeline */}
             <View style={styles.routeBox}>
               <View style={styles.routeItem}>
-                <Text style={[styles.routePin, { color: theme.primary }]}>●</Text>
-                <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
-                  {trip.from}
-                </Text>
+                <View
+                  style={[
+                    styles.stopDot,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <View style={styles.stopInnerDot} />
+                </View>
+                <View style={styles.routeTextContainer}>
+                  <Text style={[styles.stopLabel, { color: theme.textMuted }]}>
+                    PICKUP
+                  </Text>
+                  <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
+                    {trip.from}
+                  </Text>
+                </View>
               </View>
+
+              <View
+                style={[
+                  styles.routeConnector,
+                  { backgroundColor: isDark ? theme.border : theme.borderLight },
+                ]}
+              />
+
               <View style={styles.routeItem}>
-                <Text style={[styles.routePin, { color: theme.tertiary }]}>■</Text>
-                <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
-                  {trip.to}
-                </Text>
+                <View
+                  style={[
+                    styles.stopDot,
+                    { backgroundColor: theme.tertiary },
+                  ]}
+                >
+                  <View style={styles.stopInnerDot} />
+                </View>
+                <View style={styles.routeTextContainer}>
+                  <Text style={[styles.stopLabel, { color: theme.textMuted }]}>
+                    DROPOFF
+                  </Text>
+                  <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
+                    {trip.to}
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -132,76 +192,116 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "android" ? 36 : 16,
+    paddingTop: 18,
     paddingBottom: 40,
   },
+
   headerRow: {
     marginBottom: 20,
   },
+  titleWithIcon: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  titleIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "800",
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 13,
     fontWeight: "500",
     marginTop: 2,
   },
+
   tripCard: {
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 18,
     borderWidth: 1,
     marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
   },
   cardTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 14,
+    marginBottom: 16,
   },
   tripId: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "800",
   },
   tripDate: {
     fontSize: 12,
-    fontWeight: "500",
     marginTop: 2,
   },
   statusBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 10,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
+    letterSpacing: 0.3,
   },
+
   routeBox: {
-    gap: 8,
-    marginVertical: 4,
+    marginBottom: 16,
   },
   routeItem: {
     flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  stopDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: "center",
-    gap: 10,
+    justifyContent: "center",
+    marginTop: 2,
   },
-  routePin: {
-    fontSize: 12,
+  stopInnerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FFFFFF",
   },
-  routeAddress: {
-    fontSize: 13,
-    fontWeight: "600",
+  routeTextContainer: {
     flex: 1,
   },
+  stopLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  routeAddress: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginTop: 1,
+  },
+  routeConnector: {
+    width: 2,
+    height: 16,
+    marginLeft: 8,
+    marginVertical: 3,
+  },
+
   cardDivider: {
     height: 1,
-    marginVertical: 12,
+    marginVertical: 14,
   },
   cardFooter: {
     flexDirection: "row",
@@ -209,11 +309,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   fareLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "500",
   },
   fareValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "800",
   },
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,55 +13,42 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 
-import { COLORS } from "../../constants/colors";
+import { useTheme } from "../../context/ThemeContext";
 import { sendDriverOtp } from "../../services/signup.service";
 import { useSignupStore } from "../../store/signup.store";
+import { PhoneIcon, ArrowLeftIcon } from "../../components/forms/AuthIcons";
 
 export default function SignupPhoneScreen() {
+  const { theme, isDark } = useTheme();
   const [phone, setPhone] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isPhoneFocused, setIsPhoneFocused] = useState(false);
 
-  const setSignupPhone = useSignupStore(
-    (state) => state.setPhone,
-  );
-
-  const setPhoneVerified = useSignupStore(
-    (state) => state.setPhoneVerified,
-  );
+  const setSignupPhone = useSignupStore((state) => state.setPhone);
+  const setPhoneVerified = useSignupStore((state) => state.setPhoneVerified);
 
   const handleSendOtp = async () => {
     const trimmedPhone = phone.trim();
-
-    setErrorMessage("");
+    if (errorMessage) setErrorMessage("");
 
     if (!/^\d{10}$/.test(trimmedPhone)) {
-      setErrorMessage(
-        "Please enter a valid 10-digit phone number.",
-      );
+      setErrorMessage("Please enter a valid 10-digit phone number.");
       return;
     }
 
     try {
       setIsLoading(true);
+      await sendDriverOtp({ phone: trimmedPhone });
 
-      await sendDriverOtp({
-        phone: trimmedPhone,
-      });
-
-      // Store the phone for the remaining signup flow.
       setSignupPhone(trimmedPhone);
-
-      // A new OTP means the phone must be verified again.
       setPhoneVerified(false);
-
       router.push("/signup-otp");
-    } catch (error) {
-      console.error("Send OTP error:", error);
-
-      setErrorMessage(
-        "Unable to send OTP. Please try again.",
-      );
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.error?.message ||
+        "Unable to send OTP. Please try again.";
+      setErrorMessage(msg);
     } finally {
       setIsLoading(false);
     }
@@ -68,114 +56,169 @@ export default function SignupPhoneScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
-      behavior={
-        Platform.OS === "ios" ? "padding" : "height"
-      }
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
       >
-        <View style={styles.content}>
-          {/* Branding */}
-          <View style={styles.brandContainer}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>H</Text>
-            </View>
-
-            <Text style={styles.brandName}>HireD</Text>
-          </View>
-
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Create Driver</Text>
-
-            <Text style={styles.title}>Account</Text>
-
-            <Text style={styles.subtitle}>
-              Enter your phone number to get started.
+        <View style={styles.centerWrapper}>
+          {/* Back Action */}
+          <Pressable
+            onPress={() => router.replace("/login")}
+            disabled={isLoading}
+            style={styles.backButton}
+            hitSlop={8}
+          >
+            <ArrowLeftIcon color={theme.textPrimary} size={18} />
+            <Text style={[styles.backText, { color: theme.textPrimary }]}>
+              Back to Sign In
             </Text>
-          </View>
+          </Pressable>
 
-          {/* Form */}
-          <View style={styles.form}>
-            <View style={styles.field}>
-              <Text style={styles.label}>Phone Number</Text>
-
-              <View style={styles.phoneContainer}>
-                <Text style={styles.countryCode}>+91</Text>
-
-                <TextInput
-                  value={phone}
-                  onChangeText={(value) => {
-                    const digitsOnly = value.replace(
-                      /\D/g,
-                      "",
-                    );
-
-                    setPhone(digitsOnly.slice(0, 10));
-                    setErrorMessage("");
-                  }}
-                  placeholder="XXXXX XXXXX"
-                  placeholderTextColor={COLORS.textMuted}
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={styles.phoneInput}
-                  editable={!isLoading}
-                />
-              </View>
-            </View>
-
-            {/* Error */}
-            {errorMessage ? (
-              <View style={styles.errorContainer}>
-                <Text style={styles.errorText}>
-                  {errorMessage}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Send OTP */}
-            <Pressable
-              onPress={handleSendOtp}
-              disabled={isLoading}
-              style={({ pressed }) => [
-                styles.button,
-                pressed && styles.buttonPressed,
-                isLoading && styles.buttonDisabled,
+          {/* Official Brand Logo */}
+          <View style={styles.brandSection}>
+            <View
+              style={[
+                styles.logoWrapper,
+                {
+                  backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
+                  borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
+                },
               ]}
             >
-              {isLoading ? (
-                <ActivityIndicator
-                  size="small"
-                  color={COLORS.white}
-                />
-              ) : (
-                <Text style={styles.buttonText}>
-                  Send OTP
-                </Text>
-              )}
-            </Pressable>
+              <Image
+                source={require("../../../assets/images/hired-logo.png")}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
+            </View>
           </View>
 
-          {/* Login */}
-          <View style={styles.loginContainer}>
-            <Text style={styles.loginText}>
-              Already have an account?
-            </Text>
-
-            <Pressable
-              onPress={() => router.replace("/login")}
-              disabled={isLoading}
-            >
-              <Text style={styles.loginLink}>
-                Login
+          {/* Clean Card */}
+          <View
+            style={[
+              styles.cardContainer,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                shadowColor: isDark ? "#000000" : "#0F172A",
+              },
+            ]}
+          >
+            <View style={styles.cardHeader}>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                Create Account
               </Text>
-            </Pressable>
+            </View>
+
+            {/* Form */}
+            <View style={styles.form}>
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Phone Number
+                </Text>
+
+                <View
+                  style={[
+                    styles.inputContainer,
+                    {
+                      backgroundColor: isDark
+                        ? theme.surfaceElevated
+                        : theme.surface,
+                      borderColor: errorMessage
+                        ? theme.error
+                        : isPhoneFocused
+                          ? theme.primary
+                          : theme.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.countryPill,
+                      { borderRightColor: theme.border },
+                    ]}
+                  >
+                    <PhoneIcon color={theme.textMuted} size={16} />
+                    <Text
+                      style={[
+                        styles.countryCode,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      +91
+                    </Text>
+                  </View>
+
+                  <TextInput
+                    value={phone}
+                    onChangeText={(value) => {
+                      const digitsOnly = value.replace(/\D/g, "").slice(0, 10);
+                      setPhone(digitsOnly);
+                      if (errorMessage) setErrorMessage("");
+                    }}
+                    onFocus={() => setIsPhoneFocused(true)}
+                    onBlur={() => setIsPhoneFocused(false)}
+                    placeholder="Enter phone number"
+                    placeholderTextColor={theme.textMuted}
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSendOtp}
+                    autoComplete="tel"
+                    textContentType="telephoneNumber"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    spellCheck={false}
+                    style={[styles.inputField, { color: theme.textPrimary }]}
+                    editable={!isLoading}
+                  />
+                </View>
+              </View>
+
+              {/* Error Message */}
+              {errorMessage ? (
+                <View
+                  style={[
+                    styles.errorContainer,
+                    {
+                      backgroundColor: theme.errorLight,
+                      borderColor: theme.error,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.errorText, { color: theme.error }]}>
+                    {errorMessage}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Action Button */}
+              <Pressable
+                onPress={handleSendOtp}
+                disabled={isLoading}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  { backgroundColor: theme.primary },
+                  pressed && styles.actionButtonPressed,
+                  isLoading && styles.actionButtonDisabled,
+                ]}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.actionButtonText}>Continue</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -186,159 +229,155 @@ export default function SignupPhoneScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
 
   scrollContent: {
     flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 32,
   },
 
-  content: {
+  centerWrapper: {
     width: "100%",
-    maxWidth: 480,
+    maxWidth: 420,
     alignSelf: "center",
-    justifyContent: "center",
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 40,
   },
 
-  brandContainer: {
+  backButton: {
+    flexDirection: "row",
     alignItems: "center",
-    marginBottom: 40,
+    gap: 6,
+    paddingVertical: 8,
+    marginBottom: 8,
+    alignSelf: "flex-start",
   },
 
-  logo: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+  brandSection: {
+    alignItems: "center",
+    marginBottom: 18,
+  },
+
+  logoWrapper: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.primary,
-    marginBottom: 12,
+    overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
 
-  logoText: {
-    color: COLORS.white,
-    fontSize: 28,
-    fontWeight: "800",
+  logoImage: {
+    width: 148,
+    height: 50,
   },
 
-  brandName: {
-    color: COLORS.primary,
-    fontSize: 30,
-    fontWeight: "800",
+  backText: {
+    fontSize: 13,
+    fontWeight: "600",
   },
 
-  header: {
-    marginBottom: 28,
+  cardContainer: {
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+
+  cardHeader: {
+    marginBottom: 20,
   },
 
   title: {
-    color: COLORS.textPrimary,
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: "700",
-    lineHeight: 34,
-  },
-
-  subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 10,
+    letterSpacing: -0.2,
   },
 
   form: {
-    gap: 20,
+    gap: 16,
   },
 
   field: {
-    gap: 8,
+    gap: 6,
   },
 
   label: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
   },
 
-  phoneContainer: {
-    height: 52,
+  inputContainer: {
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 12,
-    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+
+  countryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: "100%",
+    paddingHorizontal: 12,
+    gap: 6,
+    borderRightWidth: 1,
   },
 
   countryCode: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "600",
-    paddingLeft: 16,
-    paddingRight: 12,
   },
 
-  phoneInput: {
+  inputField: {
     flex: 1,
     height: "100%",
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    paddingRight: 16,
+    paddingHorizontal: 12,
+    fontSize: 15,
   },
 
   errorContainer: {
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: COLORS.errorLight,
+    borderWidth: 1,
   },
 
   errorText: {
-    color: COLORS.error,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
   },
 
-  button: {
-    height: 52,
+  actionButton: {
+    height: 50,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.primary,
-    marginTop: 4,
+    marginTop: 6,
   },
 
-  buttonPressed: {
-    opacity: 0.85,
+  actionButtonPressed: {
+    opacity: 0.88,
   },
 
-  buttonDisabled: {
+  actionButtonDisabled: {
     opacity: 0.6,
   },
 
-  buttonText: {
-    color: COLORS.white,
-    fontSize: 16,
-    fontWeight: "700",
-  },
-
-  loginContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 5,
-    marginTop: 28,
-  },
-
-  loginText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-
-  loginLink: {
-    color: COLORS.primary,
-    fontSize: 14,
+  actionButtonText: {
+    color: "#FFFFFF",
+    fontSize: 15,
     fontWeight: "700",
   },
 });

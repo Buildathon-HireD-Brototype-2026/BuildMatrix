@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,20 +16,30 @@ import axios from "axios";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { COLORS } from "../../constants/colors";
+import { useTheme } from "../../context/ThemeContext";
 import { useAuthStore } from "../../store/auth.store";
 import {
   loginSchema,
   type LoginFormData,
 } from "../../validation/login.schema";
-
+import {
+  PhoneIcon,
+  LockIcon,
+  EyeIcon,
+  EyeOffIcon,
+} from "../../components/forms/AuthIcons";
 
 export default function LoginScreen() {
+  const { theme, isDark } = useTheme();
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
+  const passwordInputRef = useRef<TextInput>(null);
+
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [isPhoneFocused, setIsPhoneFocused] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
   const {
     control,
@@ -45,7 +56,7 @@ export default function LoginScreen() {
   });
 
   const handleLogin = async (data: LoginFormData) => {
-    setServerError("");
+    if (serverError) setServerError("");
 
     try {
       await login({
@@ -62,200 +73,304 @@ export default function LoginScreen() {
 
         setServerError(message);
       } else {
-        setServerError(
-          "Something went wrong. Please try again.",
-        );
+        setServerError("Something went wrong. Please try again.");
       }
     }
   };
 
+  const toggleShowPassword = useCallback(() => {
+    setShowPassword((prev) => !prev);
+  }, []);
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
-      behavior={
-        Platform.OS === "ios" ? "padding" : "height"
-      }
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
       >
-        <View style={styles.content}>
-          {/* Brand */}
-          <View style={styles.brandContainer}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>H</Text>
-            </View>
-
-            <Text style={styles.brandName}>HireD</Text>
-          </View>
-
-      
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Driver Login</Text>
-
-            <Text style={styles.subtitle}>
-              Sign in to manage your trips and earnings.
-            </Text>
-          </View>
-
-          {/* Form */}
-          <View style={styles.form}>
-            {/* Phone Number */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Phone Number</Text>
-
-              <Controller
-                control={control}
-                name="phone"
-                render={({
-                  field: { value, onChange },
-                }) => (
-                  <TextInput
-                    value={value}
-                    onChangeText={(text) => {
-                      const digitsOnly =
-                        text.replace(/\D/g, "");
-
-                      onChange(digitsOnly.slice(0, 10));
-                      setServerError("");
-                      clearErrors("phone");
-                    }}
-                    placeholder="Enter your phone number"
-                    placeholderTextColor={
-                      COLORS.textMuted
-                    }
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[
-                      styles.input,
-                      errors.phone &&
-                        styles.inputError,
-                    ]}
-                    editable={!isLoading}
-                  />
-                )}
+        <View style={styles.centerWrapper}>
+          {/* Official Brand Logo */}
+          <View style={styles.brandSection}>
+            <View
+              style={[
+                styles.logoWrapper,
+                {
+                  backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
+                  borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
+                },
+              ]}
+            >
+              <Image
+                source={require("../../../assets/images/hired-logo.png")}
+                style={styles.logoImage}
+                resizeMode="contain"
               />
+            </View>
+          </View>
 
-              {errors.phone ? (
-                <Text style={styles.fieldError}>
-                  {errors.phone.message}
-                </Text>
-              ) : null}
+          {/* Clean Card Container */}
+          <View
+            style={[
+              styles.cardContainer,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                shadowColor: isDark ? "#000000" : "#0F172A",
+              },
+            ]}
+          >
+            <View style={styles.cardHeader}>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                Sign In
+              </Text>
             </View>
 
-            {/* Password */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Password</Text>
+            {/* Form */}
+            <View style={styles.form}>
+              {/* Phone Number */}
+              <View style={styles.field}>
+                <Text
+                  style={[
+                    styles.label,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Phone Number
+                </Text>
 
-              <View
-                style={[
-                  styles.passwordContainer,
-                  errors.password &&
-                    styles.inputError,
-                ]}
-              >
                 <Controller
                   control={control}
-                  name="password"
-                  render={({
-                    field: { value, onChange },
-                  }) => (
-                    <TextInput
-                      value={value}
-                      onChangeText={(text) => {
-                        onChange(text);
-                        setServerError("");
-                        clearErrors("password");
-                      }}
-                      placeholder="Enter your password"
-                      placeholderTextColor={
-                        COLORS.textMuted
-                      }
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      style={styles.passwordInput}
-                      editable={!isLoading}
-                    />
+                  name="phone"
+                  render={({ field: { value, onChange } }) => (
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: isDark
+                            ? theme.surfaceElevated
+                            : theme.surface,
+                          borderColor: errors.phone
+                            ? theme.error
+                            : isPhoneFocused
+                              ? theme.primary
+                              : theme.border,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.countryPill,
+                          { borderRightColor: theme.border },
+                        ]}
+                      >
+                        <PhoneIcon color={theme.textMuted} size={16} />
+                        <Text
+                          style={[
+                            styles.countryCode,
+                            { color: theme.textPrimary },
+                          ]}
+                        >
+                          +91
+                        </Text>
+                      </View>
+
+                      <TextInput
+                        value={value}
+                        onChangeText={(text) => {
+                          const digitsOnly = text.replace(/\D/g, "");
+                          onChange(digitsOnly.slice(0, 10));
+                          if (serverError) setServerError("");
+                          if (errors.phone) clearErrors("phone");
+                        }}
+                        onFocus={() => setIsPhoneFocused(true)}
+                        onBlur={() => setIsPhoneFocused(false)}
+                        placeholder="Enter phone number"
+                        placeholderTextColor={theme.textMuted}
+                        keyboardType="phone-pad"
+                        maxLength={10}
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => passwordInputRef.current?.focus()}
+                        autoComplete="tel"
+                        textContentType="telephoneNumber"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        spellCheck={false}
+                        style={[
+                          styles.inputField,
+                          { color: theme.textPrimary },
+                        ]}
+                        editable={!isLoading}
+                      />
+                    </View>
                   )}
                 />
 
-                <Pressable
-                  onPress={() =>
-                    setShowPassword(
-                      (previous) => !previous,
-                    )
-                  }
-                  disabled={isLoading}
-                  style={styles.eyeButton}
+                {errors.phone ? (
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
+                    {errors.phone.message}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Password */}
+              <View style={styles.field}>
+                <Text
+                  style={[
+                    styles.label,
+                    { color: theme.textSecondary },
+                  ]}
                 >
-                  <Text style={styles.eyeText}>
-                    {showPassword ? "Hide" : "Show"}
+                  Password
+                </Text>
+
+                <Controller
+                  control={control}
+                  name="password"
+                  render={({ field: { value, onChange } }) => (
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: isDark
+                            ? theme.surfaceElevated
+                            : theme.surface,
+                          borderColor: errors.password
+                            ? theme.error
+                            : isPasswordFocused
+                              ? theme.primary
+                              : theme.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.leftIconContainer}>
+                        <LockIcon
+                          color={isPasswordFocused ? theme.primary : theme.textMuted}
+                          size={18}
+                        />
+                      </View>
+
+                      <TextInput
+                        ref={passwordInputRef}
+                        value={value}
+                        onChangeText={(text) => {
+                          onChange(text);
+                          if (serverError) setServerError("");
+                          if (errors.password) clearErrors("password");
+                        }}
+                        onFocus={() => setIsPasswordFocused(true)}
+                        onBlur={() => setIsPasswordFocused(false)}
+                        placeholder="Enter password"
+                        placeholderTextColor={theme.textMuted}
+                        secureTextEntry={!showPassword}
+                        returnKeyType="done"
+                        onSubmitEditing={handleSubmit(handleLogin)}
+                        autoComplete="current-password"
+                        textContentType="password"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        spellCheck={false}
+                        style={[
+                          styles.inputField,
+                          { color: theme.textPrimary },
+                        ]}
+                        editable={!isLoading}
+                      />
+
+                      <Pressable
+                        onPress={toggleShowPassword}
+                        disabled={isLoading}
+                        style={styles.eyeButton}
+                        hitSlop={8}
+                      >
+                        {showPassword ? (
+                          <EyeOffIcon color={theme.textSecondary} size={19} />
+                        ) : (
+                          <EyeIcon color={theme.textSecondary} size={19} />
+                        )}
+                      </Pressable>
+                    </View>
+                  )}
+                />
+
+                {errors.password ? (
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
+                    {errors.password.message}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Server Error Banner */}
+              {serverError ? (
+                <View
+                  style={[
+                    styles.errorContainer,
+                    {
+                      backgroundColor: theme.errorLight,
+                      borderColor: theme.error,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.errorText, { color: theme.error }]}>
+                    {serverError}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Sign In Button */}
+              <Pressable
+                onPress={handleSubmit(handleLogin)}
+                disabled={isLoading}
+                style={({ pressed }) => [
+                  styles.loginButton,
+                  { backgroundColor: theme.primary },
+                  pressed && styles.loginButtonPressed,
+                  isLoading && styles.loginButtonDisabled,
+                ]}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.loginButtonText}>Sign In</Text>
+                )}
+              </Pressable>
+
+              {/* Signup Redirect */}
+              <View style={styles.signupContainer}>
+                <Text
+                  style={[
+                    styles.signupText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Don't have an account?
+                </Text>
+
+                <Pressable
+                  onPress={() => router.push("/signup-phone")}
+                  disabled={isLoading}
+                  style={styles.createAccountPressable}
+                  hitSlop={6}
+                >
+                  <Text
+                    style={[
+                      styles.signupLink,
+                      { color: theme.primary },
+                    ]}
+                  >
+                    Sign up
                   </Text>
                 </Pressable>
               </View>
-
-              {errors.password ? (
-                <Text style={styles.fieldError}>
-                  {errors.password.message}
-                </Text>
-              ) : null}
-            </View>
-
-            {/* Server Error */}
-            {serverError ? (
-              <View style={styles.errorContainer}>
-                <Text style={styles.errorText}>
-                  {serverError}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Login Button */}
-            <Pressable
-              onPress={handleSubmit(handleLogin)}
-              disabled={isLoading}
-              style={({ pressed }) => [
-                styles.loginButton,
-                pressed &&
-                  styles.loginButtonPressed,
-                isLoading &&
-                  styles.loginButtonDisabled,
-              ]}
-            >
-              {isLoading ? (
-                <ActivityIndicator
-                  size="small"
-                  color={COLORS.white}
-                />
-              ) : (
-                <Text style={styles.loginButtonText}>
-                  Login
-                </Text>
-              )}
-            </Pressable>
-
-            {/* Signup */}
-            <View style={styles.signupContainer}>
-              <Text style={styles.signupText}>
-                Don't have an account?
-              </Text>
-
-              <Pressable
-                onPress={() =>
-                  router.push("/signup-phone")
-                }
-                disabled={isLoading}
-              >
-                <Text style={styles.signupLink}>
-                  Create account
-                </Text>
-              </Pressable>
             </View>
           </View>
         </View>
@@ -267,156 +382,151 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
 
   scrollContent: {
     flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 32,
   },
 
-  content: {
+  centerWrapper: {
     width: "100%",
-    maxWidth: 480,
+    maxWidth: 420,
     alignSelf: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    paddingVertical: 40,
-    flexGrow: 1,
   },
 
-  brandContainer: {
+  brandSection: {
     alignItems: "center",
-    marginBottom: 40,
+    marginBottom: 22,
   },
 
-  logo: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+  logoWrapper: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.primary,
-    marginBottom: 12,
+    overflow: "hidden",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
 
-  logoText: {
-    color: COLORS.white,
-    fontSize: 28,
-    fontWeight: "800",
+  logoImage: {
+    width: 148,
+    height: 50,
   },
 
-  brandName: {
-    color: COLORS.primary,
-    fontSize: 30,
-    fontWeight: "800",
+  cardContainer: {
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 22,
+    paddingVertical: 24,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 4,
   },
 
-  header: {
-    marginBottom: 28,
+  cardHeader: {
+    marginBottom: 20,
   },
 
   title: {
-    color: COLORS.textPrimary,
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: "700",
-    marginBottom: 8,
-  },
-
-  subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
+    letterSpacing: -0.2,
   },
 
   form: {
-    gap: 20,
+    gap: 16,
   },
 
   field: {
-    gap: 8,
+    gap: 6,
   },
 
   label: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
   },
 
-  input: {
-    height: 52,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    color: COLORS.textPrimary,
-    fontSize: 16,
-  },
-
-  inputError: {
-    borderColor: COLORS.error,
-  },
-
-  fieldError: {
-    color: COLORS.error,
-    fontSize: 13,
-    marginTop: 2,
-  },
-
-  passwordContainer: {
-    height: 52,
+  inputContainer: {
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    overflow: "hidden",
   },
 
-  passwordInput: {
+  countryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: "100%",
+    paddingHorizontal: 12,
+    gap: 6,
+    borderRightWidth: 1,
+  },
+
+  countryCode: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  leftIconContainer: {
+    paddingLeft: 12,
+    paddingRight: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  inputField: {
     flex: 1,
     height: "100%",
-    paddingHorizontal: 16,
-    color: COLORS.textPrimary,
-    fontSize: 16,
+    paddingHorizontal: 12,
+    fontSize: 15,
   },
 
   eyeButton: {
     height: "100%",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
 
-  eyeText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: "700",
+  fieldError: {
+    fontSize: 12,
+    marginTop: 2,
   },
 
   errorContainer: {
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: COLORS.errorLight,
+    borderWidth: 1,
   },
 
   errorText: {
-    color: COLORS.error,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
   },
 
   loginButton: {
-    height: 52,
+    height: 50,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.primary,
-    marginTop: 4,
+    marginTop: 6,
   },
 
   loginButtonPressed: {
-    opacity: 0.85,
+    opacity: 0.88,
   },
 
   loginButtonDisabled: {
@@ -424,8 +534,8 @@ const styles = StyleSheet.create({
   },
 
   loginButtonText: {
-    color: COLORS.white,
-    fontSize: 16,
+    color: "#FFFFFF",
+    fontSize: 15,
     fontWeight: "700",
   },
 
@@ -433,18 +543,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: 5,
+    gap: 6,
     marginTop: 4,
   },
 
   signupText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
+  },
+
+  createAccountPressable: {
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
 
   signupLink: {
-    color: COLORS.primary,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
   },
 });
