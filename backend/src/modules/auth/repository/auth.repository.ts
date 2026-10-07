@@ -11,8 +11,24 @@ export class AuthRepository {
   }
 
   async findByPhone(phone: string): Promise<UserEntity | null> {
-    const query = 'SELECT * FROM users WHERE phone = $1 LIMIT 1';
-    const result = await pool.query<UserEntity>(query, [phone]);
+    const raw = phone.trim();
+    const digits = raw.replace(/\D/g, '');
+    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+
+    const query = `
+      SELECT * FROM users 
+      WHERE phone = $1 
+         OR phone = $2 
+         OR phone = $3
+         OR RIGHT(REGEXP_REPLACE(phone, '\\D', '', 'g'), 10) = $4
+      LIMIT 1
+    `;
+    const result = await pool.query<UserEntity>(query, [
+      raw,
+      `+91 ${last10}`,
+      `+91${last10}`,
+      last10,
+    ]);
     return result.rows[0] || null;
   }
 

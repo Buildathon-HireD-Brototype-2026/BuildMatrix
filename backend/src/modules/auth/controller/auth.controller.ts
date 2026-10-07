@@ -211,6 +211,7 @@ export class DriverAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
   async login(@Req() req: any, @Body() dto: DriverLoginDto) {
+    console.log(`📱 [Driver Auth Controller] Received login request for phone: "${dto?.phone}" (IP: ${req.ip})`);
     const data = await this.authService.loginDriver(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }

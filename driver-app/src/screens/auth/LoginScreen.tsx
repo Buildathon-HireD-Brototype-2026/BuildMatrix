@@ -59,19 +59,29 @@ export default function LoginScreen() {
     if (serverError) setServerError("");
 
     try {
+      console.log(`📱 [LoginScreen] Submitting login request for phone: "${data.phone.trim()}"`);
       await login({
         phone: data.phone.trim(),
         password: data.password,
       });
 
       router.replace("/(main)/home");
-    } catch (error) {
+    } catch (error: any) {
+      console.error("❌ [LoginScreen] Login error:", error);
       if (axios.isAxiosError(error)) {
-        const message =
-          error.response?.data?.error?.message ??
-          "Unable to login. Please check your credentials.";
+        const serverMsg =
+          error.response?.data?.message ||
+          error.response?.data?.error?.message;
 
-        setServerError(message);
+        if (serverMsg) {
+          setServerError(serverMsg);
+        } else if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
+          setServerError("Request timed out. Please check that backend server is reachable.");
+        } else if (error.code === "ERR_NETWORK" || !error.response) {
+          setServerError("Unable to reach backend server. Please verify mobile device and computer are on the same Wi-Fi network.");
+        } else {
+          setServerError("Unable to login. Please check your credentials.");
+        }
       } else {
         setServerError("Something went wrong. Please try again.");
       }

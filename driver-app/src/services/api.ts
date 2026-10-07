@@ -9,6 +9,22 @@ import { refreshAccessToken } from "./token.service";
 
 const REFRESH_TOKEN_KEY = "hired_refresh_token";
 
+let getAccessToken: (() => string | null) | null = null;
+let onTokenRefreshed: ((token: string) => void) | null = null;
+let onAuthFailed: (() => Promise<void>) | null = null;
+
+export const setAuthTokenGetter = (getter: () => string | null) => {
+  getAccessToken = getter;
+};
+
+export const setTokenRefreshHandler = (handler: (token: string) => void) => {
+  onTokenRefreshed = handler;
+};
+
+export const setAuthFailedHandler = (handler: () => Promise<void>) => {
+  onAuthFailed = handler;
+};
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -17,23 +33,24 @@ export const api = axios.create({
   timeout: 10000,
 });
 
-// Attach current access token to every API request
+// Attach current access token to every API request synchronously (no circular import deadlock)
 api.interceptors.request.use(
-  async (config) => {
-    const { useAuthStore } =
-      await import("../store/auth.store");
+  (config) => {
+    console.log(`🌐 [Driver App API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
 
-    const accessToken =
-      useAuthStore.getState().accessToken;
-
-    if (accessToken) {
-      config.headers.Authorization =
-        `Bearer ${accessToken}`;
+    if (getAccessToken) {
+      const accessToken = getAccessToken();
+      if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`;
+      }
     }
 
     return config;
   },
-  (error) => Promise.reject(error),
+  (error) => {
+    console.error("❌ [Driver App API] Request error:", error);
+    return Promise.reject(error);
+  },
 );
 
 // Prevent multiple refresh requests at the same time
@@ -80,12 +97,9 @@ api.interceptors.response.use(
       refreshPromise = null;
 
       // Update access token in Zustand
-      const { useAuthStore } =
-        await import("../store/auth.store");
-
-      useAuthStore
-        .getState()
-        .setAccessToken(newAccessToken);
+      if (onTokenRefreshed) {
+        onTokenRefreshed(newAccessToken);
+      }
 
       // Retry original request with new token
       originalRequest.headers.Authorization =
@@ -96,10 +110,9 @@ api.interceptors.response.use(
       refreshPromise = null;
 
       // Refresh failed → log the driver out
-      const { useAuthStore } =
-        await import("../store/auth.store");
-
-      await useAuthStore.getState().logout();
+      if (onAuthFailed) {
+        await onAuthFailed();
+      }
 
       return Promise.reject(refreshError);
     }
