@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
 import * as fs from 'fs';
-import { DriversRepository } from '../repository/drivers.repository';
+import { DriversRepository, DriverFullProfile } from '../repository/drivers.repository';
 import { Driver, DriverDocument } from '../model/drivers.model';
-import { CreateDriverProfileDto, UploadDocumentDto } from '../validation/drivers.dto';
+import { CreateDriverProfileDto, UpdateDriverProfileDto, UploadDocumentDto } from '../validation/drivers.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { StorageService } from '../../../shared/storage/storage.service';
 import {
@@ -43,6 +43,56 @@ export class DriversService {
 
   async createDriver(dto: CreateDriverProfileDto): Promise<Driver> {
     return this.driversRepository.create(dto);
+  }
+
+  /**
+   * Returns the full driver profile (users + drivers JOIN) for the authenticated driver.
+   * Used by GET /api/v1/driver/profile.
+   */
+  async getMyProfile(userId: number): Promise<DriverFullProfile> {
+    const profile = await this.driversRepository.findFullProfileByUserId(userId);
+    if (!profile) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.DRIVERS.PROFILE_NOT_FOUND,
+      });
+    }
+    return profile;
+  }
+
+  /**
+   * Partially updates the authenticated driver's profile (name, dob, license fields).
+   * Used by PATCH /api/v1/driver/profile.
+   */
+  async updateMyProfile(userId: number, dto: UpdateDriverProfileDto): Promise<DriverFullProfile> {
+    // Ensure a driver record exists for this user before attempting an update
+    const existing = await this.driversRepository.findByUserId(userId);
+    if (!existing) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.DRIVERS.PROFILE_NOT_FOUND,
+      });
+    }
+
+    const updated = await this.driversRepository.updateByUserId(
+      userId,
+      { name: dto.name },
+      {
+        date_of_birth: dto.date_of_birth,
+        license_number: dto.license_number,
+        license_expiry: dto.license_expiry,
+        license_types: dto.license_types,
+      },
+    );
+
+    if (!updated) {
+      throw new InternalServerErrorException({
+        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+        message: 'Failed to update driver profile',
+      });
+    }
+
+    return updated;
   }
 
   /**
