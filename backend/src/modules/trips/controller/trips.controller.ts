@@ -1,6 +1,6 @@
-import { Controller, Get, Post, Param, Body, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, ParseIntPipe, Req } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
-import { CreateTripDto, CloseTripDto } from '../validation/trips.dto';
+import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { MESSAGES } from '../../../shared/constants/messages';
@@ -12,7 +12,16 @@ export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
   @Get()
-  async getAllTrips() {
+  async getAllTrips(@Req() req: any) {
+    if (req?.user?.role === 'driver') {
+      const driverId = req.user.driver_id || req.user.id;
+      const data = await this.tripsService.getDriverTrips(driverId);
+      return {
+        message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+        data,
+      };
+    }
+
     const data = await this.tripsService.getAllTrips();
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -38,9 +47,24 @@ export class TripsController {
     };
   }
 
+  @Patch(TRIPS_ROUTES.ASSIGN)
+  async assignDriver(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AssignDriverDto,
+  ) {
+    const data = await this.tripsService.assignDriver(id, dto);
+    return {
+      message: 'Driver assigned successfully',
+      data,
+    };
+  }
+
   @Post(TRIPS_ROUTES.START)
-  async startTrip(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.tripsService.startTrip(id);
+  async startTrip(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: StartTripDto,
+  ) {
+    const data = await this.tripsService.startTrip(id, dto);
     return {
       message: MESSAGES.TRIPS.STARTED,
       data,

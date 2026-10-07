@@ -168,6 +168,43 @@ For month-end B2B company statements:
 3. **Second Verification**: Admin 2 (must be a different user ID from Admin 1) approves (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 2). Status transitions to `verified` / `published`.
 4. **Partner Access**: The B2B Partner can now view and download the statement in the B2B Portal.
 
+### 4.3 Order-to-Trip Dynamic Lifecycle & Execution Workflow
+
+The end-to-end operational dispatching and trip execution follows a lean, non-blocking pipeline:
+
+```text
+Order Created (B2B Partner / Admin) [orders: 'received']
+    |
+    v
+Order Accepted (POST /orders/:id/accept)
+    |--> Order transitions to 'accepted'
+    |--> Automatically generates Trip record
+    |      * If driver_id provided: status = 'assigned'
+    |      * If driver_id omitted: status = 'unassigned' (enters dynamic dispatch pool)
+    |
+    v
+Dynamic Driver Assignment & Reassignment (PATCH /trips/:id/assign)
+    |--> Admin assigns available driver or reassigns at any time before trip completion
+    |
+    v
+Driver Direct Visibility (Driver Mobile App: GET /trips or GET /driver/trips)
+    |--> No driver accept/reject barrier; trip surfaces directly in "Active Dispatch"
+    |
+    v
+Trip Start with Biometric Selfie (POST /trips/:id/start)
+    |--> Submits start_selfie_url, records start_time, transitions status to 'ongoing'
+    |
+    v
+Operational Expenses Logging (/expenses)
+    |--> Driver logs tolls, parking, or fuel receipts tied to trip_id
+    |
+    v
+Trip Completion via OTP & Closure Selfie (POST /trips/:id/close)
+    |--> Customer provides 6-digit closing OTP verified via OtpsService
+    |--> Driver captures closure_selfie_url
+    |--> Status transitions to 'completed', triggering atomic driver payout (Section 4.1)
+```
+
 ---
 
 ## 5. Centralized Success & Error Message Handling (Variable-Based Strategy)

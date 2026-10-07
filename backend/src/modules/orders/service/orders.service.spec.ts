@@ -1,0 +1,147 @@
+import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { OrdersRepository } from '../repository/orders.repository';
+import { TripsRepository } from '../../trips/repository/trips.repository';
+import { Order } from '../model/orders.model';
+import { Trip } from '../../trips/model/trips.model';
+
+describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
+  let service: OrdersService;
+  let mockOrdersRepo: Partial<OrdersRepository>;
+  let mockTripsRepo: Partial<TripsRepository>;
+
+  const mockOrder: Order = {
+    id: 1,
+    company_id: 10,
+    pickup_location: 'Willingdon Island Wharf',
+    drop_location: 'Edappally Toll',
+    requested_date: '2026-10-08',
+    requested_time: '14:30',
+    vehicle_type: 'Heavy Truck',
+    passenger_count: 1,
+    estimated_amount: 3500,
+    estimated_duration_minutes: 45,
+    estimated_distance_km: 22.5,
+    contact_person: 'Rahul Varma',
+    contact_phone: '+91 9847012345',
+    receiver_phone: '+91 9447198765',
+    status: 'received',
+    created_at: new Date(),
+    updated_at: new Date(),
+  };
+
+  const mockTrip: Trip = {
+    id: 101,
+    order_id: 1,
+    driver_id: null,
+    trip_amount: 3500,
+    status: 'unassigned',
+    created_at: new Date(),
+    updated_at: new Date(),
+  };
+
+  beforeEach(() => {
+    mockOrdersRepo = {
+      findAll: jest.fn().mockResolvedValue([mockOrder]),
+      findById: jest.fn().mockImplementation((id: number) => {
+        return Promise.resolve(id === 1 ? { ...mockOrder } : null);
+      }),
+      findByCompanyId: jest.fn().mockResolvedValue([mockOrder]),
+      create: jest.fn().mockImplementation((data) => {
+        return Promise.resolve({ ...mockOrder, ...data, id: 2 });
+      }),
+      updateStatus: jest.fn().mockImplementation((id, status, reason, rejectedBy) => {
+        return Promise.resolve({
+          ...mockOrder,
+          status,
+          rejection_reason: reason,
+          rejected_by: rejectedBy,
+        });
+      }),
+    };
+
+    mockTripsRepo = {
+      create: jest.fn().mockImplementation((data) => {
+        return Promise.resolve({ ...mockTrip, ...data });
+      }),
+    };
+
+    service = new OrdersService(
+      mockOrdersRepo as OrdersRepository,
+      mockTripsRepo as TripsRepository,
+    );
+  });
+
+  describe('getAllOrders and getOrderById', () => {
+    it('should retrieve all orders', async () => {
+      const result = await service.getAllOrders();
+      expect(result).toHaveLength(1);
+      expect(result[0].contact_person).toBe('Rahul Varma');
+    });
+
+    it('should retrieve order by id', async () => {
+      const result = await service.getOrderById(1);
+      expect(result.id).toBe(1);
+    });
+
+    it('should throw NotFoundException if order does not exist', async () => {
+      await expect(service.getOrderById(999)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('acceptOrder (Order becomes a Trip flow)', () => {
+    it('should transition order to accepted and create an unassigned trip when no driver specified', async () => {
+      const result = await service.acceptOrder(1, {});
+      expect(result.order.status).toBe('accepted');
+      expect(result.trip.order_id).toBe(1);
+      expect(result.trip.status).toBe('unassigned');
+      expect(mockTripsRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          order_id: 1,
+          driver_id: null,
+          status: 'unassigned',
+          trip_amount: 3500,
+        }),
+      );
+    });
+
+    it('should transition order to accepted and create an assigned trip when driver is provided', async () => {
+      const result = await service.acceptOrder(1, { driver_id: 5 });
+      expect(result.order.status).toBe('accepted');
+      expect(result.trip.driver_id).toBe(5);
+      expect(result.trip.status).toBe('assigned');
+      expect(mockTripsRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          order_id: 1,
+          driver_id: 5,
+          status: 'assigned',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException if order is not in received status', async () => {
+      jest.spyOn(service, 'getOrderById').mockResolvedValueOnce({
+        ...mockOrder,
+        status: 'accepted',
+      });
+      await expect(service.acceptOrder(1, {})).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('rejectOrder (Audit attribution)', () => {
+    it('should reject order and store rejection reason and rejected_by user id', async () => {
+      const result = await service.rejectOrder(
+        1,
+        { rejection_reason: 'No heavy vehicles available for scheduled slot' },
+        42,
+      );
+      expect(result.status).toBe('rejected');
+      expect(mockOrdersRepo.updateStatus).toHaveBeenCalledWith(
+        1,
+        'rejected',
+        'No heavy vehicles available for scheduled slot',
+        42,
+      );
+    });
+  });
+});

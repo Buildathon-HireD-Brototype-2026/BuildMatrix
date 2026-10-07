@@ -1,6 +1,6 @@
-import { Controller, Get, Post, Param, Body, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, UseGuards, ParseIntPipe, Req } from '@nestjs/common';
 import { OrdersService } from '../service/orders.service';
-import { CreateOrderDto, RejectOrderDto } from '../validation/orders.dto';
+import { CreateOrderDto, AcceptOrderDto, RejectOrderDto } from '../validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { MESSAGES } from '../../../shared/constants/messages';
@@ -38,12 +38,29 @@ export class OrdersController {
     };
   }
 
+  @Post(ORDERS_ROUTES.ACCEPT)
+  async acceptOrder(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AcceptOrderDto,
+  ) {
+    const data = await this.ordersService.acceptOrder(id, dto);
+    return {
+      message: MESSAGES.ORDERS.ACCEPTED,
+      data,
+    };
+  }
+
   @Post(ORDERS_ROUTES.REJECT)
   async rejectOrder(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RejectOrderDto,
+    @Req() req: any,
   ) {
-    const data = await this.ordersService.rejectOrder(id, dto);
+    const rejectedBy = dto.rejected_by ?? req?.user?.id ?? null;
+    const data = await this.ordersService.rejectOrder(id, {
+      ...dto,
+      rejected_by: rejectedBy,
+    });
     return {
       message: MESSAGES.ORDERS.REJECTED,
       data,
