@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -97,23 +98,20 @@ export default function LoginScreen() {
         overScrollMode="never"
       >
         <View style={styles.centerWrapper}>
-          {/* Minimal Brand Header */}
+          {/* Official Brand Logo */}
           <View style={styles.brandSection}>
             <View
               style={[
-                styles.logoCard,
-                {
-                  backgroundColor: theme.primary,
-                  shadowColor: theme.primary,
-                },
+                styles.logoWrapper,
+                isDark && styles.logoWrapperDark,
               ]}
             >
-              <Text style={styles.logoText}>H</Text>
+              <Image
+                source={require("../../../assets/images/hired-logo.png")}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
             </View>
-
-            <Text style={[styles.brandTitle, { color: theme.textPrimary }]}>
-              HireD
-            </Text>
           </View>
 
           {/* Clean Card Container */}
@@ -398,32 +396,29 @@ const styles = StyleSheet.create({
 
   brandSection: {
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 22,
   },
 
-  logoCard: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+  logoWrapper: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 10,
+  },
+
+  logoWrapperDark: {
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.15,
     shadowRadius: 10,
-    elevation: 6,
+    elevation: 4,
   },
 
-  logoText: {
-    color: "#FFFFFF",
-    fontSize: 28,
-    fontWeight: "800",
-  },
-
-  brandTitle: {
-    fontSize: 24,
-    fontWeight: "800",
-    letterSpacing: -0.3,
+  logoImage: {
+    width: 160,
+    height: 60,
   },
 
   cardContainer: {

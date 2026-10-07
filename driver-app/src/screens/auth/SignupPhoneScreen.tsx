@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -81,6 +82,22 @@ export default function SignupPhoneScreen() {
               Back to Sign In
             </Text>
           </Pressable>
+
+          {/* Official Brand Logo */}
+          <View style={styles.brandSection}>
+            <View
+              style={[
+                styles.logoWrapper,
+                isDark && styles.logoWrapperDark,
+              ]}
+            >
+              <Image
+                source={require("../../../assets/images/hired-logo.png")}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
+            </View>
+          </View>
 
           {/* Clean Card */}
           <View
@@ -229,8 +246,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingVertical: 8,
-    marginBottom: 12,
+    marginBottom: 8,
     alignSelf: "flex-start",
+  },
+
+  brandSection: {
+    alignItems: "center",
+    marginBottom: 18,
+  },
+
+  logoWrapper: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  logoWrapperDark: {
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+
+  logoImage: {
+    width: 150,
+    height: 56,
   },
 
   backText: {

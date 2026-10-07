@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Image,
   StyleSheet,
   Text,
   View,
@@ -47,18 +48,19 @@ export default function HomeScreen() {
             },
           ]}
         >
-          <View style={styles.headerTopRow}>
-            <View>
-              <Text style={[styles.greetingSubtitle, { color: theme.textSecondary }]}>
-                {new Date().toLocaleDateString("en-US", {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </Text>
-              <Text style={[styles.driverNameText, { color: theme.textPrimary }]}>
-                Hello, {driverName} 👋
-              </Text>
+          {/* Brand & Status Bar */}
+          <View style={styles.brandBar}>
+            <View
+              style={[
+                styles.dashboardLogoWrapper,
+                isDark && styles.dashboardLogoWrapperDark,
+              ]}
+            >
+              <Image
+                source={require("../../../assets/images/hired-logo.png")}
+                style={styles.dashboardLogoImage}
+                resizeMode="contain"
+              />
             </View>
 
             {/* Duty Online/Offline Pill */}
@@ -93,6 +95,22 @@ export default function HomeScreen() {
                 {isOnline ? "On Duty" : "Offline"}
               </Text>
             </Pressable>
+          </View>
+
+          {/* Greeting Row */}
+          <View style={styles.headerTopRow}>
+            <View>
+              <Text style={[styles.greetingSubtitle, { color: theme.textSecondary }]}>
+                {new Date().toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </Text>
+              <Text style={[styles.driverNameText, { color: theme.textPrimary }]}>
+                Hello, {driverName} 👋
+              </Text>
+            </View>
           </View>
 
           {/* Quick Theme Switcher Pill in Dashboard Header */}
@@ -472,6 +490,31 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 10,
     elevation: 3,
+  },
+  brandBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  dashboardLogoWrapper: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dashboardLogoWrapperDark: {
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  dashboardLogoImage: {
+    width: 120,
+    height: 44,
   },
   headerTopRow: {
     flexDirection: "row",
