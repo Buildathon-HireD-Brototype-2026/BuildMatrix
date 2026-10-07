@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-
+import { useState, useRef, useEffect } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,53 +10,43 @@ import {
   TextInput,
   View,
 } from "react-native";
-
 import { router } from "expo-router";
-
 import axios from "axios";
-
-import {
-  Controller,
-  useForm,
-} from "react-hook-form";
-
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import { COLORS } from "../../constants/colors";
+import { useTheme } from "../../context/ThemeContext";
 import { registerDriver } from "../../services/signup.service";
 import { useSignupStore } from "../../store/signup.store";
 import {
   signupSchema,
   type SignupFormData,
 } from "../../validation/signup.schema";
+import {
+  UserIcon,
+  MailIcon,
+  LockIcon,
+  EyeIcon,
+  EyeOffIcon,
+  ArrowLeftIcon,
+  ShieldCheckIcon,
+} from "../../components/forms/AuthIcons";
 
 export default function SignupDetailsScreen() {
-  const scrollViewRef =
-    useRef<ScrollView>(null);
+  const { theme, isDark } = useTheme();
+  const scrollViewRef = useRef<ScrollView>(null);
 
-  const phone = useSignupStore(
-    (state) => state.phone,
-  );
+  const phone = useSignupStore((state) => state.phone);
+  const isPhoneVerified = useSignupStore((state) => state.isPhoneVerified);
+  const resetSignup = useSignupStore((state) => state.reset);
 
-  const isPhoneVerified = useSignupStore(
-    (state) => state.isPhoneVerified,
-  );
+  const [serverError, setServerError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const resetSignup = useSignupStore(
-    (state) => state.reset,
-  );
-
-  const [serverError, setServerError] =
-    useState("");
-
-  const [isLoading, setIsLoading] =
-    useState(false);
-
-  const [showPassword, setShowPassword] =
-    useState(false);
-
-  const [showConfirmPassword, setShowConfirmPassword] =
-    useState(false);
+  // Input focus trackers
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const {
     control,
@@ -78,47 +63,18 @@ export default function SignupDetailsScreen() {
     mode: "onSubmit",
   });
 
-  /**
-   * Protect this screen.
-   *
-   * User must complete phone verification
-   * before reaching signup details.
-   */
+  // Guard: User must have verified phone
   useEffect(() => {
     if (!phone || !isPhoneVerified) {
       router.replace("/signup-phone");
     }
   }, [phone, isPhoneVerified]);
 
-  /**
-   * Scroll to the bottom when a password
-   * input receives focus.
-   *
-   * This gives Android enough time to open
-   * the keyboard before moving the input
-   * above it.
-   */
-  const scrollToBottom = () => {
-    setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({
-        animated: true,
-      });
-    }, 300);
-  };
-
-  /**
-   * Register driver.
-   */
-  const handleRegister = async (
-    data: SignupFormData,
-  ) => {
+  const handleRegister = async (data: SignupFormData) => {
     setServerError("");
 
     if (!phone || !isPhoneVerified) {
-      setServerError(
-        "Phone verification is required. Please start again.",
-      );
-
+      setServerError("Phone verification is required. Please start again.");
       return;
     }
 
@@ -133,19 +89,15 @@ export default function SignupDetailsScreen() {
       });
 
       resetSignup();
-
       router.replace("/login");
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const message =
           error.response?.data?.error?.message ??
           "Unable to create account. Please try again.";
-
         setServerError(message);
       } else {
-        setServerError(
-          "Something went wrong. Please try again.",
-        );
+        setServerError("Something went wrong. Please try again.");
       }
     } finally {
       setIsLoading(false);
@@ -154,369 +106,436 @@ export default function SignupDetailsScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
-      behavior={
-        Platform.OS === "ios"
-          ? "padding"
-          : "height"
-      }
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
         ref={scrollViewRef}
-        style={styles.scrollView}
-        contentContainerStyle={
-          styles.scrollContent
-        }
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="none"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.content}>
-          {/* Branding */}
-          <View style={styles.brandContainer}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>
-                H
-              </Text>
-            </View>
-
-            <Text style={styles.brandName}>
-              HireD
-            </Text>
-          </View>
-
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>
-              Complete your profile
-            </Text>
-
-            <Text style={styles.subtitle}>
-              Enter your details to create your
-              driver account.
-            </Text>
-          </View>
-
-          {/* Form */}
-          <View style={styles.form}>
-            {/* Name */}
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Full Name
-              </Text>
-
-              <Controller
-                control={control}
-                name="name"
-                render={({
-                  field: {
-                    onChange,
-                    onBlur,
-                    value,
-                  },
-                  fieldState: { error },
-                }) => (
-                  <>
-                    <TextInput
-                      value={value}
-                      onChangeText={(text) => {
-                        setServerError("");
-                        onChange(text);
-                      }}
-                      onBlur={onBlur}
-                      placeholder="Enter your full name"
-                      placeholderTextColor={
-                        COLORS.textMuted
-                      }
-                      autoCapitalize="words"
-                      autoCorrect={false}
-                      style={[
-                        styles.input,
-                        error &&
-                          styles.inputError,
-                      ]}
-                      editable={!isLoading}
-                    />
-
-                    {error ? (
-                      <Text
-                        style={styles.fieldError}
-                      >
-                        {error.message}
-                      </Text>
-                    ) : null}
-                  </>
-                )}
-              />
-            </View>
-
-            {/* Email */}
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Email
-              </Text>
-
-              <Controller
-                control={control}
-                name="email"
-                render={({
-                  field: {
-                    onChange,
-                    onBlur,
-                    value,
-                  },
-                  fieldState: { error },
-                }) => (
-                  <>
-                    <TextInput
-                      value={value}
-                      onChangeText={(text) => {
-                        setServerError("");
-                        onChange(text);
-                      }}
-                      onBlur={onBlur}
-                      placeholder="Enter your email"
-                      placeholderTextColor={
-                        COLORS.textMuted
-                      }
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      style={[
-                        styles.input,
-                        error &&
-                          styles.inputError,
-                      ]}
-                      editable={!isLoading}
-                    />
-
-                    {error ? (
-                      <Text
-                        style={styles.fieldError}
-                      >
-                        {error.message}
-                      </Text>
-                    ) : null}
-                  </>
-                )}
-              />
-            </View>
-
-            {/* Phone */}
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Phone Number
-              </Text>
-
-              <View style={styles.phoneContainer}>
-                <Text style={styles.countryCode}>
-                  +91
-                </Text>
-
-                <TextInput
-                  value={phone}
-                  editable={false}
-                  style={styles.phoneInput}
-                />
-              </View>
-            </View>
-
-            {/* Password */}
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Password
-              </Text>
-
-              <Controller
-                control={control}
-                name="password"
-                render={({
-                  field: {
-                    onChange,
-                    onBlur,
-                    value,
-                  },
-                  fieldState: { error },
-                }) => (
-                  <>
-                    <View
-                      style={[
-                        styles.passwordContainer,
-                        error &&
-                          styles.inputError,
-                      ]}
-                    >
-                      <TextInput
-                        value={value}
-                        onChangeText={(text) => {
-                          setServerError("");
-                          onChange(text);
-                        }}
-                        onBlur={onBlur}
-                        onFocus={scrollToBottom}
-                        placeholder="Create a password"
-                        placeholderTextColor={
-                          COLORS.textMuted
-                        }
-                        secureTextEntry={
-                          !showPassword
-                        }
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        style={styles.passwordInput}
-                        editable={!isLoading}
-                      />
-
-                      <Pressable
-                        onPress={() =>
-                          setShowPassword(
-                            (previous) =>
-                              !previous,
-                          )
-                        }
-                        disabled={isLoading}
-                        hitSlop={10}
-                        style={styles.eyeButton}
-                      >
-                        <Text
-                          style={styles.eyeText}
-                        >
-                          {showPassword
-                            ? "Hide"
-                            : "Show"}
-                        </Text>
-                      </Pressable>
-                    </View>
-
-                    {error ? (
-                      <Text
-                        style={styles.fieldError}
-                      >
-                        {error.message}
-                      </Text>
-                    ) : null}
-                  </>
-                )}
-              />
-            </View>
-
-            {/* Confirm Password */}
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                Confirm Password
-              </Text>
-
-              <Controller
-                control={control}
-                name="confirmPassword"
-                render={({
-                  field: {
-                    onChange,
-                    onBlur,
-                    value,
-                  },
-                  fieldState: { error },
-                }) => (
-                  <>
-                    <View
-                      style={[
-                        styles.passwordContainer,
-                        error &&
-                          styles.inputError,
-                      ]}
-                    >
-                      <TextInput
-                        value={value}
-                        onChangeText={(text) => {
-                          setServerError("");
-                          onChange(text);
-                        }}
-                        onBlur={onBlur}
-                        onFocus={scrollToBottom}
-                        placeholder="Confirm your password"
-                        placeholderTextColor={
-                          COLORS.textMuted
-                        }
-                        secureTextEntry={
-                          !showConfirmPassword
-                        }
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        style={styles.passwordInput}
-                        editable={!isLoading}
-                      />
-
-                      <Pressable
-                        onPress={() =>
-                          setShowConfirmPassword(
-                            (previous) =>
-                              !previous,
-                          )
-                        }
-                        disabled={isLoading}
-                        hitSlop={10}
-                        style={styles.eyeButton}
-                      >
-                        <Text
-                          style={styles.eyeText}
-                        >
-                          {showConfirmPassword
-                            ? "Hide"
-                            : "Show"}
-                        </Text>
-                      </Pressable>
-                    </View>
-
-                    {error ? (
-                      <Text
-                        style={styles.fieldError}
-                      >
-                        {error.message}
-                      </Text>
-                    ) : null}
-                  </>
-                )}
-              />
-            </View>
-
-            {/* Server Error */}
-            {serverError ? (
-              <View
-                style={styles.errorContainer}
-              >
-                <Text style={styles.errorText}>
-                  {serverError}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Create Account */}
+        <View style={styles.centerWrapper}>
+          {/* Top Bar with Back Button */}
+          <View style={styles.topBar}>
             <Pressable
-              onPress={handleSubmit(
-                handleRegister,
-              )}
+              onPress={() => router.replace("/signup-phone")}
               disabled={isLoading}
-              style={({ pressed }) => [
-                styles.button,
-                pressed &&
-                  styles.buttonPressed,
-                isLoading &&
-                  styles.buttonDisabled,
+              style={[
+                styles.backButton,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                },
               ]}
             >
-              {isLoading ? (
-                <ActivityIndicator
-                  size="small"
-                  color={COLORS.white}
-                />
-              ) : (
-                <Text
-                  style={styles.buttonText}
-                >
-                  Create Account
-                </Text>
-              )}
+              <ArrowLeftIcon color={theme.textPrimary} size={18} />
+              <Text style={[styles.backText, { color: theme.textPrimary }]}>
+                Restart
+              </Text>
             </Pressable>
+
+            {/* Stepper Pill */}
+            <View
+              style={[
+                styles.stepPill,
+                {
+                  backgroundColor: theme.primaryLight,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Text style={[styles.stepPillText, { color: theme.primary }]}>
+                STEP 3 OF 3
+              </Text>
+            </View>
+          </View>
+
+          {/* Stepper Progress Bar */}
+          <View
+            style={[
+              styles.progressBarTrack,
+              { backgroundColor: theme.surfaceVariant },
+            ]}
+          >
+            <View
+              style={[
+                styles.progressBarFill,
+                { width: "100%", backgroundColor: theme.primary },
+              ]}
+            />
+          </View>
+
+          {/* Elevated Surface Card */}
+          <View
+            style={[
+              styles.cardContainer,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                shadowColor: isDark ? "#000000" : "#0F172A",
+              },
+            ]}
+          >
+            {/* Header */}
+            <View style={styles.cardHeader}>
+              <View
+                style={[
+                  styles.iconBadge,
+                  { backgroundColor: theme.primaryLight },
+                ]}
+              >
+                <UserIcon color={theme.primary} size={24} />
+              </View>
+
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                Driver Profile
+              </Text>
+
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                Set up your official carrier account details for{" "}
+                <Text style={{ fontWeight: "700", color: theme.textPrimary }}>
+                  +91 {phone}
+                </Text>
+              </Text>
+            </View>
+
+            {/* Form */}
+            <View style={styles.form}>
+              {/* Full Name Field */}
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Full Legal Name
+                </Text>
+
+                <Controller
+                  control={control}
+                  name="name"
+                  render={({ field: { value, onChange } }) => (
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: isDark
+                            ? theme.surfaceElevated
+                            : theme.surface,
+                          borderColor: errors.name
+                            ? theme.error
+                            : focusedField === "name"
+                              ? theme.primary
+                              : theme.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.leftIconContainer}>
+                        <UserIcon
+                          color={
+                            focusedField === "name"
+                              ? theme.primary
+                              : theme.textMuted
+                          }
+                          size={18}
+                        />
+                      </View>
+
+                      <TextInput
+                        value={value}
+                        onChangeText={(val) => {
+                          onChange(val);
+                          setServerError("");
+                        }}
+                        onFocus={() => setFocusedField("name")}
+                        onBlur={() => setFocusedField(null)}
+                        placeholder="e.g. Sidharth T"
+                        placeholderTextColor={theme.textMuted}
+                        autoCapitalize="words"
+                        autoCorrect={false}
+                        style={[
+                          styles.inputField,
+                          { color: theme.textPrimary },
+                        ]}
+                        editable={!isLoading}
+                      />
+                    </View>
+                  )}
+                />
+
+                {errors.name ? (
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
+                    {errors.name.message}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Email Address Field */}
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Email Address
+                </Text>
+
+                <Controller
+                  control={control}
+                  name="email"
+                  render={({ field: { value, onChange } }) => (
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: isDark
+                            ? theme.surfaceElevated
+                            : theme.surface,
+                          borderColor: errors.email
+                            ? theme.error
+                            : focusedField === "email"
+                              ? theme.primary
+                              : theme.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.leftIconContainer}>
+                        <MailIcon
+                          color={
+                            focusedField === "email"
+                              ? theme.primary
+                              : theme.textMuted
+                          }
+                          size={18}
+                        />
+                      </View>
+
+                      <TextInput
+                        value={value}
+                        onChangeText={(val) => {
+                          onChange(val);
+                          setServerError("");
+                        }}
+                        onFocus={() => setFocusedField("email")}
+                        onBlur={() => setFocusedField(null)}
+                        placeholder="driver@example.com"
+                        placeholderTextColor={theme.textMuted}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={[
+                          styles.inputField,
+                          { color: theme.textPrimary },
+                        ]}
+                        editable={!isLoading}
+                      />
+                    </View>
+                  )}
+                />
+
+                {errors.email ? (
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
+                    {errors.email.message}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Password Field */}
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Password
+                </Text>
+
+                <Controller
+                  control={control}
+                  name="password"
+                  render={({ field: { value, onChange } }) => (
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: isDark
+                            ? theme.surfaceElevated
+                            : theme.surface,
+                          borderColor: errors.password
+                            ? theme.error
+                            : focusedField === "password"
+                              ? theme.primary
+                              : theme.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.leftIconContainer}>
+                        <LockIcon
+                          color={
+                            focusedField === "password"
+                              ? theme.primary
+                              : theme.textMuted
+                          }
+                          size={18}
+                        />
+                      </View>
+
+                      <TextInput
+                        value={value}
+                        onChangeText={(val) => {
+                          onChange(val);
+                          setServerError("");
+                        }}
+                        onFocus={() => setFocusedField("password")}
+                        onBlur={() => setFocusedField(null)}
+                        placeholder="Create strong password"
+                        placeholderTextColor={theme.textMuted}
+                        secureTextEntry={!showPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={[
+                          styles.inputField,
+                          { color: theme.textPrimary },
+                        ]}
+                        editable={!isLoading}
+                      />
+
+                      <Pressable
+                        onPress={() => setShowPassword((prev) => !prev)}
+                        disabled={isLoading}
+                        style={styles.eyeButton}
+                      >
+                        {showPassword ? (
+                          <EyeOffIcon color={theme.textSecondary} size={20} />
+                        ) : (
+                          <EyeIcon color={theme.textSecondary} size={20} />
+                        )}
+                      </Pressable>
+                    </View>
+                  )}
+                />
+
+                {errors.password ? (
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
+                    {errors.password.message}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Confirm Password Field */}
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textPrimary }]}>
+                  Confirm Password
+                </Text>
+
+                <Controller
+                  control={control}
+                  name="confirmPassword"
+                  render={({ field: { value, onChange } }) => (
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: isDark
+                            ? theme.surfaceElevated
+                            : theme.surface,
+                          borderColor: errors.confirmPassword
+                            ? theme.error
+                            : focusedField === "confirmPassword"
+                              ? theme.primary
+                              : theme.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.leftIconContainer}>
+                        <LockIcon
+                          color={
+                            focusedField === "confirmPassword"
+                              ? theme.primary
+                              : theme.textMuted
+                          }
+                          size={18}
+                        />
+                      </View>
+
+                      <TextInput
+                        value={value}
+                        onChangeText={(val) => {
+                          onChange(val);
+                          setServerError("");
+                        }}
+                        onFocus={() => setFocusedField("confirmPassword")}
+                        onBlur={() => setFocusedField(null)}
+                        placeholder="Re-enter your password"
+                        placeholderTextColor={theme.textMuted}
+                        secureTextEntry={!showConfirmPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={[
+                          styles.inputField,
+                          { color: theme.textPrimary },
+                        ]}
+                        editable={!isLoading}
+                      />
+
+                      <Pressable
+                        onPress={() =>
+                          setShowConfirmPassword((prev) => !prev)
+                        }
+                        disabled={isLoading}
+                        style={styles.eyeButton}
+                      >
+                        {showConfirmPassword ? (
+                          <EyeOffIcon color={theme.textSecondary} size={20} />
+                        ) : (
+                          <EyeIcon color={theme.textSecondary} size={20} />
+                        )}
+                      </Pressable>
+                    </View>
+                  )}
+                />
+
+                {errors.confirmPassword ? (
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
+                    {errors.confirmPassword.message}
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Server Error Message */}
+              {serverError ? (
+                <View
+                  style={[
+                    styles.errorContainer,
+                    {
+                      backgroundColor: theme.errorLight,
+                      borderColor: theme.error,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.errorText, { color: theme.error }]}>
+                    {serverError}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Action Button */}
+              <Pressable
+                onPress={handleSubmit(handleRegister)}
+                disabled={isLoading}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  { backgroundColor: theme.primary },
+                  pressed && styles.actionButtonPressed,
+                  isLoading && styles.actionButtonDisabled,
+                ]}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.actionButtonText}>
+                    Complete Registration
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Security Footer */}
+          <View style={styles.trustFooter}>
+            <ShieldCheckIcon color={theme.textMuted} size={15} />
+            <Text style={[styles.trustText, { color: theme.textMuted }]}>
+              Official Carrier Platform • HireD TMS
+            </Text>
           </View>
         </View>
       </ScrollView>
@@ -527,193 +546,206 @@ export default function SignupDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
-  },
-
-  scrollView: {
-    flex: 1,
   },
 
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 180,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 36,
   },
 
-  content: {
+  centerWrapper: {
     width: "100%",
-    maxWidth: 480,
+    maxWidth: 440,
     alignSelf: "center",
-    paddingHorizontal: 24,
-    paddingTop: 40,
   },
 
-  brandContainer: {
+  topBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 36,
+    marginBottom: 16,
   },
 
-  logo: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+
+  backText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+
+  stepPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+
+  stepPillText: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+  },
+
+  progressBarTrack: {
+    height: 4,
+    borderRadius: 2,
+    marginBottom: 20,
+    overflow: "hidden",
+  },
+
+  progressBarFill: {
+    height: "100%",
+    borderRadius: 2,
+  },
+
+  cardContainer: {
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 5,
+  },
+
+  cardHeader: {
+    marginBottom: 24,
+  },
+
+  iconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.primary,
-    marginBottom: 12,
-  },
-
-  logoText: {
-    color: COLORS.white,
-    fontSize: 28,
-    fontWeight: "800",
-  },
-
-  brandName: {
-    color: COLORS.primary,
-    fontSize: 30,
-    fontWeight: "800",
-  },
-
-  header: {
-    marginBottom: 28,
+    marginBottom: 16,
   },
 
   title: {
-    color: COLORS.textPrimary,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "700",
+    letterSpacing: -0.3,
     marginBottom: 8,
   },
 
   subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 21,
   },
 
   form: {
-    gap: 18,
+    gap: 16,
   },
 
   field: {
-    gap: 8,
+    gap: 6,
   },
 
   label: {
-    color: COLORS.textPrimary,
     fontSize: 14,
     fontWeight: "600",
   },
 
-  input: {
-    height: 52,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    color: COLORS.textPrimary,
-    fontSize: 16,
-  },
-
-  inputError: {
-    borderColor: COLORS.error,
-  },
-
-  fieldError: {
-    color: COLORS.error,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-
-  phoneContainer: {
+  inputContainer: {
     height: 52,
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    backgroundColor: COLORS.borderLight,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    overflow: "hidden",
   },
 
-  countryCode: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: "600",
-    paddingLeft: 16,
-    paddingRight: 12,
-  },
-
-  phoneInput: {
-    flex: 1,
-    height: "100%",
-    color: COLORS.textSecondary,
-    fontSize: 16,
-  },
-
-  passwordContainer: {
-    height: 52,
-    flexDirection: "row",
+  leftIconContainer: {
+    paddingLeft: 14,
+    paddingRight: 6,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    backgroundColor: COLORS.surface,
+    justifyContent: "center",
   },
 
-  passwordInput: {
+  inputField: {
     flex: 1,
     height: "100%",
-    paddingHorizontal: 16,
-    color: COLORS.textPrimary,
-    fontSize: 16,
+    paddingHorizontal: 10,
+    fontSize: 15,
+    fontWeight: "500",
   },
 
   eyeButton: {
     height: "100%",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
 
-  eyeText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: "600",
+  fieldError: {
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: 2,
   },
 
   errorContainer: {
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: COLORS.errorLight,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
   },
 
   errorText: {
-    color: COLORS.error,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
   },
 
-  button: {
+  actionButton: {
     height: 52,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLORS.primary,
-    marginTop: 4,
+    marginTop: 8,
+    shadowColor: "#4F46E5",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 4,
   },
 
-  buttonPressed: {
-    opacity: 0.85,
+  actionButtonPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.99 }],
   },
 
-  buttonDisabled: {
+  actionButtonDisabled: {
     opacity: 0.6,
   },
 
-  buttonText: {
-    color: COLORS.white,
+  actionButtonText: {
+    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+
+  trustFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 24,
+  },
+
+  trustText: {
+    fontSize: 12,
+    fontWeight: "500",
   },
 });
