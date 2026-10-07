@@ -16,6 +16,7 @@ export const ROUTES = {
     LOGIN: '/admin/login',
     DASHBOARD: '/admin/dashboard',
     COMPANIES: '/admin/companies',
+    COMPANY_DETAILS: (id: string | number) => `/admin/companies/${id}`,
     DRIVERS: '/admin/drivers',
     ORDERS: '/admin/orders',
     TRIPS: '/admin/trips',
