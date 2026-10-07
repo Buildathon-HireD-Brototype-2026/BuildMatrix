@@ -33,6 +33,9 @@ export abstract class Messages {
 
   public static readonly DRIVERS = Object.freeze({
     ONBOARDED: 'Driver profile created successfully',
+    PROFILE_RETRIEVED: 'Driver profile retrieved successfully',
+    PROFILE_UPDATED: 'Driver profile updated successfully',
+    PROFILE_NOT_FOUND: 'Driver profile not found. Please contact support.',
     DOCUMENTS_UPLOADED: 'Driver document uploaded successfully',
     DOCUMENT_RETRIEVED: 'Document retrieved successfully',
     DOCUMENT_NOT_FOUND: 'Document not found',

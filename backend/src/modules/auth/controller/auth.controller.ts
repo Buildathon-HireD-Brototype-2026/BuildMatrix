@@ -7,6 +7,7 @@ import { CompaniesService } from '../../companies/service/companies.service';
 import { OrdersService } from '../../orders/service/orders.service';
 import { ReportsService } from '../../reports/service/reports.service';
 import { OtpsService } from '../../otps/service/otps.service';
+import { DriversService } from '../../drivers/service/drivers.service';
 import {
   AdminLoginDto,
   CompanyLoginDto,
@@ -18,6 +19,7 @@ import {
   CompanyForgotPasswordDto,
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
+import { UpdateDriverProfileDto } from '../../drivers/validation/drivers.dto';
 import { CreateCompanyDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -185,6 +187,7 @@ export class DriverAuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly otpsService: OtpsService,
+    private readonly driversService: DriversService,
   ) {}
 
   @Post('send-otp')
@@ -239,11 +242,31 @@ export class DriverAuthController {
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
+  /**
+   * GET /api/v1/driver/profile
+   * Returns the full driver profile by querying both users and drivers tables.
+   * Response includes: name, email, phone, date_of_birth, license info, driver status.
+   */
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
   @Get(AUTH_ROUTES.PROFILE)
   @ApiOperation({ summary: 'Get current driver profile (GET /api/v1/driver/profile)' })
   async getProfile(@Req() req: any) {
-    return ResponseUtil.success(req.user, MESSAGES.SUCCESS.DATA_RETRIEVED);
+    const profile = await this.driversService.getMyProfile(req.user.id);
+    return ResponseUtil.success(profile, MESSAGES.DRIVERS.PROFILE_RETRIEVED);
+  }
+
+  /**
+   * PATCH /api/v1/driver/profile
+   * Allows the authenticated driver to update name, date_of_birth, and license fields.
+   * All fields are optional — send only the fields you want to update.
+   */
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Patch(AUTH_ROUTES.PROFILE)
+  @ApiOperation({ summary: 'Update current driver profile (PATCH /api/v1/driver/profile)' })
+  async updateProfile(@Req() req: any, @Body() dto: UpdateDriverProfileDto) {
+    const profile = await this.driversService.updateMyProfile(req.user.id, dto);
+    return ResponseUtil.success(profile, MESSAGES.DRIVERS.PROFILE_UPDATED);
   }
 }
