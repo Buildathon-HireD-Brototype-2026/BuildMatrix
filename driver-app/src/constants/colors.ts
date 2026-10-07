@@ -141,12 +141,12 @@ export const DARK_COLORS: ThemeColors = {
   outlineVariant: "#464554",
 
   // Primary brand (HireD Indigo)
-  primary: "#8083FF",
-  onPrimary: "#1000A9",
-  primaryContainer: "#2F2EBE",
-  onPrimaryContainer: "#E1E0FF",
-  primaryDark: "#4548D9",
-  primaryLight: "#1F2347",
+  primary: "#5055F7",
+  onPrimary: "#FFFFFF",
+  primaryContainer: "#E0E7FF",
+  onPrimaryContainer: "#312E81",
+  primaryDark: "#3730A3",
+  primaryLight: "#EEF2FF",
 
   // Secondary telemetry (Cyan / Sky)
   secondary: "#8BCEFF",

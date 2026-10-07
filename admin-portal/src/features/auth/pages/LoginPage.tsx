@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LoginForm } from '../components/LoginForm';
-import { ROUTES, APP_CONFIG } from '../../../app/config';
+import { ROUTES } from '../../../app/config';
+import { HireDLogo } from '../../../assets/logo/HireDLogo';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -20,17 +21,7 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-md bg-surface-container rounded-2xl p-6 sm:p-8 shadow-2xl border border-border flex flex-col gap-6 z-10 my-auto">
         {/* Header */}
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white font-bold text-base shadow-md">
-              H
-            </div>
-            <span className="font-headline-sm text-xl font-bold tracking-tight text-on-surface">
-              {APP_CONFIG.name}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[11px] tracking-wider uppercase font-semibold">
-              OPS
-            </span>
-          </div>
+          <HireDLogo size="lg" badge="OPS" />
           <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface mt-2">
             Admin Command Center
           </h1>

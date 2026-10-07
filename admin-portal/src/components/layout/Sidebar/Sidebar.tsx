@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ADMIN_ROUTES, APP_NAME } from '../../../utils/constants';
+import { ADMIN_ROUTES } from '../../../utils/constants';
 import { NavSection } from '../../../types/navigation.types';
+import { HireDLogo } from '../../../assets/logo/HireDLogo';
 
 export interface SidebarProps {
   navSections?: NavSection[];
@@ -157,17 +158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex flex-col gap-space-md">
           {/* Brand / Logo + Mobile Close Button */}
           <div className="flex items-center justify-between px-space-xs py-1">
-            <div className="flex items-center gap-space-sm">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white font-bold text-sm shadow-md">
-                H
-              </div>
-              <span className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
-                {APP_NAME}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[11px] tracking-wider uppercase font-semibold">
-                OPS
-              </span>
-            </div>
+            <HireDLogo size="md" badge="OPS" />
 
             {/* Mobile Close Button */}
             <button

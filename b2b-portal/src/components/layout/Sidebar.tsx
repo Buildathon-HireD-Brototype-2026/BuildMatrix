@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, X } from 'lucide-react';
 import { companyNavigation } from './navigation';
+import { HireDLogo } from '../common/HireDLogo';
 
 export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
   const { pathname } = useLocation();
@@ -15,7 +16,7 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
   return <div className="portal-sidebar-content">
     <div className="portal-sidebar-brand">
       <Link to="/" className="portal-brand" onClick={onNavigate} aria-label="HireD Company Dashboard">
-        <span className="brand-mark">H</span><span>HireD</span><span className="brand-badge">B2B</span>
+        <HireDLogo size="md" badge="B2B" />
       </Link>
       {onClose && <button type="button" className="portal-icon-button" onClick={onClose} aria-label="Close navigation"><X size={20} /></button>}
     </div>
