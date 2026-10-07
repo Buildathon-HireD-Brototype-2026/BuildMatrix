@@ -6,7 +6,7 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { EXPENSES_ROUTES } from '../routes/expenses.routes';
 
 @UseGuards(JwtAuthGuard)
-@Controller(EXPENSES_ROUTES.ROOT)
+@Controller([EXPENSES_ROUTES.ROOT, EXPENSES_ROUTES.ADMIN_ROOT])
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 

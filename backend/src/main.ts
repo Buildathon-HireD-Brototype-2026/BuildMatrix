@@ -6,6 +6,7 @@ import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { TransformInterceptor } from './shared/interceptors/transform.interceptor';
 import { runMigration } from './shared/database/migrate';
 
+import { appConfig } from './config';
 import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
@@ -13,17 +14,18 @@ async function bootstrap() {
   await runMigration();
 
   const app = await NestFactory.create(AppModule);
+  const config = appConfig();
 
   // Global API Prefix
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix(config.apiPrefix);
 
   // Cookie Parser Middleware
   app.use(cookieParser());
 
   // CORS enablement with credentials support
   app.enableCors({
-    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://127.0.0.1:5174', 'http://localhost:8081'],
-    credentials: true,
+    origin: config.cors.origin,
+    credentials: config.cors.credentials,
   });
 
   // Global DTO Validation Pipe
@@ -42,10 +44,10 @@ async function bootstrap() {
   app.useGlobalInterceptors(new TransformInterceptor());
 
   // OpenAPI Swagger Setup
-  const config = new DocumentBuilder()
-    .setTitle('HireD TMS API Documentation')
-    .setDescription('HireD Transportation Management System - NestJS Modular Monolith API')
-    .setVersion('1.0')
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle(config.swagger.title)
+    .setDescription(config.swagger.description)
+    .setVersion(config.swagger.version)
     .addBearerAuth(
       {
         type: 'http',
@@ -59,17 +61,17 @@ async function bootstrap() {
     )
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document, {
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup(config.swagger.path, app, document, {
     swaggerOptions: {
       persistAuthorization: true,
     },
   });
 
-  const port = process.env.PORT || 5000;
+  const port = config.port;
   await app.listen(port);
-  console.log(`🚀 HireD Backend NestJS API Server running on http://localhost:${port}/api/v1`);
-  console.log(`📚 Interactive Swagger API Documentation running on http://localhost:${port}/api/docs`);
+  console.log(`🚀 HireD Backend NestJS API Server running on http://localhost:${port}/${config.apiPrefix}`);
+  console.log(`📚 Interactive Swagger API Documentation running on http://localhost:${port}/${config.swagger.path}`);
 }
 
 bootstrap();
