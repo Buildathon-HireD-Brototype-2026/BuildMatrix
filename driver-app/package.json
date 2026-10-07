@@ -31,9 +31,12 @@
   },
   "scripts": {
     "start": "expo start",
+    "start:infisical": "infisical run --env=front -- expo start",
+    "pull:env": "infisical export --env=front --format=dotenv > .env",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "web:infisical": "infisical run --env=front -- expo start --web"
   },
   "private": true
 }
