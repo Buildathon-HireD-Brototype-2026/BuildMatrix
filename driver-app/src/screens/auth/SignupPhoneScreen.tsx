@@ -29,7 +29,7 @@ export default function SignupPhoneScreen() {
 
   const handleSendOtp = async () => {
     const trimmedPhone = phone.trim();
-    setErrorMessage("");
+    if (errorMessage) setErrorMessage("");
 
     if (!/^\d{10}$/.test(trimmedPhone)) {
       setErrorMessage("Please enter a valid 10-digit phone number.");
@@ -56,12 +56,17 @@ export default function SignupPhoneScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
       >
         <View style={styles.centerWrapper}>
           {/* Back Action */}
@@ -69,6 +74,7 @@ export default function SignupPhoneScreen() {
             onPress={() => router.replace("/login")}
             disabled={isLoading}
             style={styles.backButton}
+            hitSlop={8}
           >
             <ArrowLeftIcon color={theme.textPrimary} size={18} />
             <Text style={[styles.backText, { color: theme.textPrimary }]}>
@@ -135,9 +141,9 @@ export default function SignupPhoneScreen() {
                   <TextInput
                     value={phone}
                     onChangeText={(value) => {
-                      const digitsOnly = value.replace(/\D/g, "");
-                      setPhone(digitsOnly.slice(0, 10));
-                      setErrorMessage("");
+                      const digitsOnly = value.replace(/\D/g, "").slice(0, 10);
+                      setPhone(digitsOnly);
+                      if (errorMessage) setErrorMessage("");
                     }}
                     onFocus={() => setIsPhoneFocused(true)}
                     onBlur={() => setIsPhoneFocused(false)}
@@ -145,8 +151,13 @@ export default function SignupPhoneScreen() {
                     placeholderTextColor={theme.textMuted}
                     keyboardType="phone-pad"
                     maxLength={10}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSendOtp}
+                    autoComplete="tel"
+                    textContentType="telephoneNumber"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    spellCheck={false}
                     style={[styles.inputField, { color: theme.textPrimary }]}
                     editable={!isLoading}
                   />

@@ -47,9 +47,9 @@ export default function SignupOtpScreen() {
     return () => clearInterval(interval);
   }, [timerSeconds]);
 
-  const handleVerifyOtp = async () => {
-    const trimmedOtp = otp.trim();
-    setErrorMessage("");
+  const handleVerifyOtp = async (codeToVerify?: string) => {
+    const trimmedOtp = (codeToVerify || otp).trim();
+    if (errorMessage) setErrorMessage("");
 
     if (trimmedOtp.length !== 6) {
       setErrorMessage("Please enter the 6-digit code.");
@@ -81,7 +81,7 @@ export default function SignupOtpScreen() {
 
   const handleResendOtp = async () => {
     if (timerSeconds > 0 || isResending || isLoading) return;
-    setErrorMessage("");
+    if (errorMessage) setErrorMessage("");
 
     try {
       setIsResending(true);
@@ -100,12 +100,17 @@ export default function SignupOtpScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
       >
         <View style={styles.centerWrapper}>
           {/* Back Action */}
@@ -113,6 +118,7 @@ export default function SignupOtpScreen() {
             onPress={() => router.back()}
             disabled={isLoading}
             style={styles.backButton}
+            hitSlop={8}
           >
             <ArrowLeftIcon color={theme.textPrimary} size={18} />
             <Text style={[styles.backText, { color: theme.textPrimary }]}>
@@ -161,9 +167,12 @@ export default function SignupOtpScreen() {
                   <TextInput
                     value={otp}
                     onChangeText={(value) => {
-                      const digitsOnly = value.replace(/\D/g, "");
-                      setOtp(digitsOnly.slice(0, 6));
-                      setErrorMessage("");
+                      const digitsOnly = value.replace(/\D/g, "").slice(0, 6);
+                      setOtp(digitsOnly);
+                      if (errorMessage) setErrorMessage("");
+                      if (digitsOnly.length === 6) {
+                        handleVerifyOtp(digitsOnly);
+                      }
                     }}
                     onFocus={() => setIsOtpFocused(true)}
                     onBlur={() => setIsOtpFocused(false)}
@@ -172,8 +181,13 @@ export default function SignupOtpScreen() {
                     keyboardType="number-pad"
                     maxLength={6}
                     autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={() => handleVerifyOtp()}
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    spellCheck={false}
                     style={[styles.otpInput, { color: theme.textPrimary }]}
                     editable={!isLoading}
                   />
@@ -213,6 +227,7 @@ export default function SignupOtpScreen() {
                     onPress={handleResendOtp}
                     disabled={isResending || isLoading}
                     style={styles.resendPressable}
+                    hitSlop={8}
                   >
                     {isResending ? (
                       <ActivityIndicator size="small" color={theme.primary} />
@@ -232,7 +247,7 @@ export default function SignupOtpScreen() {
 
               {/* Action Button */}
               <Pressable
-                onPress={handleVerifyOtp}
+                onPress={() => handleVerifyOtp()}
                 disabled={isLoading || otp.length !== 6}
                 style={({ pressed }) => [
                   styles.actionButton,

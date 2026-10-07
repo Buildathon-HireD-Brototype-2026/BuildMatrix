@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -33,6 +33,8 @@ export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
+  const passwordInputRef = useRef<TextInput>(null);
+
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
@@ -53,7 +55,7 @@ export default function LoginScreen() {
   });
 
   const handleLogin = async (data: LoginFormData) => {
-    setServerError("");
+    if (serverError) setServerError("");
 
     try {
       await login({
@@ -70,22 +72,29 @@ export default function LoginScreen() {
 
         setServerError(message);
       } else {
-        setServerError(
-          "Something went wrong. Please try again.",
-        );
+        setServerError("Something went wrong. Please try again.");
       }
     }
   };
 
+  const toggleShowPassword = useCallback(() => {
+    setShowPassword((prev) => !prev);
+  }, []);
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
       >
         <View style={styles.centerWrapper}>
           {/* Minimal Brand Header */}
@@ -119,12 +128,7 @@ export default function LoginScreen() {
             ]}
           >
             <View style={styles.cardHeader}>
-              <Text
-                style={[
-                  styles.title,
-                  { color: theme.textPrimary },
-                ]}
-              >
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
                 Sign In
               </Text>
             </View>
@@ -164,9 +168,7 @@ export default function LoginScreen() {
                       <View
                         style={[
                           styles.countryPill,
-                          {
-                            borderRightColor: theme.border,
-                          },
+                          { borderRightColor: theme.border },
                         ]}
                       >
                         <PhoneIcon color={theme.textMuted} size={16} />
@@ -185,8 +187,8 @@ export default function LoginScreen() {
                         onChangeText={(text) => {
                           const digitsOnly = text.replace(/\D/g, "");
                           onChange(digitsOnly.slice(0, 10));
-                          setServerError("");
-                          clearErrors("phone");
+                          if (serverError) setServerError("");
+                          if (errors.phone) clearErrors("phone");
                         }}
                         onFocus={() => setIsPhoneFocused(true)}
                         onBlur={() => setIsPhoneFocused(false)}
@@ -194,8 +196,14 @@ export default function LoginScreen() {
                         placeholderTextColor={theme.textMuted}
                         keyboardType="phone-pad"
                         maxLength={10}
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => passwordInputRef.current?.focus()}
+                        autoComplete="tel"
+                        textContentType="telephoneNumber"
                         autoCapitalize="none"
                         autoCorrect={false}
+                        spellCheck={false}
                         style={[
                           styles.inputField,
                           { color: theme.textPrimary },
@@ -207,12 +215,7 @@ export default function LoginScreen() {
                 />
 
                 {errors.phone ? (
-                  <Text
-                    style={[
-                      styles.fieldError,
-                      { color: theme.error },
-                    ]}
-                  >
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
                     {errors.phone.message}
                   </Text>
                 ) : null}
@@ -256,19 +259,25 @@ export default function LoginScreen() {
                       </View>
 
                       <TextInput
+                        ref={passwordInputRef}
                         value={value}
                         onChangeText={(text) => {
                           onChange(text);
-                          setServerError("");
-                          clearErrors("password");
+                          if (serverError) setServerError("");
+                          if (errors.password) clearErrors("password");
                         }}
                         onFocus={() => setIsPasswordFocused(true)}
                         onBlur={() => setIsPasswordFocused(false)}
                         placeholder="Enter password"
                         placeholderTextColor={theme.textMuted}
                         secureTextEntry={!showPassword}
+                        returnKeyType="done"
+                        onSubmitEditing={handleSubmit(handleLogin)}
+                        autoComplete="current-password"
+                        textContentType="password"
                         autoCapitalize="none"
                         autoCorrect={false}
+                        spellCheck={false}
                         style={[
                           styles.inputField,
                           { color: theme.textPrimary },
@@ -277,9 +286,10 @@ export default function LoginScreen() {
                       />
 
                       <Pressable
-                        onPress={() => setShowPassword((prev) => !prev)}
+                        onPress={toggleShowPassword}
                         disabled={isLoading}
                         style={styles.eyeButton}
+                        hitSlop={8}
                       >
                         {showPassword ? (
                           <EyeOffIcon color={theme.textSecondary} size={19} />
@@ -292,12 +302,7 @@ export default function LoginScreen() {
                 />
 
                 {errors.password ? (
-                  <Text
-                    style={[
-                      styles.fieldError,
-                      { color: theme.error },
-                    ]}
-                  >
+                  <Text style={[styles.fieldError, { color: theme.error }]}>
                     {errors.password.message}
                   </Text>
                 ) : null}
@@ -314,12 +319,7 @@ export default function LoginScreen() {
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.errorText,
-                      { color: theme.error },
-                    ]}
-                  >
+                  <Text style={[styles.errorText, { color: theme.error }]}>
                     {serverError}
                   </Text>
                 </View>
@@ -358,6 +358,7 @@ export default function LoginScreen() {
                   onPress={() => router.push("/signup-phone")}
                   disabled={isLoading}
                   style={styles.createAccountPressable}
+                  hitSlop={6}
                 >
                   <Text
                     style={[

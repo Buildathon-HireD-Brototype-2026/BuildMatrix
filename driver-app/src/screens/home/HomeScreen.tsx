@@ -14,10 +14,15 @@ import { useAuthStore } from "../../store/auth.store";
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { theme, isDark, mode, setThemeMode } = useTheme();
+  const { theme, isDark, mode, setThemeMode, syncUserDeviceTheme } = useTheme();
   const user = useAuthStore((state) => state.user);
 
   const [isOnline, setIsOnline] = useState(true);
+
+  // When user first appears on dashboard, collect mobile default color and store to user data
+  React.useEffect(() => {
+    syncUserDeviceTheme();
+  }, [syncUserDeviceTheme]);
 
   const driverName = user?.name || "Driver Partner";
 

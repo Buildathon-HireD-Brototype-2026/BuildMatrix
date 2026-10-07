@@ -35,6 +35,10 @@ export default function SignupDetailsScreen() {
   const { theme, isDark } = useTheme();
   const scrollViewRef = useRef<ScrollView>(null);
 
+  const emailInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<TextInput>(null);
+  const confirmPasswordInputRef = useRef<TextInput>(null);
+
   const phone = useSignupStore((state) => state.phone);
   const isPhoneVerified = useSignupStore((state) => state.isPhoneVerified);
   const resetSignup = useSignupStore((state) => state.reset);
@@ -48,6 +52,7 @@ export default function SignupDetailsScreen() {
   const {
     control,
     handleSubmit,
+    clearErrors,
     formState: { errors },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -67,7 +72,7 @@ export default function SignupDetailsScreen() {
   }, [phone, isPhoneVerified]);
 
   const handleRegister = async (data: SignupFormData) => {
-    setServerError("");
+    if (serverError) setServerError("");
 
     if (!phone || !isPhoneVerified) {
       setServerError("Phone verification required.");
@@ -103,13 +108,18 @@ export default function SignupDetailsScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
     >
       <ScrollView
         ref={scrollViewRef}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
       >
         <View style={styles.centerWrapper}>
           {/* Back Action */}
@@ -117,6 +127,7 @@ export default function SignupDetailsScreen() {
             onPress={() => router.replace("/signup-phone")}
             disabled={isLoading}
             style={styles.backButton}
+            hitSlop={8}
           >
             <ArrowLeftIcon color={theme.textPrimary} size={18} />
             <Text style={[styles.backText, { color: theme.textPrimary }]}>
@@ -183,7 +194,8 @@ export default function SignupDetailsScreen() {
                         value={value}
                         onChangeText={(val) => {
                           onChange(val);
-                          setServerError("");
+                          if (serverError) setServerError("");
+                          if (errors.name) clearErrors("name");
                         }}
                         onFocus={() => setFocusedField("name")}
                         onBlur={() => setFocusedField(null)}
@@ -191,6 +203,9 @@ export default function SignupDetailsScreen() {
                         placeholderTextColor={theme.textMuted}
                         autoCapitalize="words"
                         autoCorrect={false}
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => emailInputRef.current?.focus()}
                         style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
@@ -242,10 +257,12 @@ export default function SignupDetailsScreen() {
                       </View>
 
                       <TextInput
+                        ref={emailInputRef}
                         value={value}
                         onChangeText={(val) => {
                           onChange(val);
-                          setServerError("");
+                          if (serverError) setServerError("");
+                          if (errors.email) clearErrors("email");
                         }}
                         onFocus={() => setFocusedField("email")}
                         onBlur={() => setFocusedField(null)}
@@ -254,6 +271,10 @@ export default function SignupDetailsScreen() {
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
+                        spellCheck={false}
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => passwordInputRef.current?.focus()}
                         style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
@@ -305,10 +326,12 @@ export default function SignupDetailsScreen() {
                       </View>
 
                       <TextInput
+                        ref={passwordInputRef}
                         value={value}
                         onChangeText={(val) => {
                           onChange(val);
-                          setServerError("");
+                          if (serverError) setServerError("");
+                          if (errors.password) clearErrors("password");
                         }}
                         onFocus={() => setFocusedField("password")}
                         onBlur={() => setFocusedField(null)}
@@ -317,6 +340,10 @@ export default function SignupDetailsScreen() {
                         secureTextEntry={!showPassword}
                         autoCapitalize="none"
                         autoCorrect={false}
+                        spellCheck={false}
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}
                         style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
@@ -325,6 +352,7 @@ export default function SignupDetailsScreen() {
                         onPress={() => setShowPassword((prev) => !prev)}
                         disabled={isLoading}
                         style={styles.eyeButton}
+                        hitSlop={8}
                       >
                         {showPassword ? (
                           <EyeOffIcon color={theme.textSecondary} size={18} />
@@ -380,10 +408,12 @@ export default function SignupDetailsScreen() {
                       </View>
 
                       <TextInput
+                        ref={confirmPasswordInputRef}
                         value={value}
                         onChangeText={(val) => {
                           onChange(val);
-                          setServerError("");
+                          if (serverError) setServerError("");
+                          if (errors.confirmPassword) clearErrors("confirmPassword");
                         }}
                         onFocus={() => setFocusedField("confirmPassword")}
                         onBlur={() => setFocusedField(null)}
@@ -392,14 +422,20 @@ export default function SignupDetailsScreen() {
                         secureTextEntry={!showConfirmPassword}
                         autoCapitalize="none"
                         autoCorrect={false}
+                        spellCheck={false}
+                        returnKeyType="done"
+                        onSubmitEditing={handleSubmit(handleRegister)}
                         style={[styles.inputField, { color: theme.textPrimary }]}
                         editable={!isLoading}
                       />
 
                       <Pressable
-                        onPress={() => setShowConfirmPassword((prev) => !prev)}
+                        onPress={() =>
+                          setShowConfirmPassword((prev) => !prev)
+                        }
                         disabled={isLoading}
                         style={styles.eyeButton}
+                        hitSlop={8}
                       >
                         {showConfirmPassword ? (
                           <EyeOffIcon color={theme.textSecondary} size={18} />
