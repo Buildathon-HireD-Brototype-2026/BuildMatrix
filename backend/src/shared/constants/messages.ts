@@ -21,6 +21,8 @@ export abstract class Messages {
 
   public static readonly COMPANIES = Object.freeze({
     CREATED: 'Company created successfully',
+    UPDATED: 'Company updated successfully',
+    DELETED: 'Company deactivated successfully',
     SPLIT_UPDATED: 'Revenue split percentages updated successfully',
     NOT_FOUND: 'Company not found',
   });

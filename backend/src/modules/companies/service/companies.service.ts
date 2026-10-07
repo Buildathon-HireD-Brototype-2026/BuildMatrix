@@ -1,15 +1,20 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company } from '../model/companies.model';
-import { CreateCompanyDto, UpdateCompanySplitDto } from '../validation/companies.dto';
+import {
+  CreateCompanyDto,
+  UpdateCompanyDto,
+  UpdateCompanySplitDto,
+  QueryCompanyDto,
+} from '../validation/companies.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 
 @Injectable()
 export class CompaniesService {
   constructor(private readonly companiesRepository: CompaniesRepository) {}
 
-  async getAllCompanies(): Promise<Company[]> {
-    return this.companiesRepository.findAll();
+  async getAllCompanies(query?: QueryCompanyDto): Promise<Company[]> {
+    return this.companiesRepository.findAll(query?.status, query?.search);
   }
 
   async getCompanyById(id: number): Promise<Company> {
@@ -24,6 +29,14 @@ export class CompaniesService {
   }
 
   async createCompany(dto: CreateCompanyDto): Promise<Company> {
+    if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
+      if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
+        });
+      }
+    }
     return this.companiesRepository.create(dto);
   }
 
@@ -51,9 +64,19 @@ export class CompaniesService {
     return updated;
   }
 
-  async updateCompany(id: number, data: Partial<Company>): Promise<Company> {
+  async updateCompany(id: number, dto: UpdateCompanyDto): Promise<Company> {
     await this.getCompanyById(id);
-    const updated = await this.companiesRepository.updateCompany(id, data);
+
+    if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
+      if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
+        });
+      }
+    }
+
+    const updated = await this.companiesRepository.updateCompany(id, dto);
     if (!updated) {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
@@ -61,5 +84,18 @@ export class CompaniesService {
       });
     }
     return updated;
+  }
+
+  async deleteCompany(id: number): Promise<Company> {
+    await this.getCompanyById(id);
+
+    const deactivated = await this.companiesRepository.deleteCompany(id);
+    if (!deactivated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    return deactivated;
   }
 }
