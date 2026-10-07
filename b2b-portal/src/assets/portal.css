@@ -108,3 +108,10 @@
   .portal-section-intro p { min-height: 0; }
 }
 @media (max-width: 359px) { .portal-profile-trigger .portal-avatar { display: none; } .portal-navbar-location { gap: 8px; } }
+
+.portal-loading-screen { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: var(--background); }
+.portal-spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--inverse-primary); animation: portal-spin .7s linear infinite; }
+@keyframes portal-spin { to { transform: rotate(360deg); } }
+
+.portal-profile-link-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 10px; border-top: 1px solid var(--border); color: var(--on-surface); font-size: 12px; font-weight: 500; }
+.portal-profile-link-btn:hover { background: var(--surface-container-high); text-decoration: none; }

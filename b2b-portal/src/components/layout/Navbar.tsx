@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronRight, LoaderCircle, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { ChevronDown, ChevronRight, LoaderCircle, LogOut, Menu, Moon, Sun, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { getNavigationEntry } from './navigation';
 
@@ -65,6 +65,10 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut, theme, onT
           <span className="portal-avatar" aria-hidden="true">{initials}</span>
           <span className="portal-account-label"><strong title={name}>{name}</strong><span>Company account</span></span>
         </div>
+        <Link to="/profile" className="portal-profile-link-btn" onClick={() => setProfileOpen(false)}>
+          <User size={16} aria-hidden="true" />
+          <span>Profile Settings</span>
+        </Link>
         <div className="portal-profile-theme">
           <span className="portal-profile-theme-icon" aria-hidden="true">{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</span>
           <span className="portal-profile-theme-label"><strong>Appearance</strong><span>{theme === 'dark' ? 'Dark theme' : 'Light theme'}</span></span>

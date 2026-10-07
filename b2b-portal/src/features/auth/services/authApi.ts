@@ -1,0 +1,100 @@
+import { api, setAccessToken } from '../../../services/api';
+import { storage, STORAGE_KEYS } from '../../../services/storage';
+import type { ApiResponse, CompanyUser, Credentials, ResetPasswordRequest, Session } from '../types';
+import { forgotPasswordSchema, loginSchema, resetPasswordSchema, type ResetPasswordValues } from '../auth.schema';
+
+export class AuthApi {
+  /**
+   * Log in a company user.
+   * Endpoint: POST /api/v1/company/login
+   */
+  async login(credentials: Credentials): Promise<Session> {
+    const { data } = await api.post<ApiResponse<Session>>('/company/login', loginSchema.parse(credentials));
+    if (
+      data?.success !== true ||
+      !data.data?.accessToken ||
+      !data.data?.refreshToken ||
+      !['partner', 'admin'].includes(data.data.user?.role)
+    ) {
+      throw new Error('Unable to establish a company session. Please try again.');
+    }
+    setAccessToken(data.data.accessToken);
+    storage.set(STORAGE_KEYS.REFRESH_TOKEN, data.data.refreshToken);
+    storage.cookies.set(STORAGE_KEYS.REFRESH_TOKEN, data.data.refreshToken);
+    storage.set(STORAGE_KEYS.AUTH_USER, data.data.user);
+    return data.data;
+  }
+
+  /**
+   * Refresh company tokens using refreshToken in body or cookie.
+   * Endpoint: POST /api/v1/company/refresh
+   */
+  async refreshToken(refreshToken?: string): Promise<Session> {
+    const token = refreshToken || storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
+    const { data } = await api.post<ApiResponse<Session>>('/company/refresh', token ? { refreshToken: token } : {});
+    if (data?.success !== true || !data.data?.accessToken) {
+      throw new Error('Unable to refresh company session.');
+    }
+    setAccessToken(data.data.accessToken);
+    if (data.data.refreshToken) {
+      storage.set(STORAGE_KEYS.REFRESH_TOKEN, data.data.refreshToken);
+      storage.cookies.set(STORAGE_KEYS.REFRESH_TOKEN, data.data.refreshToken);
+    }
+    if (data.data.user) {
+      storage.set(STORAGE_KEYS.AUTH_USER, data.data.user);
+    }
+    return data.data;
+  }
+
+  /**
+   * Request password reset instructions.
+   * Endpoint: POST /api/v1/company/forgot-password
+   */
+  async forgotPassword(email: string): Promise<void> {
+    const { data } = await api.post<ApiResponse<null>>('/company/forgot-password', forgotPasswordSchema.parse({ email }));
+    if (data?.success !== true) throw new Error('Unable to request password reset instructions. Please try again.');
+  }
+
+  /**
+   * Reset company password with OTP or reset token.
+   * Endpoint: POST /api/v1/company/reset-password
+   */
+  async resetPassword(values: ResetPasswordValues): Promise<void> {
+    const validated = resetPasswordSchema.parse(values);
+    const payload: ResetPasswordRequest = {
+      email: validated.email,
+      newPassword: validated.newPassword,
+      confirmPassword: validated.confirmPassword,
+      ...(validated.verificationMethod === 'otp' ? { otp: validated.verificationCode } : { token: validated.verificationCode }),
+    };
+    const { data } = await api.post<ApiResponse<null>>('/company/reset-password', payload);
+    if (data?.success !== true) throw new Error('Unable to reset your password. Please try again.');
+  }
+
+  /**
+   * Log out company session and clean up tokens.
+   * Endpoint: POST /api/v1/company/logout
+   */
+  async logout(): Promise<void> {
+    await api.post('/company/logout');
+    setAccessToken();
+    storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
+    storage.cookies.remove(STORAGE_KEYS.REFRESH_TOKEN);
+    storage.remove(STORAGE_KEYS.AUTH_USER);
+  }
+
+  /**
+   * Retrieve the current authenticated company user profile.
+   * Endpoint: GET /api/v1/company/profile
+   */
+  async getCurrentCompany(): Promise<CompanyUser> {
+    const { data } = await api.get<ApiResponse<CompanyUser>>('/company/profile');
+    if (data?.success !== true || !data.data) {
+      throw new Error('Unable to fetch company profile.');
+    }
+    return data.data;
+  }
+}
+
+export const authApi = new AuthApi();
+export const authService = authApi;
