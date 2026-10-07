@@ -38,7 +38,7 @@ export const appConfig = (): AppConfig => {
     isTest: nodeEnv === 'test',
     apiPrefix: 'api/v1',
     cors: {
-      origin: configuredCorsOrigins,
+      origin: nodeEnv === 'production' ? configuredCorsOrigins : true,
       credentials: true,
     },
     swagger: {

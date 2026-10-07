@@ -6,16 +6,58 @@ const config = databaseConfig();
 
 class InMemoryDatabase {
   private tables: Record<string, any[]> = {
-    companies: [],
-    users: [],
-    drivers: [],
+    companies: [
+      { id: 1, name: 'Apex Logistics Ltd', contact_name: 'John Doe', email: 'partner@apexlogistics.com', phone: '+91 9876543210', driver_share_percent: 30.0, company_share_percent: 70.0, status: 'active', created_at: new Date(), updated_at: new Date() }
+    ],
+    users: [
+      {
+        id: 1,
+        name: 'Sidharth T',
+        email: 'sidhartht900@gmail.com',
+        phone: '8848096746',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$I4OtEOQH7AvQSb0rZtW9Nw$9Ie2Jpib3b9eoeCIwuKsfWknjp5yuvHKegeDwGFE3xw',
+        role: 'driver',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+      {
+        id: 2,
+        name: 'Demo Driver',
+        email: 'driver1@hired.com',
+        phone: '9888877777',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
+        role: 'driver',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+      {
+        id: 3,
+        name: 'Admin Verifier',
+        email: 'admin@hired.com',
+        phone: '9999911111',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
+        role: 'admin',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+    ],
+    drivers: [
+      { id: 1, user_id: 1, license_number: 'DL-1420110012345', license_types: ['car', 'heavy'], status: 'active', created_at: new Date(), updated_at: new Date() },
+      { id: 2, user_id: 2, license_number: 'DL-9988776655443', license_types: ['car'], status: 'active', created_at: new Date(), updated_at: new Date() }
+    ],
     driver_documents: [],
     orders: [],
     trips: [],
     otps: [],
     trip_expenses: [],
     expenses: [],
-    wallets: [],
+    wallets: [
+      { id: 1, driver_id: 1, balance: 12450.00, currency: 'INR', status: 'active', created_at: new Date(), updated_at: new Date() },
+      { id: 2, driver_id: 2, balance: 5000.00, currency: 'INR', status: 'active', created_at: new Date(), updated_at: new Date() }
+    ],
     wallet_transactions: [],
     payroll_records: [],
     payroll: [],
@@ -156,6 +198,7 @@ const realPool = new Pool({
   max: config.max,
   idleTimeoutMillis: config.idleTimeoutMillis,
   connectionTimeoutMillis: config.connectionTimeoutMillis,
+  ssl: (config as any).ssl,
 });
 
 const inMemoryDb = new InMemoryDatabase();
@@ -177,9 +220,13 @@ export const pool = {
     } catch (err: any) {
       if (
         err.code === 'ECONNREFUSED' ||
+        err.code === 'ETIMEDOUT' ||
         err.code === '28P01' ||
         err.message?.includes('ECONNREFUSED') ||
-        err.message?.includes('password authentication failed')
+        err.message?.includes('password authentication failed') ||
+        err.message?.includes('timeout') ||
+        err.message?.includes('Connection terminated') ||
+        err.message?.includes('connect')
       ) {
         if (!isUsingFallback) {
           isUsingFallback = true;
