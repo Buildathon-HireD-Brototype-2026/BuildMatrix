@@ -20,6 +20,7 @@ interface AuthState {
   logout: () => Promise<void>;
   hydrate: () => Promise<void>;
   setAccessToken: (accessToken: string) => void;
+  updateUser: (updatedFields: Partial<DriverUser>) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -117,6 +118,15 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({
       accessToken,
       isAuthenticated: true,
+    });
+  },
+
+  updateUser: async (updatedFields) => {
+    set((state) => {
+      if (!state.user) return state;
+      const newUser = { ...state.user, ...updatedFields };
+      storage.setItem(USER_KEY, JSON.stringify(newUser)).catch(() => {});
+      return { user: newUser };
     });
   },
 }));
