@@ -189,6 +189,16 @@ export class CompaniesService {
       });
     }
 
+    // 3. Prevent duplicate document of the same type for this company
+    const existingDoc = await this.companiesRepository.findByType(companyId, dto.document_type);
+    if (existingDoc) {
+      await this.cleanupTempFile(file.path);
+      throw new ConflictException({
+        code: ERROR_CODES.CONFLICT,
+        message: `A document of type '${dto.document_type}' already exists for this company. Please replace or delete the existing document.`,
+      });
+    }
+
     // 3. Check for dangerous / executable extensions
     if (isDangerousExtension(file.originalname)) {
       await this.cleanupTempFile(file.path);
@@ -245,7 +255,7 @@ export class CompaniesService {
       });
     }
 
-    // 9. Save document metadata
+    // 10. Save document metadata
     try {
       const document = await this.companiesRepository.addDocument(companyId, {
         document_type: dto.document_type,
@@ -287,6 +297,22 @@ export class CompaniesService {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
         message: MESSAGES.COMPANIES.DOCUMENT_NOT_FOUND,
+      });
+    }
+
+    // Enforce status lock: once marked 'verified', status cannot be modified
+    if (existing.verification_status === 'verified' && dto.status !== 'verified') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Verified compliance documents are locked and cannot have their status modified.',
+      });
+    }
+
+    // Mandatory rejection reason when rejecting a document
+    if (dto.status === 'rejected' && (!dto.notes || !dto.notes.trim())) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'A rejection reason (notes) is required when rejecting a document.',
       });
     }
 
