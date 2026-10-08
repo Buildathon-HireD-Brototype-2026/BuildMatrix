@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../../../hooks/useAuth';
+import { useAuth } from '../../../features/auth';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface NavbarProps {
@@ -157,17 +157,34 @@ export const Navbar: React.FC<NavbarProps> = ({
             aria-label="User profile menu"
             className="flex items-center gap-2 pl-1 sm:pl-space-xs py-1 px-1.5 sm:px-2 rounded-xl hover:bg-surface-container transition-colors cursor-pointer"
           >
-            <img
-              src={
-                user?.avatarUrl ||
-                'https://lh3.googleusercontent.com/aida/AEtjO1VpFjhADzdS1m5h2iJlwFVrxHou_3m0mGPkzwcdyRcrt_6LrW2GvvcNSDVf8fX8cs--pBHUwEhZ5ADr3gGhcE9CzJVDtbAulvw2-fVNb-2HsC_-VOXjCW-gUxM1fpt0gGKWcPhZmCKImmqJle4XFXV0n2TukCSfDrU9h_GGUUXM5JVMtn0vNzXG0WVCXHds0mdRbQCazG2AfaZacbSbx3HmFwbKHL6iWeeg7DXtfueB3RYszwC8DEZ_AQ'
-              }
-              alt="Profile"
-              className="w-8 h-8 rounded-full object-cover border border-border"
-            />
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user?.name || 'Profile'}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                  if (fallback) fallback.style.display = 'flex';
+                }}
+                className="w-8 h-8 rounded-full object-cover border border-border"
+              />
+            ) : null}
+            <div
+              style={{ display: user?.avatarUrl ? 'none' : 'flex' }}
+              className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-inverse-primary text-white font-bold text-xs items-center justify-center shadow-xs shrink-0 select-none border border-primary/20"
+            >
+              {(() => {
+                const name = user?.name?.trim() || 'Admin';
+                const parts = name.split(/\s+/).filter(Boolean);
+                if (parts.length >= 2) {
+                  return (parts[0][0] + parts[1][0]).toUpperCase();
+                }
+                return name.substring(0, 2).toUpperCase();
+              })()}
+            </div>
             <div className="hidden sm:flex flex-col text-left">
               <span className="font-headline-sm text-body-md font-semibold text-on-surface leading-tight">
-                {user?.name || 'Elena Vance'}
+                {user?.name || 'Admin'}
               </span>
               <span className="font-label-sm text-label-sm text-on-surface-variant leading-tight">
                 {user?.role === 'OPS_LEAD' ? 'Fleet Ops Lead' : user?.role || 'Admin'}
@@ -178,15 +195,27 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Profile Menu */}
           {isProfileOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-surface-container rounded-2xl shadow-xl border border-border py-2 flex flex-col z-50 animate-in fade-in zoom-in-95 duration-100">
-              <div className="px-4 py-2 border-b border-border">
-                <p className="font-headline-sm text-sm font-semibold text-on-surface">
-                  {user?.name}
-                </p>
-                <p className="text-xs text-on-surface-variant truncate">{user?.email}</p>
-                <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-[10px] font-semibold uppercase">
-                  {user?.role === 'OPS_LEAD' ? 'Fleet Ops Lead' : user?.role}
-                </span>
+            <div className="absolute right-0 mt-2 w-60 bg-surface-container rounded-2xl shadow-xl border border-border py-2 flex flex-col z-50 animate-in fade-in zoom-in-95 duration-100">
+              <div className="px-4 py-2.5 border-b border-border flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-inverse-primary text-white font-bold text-sm flex items-center justify-center shadow-xs shrink-0 select-none border border-primary/20">
+                  {(() => {
+                    const name = user?.name?.trim() || 'Admin';
+                    const parts = name.split(/\s+/).filter(Boolean);
+                    if (parts.length >= 2) {
+                      return (parts[0][0] + parts[1][0]).toUpperCase();
+                    }
+                    return name.substring(0, 2).toUpperCase();
+                  })()}
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <p className="font-headline-sm text-sm font-semibold text-on-surface truncate">
+                    {user?.name || 'Admin'}
+                  </p>
+                  <p className="text-xs text-on-surface-variant truncate">{user?.email}</p>
+                  <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-[10px] font-semibold uppercase w-max">
+                    {user?.role === 'OPS_LEAD' ? 'Fleet Ops Lead' : user?.role || 'Admin'}
+                  </span>
+                </div>
               </div>
               <button
                 type="button"

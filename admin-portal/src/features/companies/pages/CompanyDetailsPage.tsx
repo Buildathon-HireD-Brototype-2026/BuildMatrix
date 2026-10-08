@@ -10,6 +10,7 @@ import { CompanyStatusBadge } from '../components/CompanyStatusBadge';
 import { CompanySplitBadge } from '../components/CompanySplitBadge';
 import { EditCompanyModal } from '../components/EditCompanyModal';
 import { DeactivateCompanyModal } from '../components/DeactivateCompanyModal';
+import { CompanyDocumentsSection } from '../components/CompanyDocumentsSection';
 import { formatDate } from '../../../utils/formatters';
 import { ROUTES } from '../../../app/config';
 
@@ -380,6 +381,9 @@ export const CompanyDetailsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* ADM-011 / ADM-012 / ADM-013: Compliance & Legal Documents Section */}
+      <CompanyDocumentsSection companyId={company.id} companyName={company.name} />
 
       {/* Modals */}
       <EditCompanyModal

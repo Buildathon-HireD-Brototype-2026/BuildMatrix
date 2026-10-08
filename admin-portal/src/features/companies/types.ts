@@ -44,3 +44,41 @@ export interface CompanyQueryParams {
   status?: CompanyStatus | string;
   search?: string;
 }
+
+export type CompanyDocumentType =
+  | 'incorporation_certificate'
+  | 'tax_id'
+  | 'trade_license'
+  | 'insurance_policy'
+  | 'service_agreement'
+  | 'pan_card'
+  | 'other';
+
+export type CompanyDocumentStatus = 'pending' | 'verified' | 'rejected';
+
+export interface CompanyDocument {
+  id: number;
+  company_id: number;
+  document_type: string;
+  original_filename?: string;
+  mime_type?: string;
+  file_size?: number;
+  expiry_date?: string | Date;
+  verification_status: CompanyDocumentStatus;
+  notes?: string;
+  created_at?: string | Date;
+  updated_at?: string | Date;
+}
+
+export interface UploadCompanyDocumentPayload {
+  file: File;
+  document_type: string;
+  expiry_date?: string;
+  notes?: string;
+}
+
+export interface UpdateCompanyDocumentStatusPayload {
+  status: CompanyDocumentStatus;
+  notes?: string;
+}
+

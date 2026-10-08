@@ -6,6 +6,9 @@ import {
   UpdateCompanyInput,
   UpdateCompanySplitInput,
   CompanyQueryParams,
+  CompanyDocument,
+  UploadCompanyDocumentPayload,
+  UpdateCompanyDocumentStatusPayload,
 } from '../types';
 
 export class CompaniesApi {
@@ -91,6 +94,105 @@ export class CompaniesApi {
     }
     return res as Company;
   }
+
+  /**
+   * List all uploaded compliance documents for a company (ADM-011)
+   * Endpoint: GET /api/v1/admin/companies/:id/documents
+   */
+  async getDocuments(companyId: number | string): Promise<CompanyDocument[]> {
+    const res = await apiClient.get<ApiResponse<CompanyDocument[]> | CompanyDocument[]>(
+      `/admin/companies/${companyId}/documents`
+    );
+    if ('data' in res && Array.isArray(res.data)) {
+      return res.data;
+    }
+    if (Array.isArray(res)) {
+      return res;
+    }
+    return [];
+  }
+
+  /**
+   * Upload a company compliance document (ADM-012)
+   * Endpoint: POST /api/v1/admin/companies/:id/documents
+   */
+  async uploadDocument(
+    companyId: number | string,
+    payload: UploadCompanyDocumentPayload
+  ): Promise<CompanyDocument> {
+    const formData = new FormData();
+    formData.append('file', payload.file);
+    formData.append('document_type', payload.document_type);
+    if (payload.expiry_date) {
+      formData.append('expiry_date', payload.expiry_date);
+    }
+    if (payload.notes) {
+      formData.append('notes', payload.notes);
+    }
+
+    const res = await apiClient.post<ApiResponse<CompanyDocument> | CompanyDocument>(
+      `/admin/companies/${companyId}/documents`,
+      formData
+    );
+    if ('data' in res && res.data) {
+      return res.data;
+    }
+    return res as CompanyDocument;
+  }
+
+  /**
+   * Update verification status of a company document (ADM-012)
+   * Endpoint: PATCH /api/v1/admin/companies/:id/documents/:documentId/status
+   */
+  async updateDocumentStatus(
+    companyId: number | string,
+    documentId: number | string,
+    payload: UpdateCompanyDocumentStatusPayload
+  ): Promise<CompanyDocument> {
+    const res = await apiClient.patch<ApiResponse<CompanyDocument> | CompanyDocument>(
+      `/admin/companies/${companyId}/documents/${documentId}/status`,
+      payload
+    );
+    if ('data' in res && res.data) {
+      return res.data;
+    }
+    return res as CompanyDocument;
+  }
+
+  /**
+   * Delete a company document permanently (ADM-012)
+   * Endpoint: DELETE /api/v1/admin/companies/:id/documents/:documentId
+   */
+  async deleteDocument(companyId: number | string, documentId: number | string): Promise<void> {
+    await apiClient.delete<ApiResponse<null> | void>(
+      `/admin/companies/${companyId}/documents/${documentId}`
+    );
+  }
+
+  /**
+   * Get direct download endpoint URL for a document
+   * Endpoint: /api/v1/admin/companies/:id/documents/:documentId/download
+   */
+  getDownloadUrl(companyId: number | string, documentId: number | string): string {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+    const normalizedBase = baseUrl.replace(/\/+$/, '');
+    return `${normalizedBase}/admin/companies/${companyId}/documents/${documentId}/download`;
+  }
+
+  /**
+   * Trigger authenticated download of a company document
+   */
+  async downloadDocument(
+    companyId: number | string,
+    documentId: number | string,
+    filename?: string
+  ): Promise<void> {
+    await apiClient.downloadFile(
+      `/admin/companies/${companyId}/documents/${documentId}/download`,
+      filename || `company-${companyId}-doc-${documentId}`
+    );
+  }
 }
 
 export const companiesApi = new CompaniesApi();
+
