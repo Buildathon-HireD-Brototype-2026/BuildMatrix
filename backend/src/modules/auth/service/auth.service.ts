@@ -53,7 +53,8 @@ export class AuthService {
   ): Promise<{ accessToken: string; refreshToken: string }> {
     const payload: JwtPayload = {
       sub: user.id,
-      email: user.email,
+      email: user.email || null,
+      phone: user.phone || null,
       role: user.role,
       ...(user.company_id ? { company_id: user.company_id } : {}),
     };
@@ -167,26 +168,29 @@ export class AuthService {
     };
   }
 
-  async registerDriver(dto: DriverRegisterDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
-    const normalizedEmail = dto.email.trim().toLowerCase();
-    const normalizedPhone = dto.phone.trim();
-    const normalizedName = dto.name.trim();
-
-    const existingEmail = await this.authRepository.findByEmail(normalizedEmail);
-    if (existingEmail) {
-      throw new ConflictException({
-        code: ERROR_CODES.CONFLICT,
-        message: MESSAGES.USERS.ALREADY_EXISTS,
-      });
-    }
-
+  /**
+   * Pre-flight check to verify that a phone number is not already registered as a driver.
+   * Throws ConflictException if a user already exists with this phone number.
+   */
+  async validateDriverPhoneAvailable(phone: string): Promise<void> {
+    const normalizedPhone = phone.trim();
     const existingPhone = await this.authRepository.findByPhone(normalizedPhone);
     if (existingPhone) {
+      this.logger.warn(`[Driver Phone Check] Phone already registered: ${normalizedPhone}`);
       throw new ConflictException({
-        code: ERROR_CODES.CONFLICT,
-        message: MESSAGES.USERS.ALREADY_EXISTS,
+        code: ERROR_CODES.DRIVER_PHONE_EXISTS,
+        message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
       });
     }
+  }
+
+  async registerDriver(dto: DriverRegisterDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
+    const normalizedPhone = dto.phone.trim();
+    const normalizedName = dto.name.trim();
+    const normalizedEmail = dto.email ? dto.email.trim().toLowerCase() : null;
+
+    // Strict Mode: For drivers, the unique key is strictly the phone number, not email
+    await this.validateDriverPhoneAvailable(normalizedPhone);
 
     const hashedPassword = await PasswordUtil.hash(dto.password);
     const user = await this.authRepository.createUser({
@@ -199,7 +203,7 @@ export class AuthService {
     });
 
     const tokens = await this.generateTokens(user, ipAddress, userAgent);
-    this.logger.log(`[Registration] New driver registered: ${user.name} (${user.email})`);
+    this.logger.log(`[Registration] New driver registered via phone ${normalizedPhone}: ${user.name}`);
 
     return {
       accessToken: tokens.accessToken,

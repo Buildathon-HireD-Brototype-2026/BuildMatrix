@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
-import { Company } from '../model/companies.model';
+import { Company, CompanyDocument } from '../model/companies.model';
 
 @Injectable()
 export class CompaniesRepository {
@@ -30,6 +30,16 @@ export class CompaniesRepository {
     return res.rows[0] || null;
   }
 
+  async findByEmail(email: string): Promise<Company | null> {
+    if (!email) return null;
+    const normalized = email.trim().toLowerCase();
+    const res = await pool.query<Company>(
+      'SELECT * FROM companies WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+      [normalized],
+    );
+    return res.rows[0] || null;
+  }
+
   async create(data: Partial<Company>): Promise<Company> {
     const query = `
       INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, status)
@@ -39,7 +49,7 @@ export class CompaniesRepository {
     const values = [
       data.name,
       data.contact_name || null,
-      data.email || null,
+      data.email ? data.email.trim().toLowerCase() : null,
       data.phone || null,
       data.address || null,
       data.driver_share_percent ?? 30.00,
@@ -125,6 +135,97 @@ export class CompaniesRepository {
       RETURNING *
     `;
     const res = await pool.query<Company>(query, [id]);
+    return res.rows[0] || null;
+  }
+
+  async findDocumentsByCompanyId(companyId: number): Promise<CompanyDocument[]> {
+    const query = `
+      SELECT * FROM company_documents
+      WHERE company_id = $1
+      ORDER BY id DESC
+    `;
+    const res = await pool.query<CompanyDocument>(query, [companyId]);
+    return res.rows;
+  }
+
+  async findDocumentById(companyId: number, documentId: number): Promise<CompanyDocument | null> {
+    const query = `
+      SELECT * FROM company_documents
+      WHERE company_id = $1 AND id = $2
+    `;
+    const res = await pool.query<CompanyDocument>(query, [companyId, documentId]);
+    return res.rows[0] || null;
+  }
+
+  async addDocument(
+    companyId: number,
+    data: {
+      document_type: string;
+      document_url: string;
+      original_filename?: string;
+      stored_filename?: string;
+      mime_type?: string;
+      file_size?: number;
+      expiry_date?: string;
+      notes?: string;
+    },
+  ): Promise<CompanyDocument> {
+    const query = `
+      INSERT INTO company_documents (
+        company_id,
+        document_type,
+        document_url,
+        original_filename,
+        stored_filename,
+        mime_type,
+        file_size,
+        expiry_date,
+        verification_status,
+        notes
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)
+      RETURNING *
+    `;
+    const values = [
+      companyId,
+      data.document_type,
+      data.document_url,
+      data.original_filename || null,
+      data.stored_filename || null,
+      data.mime_type || null,
+      data.file_size || null,
+      data.expiry_date || null,
+      data.notes || null,
+    ];
+    const res = await pool.query<CompanyDocument>(query, values);
+    return res.rows[0];
+  }
+
+  async updateDocumentStatus(
+    companyId: number,
+    documentId: number,
+    status: string,
+    notes?: string,
+  ): Promise<CompanyDocument | null> {
+    const query = `
+      UPDATE company_documents
+      SET verification_status = $1,
+          notes = COALESCE($2, notes),
+          updated_at = NOW()
+      WHERE company_id = $3 AND id = $4
+      RETURNING *
+    `;
+    const res = await pool.query<CompanyDocument>(query, [status, notes || null, companyId, documentId]);
+    return res.rows[0] || null;
+  }
+
+  async deleteDocument(companyId: number, documentId: number): Promise<CompanyDocument | null> {
+    const query = `
+      DELETE FROM company_documents
+      WHERE company_id = $1 AND id = $2
+      RETURNING *
+    `;
+    const res = await pool.query<CompanyDocument>(query, [companyId, documentId]);
     return res.rows[0] || null;
   }
 }

@@ -5,8 +5,8 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .regex(
-      /^\d{10}$/,
-      "Please enter a valid 10-digit phone number.",
+      /^\+?\d{10,15}$/,
+      "Please enter a valid phone number (10 to 15 digits).",
     ),
 
   password: z

@@ -9,9 +9,9 @@ export class CreateCompanyDto {
   @IsString()
   contact_name?: string;
 
-  @IsOptional()
-  @IsEmail()
-  email?: string;
+  @IsEmail({}, { message: 'Must be a valid company email address' })
+  @IsNotEmpty({ message: 'Company email address is required' })
+  email: string;
 
   @IsOptional()
   @IsString()
@@ -95,3 +95,30 @@ export class QueryCompanyDto {
   @IsString()
   search?: string;
 }
+
+export class UploadCompanyDocumentDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Document type is required' })
+  document_type: string;
+
+  @IsOptional()
+  @IsString()
+  expiry_date?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class UpdateCompanyDocumentStatusDto {
+  @IsString()
+  @IsIn(['pending', 'verified', 'rejected'], {
+    message: 'Verification status must be one of: pending, verified, rejected',
+  })
+  status: 'pending' | 'verified' | 'rejected';
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+

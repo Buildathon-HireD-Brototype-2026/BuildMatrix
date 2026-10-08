@@ -2,6 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 import { Driver, DriverDocument } from '../model/drivers.model';
 
+export interface DriverFullProfile {
+  // From users table
+  user_id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  user_status: string;
+  // From drivers table
+  driver_id: number;
+  date_of_birth: string | null;
+  license_number: string | null;
+  license_expiry: string | null;
+  license_types: string[];
+  driver_status: string;
+  driver_created_at: string;
+}
+
 @Injectable()
 export class DriversRepository {
   async findAll(): Promise<Driver[]> {
@@ -17,6 +34,102 @@ export class DriversRepository {
   async findByUserId(userId: number): Promise<Driver | null> {
     const res = await pool.query<Driver>('SELECT * FROM drivers WHERE user_id = $1', [userId]);
     return res.rows[0] || null;
+  }
+
+  /**
+   * Returns a rich profile object joining users + drivers for a given user_id.
+   * Used by GET /api/v1/driver/profile.
+   */
+  async findFullProfileByUserId(userId: number): Promise<DriverFullProfile | null> {
+    const query = `
+      SELECT
+        u.id        AS user_id,
+        u.name,
+        u.email,
+        u.phone,
+        u.status    AS user_status,
+        d.id        AS driver_id,
+        d.date_of_birth,
+        d.license_number,
+        d.license_expiry,
+        d.license_types,
+        d.status    AS driver_status,
+        d.created_at AS driver_created_at
+      FROM users u
+      INNER JOIN drivers d ON d.user_id = u.id
+      WHERE u.id = $1
+      LIMIT 1
+    `;
+    const res = await pool.query<DriverFullProfile>(query, [userId]);
+    return res.rows[0] || null;
+  }
+
+  /**
+   * Partially updates driver profile across both users and drivers tables.
+   * Only non-undefined fields are written. Runs as a single DB transaction.
+   */
+  async updateByUserId(
+    userId: number,
+    userFields: { name?: string },
+    driverFields: {
+      date_of_birth?: string;
+      license_number?: string;
+      license_expiry?: string;
+      license_types?: string[];
+    },
+  ): Promise<DriverFullProfile | null> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // Patch users table if name was supplied
+      if (userFields.name !== undefined) {
+        await client.query(
+          'UPDATE users SET name = $1, updated_at = NOW() WHERE id = $2',
+          [userFields.name, userId],
+        );
+      }
+
+      // Build dynamic SET clause for drivers table
+      const driverUpdates: string[] = [];
+      const driverValues: any[] = [];
+      let idx = 1;
+
+      if (driverFields.date_of_birth !== undefined) {
+        driverUpdates.push(`date_of_birth = $${idx++}`);
+        driverValues.push(driverFields.date_of_birth);
+      }
+      if (driverFields.license_number !== undefined) {
+        driverUpdates.push(`license_number = $${idx++}`);
+        driverValues.push(driverFields.license_number);
+      }
+      if (driverFields.license_expiry !== undefined) {
+        driverUpdates.push(`license_expiry = $${idx++}`);
+        driverValues.push(driverFields.license_expiry);
+      }
+      if (driverFields.license_types !== undefined) {
+        driverUpdates.push(`license_types = $${idx++}`);
+        driverValues.push(driverFields.license_types);
+      }
+
+      if (driverUpdates.length > 0) {
+        driverUpdates.push(`updated_at = NOW()`);
+        driverValues.push(userId);
+        await client.query(
+          `UPDATE drivers SET ${driverUpdates.join(', ')} WHERE user_id = $${idx}`,
+          driverValues,
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    return this.findFullProfileByUserId(userId);
   }
 
   async create(data: Partial<Driver>): Promise<Driver> {
@@ -70,4 +183,3 @@ export class DriversRepository {
     return res.rows[0];
   }
 }
-

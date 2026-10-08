@@ -1,6 +1,11 @@
 import { create } from "zustand";
 
 import { loginDriver } from "../services/auth.service";
+import {
+  setAuthTokenGetter,
+  setTokenRefreshHandler,
+  setAuthFailedHandler,
+} from "../services/api";
 import { storage } from "../utils/storage";
 import type {
   DriverUser,
@@ -20,6 +25,7 @@ interface AuthState {
   logout: () => Promise<void>;
   hydrate: () => Promise<void>;
   setAccessToken: (accessToken: string) => void;
+  updateUser: (updatedFields: Partial<DriverUser>) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -119,4 +125,20 @@ export const useAuthStore = create<AuthState>((set) => ({
       isAuthenticated: true,
     });
   },
+
+  updateUser: async (updatedFields) => {
+    set((state) => {
+      if (!state.user) return state;
+      const newUser = { ...state.user, ...updatedFields };
+      storage.setItem(USER_KEY, JSON.stringify(newUser)).catch(() => {});
+      return { user: newUser };
+    });
+  },
 }));
+
+// Wire up API interceptor callbacks without dynamic import deadlocks
+setAuthTokenGetter(() => useAuthStore.getState().accessToken);
+setTokenRefreshHandler((token) => useAuthStore.getState().setAccessToken(token));
+setAuthFailedHandler(async () => {
+  await useAuthStore.getState().logout();
+});

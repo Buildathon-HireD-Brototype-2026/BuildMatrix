@@ -1,17 +1,39 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import * as fs from 'fs';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
-import { Company } from '../model/companies.model';
+import { Company, CompanyDocument } from '../model/companies.model';
 import {
   CreateCompanyDto,
   UpdateCompanyDto,
   UpdateCompanySplitDto,
   QueryCompanyDto,
+  UploadCompanyDocumentDto,
+  UpdateCompanyDocumentStatusDto,
 } from '../validation/companies.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { StorageService } from '../../../shared/storage/storage.service';
+import {
+  isAllowedExtension,
+  isAllowedMimeType,
+  isDangerousExtension,
+  isWithinSizeLimit,
+  verifyFileSignature,
+  sanitizeOriginalFilename,
+} from '../../../shared/utils/file-validation.util';
+import { MAX_FILE_SIZE } from '../../../config/upload.config';
 
 @Injectable()
 export class CompaniesService {
-  constructor(private readonly companiesRepository: CompaniesRepository) {}
+  constructor(
+    private readonly companiesRepository: CompaniesRepository,
+    private readonly storageService: StorageService,
+  ) {}
 
   async getAllCompanies(query?: QueryCompanyDto): Promise<Company[]> {
     return this.companiesRepository.findAll(query?.status, query?.search);
@@ -29,6 +51,15 @@ export class CompaniesService {
   }
 
   async createCompany(dto: CreateCompanyDto): Promise<Company> {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const existingCompany = await this.companiesRepository.findByEmail(normalizedEmail);
+    if (existingCompany) {
+      throw new ConflictException({
+        code: ERROR_CODES.CONFLICT,
+        message: MESSAGES.COMPANIES.ALREADY_EXISTS,
+      });
+    }
+
     if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
       if (dto.driver_share_percent + dto.company_share_percent !== 100) {
         throw new BadRequestException({
@@ -37,7 +68,10 @@ export class CompaniesService {
         });
       }
     }
-    return this.companiesRepository.create(dto);
+    return this.companiesRepository.create({
+      ...dto,
+      email: normalizedEmail,
+    });
   }
 
   async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {
@@ -67,6 +101,17 @@ export class CompaniesService {
   async updateCompany(id: number, dto: UpdateCompanyDto): Promise<Company> {
     await this.getCompanyById(id);
 
+    if (dto.email) {
+      const normalizedEmail = dto.email.trim().toLowerCase();
+      const existingCompany = await this.companiesRepository.findByEmail(normalizedEmail);
+      if (existingCompany && Number(existingCompany.id) !== Number(id)) {
+        throw new ConflictException({
+          code: ERROR_CODES.CONFLICT,
+          message: MESSAGES.COMPANIES.ALREADY_EXISTS,
+        });
+      }
+    }
+
     if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
       if (dto.driver_share_percent + dto.company_share_percent !== 100) {
         throw new BadRequestException({
@@ -76,7 +121,10 @@ export class CompaniesService {
       }
     }
 
-    const updated = await this.companiesRepository.updateCompany(id, dto);
+    const updated = await this.companiesRepository.updateCompany(id, {
+      ...dto,
+      ...(dto.email ? { email: dto.email.trim().toLowerCase() } : {}),
+    });
     if (!updated) {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
@@ -97,5 +145,222 @@ export class CompaniesService {
       });
     }
     return deactivated;
+  }
+
+  private async cleanupTempFile(filePath: string): Promise<void> {
+    try {
+      await fs.promises.unlink(filePath);
+    } catch {
+      // Ignore if file was already removed
+    }
+  }
+
+  /**
+   * Retrieves all documents for a given company.
+   */
+  async getCompanyDocuments(companyId: number): Promise<CompanyDocument[]> {
+    await this.getCompanyById(companyId);
+    const documents = await this.companiesRepository.findDocumentsByCompanyId(companyId);
+
+    // Return safe metadata without exposing internal filesystem paths
+    return documents.map((doc) => ({
+      ...doc,
+      document_url: undefined,
+      stored_filename: undefined,
+    })) as CompanyDocument[];
+  }
+
+  /**
+   * Uploads and stores a compliance document for a company.
+   */
+  async uploadCompanyDocument(
+    companyId: number,
+    dto: UploadCompanyDocumentDto,
+    file: Express.Multer.File,
+  ): Promise<CompanyDocument> {
+    // 1. Verify company exists
+    await this.getCompanyById(companyId);
+
+    // 2. Validate file existence
+    if (!file) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: MESSAGES.DRIVERS.NO_FILE_PROVIDED,
+      });
+    }
+
+    // 3. Check for dangerous / executable extensions
+    if (isDangerousExtension(file.originalname)) {
+      await this.cleanupTempFile(file.path);
+      throw new BadRequestException({
+        code: ERROR_CODES.DANGEROUS_FILE,
+        message: MESSAGES.DRIVERS.DANGEROUS_FILE_DETECTED,
+      });
+    }
+
+    // 4. Validate allowed extension
+    if (!isAllowedExtension(file.originalname)) {
+      await this.cleanupTempFile(file.path);
+      throw new BadRequestException({
+        code: ERROR_CODES.UNSUPPORTED_FILE_TYPE,
+        message: MESSAGES.DRIVERS.UNSUPPORTED_FILE_TYPE,
+      });
+    }
+
+    // 5. Validate MIME type
+    if (!isAllowedMimeType(file.mimetype)) {
+      await this.cleanupTempFile(file.path);
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_MIME_TYPE,
+        message: MESSAGES.DRIVERS.INVALID_MIME_TYPE,
+      });
+    }
+
+    // 6. Validate file size
+    if (!isWithinSizeLimit(file.size)) {
+      await this.cleanupTempFile(file.path);
+      throw new BadRequestException({
+        code: ERROR_CODES.FILE_TOO_LARGE,
+        message: `${MESSAGES.DRIVERS.FILE_TOO_LARGE}. Maximum allowed: ${Math.round(MAX_FILE_SIZE / 1024 / 1024)}MB`,
+      });
+    }
+
+    // 7. Verify file signature / magic bytes
+    if (!verifyFileSignature(file.path, file.mimetype)) {
+      await this.cleanupTempFile(file.path);
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_MIME_TYPE,
+        message: MESSAGES.DRIVERS.INVALID_MIME_TYPE,
+      });
+    }
+
+    // 8. Store file securely
+    let storedFilename: string;
+    try {
+      storedFilename = await this.storageService.storeFile(file.path, file.originalname);
+    } catch {
+      throw new InternalServerErrorException({
+        code: ERROR_CODES.STORAGE_FAILURE,
+        message: MESSAGES.DRIVERS.STORAGE_FAILURE,
+      });
+    }
+
+    // 9. Save document metadata
+    try {
+      const document = await this.companiesRepository.addDocument(companyId, {
+        document_type: dto.document_type,
+        document_url: storedFilename,
+        original_filename: sanitizeOriginalFilename(file.originalname),
+        stored_filename: storedFilename,
+        mime_type: file.mimetype,
+        file_size: file.size,
+        expiry_date: dto.expiry_date,
+        notes: dto.notes,
+      });
+
+      return {
+        ...document,
+        document_url: undefined,
+        stored_filename: undefined,
+      } as CompanyDocument;
+    } catch (error) {
+      await this.storageService.deleteFile(storedFilename);
+      throw new InternalServerErrorException({
+        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+        message: 'Failed to save company document metadata',
+      });
+    }
+  }
+
+  /**
+   * Updates verification status (pending, verified, rejected) for a company document.
+   */
+  async updateDocumentStatus(
+    companyId: number,
+    documentId: number,
+    dto: UpdateCompanyDocumentStatusDto,
+  ): Promise<CompanyDocument> {
+    await this.getCompanyById(companyId);
+
+    const existing = await this.companiesRepository.findDocumentById(companyId, documentId);
+    if (!existing) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.DOCUMENT_NOT_FOUND,
+      });
+    }
+
+    const updated = await this.companiesRepository.updateDocumentStatus(
+      companyId,
+      documentId,
+      dto.status,
+      dto.notes,
+    );
+
+    return {
+      ...updated!,
+      document_url: undefined,
+      stored_filename: undefined,
+    } as CompanyDocument;
+  }
+
+  /**
+   * Prepares a company document for secure download by checking file existence.
+   */
+  async getDocumentForDownload(
+    companyId: number,
+    documentId: number,
+  ): Promise<{ filePath: string; mimeType: string; originalFilename: string }> {
+    await this.getCompanyById(companyId);
+
+    const doc = await this.companiesRepository.findDocumentById(companyId, documentId);
+    if (!doc) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.DOCUMENT_NOT_FOUND,
+      });
+    }
+
+    if (!doc.stored_filename) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Document file not found',
+      });
+    }
+
+    const exists = await this.storageService.fileExists(doc.stored_filename);
+    if (!exists) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Document file not found on storage',
+      });
+    }
+
+    return {
+      filePath: this.storageService.getFilePath(doc.stored_filename),
+      mimeType: doc.mime_type || 'application/octet-stream',
+      originalFilename: doc.original_filename || 'document',
+    };
+  }
+
+  /**
+   * Deletes a company document and its stored file.
+   */
+  async deleteCompanyDocument(companyId: number, documentId: number): Promise<void> {
+    await this.getCompanyById(companyId);
+
+    const doc = await this.companiesRepository.findDocumentById(companyId, documentId);
+    if (!doc) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.DOCUMENT_NOT_FOUND,
+      });
+    }
+
+    if (doc.stored_filename) {
+      await this.storageService.deleteFile(doc.stored_filename);
+    }
+
+    await this.companiesRepository.deleteDocument(companyId, documentId);
   }
 }

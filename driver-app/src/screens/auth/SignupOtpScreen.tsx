@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   ActivityIndicator,
-  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,69 +12,148 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
-import axios from "axios";
 
 import { useTheme } from "../../context/ThemeContext";
-import {
-  sendDriverOtp,
-  verifyDriverOtp,
-} from "../../services/signup.service";
+import { verifyDriverOtp, sendDriverOtp } from "../../services/signup.service";
 import { useSignupStore } from "../../store/signup.store";
-import { ArrowLeftIcon } from "../../components/forms/AuthIcons";
+import { SparklesIcon } from "../../components/forms/AuthIcons";
+import { AuthHeader } from "../../components/forms/AuthHeader";
+
+const OTP_LENGTH = 6;
 
 export default function SignupOtpScreen() {
   const { theme, isDark } = useTheme();
   const phone = useSignupStore((state) => state.phone);
   const setPhoneVerified = useSignupStore((state) => state.setPhoneVerified);
 
-  const [otp, setOtp] = useState("");
+  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [activeBoxIndex, setActiveBoxIndex] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(30);
-  const [isOtpFocused, setIsOtpFocused] = useState(false);
 
+  const inputRefs = useRef<Array<TextInput | null>>([]);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToField = useCallback((yOffset: number) => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 120);
+  }, []);
+
+  // Redirect back if user lands here without a phone number
   useEffect(() => {
     if (!phone) {
       router.replace("/signup-phone");
     }
   }, [phone]);
 
+  // Resend countdown timer
   useEffect(() => {
     if (timerSeconds <= 0) return;
     const interval = setInterval(() => {
-      setTimerSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+      setTimerSeconds((prev) => prev - 1);
     }, 1000);
     return () => clearInterval(interval);
   }, [timerSeconds]);
 
-  const handleVerifyOtp = async (codeToVerify?: string) => {
-    const trimmedOtp = (codeToVerify || otp).trim();
+  // Auto-focus first box on screen mount
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      inputRefs.current[0]?.focus();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleOtpChange = (value: string, index: number) => {
     if (errorMessage) setErrorMessage("");
 
-    if (trimmedOtp.length !== 6) {
-      setErrorMessage("Please enter the 6-digit code.");
+    // Handle full paste
+    if (value.length > 1) {
+      const pastedDigits = value.replace(/\D/g, "").slice(0, OTP_LENGTH).split("");
+      const newOtp = [...otp];
+      pastedDigits.forEach((digit, i) => {
+        newOtp[i] = digit;
+      });
+      setOtp(newOtp);
+      const nextIndex = Math.min(pastedDigits.length, OTP_LENGTH - 1);
+      inputRefs.current[nextIndex]?.focus();
+
+      if (pastedDigits.length === OTP_LENGTH) {
+        submitOtp(pastedDigits.join(""));
+      }
+      return;
+    }
+
+    const digit = value.replace(/\D/g, "");
+    const newOtp = [...otp];
+    newOtp[index] = digit;
+    setOtp(newOtp);
+
+    // Auto-advance
+    if (digit && index < OTP_LENGTH - 1) {
+      inputRefs.current[index + 1]?.focus();
+    }
+
+    // Auto-submit if last digit filled
+    if (digit && index === OTP_LENGTH - 1) {
+      const fullCode = newOtp.join("");
+      if (fullCode.length === OTP_LENGTH) {
+        submitOtp(fullCode);
+      }
+    }
+  };
+
+  const handleKeyPress = (e: any, index: number) => {
+    if (e.nativeEvent.key === "Backspace" && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const submitOtp = async (codeToVerify?: string) => {
+    Keyboard.dismiss();
+    const code = codeToVerify || otp.join("");
+    if (code.length !== OTP_LENGTH) {
+      setErrorMessage("Please enter all 6 digits.");
       return;
     }
 
     try {
       setIsLoading(true);
+      if (errorMessage) setErrorMessage("");
+
       await verifyDriverOtp({
         phone,
-        otp_code: trimmedOtp,
+        otp_code: code,
       });
 
       setPhoneVerified(true);
-      router.replace("/signup-details");
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const message =
-          error.response?.data?.error?.message ??
-          "Invalid OTP. Please check the code and try again.";
-        setErrorMessage(message);
-      } else {
-        setErrorMessage("Something went wrong. Please try again.");
-      }
+      router.push("/signup-details");
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.response?.data?.error?.message ||
+        "Invalid code. Please try again.";
+      setErrorMessage(typeof msg === "string" ? msg : "Verification failed.");
     } finally {
       setIsLoading(false);
     }
@@ -88,63 +167,84 @@ export default function SignupOtpScreen() {
       setIsResending(true);
       await sendDriverOtp({ phone });
       setTimerSeconds(30);
+      setOtp(Array(OTP_LENGTH).fill(""));
+      inputRefs.current[0]?.focus();
     } catch (error: any) {
       const msg =
+        error?.response?.data?.message ||
         error?.response?.data?.error?.message ||
-        "Unable to resend code. Please try again.";
-      setErrorMessage(msg);
+        "Unable to resend code.";
+      setErrorMessage(typeof msg === "string" ? msg : "Failed to resend.");
     } finally {
       setIsResending(false);
     }
   };
 
+  const handleQuickFillDemo = () => {
+    const demoDigits = ["1", "2", "3", "4", "5", "6"];
+    setOtp(demoDigits);
+    submitOtp("123456");
+  };
+
+  const formattedPhone = phone
+    ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`
+    : "";
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        bounces={Platform.OS === "ios"}
-        overScrollMode="never"
-      >
-        <View style={styles.centerWrapper}>
-          {/* Back Action */}
-          <Pressable
-            onPress={() => router.back()}
-            disabled={isLoading}
-            style={styles.backButton}
-            hitSlop={8}
-          >
-            <ArrowLeftIcon color={theme.textPrimary} size={18} />
-            <Text style={[styles.backText, { color: theme.textPrimary }]}>
-              Change Number
-            </Text>
-          </Pressable>
+        ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: keyboardHeight > 0
+                ? (Platform.OS === "ios" ? 120 : 140)
+                : 32,
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          bounces={Platform.OS === "ios"}
+          overScrollMode="never"
+        >
+          <View style={styles.centerWrapper}>
+            {/* Header */}
+            <AuthHeader
+              title="Enter Code"
+              subtitle={`Sent to ${formattedPhone}`}
+              stepNumber={2}
+              totalSteps={3}
+              compact={keyboardHeight > 0}
+              onBack={() => router.back()}
+            />
 
-          {/* Official Brand Logo */}
-          <View style={styles.brandSection}>
-            <View
-              style={[
-                styles.logoWrapper,
-                {
-                  backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-                  borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
-                },
-              ]}
-            >
-              <Image
-                source={require("../../../assets/images/hired-logo.png")}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
-            </View>
-          </View>
+            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
+            {!keyboardHeight ? (
+              <Pressable
+                onPress={handleQuickFillDemo}
+                style={({ pressed }) => [
+                  styles.demoFillBtn,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(80, 85, 247, 0.15)"
+                      : theme.primaryContainer,
+                    borderColor: theme.primary,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <SparklesIcon color={theme.primary} size={14} />
+                <Text style={[styles.demoFillText, { color: theme.primary }]}>
+                  Demo Fill (123456)
+                </Text>
+              </Pressable>
+            ) : null}
 
           {/* Clean Card */}
           <View
@@ -157,70 +257,73 @@ export default function SignupOtpScreen() {
               },
             ]}
           >
-            <View style={styles.cardHeader}>
-              <Text style={[styles.title, { color: theme.textPrimary }]}>
-                Enter Code
-              </Text>
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                Sent to +91 {phone}
-              </Text>
-            </View>
-
-            {/* Form */}
             <View style={styles.form}>
-              <View style={styles.field}>
-                <View
-                  style={[
-                    styles.inputContainer,
-                    {
-                      backgroundColor: isDark
-                        ? theme.surfaceElevated
-                        : theme.surface,
-                      borderColor: errorMessage
-                        ? theme.error
-                        : isOtpFocused
-                          ? theme.primary
-                          : theme.border,
-                    },
-                  ]}
-                >
-                  <TextInput
-                    value={otp}
-                    onChangeText={(value) => {
-                      const digitsOnly = value.replace(/\D/g, "").slice(0, 6);
-                      setOtp(digitsOnly);
-                      if (errorMessage) setErrorMessage("");
-                      if (digitsOnly.length === 6) {
-                        handleVerifyOtp(digitsOnly);
-                      }
-                    }}
-                    onFocus={() => setIsOtpFocused(true)}
-                    onBlur={() => setIsOtpFocused(false)}
-                    placeholder="• • • • • •"
-                    placeholderTextColor={theme.textMuted}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    autoFocus
-                    returnKeyType="done"
-                    onSubmitEditing={() => handleVerifyOtp()}
-                    autoComplete="one-time-code"
-                    textContentType="oneTimeCode"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    spellCheck={false}
-                    style={[styles.otpInput, { color: theme.textPrimary }]}
-                    editable={!isLoading}
-                  />
-                </View>
+              {/* 6-Box Pin Input */}
+              <View style={styles.otpGrid}>
+                {Array.from({ length: OTP_LENGTH }).map((_, idx) => {
+                  const isFocused = activeBoxIndex === idx;
+                  const hasValue = !!otp[idx];
+
+                  return (
+                    <TextInput
+                      key={idx}
+                      ref={(ref) => {
+                        inputRefs.current[idx] = ref;
+                      }}
+                      value={otp[idx]}
+                      onChangeText={(val) => handleOtpChange(val, idx)}
+                      onKeyPress={(e) => handleKeyPress(e, idx)}
+                      onFocus={() => {
+                        setActiveBoxIndex(idx);
+                        scrollToField(30);
+                      }}
+                      keyboardType="number-pad"
+                      maxLength={idx === 0 ? OTP_LENGTH : 1}
+                      selectTextOnFocus
+                      style={[
+                        styles.otpBox,
+                        {
+                          backgroundColor: isFocused
+                            ? isDark
+                              ? "rgba(80, 85, 247, 0.12)"
+                              : "rgba(80, 85, 247, 0.05)"
+                            : hasValue
+                            ? isDark
+                              ? "rgba(5, 150, 105, 0.08)"
+                              : "rgba(5, 150, 105, 0.04)"
+                            : isDark
+                            ? theme.surfaceElevated
+                            : theme.surfaceContainer,
+                          borderColor: errorMessage
+                            ? theme.error
+                            : isFocused
+                            ? theme.primary
+                            : hasValue
+                            ? theme.tertiary
+                            : theme.border,
+                          borderWidth: isFocused ? 2 : hasValue ? 1.5 : 1.2,
+                          color: theme.textPrimary,
+                          shadowColor: theme.primary,
+                          shadowOpacity: isFocused ? 0.25 : 0,
+                          shadowRadius: 5,
+                          elevation: isFocused ? 3 : 0,
+                        },
+                      ]}
+                      editable={!isLoading}
+                    />
+                  );
+                })}
               </View>
 
               {/* Error Message */}
               {errorMessage ? (
                 <View
                   style={[
-                    styles.errorContainer,
+                    styles.errorBanner,
                     {
-                      backgroundColor: theme.errorLight,
+                      backgroundColor: isDark
+                        ? "rgba(255, 180, 171, 0.12)"
+                        : theme.errorLight,
                       borderColor: theme.error,
                     },
                   ]}
@@ -231,62 +334,54 @@ export default function SignupOtpScreen() {
                 </View>
               ) : null}
 
-              {/* Resend Action */}
-              <View style={styles.resendContainer}>
+              {/* Submit Button */}
+              <Pressable
+                onPress={() => submitOtp()}
+                disabled={isLoading || otp.join("").length !== OTP_LENGTH}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  { backgroundColor: theme.primary },
+                  pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+                  (otp.join("").length !== OTP_LENGTH || isLoading) &&
+                    styles.submitButtonDisabled,
+                ]}
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.submitButtonText}>
+                    Verify Code →
+                  </Text>
+                )}
+              </Pressable>
+
+              {/* Resend Link */}
+              <View style={styles.resendRow}>
                 {timerSeconds > 0 ? (
-                  <Text
-                    style={[
-                      styles.resendTimerText,
-                      { color: theme.textSecondary },
-                    ]}
-                  >
+                  <Text style={[styles.resendTimerText, { color: theme.textSecondary }]}>
                     Resend in {timerSeconds}s
                   </Text>
                 ) : (
                   <Pressable
                     onPress={handleResendOtp}
                     disabled={isResending || isLoading}
-                    style={styles.resendPressable}
                     hitSlop={8}
                   >
                     {isResending ? (
                       <ActivityIndicator size="small" color={theme.primary} />
                     ) : (
-                      <Text
-                        style={[
-                          styles.resendActiveText,
-                          { color: theme.primary },
-                        ]}
-                      >
+                      <Text style={[styles.resendLink, { color: theme.primary }]}>
                         Resend Code
                       </Text>
                     )}
                   </Pressable>
                 )}
               </View>
-
-              {/* Action Button */}
-              <Pressable
-                onPress={() => handleVerifyOtp()}
-                disabled={isLoading || otp.length !== 6}
-                style={({ pressed }) => [
-                  styles.actionButton,
-                  { backgroundColor: theme.primary },
-                  pressed && styles.actionButtonPressed,
-                  (isLoading || otp.length !== 6) && styles.actionButtonDisabled,
-                ]}
-              >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.actionButtonText}>Verify & Continue</Text>
-                )}
-              </Pressable>
             </View>
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+  </KeyboardAvoidingView>
   );
 }
 
@@ -294,160 +389,100 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
     paddingHorizontal: 20,
-    paddingVertical: 32,
+    paddingTop: Platform.OS === "ios" ? 16 : 24,
+    paddingBottom: 32,
   },
-
   centerWrapper: {
     width: "100%",
     maxWidth: 420,
     alignSelf: "center",
   },
-
-  backButton: {
+  demoFillBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
-    marginBottom: 8,
-    alignSelf: "flex-start",
-  },
-
-  brandSection: {
-    alignItems: "center",
-    marginBottom: 18,
-  },
-
-  logoWrapper: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 14,
+    alignSelf: "center",
   },
-
-  logoImage: {
-    width: 148,
-    height: 50,
+  demoFillText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
-
-  backText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-
   cardContainer: {
     borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 22,
-    paddingVertical: 24,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 20,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.06,
     shadowRadius: 16,
-    elevation: 4,
+    elevation: 3,
   },
-
-  cardHeader: {
-    marginBottom: 20,
-  },
-
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    letterSpacing: -0.2,
-    marginBottom: 4,
-  },
-
-  subtitle: {
-    fontSize: 13,
-  },
-
   form: {
     gap: 16,
   },
-
-  field: {
-    gap: 6,
-  },
-
-  inputContainer: {
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1,
+  otpGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 6,
+    marginVertical: 6,
   },
-
-  otpInput: {
-    width: "100%",
-    height: "100%",
+  otpBox: {
+    flex: 1,
+    maxWidth: 48,
+    minHeight: 52,
+    borderRadius: 14,
+    borderWidth: 1.2,
     textAlign: "center",
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "700",
-    letterSpacing: 14,
   },
-
-  errorContainer: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  errorBanner: {
+    padding: 10,
     borderRadius: 10,
     borderWidth: 1,
   },
-
   errorText: {
     fontSize: 13,
-    lineHeight: 18,
+    fontWeight: "600",
+    textAlign: "center",
   },
-
-  resendContainer: {
+  submitButton: {
+    minHeight: 50,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 4,
   },
-
-  resendTimerText: {
-    fontSize: 13,
+  submitButtonDisabled: {
+    opacity: 0.5,
   },
-
-  resendPressable: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-
-  resendActiveText: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  actionButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 6,
-  },
-
-  actionButtonPressed: {
-    opacity: 0.88,
-  },
-
-  actionButtonDisabled: {
-    opacity: 0.6,
-  },
-
-  actionButtonText: {
+  submitButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontWeight: "700",
+  },
+  resendRow: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  resendTimerText: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  resendLink: {
+    fontSize: 13,
     fontWeight: "700",
   },
 });

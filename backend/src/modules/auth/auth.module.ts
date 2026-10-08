@@ -11,6 +11,7 @@ import { OrdersModule } from '../orders/orders.module';
 import { ReportsModule } from '../reports/reports.module';
 import { OtpsModule } from '../otps/otps.module';
 import { MailModule } from '../../shared/mail/mail.module';
+import { DriversModule } from '../drivers/drivers.module';
 
 const config = jwtConfig();
 
@@ -26,6 +27,7 @@ const config = jwtConfig();
     ReportsModule,
     OtpsModule,
     MailModule,
+    DriversModule,
   ],
   controllers: [AdminAuthController, CompanyAuthController, DriverAuthController],
   providers: [AuthService, AuthRepository, JwtStrategy],

@@ -1,0 +1,251 @@
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { AuthRepository } from '../repository/auth.repository';
+import { JwtService } from '@nestjs/jwt';
+import { OtpsService } from '../../otps/service/otps.service';
+import { MailService } from '../../../shared/mail/mail.service';
+import { PasswordUtil } from '../../../shared/utils/password.util';
+import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+
+describe('AuthService - Strict Uniqueness Validation', () => {
+  let authService: AuthService;
+  let mockAuthRepo: Partial<AuthRepository>;
+  let mockJwtService: Partial<JwtService>;
+  let mockOtpsService: Partial<OtpsService>;
+  let mockMailService: Partial<MailService>;
+
+  const mockDriver = {
+    id: 10,
+    name: 'Suresh Kumar',
+    email: 'suresh@driver.com',
+    phone: '9888877777',
+    password_hash: 'hashed_pw',
+    role: 'driver',
+    status: 'pending',
+  };
+
+  const mockAdmin = {
+    id: 1,
+    name: 'Admin Verifier',
+    email: 'admin@hired.com',
+    phone: '9999911111',
+    password_hash: 'hashed_pw',
+    role: 'admin',
+    status: 'active',
+  };
+
+  const mockPartner = {
+    id: 2,
+    name: 'Partner User',
+    email: 'partner@apexlogistics.com',
+    phone: '9876543210',
+    password_hash: 'hashed_pw',
+    role: 'partner',
+    status: 'active',
+    company_id: 1,
+  };
+
+  beforeEach(() => {
+    mockAuthRepo = {
+      findByPhone: jest.fn().mockImplementation((phone: string) => {
+        const clean = phone.replace(/\D/g, '');
+        if (clean.endsWith('9888877777')) return Promise.resolve(mockDriver as any);
+        return Promise.resolve(null);
+      }),
+      findByEmail: jest.fn().mockImplementation((email: string) => {
+        if (email.toLowerCase() === 'admin@hired.com') return Promise.resolve(mockAdmin as any);
+        if (email.toLowerCase() === 'partner@apexlogistics.com') return Promise.resolve(mockPartner as any);
+        return Promise.resolve(null);
+      }),
+      createUser: jest.fn().mockImplementation((data: any) => {
+        return Promise.resolve({ id: 99, ...data });
+      }),
+      createRefreshToken: jest.fn().mockResolvedValue({ id: 1 }),
+    };
+
+    mockJwtService = {
+      sign: jest.fn().mockReturnValue('mock_jwt_token'),
+    };
+
+    mockOtpsService = {
+      sendPhoneOtp: jest.fn().mockResolvedValue({ otpCode: '123456' }),
+      verifyPhoneOtp: jest.fn().mockResolvedValue(true),
+    };
+
+    mockMailService = {
+      sendPasswordResetOtp: jest.fn().mockResolvedValue(true),
+    };
+
+    authService = new AuthService(
+      mockAuthRepo as AuthRepository,
+      mockJwtService as JwtService,
+      mockOtpsService as OtpsService,
+      mockMailService as MailService,
+    );
+  });
+
+  describe('Driver Registration (Unique key is Phone, not Email)', () => {
+    it('should successfully register driver when phone is unique, even without an email', async () => {
+      const dto = {
+        name: 'New Driver',
+        phone: '9777766666',
+        password: 'Password@123',
+      };
+
+      const result = await authService.registerDriver(dto as any);
+      expect(result.user.name).toBe('New Driver');
+      expect(result.user.phone).toBe('9777766666');
+      expect(result.accessToken).toBe('mock_jwt_token');
+      expect(mockAuthRepo.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'New Driver',
+          phone: '9777766666',
+          email: null,
+          role: 'driver',
+        }),
+      );
+    });
+
+    it('should successfully register driver with email when phone is unique', async () => {
+      const dto = {
+        name: 'New Driver With Email',
+        email: 'newdriver@gmail.com',
+        phone: '9777766666',
+        password: 'Password@123',
+      };
+
+      const result = await authService.registerDriver(dto);
+      expect(result.user.name).toBe('New Driver With Email');
+      expect(result.user.email).toBe('newdriver@gmail.com');
+      expect(mockAuthRepo.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'New Driver With Email',
+          email: 'newdriver@gmail.com',
+          phone: '9777766666',
+        }),
+      );
+    });
+
+    it('should throw ConflictException if driver phone number is already registered', async () => {
+      const dto = {
+        name: 'Duplicate Phone Driver',
+        phone: '9888877777', // Matches mockDriver
+        password: 'Password@123',
+      };
+
+      await expect(authService.registerDriver(dto as any)).rejects.toThrow(ConflictException);
+      await expect(authService.registerDriver(dto as any)).rejects.toMatchObject({
+        response: {
+          code: ERROR_CODES.DRIVER_PHONE_EXISTS,
+          message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
+        },
+      });
+    });
+
+    it('should NOT block driver registration if another driver has used the same email (since phone is unique key)', async () => {
+      // Mock findByEmail to return an existing record, but findByPhone to return null
+      (mockAuthRepo.findByEmail as jest.Mock).mockResolvedValueOnce({
+        id: 5,
+        email: 'shared@family.com',
+        role: 'driver',
+      });
+
+      const dto = {
+        name: 'Sibling Driver',
+        email: 'shared@family.com',
+        phone: '9555544444', // Unique phone
+        password: 'Password@123',
+      };
+
+      const result = await authService.registerDriver(dto);
+      expect(result.user.phone).toBe('9555544444');
+      expect(mockAuthRepo.createUser).toHaveBeenCalled();
+    });
+
+    it('should throw ConflictException during pre-flight phone validation if driver phone already exists', async () => {
+      await expect(authService.validateDriverPhoneAvailable('9888877777')).rejects.toThrow(ConflictException);
+      await expect(authService.validateDriverPhoneAvailable('9888877777')).rejects.toMatchObject({
+        response: {
+          code: ERROR_CODES.DRIVER_PHONE_EXISTS,
+          message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
+        },
+      });
+    });
+
+    it('should resolve without error during pre-flight phone validation if phone is not registered', async () => {
+      await expect(authService.validateDriverPhoneAvailable('9777766666')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('Driver Login (via Phone Number)', () => {
+    it('should fail if driver phone is not registered', async () => {
+      const dto = {
+        phone: '9111122222',
+        password: 'password123',
+      };
+
+      await expect(authService.loginDriver(dto)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should succeed if driver phone and password match', async () => {
+      jest.spyOn(PasswordUtil, 'compare').mockResolvedValueOnce(true);
+
+      const dto = {
+        phone: '9888877777',
+        password: 'password123',
+      };
+
+      const result = await authService.loginDriver(dto);
+      expect(result.user.phone).toBe('9888877777');
+      expect(result.accessToken).toBe('mock_jwt_token');
+    });
+  });
+
+  describe('Admin Login (via Email)', () => {
+    it('should fail if admin email is not found', async () => {
+      const dto = {
+        email: 'nonexistent@hired.com',
+        password: 'password123',
+      };
+
+      await expect(authService.loginAdmin(dto)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should succeed if admin email and password match', async () => {
+      jest.spyOn(PasswordUtil, 'compare').mockResolvedValueOnce(true);
+
+      const dto = {
+        email: 'admin@hired.com',
+        password: 'password123',
+      };
+
+      const result = await authService.loginAdmin(dto);
+      expect(result.user.email).toBe('admin@hired.com');
+      expect(result.user.role).toBe('admin');
+    });
+  });
+
+  describe('Company Login (via Email)', () => {
+    it('should fail if company partner email is not found', async () => {
+      const dto = {
+        email: 'unknown@company.com',
+        password: 'password123',
+      };
+
+      await expect(authService.loginCompany(dto)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should succeed if partner email and password match', async () => {
+      jest.spyOn(PasswordUtil, 'compare').mockResolvedValueOnce(true);
+
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        password: 'password123',
+      };
+
+      const result = await authService.loginCompany(dto);
+      expect(result.user.email).toBe('partner@apexlogistics.com');
+      expect(result.user.role).toBe('partner');
+    });
+  });
+});

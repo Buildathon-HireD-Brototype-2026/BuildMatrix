@@ -77,9 +77,9 @@ export class DriverRegisterDto {
   })
   name: string;
 
+  @IsOptional()
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  @IsNotEmpty({ message: 'Email address is required' })
-  email: string;
+  email?: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Phone number is required' })

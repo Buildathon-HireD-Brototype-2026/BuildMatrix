@@ -1,4 +1,4 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res, Query, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -7,6 +7,7 @@ import { CompaniesService } from '../../companies/service/companies.service';
 import { OrdersService } from '../../orders/service/orders.service';
 import { ReportsService } from '../../reports/service/reports.service';
 import { OtpsService } from '../../otps/service/otps.service';
+import { DriversService } from '../../drivers/service/drivers.service';
 import {
   AdminLoginDto,
   CompanyLoginDto,
@@ -18,7 +19,8 @@ import {
   CompanyForgotPasswordDto,
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
-import { CreateCompanyDto } from '../../companies/validation/companies.dto';
+import { UpdateDriverProfileDto } from '../../drivers/validation/drivers.dto';
+import { CreateCompanyDto, UpdateCompanyDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { MESSAGES } from '../../../shared/constants/messages';
@@ -143,7 +145,10 @@ export class CompanyAuthController {
   @Get(AUTH_ROUTES.PROFILE)
   @ApiOperation({ summary: 'Get current company profile (GET /api/v1/company/profile)' })
   async getProfile(@Req() req: any) {
-    const companyId = req.user?.company_id || 1;
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
     const data = await this.companiesService.getCompanyById(companyId);
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
@@ -152,10 +157,13 @@ export class CompanyAuthController {
   @UseGuards(JwtAuthGuard)
   @Patch(AUTH_ROUTES.PROFILE)
   @ApiOperation({ summary: 'Update company profile (PATCH /api/v1/company/profile)' })
-  async updateProfile(@Req() req: any, @Body() dto: Partial<CreateCompanyDto>) {
-    const companyId = req.user?.company_id || 1;
+  async updateProfile(@Req() req: any, @Body() dto: UpdateCompanyDto) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
     const data = await this.companiesService.updateCompany(companyId, dto);
-    return ResponseUtil.success(data, MESSAGES.COMPANIES.SPLIT_UPDATED);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.UPDATED);
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -185,12 +193,28 @@ export class DriverAuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly otpsService: OtpsService,
+    private readonly driversService: DriversService,
   ) {}
+
+  @Get('check-phone')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Check if phone number is available for driver registration (GET /api/v1/driver/check-phone)' })
+  async checkPhone(@Query('phone') phone: string) {
+    if (!phone) {
+      throw new BadRequestException('Phone number is required');
+    }
+    await this.authService.validateDriverPhoneAvailable(phone);
+    return ResponseUtil.success({ available: true }, 'Phone number is available for registration');
+  }
 
   @Post('send-otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send OTP to driver phone number (POST /api/v1/driver/send-otp)' })
   async sendOtp(@Body() dto: DriverSendOtpDto) {
+    // 1. Strictly verify phone number does not already exist as a driver before sending OTP
+    await this.authService.validateDriverPhoneAvailable(dto.phone);
+
+    // 2. Generate and dispatch verification OTP
     const data = await this.otpsService.sendPhoneOtp(dto.phone, 'driver_registration');
     return ResponseUtil.success(data, MESSAGES.OTP.GENERATED);
   }
@@ -208,6 +232,7 @@ export class DriverAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
   async login(@Req() req: any, @Body() dto: DriverLoginDto) {
+    console.log(`📱 [Driver Auth Controller] Received login request for phone: "${dto?.phone}" (IP: ${req.ip})`);
     const data = await this.authService.loginDriver(dto, req.ip, req.get('user-agent'));
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
@@ -239,11 +264,31 @@ export class DriverAuthController {
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
+  /**
+   * GET /api/v1/driver/profile
+   * Returns the full driver profile by querying both users and drivers tables.
+   * Response includes: name, email, phone, date_of_birth, license info, driver status.
+   */
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
   @Get(AUTH_ROUTES.PROFILE)
   @ApiOperation({ summary: 'Get current driver profile (GET /api/v1/driver/profile)' })
   async getProfile(@Req() req: any) {
-    return ResponseUtil.success(req.user, MESSAGES.SUCCESS.DATA_RETRIEVED);
+    const profile = await this.driversService.getMyProfile(req.user.id);
+    return ResponseUtil.success(profile, MESSAGES.DRIVERS.PROFILE_RETRIEVED);
+  }
+
+  /**
+   * PATCH /api/v1/driver/profile
+   * Allows the authenticated driver to update name, date_of_birth, and license fields.
+   * All fields are optional — send only the fields you want to update.
+   */
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Patch(AUTH_ROUTES.PROFILE)
+  @ApiOperation({ summary: 'Update current driver profile (PATCH /api/v1/driver/profile)' })
+  async updateProfile(@Req() req: any, @Body() dto: UpdateDriverProfileDto) {
+    const profile = await this.driversService.updateMyProfile(req.user.id, dto);
+    return ResponseUtil.success(profile, MESSAGES.DRIVERS.PROFILE_UPDATED);
   }
 }
