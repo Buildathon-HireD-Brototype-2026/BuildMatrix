@@ -62,11 +62,11 @@ jobs:
         working-directory: driver-app
         run: npx expo prebuild --platform android --clean --no-install
 
-      - name: 🚀 Build Android APK (Debug / Testable APK)
+      - name: 🚀 Build Android APK (Standalone Release APK with Offline Bundle)
         working-directory: driver-app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug \
+          ./gradlew assembleRelease \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             --build-cache \
             --parallel \
@@ -76,8 +76,8 @@ jobs:
       - name: 💾 Save APK as GitHub Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: driver-app-debug.apk
-          path: driver-app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: driver-app-release.apk
+          path: driver-app/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
 
       - name: 🔥 Upload to Firebase App Distribution
@@ -90,5 +90,5 @@ jobs:
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           groups: ${{ secrets.FIREBASE_TESTER_GROUPS }}
           testers: ${{ secrets.FIREBASE_TESTERS }}
-          file: driver-app/android/app/build/outputs/apk/debug/app-debug.apk
+          file: driver-app/android/app/build/outputs/apk/release/app-release.apk
           releaseNotes: ${{ github.event.inputs.release_notes || github.event.head_commit.message || 'Auto build from GitHub commit' }}
