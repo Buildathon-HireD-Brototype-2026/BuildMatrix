@@ -70,7 +70,7 @@ async function bootstrap() {
 
   const port = config.port;
   await app.listen(port, '0.0.0.0');
-  console.log(`🚀 HireD Backend NestJS API Server running on http://0.0.0.0:${port}/${config.apiPrefix}`);
+  console.log(`🚀 HireD Backend NestJS API Server running on http://localhost:${port}/${config.apiPrefix} (listening on 0.0.0.0)`);
   console.log(`📚 Interactive Swagger API Documentation running on http://localhost:${port}/${config.swagger.path}`);
 }
 

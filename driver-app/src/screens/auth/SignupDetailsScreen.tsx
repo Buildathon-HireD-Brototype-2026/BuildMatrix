@@ -1,7 +1,7 @@
-import { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   ActivityIndicator,
-  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 import { router } from "expo-router";
@@ -29,31 +30,45 @@ import {
   LockIcon,
   EyeIcon,
   EyeOffIcon,
-  ArrowLeftIcon,
+  CheckCircleFilledIcon,
+  SparklesIcon,
 } from "../../components/forms/AuthIcons";
+import { AuthHeader } from "../../components/forms/AuthHeader";
 
 export default function SignupDetailsScreen() {
   const { theme, isDark } = useTheme();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const phone = useSignupStore((state) => state.phone);
+  const isPhoneVerified = useSignupStore((state) => state.isPhoneVerified);
+  const reset = useSignupStore((state) => state.reset);
 
+  const nameInputRef = useRef<TextInput>(null);
   const emailInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
   const confirmPasswordInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
 
-  const phone = useSignupStore((state) => state.phone);
-  const isPhoneVerified = useSignupStore((state) => state.isPhoneVerified);
-  const resetSignup = useSignupStore((state) => state.reset);
-
-  const [serverError, setServerError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [serverError, setServerError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isNameFocused, setIsNameFocused] = useState(false);
+  const [isEmailFocused, setIsEmailFocused] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const [isConfirmPasswordFocused, setIsConfirmPasswordFocused] = useState(false);
+
+  // Require phone verification before accessing this step
+  useEffect(() => {
+    if (!phone || !isPhoneVerified) {
+      router.replace("/signup-phone");
+    }
+  }, [phone, isPhoneVerified]);
 
   const {
     control,
     handleSubmit,
     clearErrors,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -63,20 +78,50 @@ export default function SignupDetailsScreen() {
       password: "",
       confirmPassword: "",
     },
-    mode: "onSubmit",
+    mode: "onChange",
   });
 
-  useEffect(() => {
-    if (!phone || !isPhoneVerified) {
-      router.replace("/signup-phone");
+  const emailValue = watch("email");
+  const passwordValue = watch("password");
+  const confirmPasswordValue = watch("confirmPassword");
+
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue || "");
+  const isPasswordMatch =
+    passwordValue &&
+    confirmPasswordValue &&
+    passwordValue === confirmPasswordValue;
+
+  // Password strength calculation
+  const getPasswordStrength = (pwd: string): { score: number; color: string } => {
+    if (!pwd) return { score: 0, color: theme.border };
+    let score = 0;
+    if (pwd.length >= 8) score += 1;
+    if (pwd.length >= 10) score += 1;
+    if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score += 1;
+    if (/\d/.test(pwd) || /[^A-Za-z0-9]/.test(pwd)) score += 1;
+
+    switch (score) {
+      case 1:
+        return { score: 1, color: theme.error };
+      case 2:
+        return { score: 2, color: theme.warning };
+      case 3:
+        return { score: 3, color: theme.secondary };
+      case 4:
+        return { score: 4, color: theme.tertiary };
+      default:
+        return { score: 1, color: theme.error };
     }
-  }, [phone, isPhoneVerified]);
+  };
+
+  const pwdStrength = getPasswordStrength(passwordValue || "");
 
   const handleRegister = async (data: SignupFormData) => {
+    Keyboard.dismiss();
     if (serverError) setServerError("");
 
-    if (!phone || !isPhoneVerified) {
-      setServerError("Phone verification required.");
+    if (!phone) {
+      setServerError("Phone number missing. Please restart signup.");
       return;
     }
 
@@ -90,12 +135,13 @@ export default function SignupDetailsScreen() {
         password: data.password,
       });
 
-      resetSignup();
+      reset();
       router.replace("/login");
-    } catch (error) {
+    } catch (error: any) {
       if (axios.isAxiosError(error)) {
         const message =
-          error.response?.data?.error?.message ??
+          error.response?.data?.message ||
+          error.response?.data?.error?.message ||
           "Unable to create account. Please try again.";
         setServerError(message);
       } else {
@@ -106,54 +152,93 @@ export default function SignupDetailsScreen() {
     }
   };
 
+  const handleQuickDemoFill = () => {
+    setValue("name", "Rafi Ahmed", { shouldValidate: true });
+    setValue("email", "rafi.driver@hired.com", { shouldValidate: true });
+    setValue("password", "Password@123", { shouldValidate: true });
+    setValue("confirmPassword", "Password@123", { shouldValidate: true });
+    if (serverError) setServerError("");
+  };
+
+  const toggleShowPassword = useCallback(() => {
+    setShowPassword((prev) => !prev);
+  }, []);
+
+  const toggleShowConfirmPassword = useCallback(() => {
+    setShowConfirmPassword((prev) => !prev);
+  }, []);
+
+  const formattedPhone = phone
+    ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`
+    : "";
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
     >
-      <ScrollView
-        ref={scrollViewRef}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        bounces={Platform.OS === "ios"}
-        overScrollMode="never"
-      >
-        <View style={styles.centerWrapper}>
-          {/* Back Action */}
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={true}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          bounces={Platform.OS === "ios"}
+          overScrollMode="never"
+        >
+          <View style={styles.centerWrapper}>
+          {/* Header */}
+          <AuthHeader
+            title="Your Details"
+            subtitle="Complete your driver profile"
+            stepNumber={3}
+            totalSteps={3}
+            onBack={() => router.replace("/signup-phone")}
+          />
+
+          {/* Quick Demo Fill (Compact) */}
           <Pressable
-            onPress={() => router.replace("/signup-phone")}
-            disabled={isLoading}
-            style={styles.backButton}
-            hitSlop={8}
+            onPress={handleQuickDemoFill}
+            style={({ pressed }) => [
+              styles.demoFillBtn,
+              {
+                backgroundColor: isDark
+                  ? "rgba(80, 85, 247, 0.15)"
+                  : theme.primaryContainer,
+                borderColor: theme.primary,
+              },
+              pressed && { opacity: 0.75 },
+            ]}
           >
-            <ArrowLeftIcon color={theme.textPrimary} size={18} />
-            <Text style={[styles.backText, { color: theme.textPrimary }]}>
-              Start Over
+            <SparklesIcon color={theme.primary} size={14} />
+            <Text style={[styles.demoFillText, { color: theme.primary }]}>
+              Demo Fill Profile
             </Text>
           </Pressable>
 
-          {/* Official Brand Logo */}
-          <View style={styles.brandSection}>
+          {/* Verified Phone Chip */}
+          {formattedPhone ? (
             <View
               style={[
-                styles.logoWrapper,
+                styles.verifiedPhoneChip,
                 {
-                  backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-                  borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
+                  backgroundColor: isDark
+                    ? "rgba(5, 150, 105, 0.12)"
+                    : theme.tertiaryContainer,
+                  borderColor: theme.tertiary,
                 },
               ]}
             >
-              <Image
-                source={require("../../../assets/images/hired-logo.png")}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
+              <CheckCircleFilledIcon color={theme.tertiary} size={14} />
+              <Text style={[styles.verifiedPhoneText, { color: theme.tertiary }]}>
+                Verified: {formattedPhone}
+              </Text>
             </View>
-          </View>
+          ) : null}
 
           {/* Clean Card */}
           <View
@@ -166,15 +251,8 @@ export default function SignupDetailsScreen() {
               },
             ]}
           >
-            <View style={styles.cardHeader}>
-              <Text style={[styles.title, { color: theme.textPrimary }]}>
-                Driver Details
-              </Text>
-            </View>
-
-            {/* Form */}
             <View style={styles.form}>
-              {/* Name */}
+              {/* Full Name */}
               <View style={styles.field}>
                 <Text style={[styles.label, { color: theme.textSecondary }]}>
                   Full Name
@@ -183,54 +261,67 @@ export default function SignupDetailsScreen() {
                 <Controller
                   control={control}
                   name="name"
-                  render={({ field: { value, onChange } }) => (
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        {
-                          backgroundColor: isDark
-                            ? theme.surfaceElevated
-                            : theme.surface,
-                          borderColor: errors.name
-                            ? theme.error
-                            : focusedField === "name"
+                  render={({ field: { value, onChange } }) => {
+                    const isError = !!errors.name;
+                    return (
+                      <Pressable
+                        onPress={() => nameInputRef.current?.focus()}
+                        style={[
+                          styles.inputContainer,
+                          {
+                            backgroundColor: isError
+                              ? isDark
+                                ? "rgba(239, 68, 68, 0.08)"
+                                : "rgba(239, 68, 68, 0.04)"
+                              : isNameFocused
+                              ? isDark
+                                ? "rgba(80, 85, 247, 0.08)"
+                                : "rgba(80, 85, 247, 0.04)"
+                              : isDark
+                              ? theme.surfaceElevated
+                              : theme.surfaceContainer,
+                            borderColor: isError
+                              ? theme.error
+                              : isNameFocused
                               ? theme.primary
                               : theme.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.leftIconContainer}>
-                        <UserIcon
-                          color={
-                            focusedField === "name"
-                              ? theme.primary
-                              : theme.textMuted
-                          }
-                          size={17}
-                        />
-                      </View>
+                            borderWidth: isNameFocused || isError ? 1.8 : 1.2,
+                          },
+                        ]}
+                      >
+                        <View style={styles.inputPrefixIcon}>
+                          <UserIcon color={isNameFocused ? theme.primary : theme.textMuted} size={16} />
+                        </View>
 
-                      <TextInput
-                        value={value}
-                        onChangeText={(val) => {
-                          onChange(val);
-                          if (serverError) setServerError("");
-                          if (errors.name) clearErrors("name");
-                        }}
-                        onFocus={() => setFocusedField("name")}
-                        onBlur={() => setFocusedField(null)}
-                        placeholder="Enter full name"
-                        placeholderTextColor={theme.textMuted}
-                        autoCapitalize="words"
-                        autoCorrect={false}
-                        returnKeyType="next"
-                        blurOnSubmit={false}
-                        onSubmitEditing={() => emailInputRef.current?.focus()}
-                        style={[styles.inputField, { color: theme.textPrimary }]}
-                        editable={!isLoading}
-                      />
-                    </View>
-                  )}
+                        <TextInput
+                          ref={nameInputRef}
+                          value={value}
+                          onChangeText={(text) => {
+                            onChange(text);
+                            if (serverError) setServerError("");
+                            if (errors.name) clearErrors("name");
+                          }}
+                          onFocus={() => setIsNameFocused(true)}
+                          onBlur={() => setIsNameFocused(false)}
+                          placeholder="e.g. Rafi Ahmed"
+                          placeholderTextColor={theme.textMuted}
+                          returnKeyType="next"
+                          blurOnSubmit={false}
+                          onSubmitEditing={() => emailInputRef.current?.focus()}
+                          autoComplete="name"
+                          textContentType="name"
+                          autoCapitalize="words"
+                          autoCorrect={false}
+                          spellCheck={false}
+                          style={[
+                            styles.inputField,
+                            { color: theme.textPrimary },
+                          ]}
+                          editable={!isLoading}
+                        />
+                      </Pressable>
+                    );
+                  }}
                 />
 
                 {errors.name ? (
@@ -240,66 +331,82 @@ export default function SignupDetailsScreen() {
                 ) : null}
               </View>
 
-              {/* Email */}
+              {/* Email Address */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>
-                  Email
-                </Text>
+                <View style={styles.labelRow}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    Email Address
+                  </Text>
+                  {isEmailValid ? (
+                    <CheckCircleFilledIcon color={theme.tertiary} size={14} />
+                  ) : null}
+                </View>
 
                 <Controller
                   control={control}
                   name="email"
-                  render={({ field: { value, onChange } }) => (
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        {
-                          backgroundColor: isDark
-                            ? theme.surfaceElevated
-                            : theme.surface,
-                          borderColor: errors.email
-                            ? theme.error
-                            : focusedField === "email"
+                  render={({ field: { value, onChange } }) => {
+                    const isError = !!errors.email;
+                    return (
+                      <Pressable
+                        onPress={() => emailInputRef.current?.focus()}
+                        style={[
+                          styles.inputContainer,
+                          {
+                            backgroundColor: isError
+                              ? isDark
+                                ? "rgba(239, 68, 68, 0.08)"
+                                : "rgba(239, 68, 68, 0.04)"
+                              : isEmailFocused
+                              ? isDark
+                                ? "rgba(80, 85, 247, 0.08)"
+                                : "rgba(80, 85, 247, 0.04)"
+                              : isDark
+                              ? theme.surfaceElevated
+                              : theme.surfaceContainer,
+                            borderColor: isError
+                              ? theme.error
+                              : isEmailFocused
                               ? theme.primary
                               : theme.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.leftIconContainer}>
-                        <MailIcon
-                          color={
-                            focusedField === "email"
-                              ? theme.primary
-                              : theme.textMuted
-                          }
-                          size={17}
-                        />
-                      </View>
+                            borderWidth: isEmailFocused || isError ? 1.8 : 1.2,
+                          },
+                        ]}
+                      >
+                        <View style={styles.inputPrefixIcon}>
+                          <MailIcon color={isEmailFocused ? theme.primary : theme.textMuted} size={16} />
+                        </View>
 
-                      <TextInput
-                        ref={emailInputRef}
-                        value={value}
-                        onChangeText={(val) => {
-                          onChange(val);
-                          if (serverError) setServerError("");
-                          if (errors.email) clearErrors("email");
-                        }}
-                        onFocus={() => setFocusedField("email")}
-                        onBlur={() => setFocusedField(null)}
-                        placeholder="Enter email address"
-                        placeholderTextColor={theme.textMuted}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        spellCheck={false}
-                        returnKeyType="next"
-                        blurOnSubmit={false}
-                        onSubmitEditing={() => passwordInputRef.current?.focus()}
-                        style={[styles.inputField, { color: theme.textPrimary }]}
-                        editable={!isLoading}
-                      />
-                    </View>
-                  )}
+                        <TextInput
+                          ref={emailInputRef}
+                          value={value}
+                          onChangeText={(text) => {
+                            onChange(text);
+                            if (serverError) setServerError("");
+                            if (errors.email) clearErrors("email");
+                          }}
+                          onFocus={() => setIsEmailFocused(true)}
+                          onBlur={() => setIsEmailFocused(false)}
+                          placeholder="e.g. driver@hired.com"
+                          placeholderTextColor={theme.textMuted}
+                          keyboardType="email-address"
+                          returnKeyType="next"
+                          blurOnSubmit={false}
+                          onSubmitEditing={() => passwordInputRef.current?.focus()}
+                          autoComplete="email"
+                          textContentType="emailAddress"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          spellCheck={false}
+                          style={[
+                            styles.inputField,
+                            { color: theme.textPrimary },
+                          ]}
+                          editable={!isLoading}
+                        />
+                      </Pressable>
+                    );
+                  }}
                 />
 
                 {errors.email ? (
@@ -318,71 +425,109 @@ export default function SignupDetailsScreen() {
                 <Controller
                   control={control}
                   name="password"
-                  render={({ field: { value, onChange } }) => (
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        {
-                          backgroundColor: isDark
-                            ? theme.surfaceElevated
-                            : theme.surface,
-                          borderColor: errors.password
-                            ? theme.error
-                            : focusedField === "password"
+                  render={({ field: { value, onChange } }) => {
+                    const isError = !!errors.password;
+                    return (
+                      <Pressable
+                        onPress={() => passwordInputRef.current?.focus()}
+                        style={[
+                          styles.inputContainer,
+                          {
+                            backgroundColor: isError
+                              ? isDark
+                                ? "rgba(239, 68, 68, 0.08)"
+                                : "rgba(239, 68, 68, 0.04)"
+                              : isPasswordFocused
+                              ? isDark
+                                ? "rgba(80, 85, 247, 0.08)"
+                                : "rgba(80, 85, 247, 0.04)"
+                              : isDark
+                              ? theme.surfaceElevated
+                              : theme.surfaceContainer,
+                            borderColor: isError
+                              ? theme.error
+                              : isPasswordFocused
                               ? theme.primary
                               : theme.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.leftIconContainer}>
-                        <LockIcon
-                          color={
-                            focusedField === "password"
-                              ? theme.primary
-                              : theme.textMuted
-                          }
-                          size={17}
-                        />
-                      </View>
-
-                      <TextInput
-                        ref={passwordInputRef}
-                        value={value}
-                        onChangeText={(val) => {
-                          onChange(val);
-                          if (serverError) setServerError("");
-                          if (errors.password) clearErrors("password");
-                        }}
-                        onFocus={() => setFocusedField("password")}
-                        onBlur={() => setFocusedField(null)}
-                        placeholder="Create password"
-                        placeholderTextColor={theme.textMuted}
-                        secureTextEntry={!showPassword}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        spellCheck={false}
-                        returnKeyType="next"
-                        blurOnSubmit={false}
-                        onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}
-                        style={[styles.inputField, { color: theme.textPrimary }]}
-                        editable={!isLoading}
-                      />
-
-                      <Pressable
-                        onPress={() => setShowPassword((prev) => !prev)}
-                        disabled={isLoading}
-                        style={styles.eyeButton}
-                        hitSlop={8}
+                            borderWidth: isPasswordFocused || isError ? 1.8 : 1.2,
+                          },
+                        ]}
                       >
-                        {showPassword ? (
-                          <EyeOffIcon color={theme.textSecondary} size={18} />
-                        ) : (
-                          <EyeIcon color={theme.textSecondary} size={18} />
-                        )}
+                        <View style={styles.inputPrefixIcon}>
+                          <LockIcon color={isPasswordFocused ? theme.primary : theme.textMuted} size={16} />
+                        </View>
+
+                        <TextInput
+                          ref={passwordInputRef}
+                          value={value}
+                          onChangeText={(text) => {
+                            onChange(text);
+                            if (serverError) setServerError("");
+                            if (errors.password) clearErrors("password");
+                          }}
+                          onFocus={() => {
+                            setIsPasswordFocused(true);
+                            setTimeout(() => {
+                              scrollViewRef.current?.scrollTo({ y: 150, animated: true });
+                            }, 100);
+                          }}
+                          onBlur={() => setIsPasswordFocused(false)}
+                          placeholder="At least 8 characters"
+                          placeholderTextColor={theme.textMuted}
+                          secureTextEntry={!showPassword}
+                          returnKeyType="next"
+                          blurOnSubmit={false}
+                          onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}
+                          autoComplete="new-password"
+                          textContentType="newPassword"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          spellCheck={false}
+                          style={[
+                            styles.inputField,
+                            { color: theme.textPrimary },
+                          ]}
+                          editable={!isLoading}
+                        />
+
+                        <Pressable
+                          onPress={toggleShowPassword}
+                          disabled={isLoading}
+                          style={styles.eyeButton}
+                          hitSlop={8}
+                        >
+                          {showPassword ? (
+                            <EyeOffIcon color={theme.textSecondary} size={18} />
+                          ) : (
+                            <EyeIcon color={theme.textSecondary} size={18} />
+                          )}
+                        </Pressable>
                       </Pressable>
-                    </View>
-                  )}
+                    );
+                  }}
                 />
+
+                {/* Compact Strength Line */}
+                {passwordValue && passwordValue.length > 0 ? (
+                  <View style={styles.strengthBarRow}>
+                    {[1, 2, 3, 4].map((seg) => (
+                      <View
+                        key={seg}
+                        style={[
+                          styles.strengthSegment,
+                          {
+                            backgroundColor:
+                              seg <= pwdStrength.score
+                                ? pwdStrength.color
+                                : isDark
+                                ? "rgba(255, 255, 255, 0.1)"
+                                : theme.border,
+                          },
+                        ]}
+                      />
+                    ))}
+                  </View>
+                ) : null}
 
                 {errors.password ? (
                   <Text style={[styles.fieldError, { color: theme.error }]}>
@@ -393,78 +538,97 @@ export default function SignupDetailsScreen() {
 
               {/* Confirm Password */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>
-                  Confirm Password
-                </Text>
+                <View style={styles.labelRow}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    Confirm Password
+                  </Text>
+                  {isPasswordMatch ? (
+                    <CheckCircleFilledIcon color={theme.tertiary} size={14} />
+                  ) : null}
+                </View>
 
                 <Controller
                   control={control}
                   name="confirmPassword"
-                  render={({ field: { value, onChange } }) => (
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        {
-                          backgroundColor: isDark
-                            ? theme.surfaceElevated
-                            : theme.surface,
-                          borderColor: errors.confirmPassword
-                            ? theme.error
-                            : focusedField === "confirmPassword"
+                  render={({ field: { value, onChange } }) => {
+                    const isError = !!errors.confirmPassword;
+                    return (
+                      <Pressable
+                        onPress={() => confirmPasswordInputRef.current?.focus()}
+                        style={[
+                          styles.inputContainer,
+                          {
+                            backgroundColor: isError
+                              ? isDark
+                                ? "rgba(239, 68, 68, 0.08)"
+                                : "rgba(239, 68, 68, 0.04)"
+                              : isConfirmPasswordFocused
+                              ? isDark
+                                ? "rgba(80, 85, 247, 0.08)"
+                                : "rgba(80, 85, 247, 0.04)"
+                              : isDark
+                              ? theme.surfaceElevated
+                              : theme.surfaceContainer,
+                            borderColor: isError
+                              ? theme.error
+                              : isConfirmPasswordFocused
                               ? theme.primary
                               : theme.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.leftIconContainer}>
-                        <LockIcon
-                          color={
-                            focusedField === "confirmPassword"
-                              ? theme.primary
-                              : theme.textMuted
-                          }
-                          size={17}
-                        />
-                      </View>
-
-                      <TextInput
-                        ref={confirmPasswordInputRef}
-                        value={value}
-                        onChangeText={(val) => {
-                          onChange(val);
-                          if (serverError) setServerError("");
-                          if (errors.confirmPassword) clearErrors("confirmPassword");
-                        }}
-                        onFocus={() => setFocusedField("confirmPassword")}
-                        onBlur={() => setFocusedField(null)}
-                        placeholder="Re-enter password"
-                        placeholderTextColor={theme.textMuted}
-                        secureTextEntry={!showConfirmPassword}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        spellCheck={false}
-                        returnKeyType="done"
-                        onSubmitEditing={handleSubmit(handleRegister)}
-                        style={[styles.inputField, { color: theme.textPrimary }]}
-                        editable={!isLoading}
-                      />
-
-                      <Pressable
-                        onPress={() =>
-                          setShowConfirmPassword((prev) => !prev)
-                        }
-                        disabled={isLoading}
-                        style={styles.eyeButton}
-                        hitSlop={8}
+                            borderWidth: isConfirmPasswordFocused || isError ? 1.8 : 1.2,
+                          },
+                        ]}
                       >
-                        {showConfirmPassword ? (
-                          <EyeOffIcon color={theme.textSecondary} size={18} />
-                        ) : (
-                          <EyeIcon color={theme.textSecondary} size={18} />
-                        )}
+                        <View style={styles.inputPrefixIcon}>
+                          <LockIcon color={isConfirmPasswordFocused ? theme.primary : theme.textMuted} size={16} />
+                        </View>
+
+                        <TextInput
+                          ref={confirmPasswordInputRef}
+                          value={value}
+                          onChangeText={(text) => {
+                            onChange(text);
+                            if (serverError) setServerError("");
+                            if (errors.confirmPassword) clearErrors("confirmPassword");
+                          }}
+                          onFocus={() => {
+                            setIsConfirmPasswordFocused(true);
+                            setTimeout(() => {
+                              scrollViewRef.current?.scrollToEnd({ animated: true });
+                            }, 100);
+                          }}
+                          onBlur={() => setIsConfirmPasswordFocused(false)}
+                          placeholder="Re-enter password"
+                          placeholderTextColor={theme.textMuted}
+                          secureTextEntry={!showConfirmPassword}
+                          returnKeyType="done"
+                          onSubmitEditing={handleSubmit(handleRegister)}
+                          autoComplete="new-password"
+                          textContentType="newPassword"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          spellCheck={false}
+                          style={[
+                            styles.inputField,
+                            { color: theme.textPrimary },
+                          ]}
+                          editable={!isLoading}
+                        />
+
+                        <Pressable
+                          onPress={toggleShowConfirmPassword}
+                          disabled={isLoading}
+                          style={styles.eyeButton}
+                          hitSlop={8}
+                        >
+                          {showConfirmPassword ? (
+                            <EyeOffIcon color={theme.textSecondary} size={18} />
+                          ) : (
+                            <EyeIcon color={theme.textSecondary} size={18} />
+                          )}
+                        </Pressable>
                       </Pressable>
-                    </View>
-                  )}
+                    );
+                  }}
                 />
 
                 {errors.confirmPassword ? (
@@ -474,13 +638,15 @@ export default function SignupDetailsScreen() {
                 ) : null}
               </View>
 
-              {/* Server Error Message */}
+              {/* Server Error */}
               {serverError ? (
                 <View
                   style={[
                     styles.errorContainer,
                     {
-                      backgroundColor: theme.errorLight,
+                      backgroundColor: isDark
+                        ? "rgba(255, 180, 171, 0.12)"
+                        : theme.errorLight,
                       borderColor: theme.error,
                     },
                   ]}
@@ -491,28 +657,31 @@ export default function SignupDetailsScreen() {
                 </View>
               ) : null}
 
-              {/* Action Button */}
+              {/* Submit Button */}
               <Pressable
                 onPress={handleSubmit(handleRegister)}
                 disabled={isLoading}
                 style={({ pressed }) => [
-                  styles.actionButton,
+                  styles.submitButton,
                   { backgroundColor: theme.primary },
-                  pressed && styles.actionButtonPressed,
-                  isLoading && styles.actionButtonDisabled,
+                  pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+                  isLoading && styles.submitButtonDisabled,
                 ]}
               >
                 {isLoading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.actionButtonText}>Create Account</Text>
+                  <Text style={styles.submitButtonText}>
+                    Create Account →
+                  </Text>
                 )}
               </Pressable>
             </View>
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </TouchableWithoutFeedback>
+  </KeyboardAvoidingView>
   );
 }
 
@@ -520,157 +689,132 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
     paddingHorizontal: 20,
-    paddingVertical: 32,
+    paddingTop: Platform.OS === "ios" ? 16 : 24,
+    paddingBottom: 32,
+    justifyContent: "center",
   },
-
   centerWrapper: {
     width: "100%",
     maxWidth: 420,
     alignSelf: "center",
   },
-
-  backButton: {
+  demoFillBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
-    paddingVertical: 8,
-    marginBottom: 8,
-    alignSelf: "flex-start",
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    marginBottom: 10,
+    alignSelf: "center",
   },
-
-  brandSection: {
-    alignItems: "center",
-    marginBottom: 18,
+  demoFillText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
-
-  logoWrapper: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 22,
-    borderWidth: 1.5,
+  verifiedPhoneChip: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+    alignSelf: "center",
   },
-
-  logoImage: {
-    width: 148,
-    height: 50,
+  verifiedPhoneText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
-
-  backText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-
   cardContainer: {
     borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 22,
-    paddingVertical: 24,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 20,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.06,
     shadowRadius: 16,
-    elevation: 4,
+    elevation: 3,
   },
-
-  cardHeader: {
-    marginBottom: 20,
-  },
-
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    letterSpacing: -0.2,
-  },
-
   form: {
-    gap: 14,
+    gap: 16,
   },
-
   field: {
-    gap: 6,
+    gap: 5,
   },
-
+  labelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   label: {
     fontSize: 13,
     fontWeight: "600",
   },
-
   inputContainer: {
-    height: 50,
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: "hidden",
+    borderWidth: 1.2,
+    borderRadius: 14,
+    minHeight: 52,
+    paddingHorizontal: 12,
   },
-
-  leftIconContainer: {
-    paddingLeft: 12,
-    paddingRight: 4,
-    alignItems: "center",
-    justifyContent: "center",
+  inputPrefixIcon: {
+    marginRight: 10,
   },
-
   inputField: {
     flex: 1,
-    height: "100%",
-    paddingHorizontal: 10,
     fontSize: 15,
+    fontWeight: "500",
+    paddingVertical: 10,
   },
-
   eyeButton: {
-    height: "100%",
-    paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    padding: 6,
   },
-
+  strengthBarRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 4,
+  },
+  strengthSegment: {
+    flex: 1,
+    height: 3.5,
+    borderRadius: 2,
+  },
   fieldError: {
     fontSize: 12,
+    fontWeight: "500",
     marginTop: 2,
   },
-
   errorContainer: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    padding: 10,
     borderRadius: 10,
     borderWidth: 1,
   },
-
   errorText: {
     fontSize: 13,
-    lineHeight: 18,
+    fontWeight: "600",
+    textAlign: "center",
   },
-
-  actionButton: {
-    height: 50,
-    borderRadius: 12,
+  submitButton: {
+    minHeight: 50,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 6,
+    marginTop: 4,
   },
-
-  actionButtonPressed: {
-    opacity: 0.88,
-  },
-
-  actionButtonDisabled: {
+  submitButtonDisabled: {
     opacity: 0.6,
   },
-
-  actionButtonText: {
+  submitButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "700",

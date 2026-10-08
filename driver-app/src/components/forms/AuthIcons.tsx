@@ -129,3 +129,52 @@ export const CheckIcon: React.FC<IconProps> = ({ color, size = 20 }) => (
     />
   </Svg>
 );
+
+export const SparklesIcon: React.FC<IconProps> = ({ color, size = 18 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 2L14.4 7.6L20 10L14.4 12.4L12 18L9.6 12.4L4 10L9.6 7.6L12 2Z"
+      fill={color}
+    />
+    <Path
+      d="M19 17L20.2 19.8L23 21L20.2 22.2L19 25L17.8 22.2L15 21L17.8 19.8L19 17Z"
+      fill={color}
+    />
+  </Svg>
+);
+
+export const CheckCircleFilledIcon: React.FC<IconProps> = ({ color, size = 18 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="10" fill={color} />
+    <Path
+      d="M8 12L11 15L16 9"
+      stroke="#FFFFFF"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const XCircleIcon: React.FC<IconProps> = ({ color, size = 18 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth="1.8" />
+    <Path
+      d="M15 9L9 15M9 9L15 15"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const TruckDriverIcon: React.FC<IconProps> = ({ color, size = 20 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="1" y="4" width="15" height="13" rx="2" stroke={color} strokeWidth="2" />
+    <Path d="M16 8H20L23 12V17H16V8Z" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+    <Circle cx="5.5" cy="18.5" r="2.5" stroke={color} strokeWidth="2" />
+    <Circle cx="18.5" cy="18.5" r="2.5" stroke={color} strokeWidth="2" />
+  </Svg>
+);
+
