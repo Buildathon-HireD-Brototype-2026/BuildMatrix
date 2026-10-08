@@ -168,20 +168,29 @@ export class AuthService {
     };
   }
 
+  /**
+   * Pre-flight check to verify that a phone number is not already registered as a driver.
+   * Throws ConflictException if a user already exists with this phone number.
+   */
+  async validateDriverPhoneAvailable(phone: string): Promise<void> {
+    const normalizedPhone = phone.trim();
+    const existingPhone = await this.authRepository.findByPhone(normalizedPhone);
+    if (existingPhone) {
+      this.logger.warn(`[Driver Phone Check] Phone already registered: ${normalizedPhone}`);
+      throw new ConflictException({
+        code: ERROR_CODES.DRIVER_PHONE_EXISTS,
+        message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
+      });
+    }
+  }
+
   async registerDriver(dto: DriverRegisterDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedPhone = dto.phone.trim();
     const normalizedName = dto.name.trim();
     const normalizedEmail = dto.email ? dto.email.trim().toLowerCase() : null;
 
     // Strict Mode: For drivers, the unique key is strictly the phone number, not email
-    const existingPhone = await this.authRepository.findByPhone(normalizedPhone);
-    if (existingPhone) {
-      this.logger.warn(`[Driver Registration Failure] Phone already registered: ${normalizedPhone}`);
-      throw new ConflictException({
-        code: ERROR_CODES.CONFLICT,
-        message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
-      });
-    }
+    await this.validateDriverPhoneAvailable(normalizedPhone);
 
     const hashedPassword = await PasswordUtil.hash(dto.password);
     const user = await this.authRepository.createUser({

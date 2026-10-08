@@ -136,7 +136,7 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       await expect(authService.registerDriver(dto as any)).rejects.toThrow(ConflictException);
       await expect(authService.registerDriver(dto as any)).rejects.toMatchObject({
         response: {
-          code: ERROR_CODES.CONFLICT,
+          code: ERROR_CODES.DRIVER_PHONE_EXISTS,
           message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
         },
       });
@@ -160,6 +160,20 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       const result = await authService.registerDriver(dto);
       expect(result.user.phone).toBe('9555544444');
       expect(mockAuthRepo.createUser).toHaveBeenCalled();
+    });
+
+    it('should throw ConflictException during pre-flight phone validation if driver phone already exists', async () => {
+      await expect(authService.validateDriverPhoneAvailable('9888877777')).rejects.toThrow(ConflictException);
+      await expect(authService.validateDriverPhoneAvailable('9888877777')).rejects.toMatchObject({
+        response: {
+          code: ERROR_CODES.DRIVER_PHONE_EXISTS,
+          message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
+        },
+      });
+    });
+
+    it('should resolve without error during pre-flight phone validation if phone is not registered', async () => {
+      await expect(authService.validateDriverPhoneAvailable('9777766666')).resolves.toBeUndefined();
     });
   });
 
