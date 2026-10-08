@@ -28,6 +28,7 @@ export default function SignupPhoneScreen() {
   const { theme, isDark } = useTheme();
   const [phone, setPhone] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [isAlreadyRegistered, setIsAlreadyRegistered] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -67,6 +68,7 @@ export default function SignupPhoneScreen() {
     Keyboard.dismiss();
     const trimmedPhone = phone.trim();
     if (errorMessage) setErrorMessage("");
+    if (isAlreadyRegistered) setIsAlreadyRegistered(false);
 
     if (!/^\d{10}$/.test(trimmedPhone)) {
       setErrorMessage("Please enter a valid 10-digit phone number.");
@@ -81,11 +83,27 @@ export default function SignupPhoneScreen() {
       setPhoneVerified(false);
       router.push("/signup-otp");
     } catch (error: any) {
-      const msg =
+      const serverCode =
+        error?.response?.data?.error?.code ||
+        error?.response?.data?.code;
+      const rawMsg =
         error?.response?.data?.message ||
-        error?.response?.data?.error?.message ||
-        "Unable to send code. Please try again.";
-      setErrorMessage(typeof msg === "string" ? msg : "Failed to send code.");
+        error?.response?.data?.error?.message;
+
+      if (
+        serverCode === "DRIVER_PHONE_EXISTS" ||
+        (typeof rawMsg === "string" && rawMsg.toLowerCase().includes("already exists"))
+      ) {
+        setIsAlreadyRegistered(true);
+        setErrorMessage("This mobile number is already registered as a driver. Please sign in instead.");
+      } else {
+        setIsAlreadyRegistered(false);
+        const msg =
+          typeof rawMsg === "string"
+            ? rawMsg
+            : "Unable to send verification code. Please try again.";
+        setErrorMessage(msg);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -94,6 +112,7 @@ export default function SignupPhoneScreen() {
   const handleQuickDemo = () => {
     setPhone("9888877777");
     if (errorMessage) setErrorMessage("");
+    if (isAlreadyRegistered) setIsAlreadyRegistered(false);
   };
 
   return (
@@ -223,6 +242,7 @@ export default function SignupPhoneScreen() {
                         const digitsOnly = value.replace(/\D/g, "").slice(0, 10);
                         setPhone(digitsOnly);
                         if (errorMessage) setErrorMessage("");
+                        if (isAlreadyRegistered) setIsAlreadyRegistered(false);
                       }}
                       onFocus={() => {
                         setIsPhoneFocused(true);
@@ -251,6 +271,8 @@ export default function SignupPhoneScreen() {
                       <Pressable
                         onPress={() => {
                           setPhone("");
+                          if (errorMessage) setErrorMessage("");
+                          if (isAlreadyRegistered) setIsAlreadyRegistered(false);
                           phoneInputRef.current?.focus();
                         }}
                         hitSlop={8}
@@ -261,7 +283,38 @@ export default function SignupPhoneScreen() {
                     ) : null}
                   </Pressable>
 
-                  {errorMessage ? (
+                  {isAlreadyRegistered ? (
+                    <View
+                      style={[
+                        styles.alreadyRegisteredBanner,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(239, 68, 68, 0.12)"
+                            : "#FEF2F2",
+                          borderColor: theme.error,
+                        },
+                      ]}
+                    >
+                      <View style={styles.bannerRow}>
+                        <XCircleIcon color={theme.error} size={15} />
+                        <Text style={[styles.alreadyRegisteredText, { color: theme.error }]}>
+                          Driver account already exists with this phone.
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => router.replace("/login")}
+                        style={({ pressed }) => [
+                          styles.signInInsteadBtn,
+                          { backgroundColor: theme.primary },
+                          pressed && { opacity: 0.85 },
+                        ]}
+                      >
+                        <Text style={styles.signInInsteadText}>
+                          Sign In Instead →
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : errorMessage ? (
                     <Text style={[styles.fieldError, { color: theme.error }]}>
                       {errorMessage}
                     </Text>
@@ -429,6 +482,35 @@ const styles = StyleSheet.create({
   },
   signinLink: {
     fontSize: 14,
+    fontWeight: "700",
+  },
+  alreadyRegisteredBanner: {
+    borderWidth: 1.2,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+    marginTop: 4,
+  },
+  bannerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  alreadyRegisteredText: {
+    fontSize: 13,
+    fontWeight: "600",
+    flex: 1,
+  },
+  signInInsteadBtn: {
+    borderRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  signInInsteadText: {
+    color: "#FFFFFF",
+    fontSize: 13,
     fontWeight: "700",
   },
 });

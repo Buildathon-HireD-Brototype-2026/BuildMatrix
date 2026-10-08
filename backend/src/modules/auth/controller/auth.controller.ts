@@ -1,4 +1,4 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res, Query, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -20,7 +20,7 @@ import {
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
 import { UpdateDriverProfileDto } from '../../drivers/validation/drivers.dto';
-import { CreateCompanyDto } from '../../companies/validation/companies.dto';
+import { CreateCompanyDto, UpdateCompanyDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { MESSAGES } from '../../../shared/constants/messages';
@@ -145,7 +145,10 @@ export class CompanyAuthController {
   @Get(AUTH_ROUTES.PROFILE)
   @ApiOperation({ summary: 'Get current company profile (GET /api/v1/company/profile)' })
   async getProfile(@Req() req: any) {
-    const companyId = req.user?.company_id || 1;
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
     const data = await this.companiesService.getCompanyById(companyId);
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
@@ -154,10 +157,13 @@ export class CompanyAuthController {
   @UseGuards(JwtAuthGuard)
   @Patch(AUTH_ROUTES.PROFILE)
   @ApiOperation({ summary: 'Update company profile (PATCH /api/v1/company/profile)' })
-  async updateProfile(@Req() req: any, @Body() dto: Partial<CreateCompanyDto>) {
-    const companyId = req.user?.company_id || 1;
+  async updateProfile(@Req() req: any, @Body() dto: UpdateCompanyDto) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
     const data = await this.companiesService.updateCompany(companyId, dto);
-    return ResponseUtil.success(data, MESSAGES.COMPANIES.SPLIT_UPDATED);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.UPDATED);
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -190,10 +196,25 @@ export class DriverAuthController {
     private readonly driversService: DriversService,
   ) {}
 
+  @Get('check-phone')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Check if phone number is available for driver registration (GET /api/v1/driver/check-phone)' })
+  async checkPhone(@Query('phone') phone: string) {
+    if (!phone) {
+      throw new BadRequestException('Phone number is required');
+    }
+    await this.authService.validateDriverPhoneAvailable(phone);
+    return ResponseUtil.success({ available: true }, 'Phone number is available for registration');
+  }
+
   @Post('send-otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send OTP to driver phone number (POST /api/v1/driver/send-otp)' })
   async sendOtp(@Body() dto: DriverSendOtpDto) {
+    // 1. Strictly verify phone number does not already exist as a driver before sending OTP
+    await this.authService.validateDriverPhoneAvailable(dto.phone);
+
+    // 2. Generate and dispatch verification OTP
     const data = await this.otpsService.sendPhoneOtp(dto.phone, 'driver_registration');
     return ResponseUtil.success(data, MESSAGES.OTP.GENERATED);
   }
