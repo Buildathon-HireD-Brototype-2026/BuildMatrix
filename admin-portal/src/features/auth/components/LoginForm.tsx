@@ -119,10 +119,25 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         size="lg"
         isLoading={isSubmitting}
         disabled={isSubmitting}
-        className="w-full mt-2"
+        className="w-full mt-1"
       >
         Sign in to Command Center
       </Button>
+
+      {/* Quick Demo Credentials Autofill */}
+      <button
+        type="button"
+        onClick={() => {
+          setEmail('admin1@hired.com');
+          setPassword('password123');
+          setFieldErrors({});
+          setGeneralError(null);
+        }}
+        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-dashed border-primary/35 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-medium transition-all duration-150 cursor-pointer active:scale-[0.99]"
+      >
+        <span className="material-symbols-outlined text-[16px]">bolt</span>
+        <span>Fill Demo Credentials (admin1@hired.com)</span>
+      </button>
     </form>
   );
 };

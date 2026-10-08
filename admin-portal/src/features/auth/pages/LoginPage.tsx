@@ -12,16 +12,18 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-background flex flex-col justify-center items-center px-4 py-8 sm:py-12 relative overflow-y-auto">
-      {/* Subtle background ambient glows */}
-      <div className="absolute -top-40 -left-40 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-tertiary/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen w-full bg-background flex flex-col justify-center items-center p-4 relative overflow-x-hidden">
+      {/* Subtle background ambient glows contained safely */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -left-40 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
+        <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-tertiary/10 rounded-full blur-3xl" />
+      </div>
 
       {/* Login Card */}
       <div className="w-full max-w-md bg-surface-container rounded-2xl p-6 sm:p-8 shadow-2xl border border-border flex flex-col gap-6 z-10 my-auto">
         {/* Header */}
         <div className="flex flex-col items-center text-center gap-2">
-          <HireDLogo size="lg" badge="OPS" />
+          <HireDLogo size="lg" showBadge={false} />
           <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface mt-2">
             Admin Command Center
           </h1>

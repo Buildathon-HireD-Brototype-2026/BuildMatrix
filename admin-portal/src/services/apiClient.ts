@@ -51,11 +51,12 @@ export class ApiClient {
     const url = this.buildUrl(endpoint, params);
 
     const token = this.getAuthToken();
-    const defaultHeaders: HeadersInit = {
-      'Content-Type': 'application/json',
+    const isFormData = typeof FormData !== 'undefined' && restOptions.body instanceof FormData;
+
+    const defaultHeaders: Record<string, string> = {
       Accept: 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     };
 
     let response: Response;
@@ -63,7 +64,10 @@ export class ApiClient {
       response = await fetch(url, {
         credentials: 'include',
         ...restOptions,
-        headers: defaultHeaders,
+        headers: {
+          ...defaultHeaders,
+          ...headers,
+        },
       });
     } catch (networkErr: unknown) {
       const msg = networkErr instanceof Error ? networkErr.message : 'Network request failed';
@@ -106,31 +110,78 @@ export class ApiClient {
     return this.request<T>(endpoint, { method: 'GET', params });
   }
 
-  post<T>(endpoint: string, body?: unknown): Promise<T> {
+  post<T>(endpoint: string, body?: unknown, options: Omit<RequestOptions, 'method' | 'body'> = {}): Promise<T> {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     return this.request<T>(endpoint, {
+      ...options,
       method: 'POST',
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
     });
   }
 
-  put<T>(endpoint: string, body?: unknown): Promise<T> {
+  put<T>(endpoint: string, body?: unknown, options: Omit<RequestOptions, 'method' | 'body'> = {}): Promise<T> {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     return this.request<T>(endpoint, {
+      ...options,
       method: 'PUT',
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
     });
   }
 
-  patch<T>(endpoint: string, body?: unknown): Promise<T> {
+  patch<T>(endpoint: string, body?: unknown, options: Omit<RequestOptions, 'method' | 'body'> = {}): Promise<T> {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     return this.request<T>(endpoint, {
+      ...options,
       method: 'PATCH',
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
     });
   }
 
   delete<T>(endpoint: string): Promise<T> {
     return this.request<T>(endpoint, { method: 'DELETE' });
   }
+
+  /**
+   * Downloads a binary file using authenticated stream and triggers browser save
+   */
+  async downloadFile(endpoint: string, fallbackFilename: string = 'document'): Promise<void> {
+    const url = this.buildUrl(endpoint);
+    const token = this.getAuthToken();
+
+    const response = await fetch(url, {
+      credentials: 'include',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+      const errorMsg = errorData?.message || `Failed to download file (HTTP ${response.status})`;
+      throw new Error(errorMsg);
+    }
+
+    const blob = await response.blob();
+    const contentDisposition = response.headers.get('Content-Disposition') || response.headers.get('content-disposition');
+    let filename = fallbackFilename;
+    if (contentDisposition) {
+      const match = contentDisposition.match(/filename=["']?([^"';]+)["']?/i);
+      if (match && match[1]) {
+        filename = match[1].trim();
+      }
+    }
+
+    const objectUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(objectUrl);
+    document.body.removeChild(a);
+  }
 }
 
 export const apiClient = new ApiClient();
 export const api = apiClient;
+
