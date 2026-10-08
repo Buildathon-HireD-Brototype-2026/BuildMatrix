@@ -71,6 +71,7 @@ describe('CompaniesController (BEA-003)', () => {
       const dto = {
         name: 'Maritime Express',
         contact_name: 'Capt. Verghese',
+        email: 'verghese@maritime.com',
         phone: '+91 9845012345',
       };
       const res = await controller.createCompany(dto);

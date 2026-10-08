@@ -53,7 +53,8 @@ export class AuthService {
   ): Promise<{ accessToken: string; refreshToken: string }> {
     const payload: JwtPayload = {
       sub: user.id,
-      email: user.email,
+      email: user.email || null,
+      phone: user.phone || null,
       role: user.role,
       ...(user.company_id ? { company_id: user.company_id } : {}),
     };
@@ -168,23 +169,17 @@ export class AuthService {
   }
 
   async registerDriver(dto: DriverRegisterDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
-    const normalizedEmail = dto.email.trim().toLowerCase();
     const normalizedPhone = dto.phone.trim();
     const normalizedName = dto.name.trim();
+    const normalizedEmail = dto.email ? dto.email.trim().toLowerCase() : null;
 
-    const existingEmail = await this.authRepository.findByEmail(normalizedEmail);
-    if (existingEmail) {
-      throw new ConflictException({
-        code: ERROR_CODES.CONFLICT,
-        message: MESSAGES.USERS.ALREADY_EXISTS,
-      });
-    }
-
+    // Strict Mode: For drivers, the unique key is strictly the phone number, not email
     const existingPhone = await this.authRepository.findByPhone(normalizedPhone);
     if (existingPhone) {
+      this.logger.warn(`[Driver Registration Failure] Phone already registered: ${normalizedPhone}`);
       throw new ConflictException({
         code: ERROR_CODES.CONFLICT,
-        message: MESSAGES.USERS.ALREADY_EXISTS,
+        message: MESSAGES.AUTH.DRIVER_PHONE_EXISTS,
       });
     }
 
@@ -199,7 +194,7 @@ export class AuthService {
     });
 
     const tokens = await this.generateTokens(user, ipAddress, userAgent);
-    this.logger.log(`[Registration] New driver registered: ${user.name} (${user.email})`);
+    this.logger.log(`[Registration] New driver registered via phone ${normalizedPhone}: ${user.name}`);
 
     return {
       accessToken: tokens.accessToken,

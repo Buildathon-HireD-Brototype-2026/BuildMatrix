@@ -9,9 +9,9 @@ export class CreateCompanyDto {
   @IsString()
   contact_name?: string;
 
-  @IsOptional()
-  @IsEmail()
-  email?: string;
+  @IsEmail({}, { message: 'Must be a valid company email address' })
+  @IsNotEmpty({ message: 'Company email address is required' })
+  email: string;
 
   @IsOptional()
   @IsString()

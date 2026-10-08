@@ -1,4 +1,4 @@
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { CompaniesService } from './companies.service';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company } from '../model/companies.model';
@@ -26,6 +26,9 @@ describe('CompaniesService (BEA-003)', () => {
       findAll: jest.fn().mockResolvedValue([mockCompany]),
       findById: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 1 ? mockCompany : null);
+      }),
+      findByEmail: jest.fn().mockImplementation((email: string) => {
+        return Promise.resolve(email === 'contact@apollofreight.com' ? mockCompany : null);
       }),
       create: jest.fn().mockImplementation((data) => {
         return Promise.resolve({ ...mockCompany, ...data });
@@ -87,9 +90,18 @@ describe('CompaniesService (BEA-003)', () => {
       expect(mockRepo.create).toHaveBeenCalledWith(dto);
     });
 
+    it('should throw ConflictException if company email already exists', async () => {
+      const dto = {
+        name: 'Duplicate Company',
+        email: 'contact@apollofreight.com',
+      };
+      await expect(service.createCompany(dto)).rejects.toThrow(ConflictException);
+    });
+
     it('should throw BadRequestException if driver and company split does not sum to 100', async () => {
       const dto = {
         name: 'Invalid Split Corp',
+        email: 'valid@newcompany.com',
         driver_share_percent: 40,
         company_share_percent: 50, // Sum = 90 !== 100
       };
