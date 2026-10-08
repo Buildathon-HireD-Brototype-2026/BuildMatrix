@@ -22,8 +22,11 @@ erDiagram
     trips ||--o{ otps : ""
     drivers ||--o{ driver_documents : ""
     companies ||--o{ orders : ""
+    users ||--o{ orders : "rejected_by"
     orders ||--o| trips : ""
     drivers ||--o{ trips : ""
+    drivers ||--o{ driver_availability : ""
+    users ||--o{ report_generation_logs : ""
     trips ||--o{ trip_expenses : ""
     drivers ||--o| wallets : ""
     wallets ||--o{ wallet_transactions : ""
@@ -36,10 +39,20 @@ erDiagram
     trips ||--o{ statement_trips : ""
     monthly_statements ||--o{ statement_verifications : ""
     users ||--o{ statement_verifications : ""
+    companies ||--o{ expenses : ""
+    users ||--o{ expenses : ""
+    companies ||--o{ payroll : ""
+    users ||--o{ payroll : ""
+    companies ||--o| wallets : ""
+    companies ||--o{ statements : ""
+    wallets ||--o{ statements : ""
+    companies ||--o{ invoices : ""
+    users ||--o{ invoices : ""
+    invoices ||--o{ invoice_items : ""
 
     users {
-        integer id PK
-        integer company_id FK
+        bigint id PK
+        bigint company_id FK
         varchar name
         varchar email UK
         varchar phone
@@ -51,7 +64,7 @@ erDiagram
     }
 
     companies {
-        integer id PK
+        bigint id PK
         varchar name
         varchar contact_name
         varchar email
@@ -65,9 +78,9 @@ erDiagram
     }
 
     otps {
-        integer id PK
-        integer user_id FK
-        integer trip_id FK
+        bigint id PK
+        bigint user_id FK
+        bigint trip_id FK
         varchar otp_code
         varchar purpose
         varchar status
@@ -78,20 +91,21 @@ erDiagram
     }
 
     drivers {
-        integer id PK
-        integer user_id FK, UK
+        bigint id PK
+        bigint user_id FK, UK
         date date_of_birth
         varchar license_number
         date license_expiry
         varchar license_type
+        varchar profile_photo_url
         varchar status
         timestamp created_at
         timestamp updated_at
     }
 
     driver_documents {
-        integer id PK
-        integer driver_id FK
+        bigint id PK
+        bigint driver_id FK
         varchar document_type
         varchar document_url
         date expiry_date
@@ -101,8 +115,8 @@ erDiagram
     }
 
     orders {
-        integer id PK
-        integer company_id FK
+        bigint id PK
+        bigint company_id FK
         text pickup_location
         text drop_location
         date requested_date
@@ -110,28 +124,43 @@ erDiagram
         varchar vehicle_type
         integer passenger_count
         decimal estimated_amount
+        varchar contact_person
+        varchar contact_phone
+        varchar receiver_phone
+        integer estimated_duration_minutes
+        decimal estimated_distance_km
         varchar status
         text rejection_reason
+        bigint rejected_by FK
+        timestamp rejected_at
         timestamp created_at
         timestamp updated_at
     }
 
     trips {
-        integer id PK
-        integer order_id FK, UK
-        integer driver_id FK
+        bigint id PK
+        bigint order_id FK, UK
+        bigint driver_id FK
         text notes
         decimal trip_amount
         timestamp start_time
         timestamp end_time
+        varchar start_selfie_url
+        varchar closure_selfie_url
+        timestamp eta
+        integer estimated_duration_minutes
+        decimal estimated_distance_km
         varchar status
+        varchar payment_method
+        varchar external_transaction_id
+        timestamp settled_at
         timestamp created_at
         timestamp updated_at
     }
 
     trip_expenses {
-        integer id PK
-        integer trip_id FK
+        bigint id PK
+        bigint trip_id FK
         varchar expense_type
         decimal amount
         text description
@@ -139,29 +168,47 @@ erDiagram
         timestamp created_at
     }
 
+    expenses {
+        bigint id PK
+        bigint company_id FK
+        varchar category
+        decimal amount
+        text description
+        date expense_date
+        varchar payment_method
+        bigint created_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+
     wallets {
-        integer id PK
-        integer driver_id FK, UK
+        bigint id PK
+        bigint company_id FK, UK
+        bigint driver_id FK, UK
         decimal balance
+        varchar currency
+        varchar status
         timestamp created_at
         timestamp updated_at
     }
 
     wallet_transactions {
-        integer id PK
-        integer wallet_id FK
-        integer trip_id FK
+        bigint id PK
+        bigint wallet_id FK
+        bigint trip_id FK
         varchar transaction_type
         decimal amount
+        decimal balance_after
+        varchar reference_id
         text description
         timestamp created_at
     }
 
     payroll_records {
-        integer id PK
-        integer trip_id FK, UK
-        integer driver_id FK
-        integer company_id FK
+        bigint id PK
+        bigint trip_id FK, UK
+        bigint driver_id FK
+        bigint company_id FK
         decimal trip_amount
         decimal applied_rate
         decimal driver_amount
@@ -173,9 +220,37 @@ erDiagram
         timestamp updated_at
     }
 
+    payroll {
+        bigint id PK
+        bigint company_id FK
+        bigint employee_id FK
+        decimal basic_salary
+        decimal allowances
+        decimal deductions
+        decimal net_salary
+        varchar payroll_month
+        varchar payment_status
+        timestamp payment_date
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    statements {
+        bigint id PK
+        bigint company_id FK
+        bigint wallet_id FK
+        date start_date
+        date end_date
+        decimal opening_balance
+        decimal total_credits
+        decimal total_debits
+        decimal closing_balance
+        timestamp generated_at
+    }
+
     monthly_statements {
-        integer id PK
-        integer company_id FK
+        bigint id PK
+        bigint company_id FK
         integer month
         integer year
         integer total_trips
@@ -188,18 +263,67 @@ erDiagram
     }
 
     statement_trips {
-        integer id PK
-        integer statement_id FK
-        integer trip_id FK
+        bigint id PK
+        bigint statement_id FK
+        bigint trip_id FK
         decimal trip_amount
     }
 
     statement_verifications {
-        integer id PK
-        integer statement_id FK
-        integer verified_by FK
+        bigint id PK
+        bigint statement_id FK
+        bigint verified_by FK
         varchar status
         text comments
         timestamp verified_at
+    }
+
+    invoices {
+        bigint id PK
+        bigint company_id FK
+        varchar invoice_number UK
+        bigint customer_id FK
+        date issue_date
+        date due_date
+        decimal subtotal
+        decimal tax_amount
+        decimal discount
+        decimal total_amount
+        varchar payment_status
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    invoice_items {
+        bigint id PK
+        bigint invoice_id FK
+        text description
+        decimal quantity
+        decimal unit_price
+        decimal amount
+        timestamp created_at
+    }
+
+    driver_availability {
+        bigint id PK
+        bigint driver_id FK
+        date date
+        time start_time
+        time end_time
+        varchar status
+        text notes
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    report_generation_logs {
+        bigint id PK
+        bigint user_id FK
+        varchar report_type
+        varchar format
+        jsonb parameters
+        varchar file_url
+        varchar status
+        timestamp generated_at
     }
 ```
