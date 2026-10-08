@@ -63,6 +63,7 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       deleteCompany: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 1 ? { ...mockCompany, status: 'inactive' } : null);
       }),
+      findByType: jest.fn().mockImplementation(() => Promise.resolve(null)),
       findDocumentsByCompanyId: jest.fn().mockResolvedValue([mockDocument]),
       findDocumentById: jest.fn().mockImplementation((cId: number, dId: number) => {
         return Promise.resolve(cId === 1 && dId === 1 ? mockDocument : null);
@@ -221,6 +222,22 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
     });
   });
 
+  describe('uploadCompanyDocument (ADM-012)', () => {
+    it('should throw ConflictException if document of the same type already exists', async () => {
+      mockRepo.findByType = jest.fn().mockResolvedValue(mockDocument);
+      const mockFile = {
+        path: '/tmp/test.pdf',
+        originalname: 'incorporation.pdf',
+        mimetype: 'application/pdf',
+        size: 1024,
+      } as any;
+
+      await expect(
+        service.uploadCompanyDocument(1, { document_type: 'incorporation_certificate' }, mockFile),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
   describe('updateDocumentStatus (ADM-012)', () => {
     it('should update document verification status', async () => {
       const result = await service.updateDocumentStatus(1, 1, {
@@ -231,9 +248,30 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       expect(mockRepo.updateDocumentStatus).toHaveBeenCalledWith(1, 1, 'verified', 'Document approved by admin');
     });
 
+    it('should throw BadRequestException if attempting to modify a verified document', async () => {
+      mockRepo.findDocumentById = jest.fn().mockResolvedValue({
+        ...mockDocument,
+        verification_status: 'verified',
+      });
+
+      await expect(
+        service.updateDocumentStatus(1, 1, { status: 'rejected', notes: 'Cannot downgrade' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if rejection reason (notes) is missing or whitespace', async () => {
+      await expect(
+        service.updateDocumentStatus(1, 1, { status: 'rejected' }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.updateDocumentStatus(1, 1, { status: 'rejected', notes: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('should throw NotFoundException if document does not exist', async () => {
       await expect(
-        service.updateDocumentStatus(1, 999, { status: 'rejected' }),
+        service.updateDocumentStatus(1, 999, { status: 'rejected', notes: 'Valid rejection note' }),
       ).rejects.toThrow(NotFoundException);
     });
   });

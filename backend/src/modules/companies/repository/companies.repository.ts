@@ -157,6 +157,16 @@ export class CompaniesRepository {
     return res.rows[0] || null;
   }
 
+  async findByType(companyId: number, documentType: string): Promise<CompanyDocument | null> {
+    const query = `
+      SELECT * FROM company_documents
+      WHERE company_id = $1 AND document_type = $2
+      LIMIT 1
+    `;
+    const res = await pool.query<CompanyDocument>(query, [companyId, documentType]);
+    return res.rows[0] || null;
+  }
+
   async addDocument(
     companyId: number,
     data: {

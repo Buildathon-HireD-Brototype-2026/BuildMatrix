@@ -34,6 +34,9 @@ export abstract class Messages {
     DOCUMENT_NOT_FOUND: 'Company document not found',
     DOCUMENT_STATUS_UPDATED: 'Company document status updated successfully',
     DOCUMENT_DELETED: 'Company document deleted successfully',
+    DOCUMENT_EXISTS: 'A document of this type already exists for this company. Please replace or delete the existing document.',
+    DOCUMENT_VERIFIED_LOCKED: 'Verified compliance documents are locked and cannot have their status modified.',
+    DOCUMENT_REJECTION_REASON_REQUIRED: 'A rejection reason (notes) is required when rejecting a document.',
   });
 
   public static readonly VALIDATION = Object.freeze({

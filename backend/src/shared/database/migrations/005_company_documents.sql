@@ -19,5 +19,5 @@ CREATE TABLE IF NOT EXISTS company_documents (
 
 -- Performance indexes for lookup and filtering
 CREATE INDEX IF NOT EXISTS idx_company_documents_company_id ON company_documents(company_id);
-CREATE INDEX IF NOT EXISTS idx_company_documents_company_type ON company_documents(company_id, document_type);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_company_doc_type ON company_documents(company_id, document_type);
 CREATE INDEX IF NOT EXISTS idx_company_documents_status ON company_documents(verification_status);
