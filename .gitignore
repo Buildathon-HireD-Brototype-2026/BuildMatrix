@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build outputs & distributions
+dist/
+build/
+**/dist/
+**/build/
+.expo/
+**/.expo/
+
+# Logs & Test outputs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+coverage/
+**/coverage/
+test-results/
+**/test-results/
+
+# Temporary & Uploads
+uploads/
+**/uploads/
+tmp/
+temp/
+
+# OS files
+.DS_Store
+Thumbs.db
