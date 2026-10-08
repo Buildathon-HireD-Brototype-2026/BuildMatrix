@@ -1,10 +1,10 @@
-# HireD Database Documentation
+﻿# HireD Database Documentation
 
 This document describes the database schema, collection/table purposes, foreign key relationships, performance indexes, and data integrity constraints for the HireD Transportation Management System (TMS). The database uses PostgreSQL as the primary relational SQL storage engine (with schema design compatible with document/collection representations).
 
 ---
 
-## 🔗 Documentation Links
+## ðŸ”— Documentation Links
 
 - [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
 - [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
@@ -33,6 +33,7 @@ The HireD database consists of **21 relational tables (collections)** designed t
 > **Schema Updates**:
 > - **Migration 004 (Strict Auth Uniqueness Validation)**: Decoupled driver and company uniqueness rules. For **Drivers**, the primary unique key is strictly the **mobile phone number** (normalized 10-digit uniqueness; driver email is optional/nullable and does not block registration). For **Admins & Partners**, the unique key is strictly **email**. For **Admin Company Creation**, the company **email** is strictly required (`NOT NULL`) and globally unique.
 > - **Migration 001**: The legacy junction table `company_users` has been removed in favor of a direct `company_id` foreign key on `users`. A dedicated `otps` table has been created for secure OTP lifecycle management.
+> - **Migration 004**: Adds driver availability calendar scheduling, report generation tracking, audit rejections, and dynamic trip lifecycle fields (unassigned trips & selfies).
 
 ---
 
@@ -455,19 +456,27 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 6. `idx_otps_trip_purpose` (`trip_id`, `purpose`, `status`): Sub-millisecond lookup for active trip closing OTP validation.
 7. `idx_otps_user_purpose` (`user_id`, `purpose`, `status`): Rapid authentication and phone OTP verification lookup.
 8. `idx_orders_company_status` (`company_id`, `status`): Fast filtering of active/closed orders on the B2B portal.
-9. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
-10. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
-11. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
+9. `idx_orders_rejected_by` (`rejected_by`): Quick audit lookup for orders rejected by specific admins.
+10. `idx_orders_contact_phone` (`contact_phone`): Rapid partner and dispatch customer lookup by contact number.
+11. `idx_trips_status` (`status`): Fast indexing for unassigned order dispatching queue.
+12. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
+13. `idx_driver_availability_driver_date` (`driver_id`, `date`): Efficient calendar queries and scheduling conflicts detection.
+14. `idx_driver_availability_status` (`status`): Filter drivers currently marked available for dispatching.
+15. `idx_report_generation_logs_user` (`user_id`): Rapid audit lookup of reports exported per admin.
+16. `idx_report_generation_logs_type` (`report_type`): Performance indexing for report type aggregation.
+17. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
+18. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
 
 ---
 
 ## 6. Data Integrity & Precision Rules
 
 - **Role-Based Strict Uniqueness Rules (Migration 004)**:
-  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10–15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
+  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10â€“15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
   - **Admin & Partner Uniqueness**: Admins and B2B Partners authenticate via email and are strictly constrained to unique emails via `idx_users_admin_partner_email`.
   - **Admin Company Creation Uniqueness**: Companies created by administrators require a mandatory corporate email (`companies.email NOT NULL`), enforced with case-insensitive uniqueness via `idx_companies_email_unique`. Duplicate company email registration throws `409 ConflictException` (`COMPANY_EMAIL_EXISTS`).
 - **OTP Security Rules**: OTPs expire automatically after 10 minutes (`expires_at < NOW()`). A maximum of 3 failed attempts is allowed (`attempts >= 3` transitions status to `expired`).
 - **Biometric & Completion Selfies**: Mandatory selfie storage URLs (`start_selfie_url`, `closure_selfie_url`) recorded on [`trips`](#37-trips) provide complete auditability for driver presence at pickup and drop-off.
 - **Financial Precision**: All monetary values (`trip_amount`, `driver_amount`, `company_amount`, `balance`, `net_amount`) use `DECIMAL(10,2)` or `DECIMAL(12,2)` to prevent floating-point rounding errors.
 - **Atomic DB Transactions**: Trip closing operations use PostgreSQL row locking (`SELECT FOR UPDATE`) on [`trips`](#37-trips), [`otps`](#33-otps), and [`wallets`](#39-wallets) to prevent concurrent double-crediting.
+

@@ -37,8 +37,9 @@ jobs:
           cache: 'npm'
           cache-dependency-path: driver-app/package.json
 
-      - name: 🤖 Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: 🤖 Accept Android SDK Licenses
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses 2>/dev/null || yes | sdkmanager --licenses 2>/dev/null || true
 
       - name: 📦 Install Driver App Dependencies
         working-directory: driver-app
@@ -46,11 +47,13 @@ jobs:
 
       - name: 🔨 Generate Android Native Project (Expo Prebuild)
         working-directory: driver-app
-        run: npx expo prebuild --platform android --clean
+        run: npx expo prebuild --platform android --clean --no-install
 
       - name: 🚀 Build Android APK (Debug / Testable APK)
         working-directory: driver-app/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: 💾 Save APK as GitHub Artifact
         uses: actions/upload-artifact@v4

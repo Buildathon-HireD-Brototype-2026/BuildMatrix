@@ -1,10 +1,10 @@
-# 🚚 HireD TMS - Backend API
+﻿# ðŸšš HireD TMS - Backend API
 
 Modular monolith REST API built with **NestJS 10**, **TypeScript**, and **PostgreSQL (Neon Postgres)** for the HireD Transportation Management System.
 
 ---
 
-## ⚡ Quick Start
+## âš¡ Quick Start
 
 ```bash
 # 1. Install dependencies
@@ -19,75 +19,75 @@ JWT_SECRET=super_secret_jwt_key_hired_2026
 npm run start:dev
 ```
 
-👉 Interactive API Docs (Swagger): **[http://localhost:5000/api/docs](http://localhost:5000/api/docs)**
+ðŸ‘‰ Interactive API Docs (Swagger): **[http://localhost:5000/api/docs](http://localhost:5000/api/docs)**
 
 ---
 
-## 📂 Project & Folder Structure
+## ðŸ“‚ Project & Folder Structure
 
 The backend follows a domain-driven **Modular Monolith** pattern. Each domain module encapsulates its own controller, service, repository, model, validation DTOs, routes, and types.
 
 ```text
 backend/
-├── src/
-│   ├── app.module.ts              # Root NestJS application module registry
-│   ├── main.ts                    # App bootstrap, Swagger configuration, global pipes
-│   │
-│   ├── modules/                   # Domain Feature Modules
-│   │   ├── auth/                  # Authentication, JWT login/register, token refresh
-│   │   │   ├── controller/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── service/
-│   │   │   ├── types/
-│   │   │   └── validation/
-│   │   ├── companies/             # B2B Enterprise Client management & revenue splits
-│   │   │   ├── controller/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── service/
-│   │   │   ├── types/
-│   │   │   └── validation/
-│   │   ├── drivers/               # Driver onboarding compliance, documents & availability
-│   │   │   ├── controller/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── service/
-│   │   │   ├── types/
-│   │   │   └── validation/
-│   │   ├── expenses/              # Operational & company expense tracking
-│   │   ├── invoices/              # Monthly statements & dual-admin invoice verification
-│   │   ├── orders/                # B2B transport order intake, estimations & lifecycle
-│   │   ├── otps/                  # 6-digit numeric OTP generation, verification & throttling
-│   │   ├── payroll/               # Automated driver vs company revenue share calculations
-│   │   ├── reports/               # Operational reporting & export logs
-│   │   ├── trips/                 # Dynamic driver assignment, selfies & OTP execution
-│   │   ├── users/                 # System actors, RBAC roles & company associations
-│   │   └── wallet/                # Driver digital wallet balances & ledger transactions
-│   │
-│   └── shared/                    # Shared Infrastructure & Utilities
-│       ├── config/                # Environment configuration schemas
-│       ├── constants/             # Centralized message variables & error codes
-│       ├── database/              # PostgreSQL client pool & schema migrations
-│       │   ├── migrations/        # SQL migration scripts (001 - 004)
-│       │   ├── seeders/           # Initial demo seed scripts
-│       │   └── pool.ts            # pg connection pooling with SSL support
-│       ├── filters/               # Global HTTP exception filters
-│       ├── guards/                # JwtAuthGuard, RolesGuard (RBAC)
-│       ├── interceptors/          # Response transformation & performance timing
-│       ├── mail/                  # Mailer client configuration
-│       ├── middleware/            # HTTP logging middleware
-│       ├── storage/               # File uploads & secure local/cloud storage service
-│       └── utils/                 # Cryptography, formatting, date helpers
-│
-├── test/                          # End-to-End integration test suites
-├── neon.ts                        # Neon Postgres connection config
-├── nest-cli.json                  # NestJS CLI configuration
-├── package.json                   # Dependencies, scripts & metadata
-└── tsconfig.json                  # TypeScript compiler settings
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ app.module.ts              # Root NestJS application module registry
+â”‚   â”œâ”€â”€ main.ts                    # App bootstrap, Swagger configuration, global pipes
+â”‚   â”‚
+â”‚   â”œâ”€â”€ modules/                   # Domain Feature Modules
+â”‚   â”‚   â”œâ”€â”€ auth/                  # Authentication, JWT login/register, token refresh
+â”‚   â”‚   â”‚   â”œâ”€â”€ controller/
+â”‚   â”‚   â”‚   â”œâ”€â”€ model/
+â”‚   â”‚   â”‚   â”œâ”€â”€ repository/
+â”‚   â”‚   â”‚   â”œâ”€â”€ routes/
+â”‚   â”‚   â”‚   â”œâ”€â”€ service/
+â”‚   â”‚   â”‚   â”œâ”€â”€ types/
+â”‚   â”‚   â”‚   â””â”€â”€ validation/
+â”‚   â”‚   â”œâ”€â”€ companies/             # B2B Enterprise Client management & revenue splits
+â”‚   â”‚   â”‚   â”œâ”€â”€ controller/
+â”‚   â”‚   â”‚   â”œâ”€â”€ model/
+â”‚   â”‚   â”‚   â”œâ”€â”€ repository/
+â”‚   â”‚   â”‚   â”œâ”€â”€ routes/
+â”‚   â”‚   â”‚   â”œâ”€â”€ service/
+â”‚   â”‚   â”‚   â”œâ”€â”€ types/
+â”‚   â”‚   â”‚   â””â”€â”€ validation/
+â”‚   â”‚   â”œâ”€â”€ drivers/               # Driver onboarding compliance, documents & availability
+â”‚   â”‚   â”‚   â”œâ”€â”€ controller/
+â”‚   â”‚   â”‚   â”œâ”€â”€ model/
+â”‚   â”‚   â”‚   â”œâ”€â”€ repository/
+â”‚   â”‚   â”‚   â”œâ”€â”€ routes/
+â”‚   â”‚   â”‚   â”œâ”€â”€ service/
+â”‚   â”‚   â”‚   â”œâ”€â”€ types/
+â”‚   â”‚   â”‚   â””â”€â”€ validation/
+â”‚   â”‚   â”œâ”€â”€ expenses/              # Operational & company expense tracking
+â”‚   â”‚   â”œâ”€â”€ invoices/              # Monthly statements & dual-admin invoice verification
+â”‚   â”‚   â”œâ”€â”€ orders/                # B2B transport order intake, estimations & lifecycle
+â”‚   â”‚   â”œâ”€â”€ otps/                  # 6-digit numeric OTP generation, verification & throttling
+â”‚   â”‚   â”œâ”€â”€ payroll/               # Automated driver vs company revenue share calculations
+â”‚   â”‚   â”œâ”€â”€ reports/               # Operational reporting & export logs
+â”‚   â”‚   â”œâ”€â”€ trips/                 # Dynamic driver assignment, selfies & OTP execution
+â”‚   â”‚   â”œâ”€â”€ users/                 # System actors, RBAC roles & company associations
+â”‚   â”‚   â””â”€â”€ wallet/                # Driver digital wallet balances & ledger transactions
+â”‚   â”‚
+â”‚   â””â”€â”€ shared/                    # Shared Infrastructure & Utilities
+â”‚       â”œâ”€â”€ config/                # Environment configuration schemas
+â”‚       â”œâ”€â”€ constants/             # Centralized message variables & error codes
+â”‚       â”œâ”€â”€ database/              # PostgreSQL client pool & schema migrations
+â”‚       â”‚   â”œâ”€â”€ migrations/        # SQL migration scripts (001 - 004)
+â”‚       â”‚   â”œâ”€â”€ seeders/           # Initial demo seed scripts
+â”‚       â”‚   â””â”€â”€ pool.ts            # pg connection pooling with SSL support
+â”‚       â”œâ”€â”€ filters/               # Global HTTP exception filters
+â”‚       â”œâ”€â”€ guards/                # JwtAuthGuard, RolesGuard (RBAC)
+â”‚       â”œâ”€â”€ interceptors/          # Response transformation & performance timing
+â”‚       â”œâ”€â”€ mail/                  # Mailer client configuration
+â”‚       â”œâ”€â”€ middleware/            # HTTP logging middleware
+â”‚       â”œâ”€â”€ storage/               # File uploads & secure local/cloud storage service
+â”‚       â””â”€â”€ utils/                 # Cryptography, formatting, date helpers
+â”‚
+â”œâ”€â”€ test/                          # End-to-End integration test suites
+â”œâ”€â”€ neon.ts                        # Neon Postgres connection config
+â”œâ”€â”€ nest-cli.json                  # NestJS CLI configuration
+â”œâ”€â”€ package.json                   # Dependencies, scripts & metadata
+â””â”€â”€ tsconfig.json                  # TypeScript compiler settings
 ```
 
 ---
@@ -99,24 +99,54 @@ HTTP Request ──► [ Layer 1: DTO Validation ] ──► [ Layer 2: Service 
 ```
 
 1. **Layer 1: DTO Validation (`class-validator` & NestJS `ValidationPipe`)**
-   - Enforces format, length, and regex rules (e.g. `@Matches` for names & 10–15 digit phone numbers).
+   - Enforces format, length, and regex rules (for example `@Matches` for names and 10–15 digit phone numbers).
    - **Driver Registration**: `phone` is strictly required (`@Matches(/^\+?[1-9]\d{9,14}$/)`), while `email` is optional (`@IsOptional()`, `@IsEmail()`).
    - **Company Creation**: `email` is strictly required (`@IsNotEmpty()`, `@IsEmail()`).
    - Automatically strips unrecognized or malicious properties (`whitelist: true`).
+
 2. **Layer 2: Service-Level Validation (`AuthService` & `CompaniesService`)**
    - **Driver Unique Key**: Strictly `phone`. Pre-flight duplicate check against normalized 10-digit mobile numbers; throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`). Driver email does not block registration.
    - **Admin/Partner Unique Key**: Strictly `email`. Pre-flight case-insensitive conflict check for web portal accounts.
    - **Company Creation Unique Key**: Strictly `email`. Duplicate company email throws `409 ConflictException` (`COMPANY_EMAIL_EXISTS`).
-   - Input normalization (trims strings, lowercases emails) & Argon2 password hashing.
+   - Input normalization (trims strings, lowercases emails) and Argon2 password hashing.
+
 3. **Layer 3: Database Schema Constraints (`PostgreSQL`)**
-   - Partial unique index `idx_users_driver_phone_unique` on normalized 10-digit mobile number for `role = 'driver'`.
+   - `UNIQUE`, `NOT NULL`, foreign keys, and `CHECK` constraints across schema migrations.
+   - Partial unique index `idx_users_driver_phone_unique` on normalized 10-digit mobile numbers for `role = 'driver'`.
    - Partial unique index `idx_users_admin_partner_email` on `email` for `role IN ('admin', 'partner')`.
    - Unique index `idx_companies_email_unique` and `NOT NULL` constraint on `companies(email)`.
    - Foreign key constraints with explicit `ON DELETE CASCADE` or `RESTRICT` actions.
 
 ---
 
-## 🗄️ Database Commands & Migrations
+## 🗄️ Database Migrations
+
+```text
+backend/
+├── src/
+│   ├── modules/            # Core feature modules (auth, drivers, trips, orders, payroll, wallet, etc.)
+│   ├── shared/             # Global filters, interceptors, database pool, & migration utilities
+│   ├── main.ts             # App bootstrap, Swagger UI, & global pipes
+│   └── app.module.ts       # Module registry
+├── .env                    # Environment secrets (git-ignored)
+├── neon.ts                 # Neon Postgres config-as-code
+├── nest-cli.json           # NestJS CLI configuration
+├── package.json            # Dependencies, scripts & metadata
+├── tsconfig.json           # TypeScript compiler settings
+└── test/                   # End-to-end integration test suites
+```
+
+Database migrations are located in `src/shared/database/migrations/`:
+- `001_initial_schema.sql`: Core tables (`users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll`).
+- `002_driver_documents.sql`: Compliance documents upload and verification table.
+- `003_two_person_verification.sql`: Dual-admin invoice verification audit trail.
+- `004_review_feedback_schema_enhancements.sql`: ETA & distance estimations, rejection audit fields, driver availability calendar, report generation logs, and dynamic unassigned trip lifecycle with selfies.
+- `005_company_documents.sql`: Company compliance documents table, storage references, and metadata.
+- `006_company_documents_constraints.sql`: Unique index `idx_unique_company_doc_type` on `(company_id, document_type)`.
+
+---
+
+## 🧪 Database Commands & Migrations
 
 - **Run Migrations**: `npm run db:migrate` *(Automatic on server start)*
 - **Seed Demo Data**: `npm run db:seed`
@@ -129,9 +159,14 @@ HTTP Request ──► [ Layer 1: DTO Validation ] ──► [ Layer 2: Service 
 - `005_company_documents.sql`: Company compliance documents table, storage references, and metadata.
 - `006_company_documents_constraints.sql`: Unique index `idx_unique_company_doc_type` on `(company_id, document_type)`.
 
+### Run Specific Module Tests
+```bash
+npx jest src/modules/orders src/modules/trips
+```
+
 ---
 
-## 🔑 Auth Portals & Response Format
+## 🔐 Auth Portals & Response Format
 
 | Portal | Base Route | Auth Method |
 | :--- | :--- | :--- |
@@ -162,3 +197,4 @@ npm run test:cov
 # Run specific module tests
 npx jest src/modules/companies
 ```
+
