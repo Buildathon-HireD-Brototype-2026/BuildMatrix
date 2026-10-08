@@ -22,8 +22,11 @@ erDiagram
     trips ||--o{ otps : ""
     drivers ||--o{ driver_documents : ""
     companies ||--o{ orders : ""
+    users ||--o{ orders : "rejected_by"
     orders ||--o| trips : ""
     drivers ||--o{ trips : ""
+    drivers ||--o{ driver_availability : ""
+    users ||--o{ report_generation_logs : ""
     trips ||--o{ trip_expenses : ""
     drivers ||--o| wallets : ""
     wallets ||--o{ wallet_transactions : ""
@@ -120,8 +123,15 @@ erDiagram
         varchar vehicle_type
         integer passenger_count
         decimal estimated_amount
+        varchar contact_person
+        varchar contact_phone
+        varchar receiver_phone
+        integer estimated_duration_minutes
+        decimal estimated_distance_km
         varchar status
         text rejection_reason
+        bigint rejected_by FK
+        timestamp rejected_at
         timestamp created_at
         timestamp updated_at
     }
@@ -134,6 +144,11 @@ erDiagram
         decimal trip_amount
         timestamp start_time
         timestamp end_time
+        varchar start_selfie_url
+        varchar closure_selfie_url
+        timestamp eta
+        integer estimated_duration_minutes
+        decimal estimated_distance_km
         varchar status
         timestamp created_at
         timestamp updated_at
@@ -283,6 +298,29 @@ erDiagram
         decimal unit_price
         decimal amount
         timestamp created_at
+    }
+
+    driver_availability {
+        bigint id PK
+        bigint driver_id FK
+        date date
+        time start_time
+        time end_time
+        varchar status
+        text notes
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    report_generation_logs {
+        bigint id PK
+        bigint user_id FK
+        varchar report_type
+        varchar format
+        jsonb parameters
+        varchar file_url
+        varchar status
+        timestamp generated_at
     }
 ```
 
