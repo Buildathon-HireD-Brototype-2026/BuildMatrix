@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -35,6 +35,31 @@ export default function SignupOtpScreen() {
   const [timerSeconds, setTimerSeconds] = useState(30);
 
   const inputRefs = useRef<Array<TextInput | null>>([]);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToField = useCallback((yOffset: number) => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 120);
+  }, []);
 
   // Redirect back if user lands here without a phone number
   useEffect(() => {
@@ -174,44 +199,54 @@ export default function SignupOtpScreen() {
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: keyboardHeight > 0
+                ? (Platform.OS === "ios" ? 120 : 140)
+                : 32,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          automaticallyAdjustKeyboardInsets={true}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           bounces={Platform.OS === "ios"}
           overScrollMode="never"
         >
           <View style={styles.centerWrapper}>
-          {/* Header */}
-          <AuthHeader
-            title="Enter Code"
-            subtitle={`Sent to ${formattedPhone}`}
-            stepNumber={2}
-            totalSteps={3}
-            onBack={() => router.back()}
-          />
+            {/* Header */}
+            <AuthHeader
+              title="Enter Code"
+              subtitle={`Sent to ${formattedPhone}`}
+              stepNumber={2}
+              totalSteps={3}
+              compact={keyboardHeight > 0}
+              onBack={() => router.back()}
+            />
 
-          {/* Quick Demo Fill */}
-          <Pressable
-            onPress={handleQuickFillDemo}
-            style={({ pressed }) => [
-              styles.demoFillBtn,
-              {
-                backgroundColor: isDark
-                  ? "rgba(80, 85, 247, 0.15)"
-                  : theme.primaryContainer,
-                borderColor: theme.primary,
-              },
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <SparklesIcon color={theme.primary} size={14} />
-            <Text style={[styles.demoFillText, { color: theme.primary }]}>
-              Demo Fill (123456)
-            </Text>
-          </Pressable>
+            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
+            {!keyboardHeight ? (
+              <Pressable
+                onPress={handleQuickFillDemo}
+                style={({ pressed }) => [
+                  styles.demoFillBtn,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(80, 85, 247, 0.15)"
+                      : theme.primaryContainer,
+                    borderColor: theme.primary,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <SparklesIcon color={theme.primary} size={14} />
+                <Text style={[styles.demoFillText, { color: theme.primary }]}>
+                  Demo Fill (123456)
+                </Text>
+              </Pressable>
+            ) : null}
 
           {/* Clean Card */}
           <View
@@ -240,7 +275,10 @@ export default function SignupOtpScreen() {
                       value={otp[idx]}
                       onChangeText={(val) => handleOtpChange(val, idx)}
                       onKeyPress={(e) => handleKeyPress(e, idx)}
-                      onFocus={() => setActiveBoxIndex(idx)}
+                      onFocus={() => {
+                        setActiveBoxIndex(idx);
+                        scrollToField(30);
+                      }}
                       keyboardType="number-pad"
                       maxLength={idx === 0 ? OTP_LENGTH : 1}
                       selectTextOnFocus
@@ -359,7 +397,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: Platform.OS === "ios" ? 16 : 24,
     paddingBottom: 32,
-    justifyContent: "center",
   },
   centerWrapper: {
     width: "100%",

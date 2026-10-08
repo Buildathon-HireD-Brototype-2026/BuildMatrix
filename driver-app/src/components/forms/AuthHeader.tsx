@@ -16,6 +16,7 @@ interface AuthHeaderProps {
   onBack?: () => void;
   stepNumber?: number; // 1, 2, or 3
   totalSteps?: number; // defaults to 3
+  compact?: boolean;
 }
 
 export const AuthHeader: React.FC<AuthHeaderProps> = ({
@@ -24,13 +25,14 @@ export const AuthHeader: React.FC<AuthHeaderProps> = ({
   onBack,
   stepNumber,
   totalSteps = 3,
+  compact = false,
 }) => {
   const { theme, isDark, toggleTheme } = useTheme();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.containerCompact]}>
       {/* Top Action Row: Back Button & Theme Switcher */}
-      <View style={styles.topActionRow}>
+      <View style={[styles.topActionRow, compact && styles.topActionRowCompact]}>
         {onBack ? (
           <Pressable
             onPress={onBack}
@@ -75,28 +77,30 @@ export const AuthHeader: React.FC<AuthHeaderProps> = ({
         </Pressable>
       </View>
 
-      {/* Brand Logo */}
-      <View style={styles.brandRow}>
-        <View
-          style={[
-            styles.logoCard,
-            {
-              backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-              borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
-            },
-          ]}
-        >
-          <Image
-            source={require("../../../assets/images/hired-logo.png")}
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
+      {/* Brand Logo - hidden in compact mode to preserve keyboard space */}
+      {!compact && (
+        <View style={styles.brandRow}>
+          <View
+            style={[
+              styles.logoCard,
+              {
+                backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
+                borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
+              },
+            ]}
+          >
+            <Image
+              source={require("../../../assets/images/hired-logo.png")}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Step Progress Bar (compact) */}
       {stepNumber ? (
-        <View style={styles.stepperContainer}>
+        <View style={[styles.stepperContainer, compact && styles.stepperContainerCompact]}>
           <View style={styles.stepBarsRow}>
             {Array.from({ length: totalSteps }).map((_, idx) => {
               const active = idx + 1 <= stepNumber;
@@ -125,11 +129,11 @@ export const AuthHeader: React.FC<AuthHeaderProps> = ({
 
       {/* Simple Page Title & Subtitle */}
       <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
+        <Text style={[styles.title, { color: theme.textPrimary }, compact && styles.titleCompact]}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }, compact && styles.subtitleCompact]}>
             {subtitle}
           </Text>
         ) : null}
@@ -143,11 +147,17 @@ const styles = StyleSheet.create({
     width: "100%",
     marginBottom: 16,
   },
+  containerCompact: {
+    marginBottom: 6,
+  },
   topActionRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
+  },
+  topActionRowCompact: {
+    marginBottom: 6,
   },
   spacer: {
     width: 32,
@@ -195,6 +205,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 6,
   },
+  stepperContainerCompact: {
+    marginBottom: 6,
+  },
   stepBarsRow: {
     flexDirection: "row",
     gap: 6,
@@ -219,10 +232,18 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     textAlign: "center",
   },
+  titleCompact: {
+    fontSize: 19,
+    letterSpacing: -0.2,
+  },
   subtitle: {
     fontSize: 13,
     fontWeight: "500",
     textAlign: "center",
     marginTop: 2,
+  },
+  subtitleCompact: {
+    fontSize: 12,
+    marginTop: 1,
   },
 });

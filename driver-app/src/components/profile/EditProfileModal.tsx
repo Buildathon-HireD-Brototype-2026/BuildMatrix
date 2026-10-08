@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableWithoutFeedback,
+  Keyboard,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
 import { updateDriverProfile } from "../../services/profile.service";
@@ -170,6 +171,32 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   >(null);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const modalScrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToField = useCallback((yOffset: number) => {
+    setTimeout(() => {
+      modalScrollRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 120);
+  }, []);
 
   // Sync state whenever profile changes or modal opens
   useEffect(() => {
@@ -446,9 +473,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
                 {/* Form Scroll Area */}
                 <ScrollView
+                  ref={modalScrollRef}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={styles.formContent}
+                  contentContainerStyle={[
+                    styles.formContent,
+                    {
+                      paddingBottom: keyboardHeight > 0 ? keyboardHeight + 80 : 20,
+                    },
+                  ]}
                 >
                   {/* Field: Full Name */}
                   <View style={styles.formGroup}>
@@ -496,7 +529,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       <TextInput
                         value={name}
                         onChangeText={setName}
-                        onFocus={() => setFocusedField("name")}
+                        onFocus={() => {
+                          setFocusedField("name");
+                          scrollToField(0);
+                        }}
                         onBlur={() => setFocusedField(null)}
                         placeholder="Enter your legal full name"
                         placeholderTextColor={theme.textMuted}
@@ -577,7 +613,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       <TextInput
                         value={dob}
                         onChangeText={handleDobChange}
-                        onFocus={() => setFocusedField("dob")}
+                        onFocus={() => {
+                          setFocusedField("dob");
+                          scrollToField(60);
+                        }}
                         onBlur={() => setFocusedField(null)}
                         placeholder="YYYY-MM-DD (e.g. 1995-05-15)"
                         placeholderTextColor={theme.textMuted}
@@ -696,7 +735,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       <TextInput
                         value={licenseNumber}
                         onChangeText={handleLicenseNumberChange}
-                        onFocus={() => setFocusedField("licenseNumber")}
+                        onFocus={() => {
+                          setFocusedField("licenseNumber");
+                          scrollToField(140);
+                        }}
                         onBlur={() => setFocusedField(null)}
                         placeholder="e.g. DL-1420110012345"
                         placeholderTextColor={theme.textMuted}
@@ -783,7 +825,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       <TextInput
                         value={licenseExpiry}
                         onChangeText={handleExpiryChange}
-                        onFocus={() => setFocusedField("licenseExpiry")}
+                        onFocus={() => {
+                          setFocusedField("licenseExpiry");
+                          scrollToField(220);
+                        }}
                         onBlur={() => setFocusedField(null)}
                         placeholder="YYYY-MM-DD (e.g. 2030-12-31)"
                         placeholderTextColor={theme.textMuted}
