@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company } from '../model/companies.model';
 import {
@@ -29,6 +29,15 @@ export class CompaniesService {
   }
 
   async createCompany(dto: CreateCompanyDto): Promise<Company> {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const existingCompany = await this.companiesRepository.findByEmail(normalizedEmail);
+    if (existingCompany) {
+      throw new ConflictException({
+        code: ERROR_CODES.CONFLICT,
+        message: MESSAGES.COMPANIES.ALREADY_EXISTS,
+      });
+    }
+
     if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
       if (dto.driver_share_percent + dto.company_share_percent !== 100) {
         throw new BadRequestException({
@@ -37,7 +46,10 @@ export class CompaniesService {
         });
       }
     }
-    return this.companiesRepository.create(dto);
+    return this.companiesRepository.create({
+      ...dto,
+      email: normalizedEmail,
+    });
   }
 
   async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {
@@ -67,6 +79,17 @@ export class CompaniesService {
   async updateCompany(id: number, dto: UpdateCompanyDto): Promise<Company> {
     await this.getCompanyById(id);
 
+    if (dto.email) {
+      const normalizedEmail = dto.email.trim().toLowerCase();
+      const existingCompany = await this.companiesRepository.findByEmail(normalizedEmail);
+      if (existingCompany && Number(existingCompany.id) !== Number(id)) {
+        throw new ConflictException({
+          code: ERROR_CODES.CONFLICT,
+          message: MESSAGES.COMPANIES.ALREADY_EXISTS,
+        });
+      }
+    }
+
     if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
       if (dto.driver_share_percent + dto.company_share_percent !== 100) {
         throw new BadRequestException({
@@ -76,7 +99,10 @@ export class CompaniesService {
       }
     }
 
-    const updated = await this.companiesRepository.updateCompany(id, dto);
+    const updated = await this.companiesRepository.updateCompany(id, {
+      ...dto,
+      ...(dto.email ? { email: dto.email.trim().toLowerCase() } : {}),
+    });
     if (!updated) {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,

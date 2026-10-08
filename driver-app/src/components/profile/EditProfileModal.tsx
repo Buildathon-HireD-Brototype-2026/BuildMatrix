@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  TouchableWithoutFeedback,
   Keyboard,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
@@ -353,22 +352,21 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       transparent
       onRequestClose={onClose}
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.backdrop}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.sheetContainer}
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.sheetContainer}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation?.()}
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+              },
+            ]}
           >
-            <TouchableWithoutFeedback onPress={() => {}}>
-              <View
-                style={[
-                  styles.modalCard,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
                 {/* Drag Handle Bar */}
                 <View style={styles.handleContainer}>
                   <View
@@ -1109,12 +1107,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                     )}
                   </Pressable>
                 </View>
-              </View>
-            </TouchableWithoutFeedback>
-          </KeyboardAvoidingView>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+              </Pressable>
+            </KeyboardAvoidingView>
+          </Pressable>
+        </Modal>
   );
 };
 

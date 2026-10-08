@@ -1,6 +1,7 @@
 export interface JwtPayload {
   sub: number;
-  email: string;
+  email?: string | null;
+  phone?: string | null;
   role: 'admin' | 'partner' | 'driver';
   company_id?: number | null;
 }
@@ -11,7 +12,7 @@ export interface AuthResponse {
   user: {
     id: number;
     name: string;
-    email: string;
+    email?: string | null;
     phone?: string | null;
     role: string;
     status: string;

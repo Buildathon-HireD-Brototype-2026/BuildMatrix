@@ -11,6 +11,8 @@ export abstract class Messages {
     INVALID_PHONE_CREDENTIALS: 'Invalid phone number or password',
     UNAUTHORIZED: 'Unauthorized access',
     FORBIDDEN: 'Access forbidden',
+    DRIVER_PHONE_EXISTS: 'Driver with this phone number already exists',
+    COMPANY_EMAIL_EXISTS: 'Company with this email address already exists',
   });
 
   public static readonly USERS = Object.freeze({
@@ -25,6 +27,8 @@ export abstract class Messages {
     DELETED: 'Company deactivated successfully',
     SPLIT_UPDATED: 'Revenue split percentages updated successfully',
     NOT_FOUND: 'Company not found',
+    ALREADY_EXISTS: 'Company with this email address already exists',
+    EMAIL_REQUIRED: 'Company email is required and must be unique',
   });
 
   public static readonly VALIDATION = Object.freeze({
@@ -108,6 +112,8 @@ export abstract class ErrorCodes {
   public static readonly OTP_MAX_ATTEMPTS_EXCEEDED = 'OTP_MAX_ATTEMPTS_EXCEEDED';
   public static readonly BAD_REQUEST = 'BAD_REQUEST';
   public static readonly CONFLICT = 'CONFLICT';
+  public static readonly DRIVER_PHONE_EXISTS = 'DRIVER_PHONE_EXISTS';
+  public static readonly COMPANY_EMAIL_EXISTS = 'COMPANY_EMAIL_EXISTS';
   public static readonly SAME_ADMIN_VERIFICATION_DENIED = 'SAME_ADMIN_VERIFICATION_DENIED';
   public static readonly TRIP_ALREADY_COMPLETED = 'TRIP_ALREADY_COMPLETED';
   public static readonly INSUFFICIENT_WALLETS = 'INSUFFICIENT_WALLETS';

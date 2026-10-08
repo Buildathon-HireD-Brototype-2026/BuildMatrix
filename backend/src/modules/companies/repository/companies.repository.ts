@@ -30,6 +30,16 @@ export class CompaniesRepository {
     return res.rows[0] || null;
   }
 
+  async findByEmail(email: string): Promise<Company | null> {
+    if (!email) return null;
+    const normalized = email.trim().toLowerCase();
+    const res = await pool.query<Company>(
+      'SELECT * FROM companies WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+      [normalized],
+    );
+    return res.rows[0] || null;
+  }
+
   async create(data: Partial<Company>): Promise<Company> {
     const query = `
       INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, status)
@@ -39,7 +49,7 @@ export class CompaniesRepository {
     const values = [
       data.name,
       data.contact_name || null,
-      data.email || null,
+      data.email ? data.email.trim().toLowerCase() : null,
       data.phone || null,
       data.address || null,
       data.driver_share_percent ?? 30.00,
