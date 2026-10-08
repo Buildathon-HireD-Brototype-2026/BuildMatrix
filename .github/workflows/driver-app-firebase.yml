@@ -19,6 +19,9 @@ jobs:
   build-and-distribute:
     name: Build APK and Upload to Firebase App Distribution
     runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL || 'https://hired-be.sidhartht.online/api/v1' }}
+      EXPO_PUBLIC_APP_ENV: production
 
     steps:
       - name: ⬇️ Checkout Repository
