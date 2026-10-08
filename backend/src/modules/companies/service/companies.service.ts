@@ -1,11 +1,4 @@
-import * as fs from 'fs';
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company, CompanyDocument } from '../model/companies.model';
 import {

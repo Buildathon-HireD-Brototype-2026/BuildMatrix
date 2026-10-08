@@ -12,7 +12,9 @@ This document describes the database schema, collection/table purposes, foreign 
 - [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
 - [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
 
----
+---git add .
+git rebase --continuegit add .
+git rebase --continue
 
 ## Table of Contents
 1. [Overview](#1-overview)
@@ -43,7 +45,7 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 
 | Collection / Table | Primary Business Purpose | Primary Data Producer | Key Consumers | Related Collections |
 |---|---|---|---|---|
-| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications), [`orders`](#36-orders) |
+| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications) |
 | [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. Strictly keyed by unique company `email`. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
 | [`otps`](#33-otps) | Secure storage, attempt tracking, and expiration lifecycle management for numeric 6-digit OTP codes. | OTP Engine / Trips | Trips Module, Auth Module, Mobile App | [`users`](#31-users), [`trips`](#37-trips) |
 | [`drivers`](#34-drivers) | Operational driver profile, vehicle details, and active status. | Driver App Onboarding | Admin Portal, Driver App, Trips | [`users`](#31-users), [`driver_documents`](#35-driver_documents), [`driver_availability`](#320-driver_availability), [`trips`](#37-trips), [`wallets`](#39-wallets) |
