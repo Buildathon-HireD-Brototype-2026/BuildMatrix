@@ -62,7 +62,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug \
-            -PreactNativeArchitectures=arm64-v8a \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             --build-cache \
             --parallel \
             -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m" \
