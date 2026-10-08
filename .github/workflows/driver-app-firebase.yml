@@ -83,6 +83,7 @@ jobs:
         with:
           appId: ${{ secrets.FIREBASE_APP_ID }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          groups: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
+          groups: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+          testers: ${{ secrets.FIREBASE_TESTERS }}
           file: driver-app/android/app/build/outputs/apk/debug/app-debug.apk
           releaseNotes: ${{ github.event.inputs.release_notes || github.event.head_commit.message || 'Auto build from GitHub commit' }}
