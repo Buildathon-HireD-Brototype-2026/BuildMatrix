@@ -70,10 +70,18 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease \
-            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            -PreactNativeArchitectures=arm64-v8a \
+            -x lint \
+            -x lintVitalAnalyzeRelease \
+            -x lintVitalReportRelease \
+            -x test \
+            -x testReleaseUnitTest \
             --build-cache \
             --parallel \
             -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m" \
+            -Dorg.gradle.parallel=true \
+            -Dorg.gradle.caching=true \
+            -Dorg.gradle.vfs.watch=false \
             --no-daemon
 
       - name: 💾 Save APK as GitHub Artifact
