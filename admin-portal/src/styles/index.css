@@ -2,72 +2,6 @@
 
 @layer base {
   :root,
-  .dark {
-    color-scheme: dark;
-
-    /* Base canvas & surfaces */
-    --background: #0b1326;
-    --surface: #0b1326;
-    --surface-dim: #0b1326;
-    --surface-bright: #31394d;
-    --surface-container-lowest: #060e20;
-    --surface-container-low: #131b2e;
-    --surface-container: #171f33;
-    --surface-container-high: #222a3d;
-    --surface-container-highest: #2d3449;
-    --surface-variant: #2d3449;
-    --surface-tint: #c0c1ff;
-
-    /* Text & foregrounds */
-    --on-surface: #dae2fd;
-    --on-surface-variant: #c7c4d7;
-    --on-background: #dae2fd;
-    --inverse-surface: #dae2fd;
-    --inverse-on-surface: #283044;
-
-    /* Borders & outlines */
-    --outline: #908fa0;
-    --outline-variant: #464554;
-    --border: rgba(70, 69, 84, 0.4);
-
-    /* Primary brand (HireD Indigo / Purple - Synced with Driver App) */
-    --primary: #8083ff;
-    --on-primary: #ffffff;
-    --primary-container: #8083ff;
-    --on-primary-container: #0d0096;
-    --primary-fixed: #e1e0ff;
-    --primary-fixed-dim: #c0c1ff;
-    --on-primary-fixed: #07006c;
-    --on-primary-fixed-variant: #2f2ebe;
-    --inverse-primary: #5055f7;
-
-    /* Secondary telemetry (Cyan / Sky) */
-    --secondary: #8bceff;
-    --on-secondary: #00344e;
-    --secondary-container: #00a2e8;
-    --on-secondary-container: #00344f;
-    --secondary-fixed: #c9e6ff;
-    --secondary-fixed-dim: #8bceff;
-    --on-secondary-fixed: #001e2f;
-    --on-secondary-fixed-variant: #004b6f;
-
-    /* Tertiary status (Emerald / Green) */
-    --tertiary: #51df8e;
-    --on-tertiary: #00391d;
-    --tertiary-container: #00a65f;
-    --on-tertiary-container: #003118;
-    --tertiary-fixed: #70fda7;
-    --tertiary-fixed-dim: #51df8e;
-    --on-tertiary-fixed: #00210e;
-    --on-tertiary-fixed-variant: #00522c;
-
-    /* Error status (Coral / Red) */
-    --error: #ffb4ab;
-    --on-error: #690005;
-    --error-container: #93000a;
-    --on-error-container: #ffdad6;
-  }
-
   .light {
     color-scheme: light;
 
@@ -132,6 +66,72 @@
     --on-error: #ffffff;
     --error-container: #fee2e2;
     --on-error-container: #991b1b;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    /* Base canvas & surfaces */
+    --background: #0b1326;
+    --surface: #0b1326;
+    --surface-dim: #0b1326;
+    --surface-bright: #31394d;
+    --surface-container-lowest: #060e20;
+    --surface-container-low: #131b2e;
+    --surface-container: #171f33;
+    --surface-container-high: #222a3d;
+    --surface-container-highest: #2d3449;
+    --surface-variant: #2d3449;
+    --surface-tint: #c0c1ff;
+
+    /* Text & foregrounds */
+    --on-surface: #dae2fd;
+    --on-surface-variant: #c7c4d7;
+    --on-background: #dae2fd;
+    --inverse-surface: #dae2fd;
+    --inverse-on-surface: #283044;
+
+    /* Borders & outlines */
+    --outline: #908fa0;
+    --outline-variant: #464554;
+    --border: rgba(70, 69, 84, 0.4);
+
+    /* Primary brand (HireD Indigo / Purple - Synced with Driver App) */
+    --primary: #8083ff;
+    --on-primary: #ffffff;
+    --primary-container: #8083ff;
+    --on-primary-container: #0d0096;
+    --primary-fixed: #e1e0ff;
+    --primary-fixed-dim: #c0c1ff;
+    --on-primary-fixed: #07006c;
+    --on-primary-fixed-variant: #2f2ebe;
+    --inverse-primary: #5055f7;
+
+    /* Secondary telemetry (Cyan / Sky) */
+    --secondary: #8bceff;
+    --on-secondary: #00344e;
+    --secondary-container: #00a2e8;
+    --on-secondary-container: #00344f;
+    --secondary-fixed: #c9e6ff;
+    --secondary-fixed-dim: #8bceff;
+    --on-secondary-fixed: #001e2f;
+    --on-secondary-fixed-variant: #004b6f;
+
+    /* Tertiary status (Emerald / Green) */
+    --tertiary: #51df8e;
+    --on-tertiary: #00391d;
+    --tertiary-container: #00a65f;
+    --on-tertiary-container: #003118;
+    --tertiary-fixed: #70fda7;
+    --tertiary-fixed-dim: #51df8e;
+    --on-tertiary-fixed: #00210e;
+    --on-tertiary-fixed-variant: #00522c;
+
+    /* Error status (Coral / Red) */
+    --error: #ffb4ab;
+    --on-error: #690005;
+    --error-container: #93000a;
+    --on-error-container: #ffdad6;
   }
 
   html,
@@ -236,3 +236,46 @@
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
 }
+
+/* ==========================================================================
+   Custom Sleek Scrollbar System (Auto Light & Dark Theme Adaptive)
+   ========================================================================== */
+
+/* Firefox Standard */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline-variant) transparent;
+}
+
+/* WebKit Browsers (Chrome, Chromium, Edge, Safari) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--outline-variant);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--outline);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+

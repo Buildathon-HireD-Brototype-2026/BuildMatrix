@@ -157,14 +157,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div className="flex flex-col gap-space-md">
           {/* Brand / Logo + Mobile Close Button */}
-          <div className="flex items-center justify-between px-space-xs py-1">
-            <HireDLogo size="md" badge="OPS" />
+          <div className="relative flex items-center justify-center py-2 px-2">
+            <HireDLogo size="md" showBadge={true} badge="OPS" />
 
             {/* Mobile Close Button */}
             <button
               type="button"
               onClick={onClose}
-              className="lg:hidden w-8 h-8 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute right-0 lg:hidden w-8 h-8 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
               aria-label="Close sidebar"
             >
               <span className="material-symbols-outlined text-[20px]">close</span>

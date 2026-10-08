@@ -6,40 +6,40 @@ export interface LogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   badge?: string;
   showBadge?: boolean;
+  framed?: boolean;
 }
 
 /**
  * HireD Brand Logo Component
- * Formatted to match the official HireD Driver Portal logo layout:
- * Elegant rounded frame container, subtle border, polished surface, and crisp brand graphic.
  */
 export const HireDLogo: React.FC<LogoProps> = ({
   className = '',
   size = 'md',
   badge = 'OPS',
-  showBadge = true,
+  showBadge = false,
+  framed = false,
 }) => {
   const sizeMap = {
     sm: {
-      imgH: 'h-4 sm:h-5',
+      imgH: 'h-6',
       wrapPadding: 'px-2 py-0.5',
       rounded: 'rounded-lg',
-      badgeText: 'text-[10px] px-1.5 py-0.5',
+      badgeText: 'text-[9px] px-1.5 py-0.5',
     },
     md: {
-      imgH: 'h-6 sm:h-6.5',
+      imgH: 'h-7.5',
       wrapPadding: 'px-2.5 py-1',
       rounded: 'rounded-xl',
-      badgeText: 'text-[11px] px-2 py-0.5',
+      badgeText: 'text-[10px] px-2 py-0.5',
     },
     lg: {
-      imgH: 'h-8 sm:h-9',
+      imgH: 'h-10 sm:h-11',
       wrapPadding: 'px-3.5 py-1.5',
       rounded: 'rounded-xl',
       badgeText: 'text-xs px-2.5 py-0.5',
     },
     xl: {
-      imgH: 'h-10 sm:h-11',
+      imgH: 'h-12 sm:h-14',
       wrapPadding: 'px-4 py-2',
       rounded: 'rounded-2xl',
       badgeText: 'text-xs px-3 py-1',
@@ -48,19 +48,26 @@ export const HireDLogo: React.FC<LogoProps> = ({
 
   const config = sizeMap[size] || sizeMap.md;
 
+  const imageElement = (
+    <img
+      src={hiredLogoImg}
+      alt="HireD"
+      className={`${config.imgH} w-auto object-contain max-w-none`}
+      loading="eager"
+    />
+  );
+
   return (
     <div className={`flex items-center gap-2.5 select-none ${className}`}>
-      {/* Official Driver-Portal Logo Frame: Rounded sides, 1px border, high-contrast surface */}
-      <div
-        className={`inline-flex items-center justify-center bg-white dark:bg-surface-container-high border border-border/80 dark:border-white/10 shadow-sm ${config.wrapPadding} ${config.rounded} transition-all duration-200`}
-      >
-        <img
-          src={hiredLogoImg}
-          alt="HireD"
-          className={`${config.imgH} w-auto object-contain max-w-none`}
-          loading="eager"
-        />
-      </div>
+      {framed ? (
+        <div
+          className={`inline-flex items-center justify-center bg-white dark:bg-surface-container-high border border-border/80 dark:border-white/10 shadow-sm ${config.wrapPadding} ${config.rounded} transition-all duration-200`}
+        >
+          {imageElement}
+        </div>
+      ) : (
+        imageElement
+      )}
 
       {showBadge && badge && (
         <span
