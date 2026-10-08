@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -41,11 +41,36 @@ export default function LoginScreen() {
 
   const phoneInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToField = useCallback((yOffset: number) => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 120);
+  }, []);
 
   const {
     control,
@@ -118,10 +143,17 @@ export default function LoginScreen() {
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: keyboardHeight > 0
+                ? (Platform.OS === "ios" ? 120 : 140)
+                : 32,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          automaticallyAdjustKeyboardInsets={true}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           bounces={Platform.OS === "ios"}
@@ -130,29 +162,32 @@ export default function LoginScreen() {
           <View style={styles.centerWrapper}>
             {/* Simple Clean Header */}
             <AuthHeader
-            title="Welcome Back"
-            subtitle="Sign in to your account"
-          />
+              title="Welcome Back"
+              subtitle="Sign in to your account"
+              compact={keyboardHeight > 0}
+            />
 
-          {/* Quick Demo Fill (Compact) */}
-          <Pressable
-            onPress={handleQuickFillDemo}
-            style={({ pressed }) => [
-              styles.demoFillBtn,
-              {
-                backgroundColor: isDark
-                  ? "rgba(80, 85, 247, 0.15)"
-                  : theme.primaryContainer,
-                borderColor: theme.primary,
-              },
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <SparklesIcon color={theme.primary} size={14} />
-            <Text style={[styles.demoFillText, { color: theme.primary }]}>
-              Demo Fill (9888877777)
-            </Text>
-          </Pressable>
+            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
+            {!keyboardHeight ? (
+              <Pressable
+                onPress={handleQuickFillDemo}
+                style={({ pressed }) => [
+                  styles.demoFillBtn,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(80, 85, 247, 0.15)"
+                      : theme.primaryContainer,
+                    borderColor: theme.primary,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <SparklesIcon color={theme.primary} size={14} />
+                <Text style={[styles.demoFillText, { color: theme.primary }]}>
+                  Demo Fill (9888877777)
+                </Text>
+              </Pressable>
+            ) : null}
 
           {/* Clean Card */}
           <View
@@ -234,7 +269,10 @@ export default function LoginScreen() {
                             if (serverError) setServerError("");
                             if (errors.phone) clearErrors("phone");
                           }}
-                          onFocus={() => setIsPhoneFocused(true)}
+                          onFocus={() => {
+                            setIsPhoneFocused(true);
+                            scrollToField(0);
+                          }}
                           onBlur={() => setIsPhoneFocused(false)}
                           placeholder="Enter phone number"
                           placeholderTextColor={theme.textMuted}
@@ -328,7 +366,10 @@ export default function LoginScreen() {
                             if (serverError) setServerError("");
                             if (errors.password) clearErrors("password");
                           }}
-                          onFocus={() => setIsPasswordFocused(true)}
+                          onFocus={() => {
+                            setIsPasswordFocused(true);
+                            scrollToField(160);
+                          }}
                           onBlur={() => setIsPasswordFocused(false)}
                           placeholder="Enter password"
                           placeholderTextColor={theme.textMuted}
@@ -451,7 +492,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: Platform.OS === "ios" ? 16 : 24,
     paddingBottom: 32,
-    justifyContent: "center",
   },
   centerWrapper: {
     width: "100%",

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -31,8 +31,33 @@ export default function SignupPhoneScreen() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const phoneInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToField = useCallback((yOffset: number) => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+    }, 120);
+  }, []);
 
   const setSignupPhone = useSignupStore((state) => state.setPhone);
   const setPhoneVerified = useSignupStore((state) => state.setPhoneVerified);
@@ -80,10 +105,17 @@ export default function SignupPhoneScreen() {
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: keyboardHeight > 0
+                ? (Platform.OS === "ios" ? 120 : 140)
+                : 32,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          automaticallyAdjustKeyboardInsets={true}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           bounces={Platform.OS === "ios"}
@@ -96,28 +128,31 @@ export default function SignupPhoneScreen() {
               subtitle="Enter your mobile number"
               stepNumber={1}
               totalSteps={3}
+              compact={keyboardHeight > 0}
               onBack={() => router.replace("/login")}
             />
 
-            {/* Quick Demo Fill (Compact) */}
-            <Pressable
-              onPress={handleQuickDemo}
-              style={({ pressed }) => [
-                styles.demoFillBtn,
-                {
-                  backgroundColor: isDark
-                    ? "rgba(80, 85, 247, 0.15)"
-                    : theme.primaryContainer,
-                  borderColor: theme.primary,
-                },
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <SparklesIcon color={theme.primary} size={14} />
-              <Text style={[styles.demoFillText, { color: theme.primary }]}>
-                Demo Fill (9888877777)
-              </Text>
-            </Pressable>
+            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
+            {!keyboardHeight ? (
+              <Pressable
+                onPress={handleQuickDemo}
+                style={({ pressed }) => [
+                  styles.demoFillBtn,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(80, 85, 247, 0.15)"
+                      : theme.primaryContainer,
+                    borderColor: theme.primary,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <SparklesIcon color={theme.primary} size={14} />
+                <Text style={[styles.demoFillText, { color: theme.primary }]}>
+                  Demo Fill (9888877777)
+                </Text>
+              </Pressable>
+            ) : null}
 
             {/* Clean Card */}
             <View
@@ -191,7 +226,10 @@ export default function SignupPhoneScreen() {
                         setPhone(digitsOnly);
                         if (errorMessage) setErrorMessage("");
                       }}
-                      onFocus={() => setIsPhoneFocused(true)}
+                      onFocus={() => {
+                        setIsPhoneFocused(true);
+                        scrollToField(0);
+                      }}
                       onBlur={() => setIsPhoneFocused(false)}
                       placeholder="Enter phone number"
                       placeholderTextColor={theme.textMuted}
@@ -285,7 +323,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: Platform.OS === "ios" ? 16 : 24,
     paddingBottom: 32,
-    justifyContent: "center",
   },
   centerWrapper: {
     width: "100%",
