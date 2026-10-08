@@ -1,11 +1,13 @@
 import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { CompaniesService } from './companies.service';
 import { CompaniesRepository } from '../repository/companies.repository';
-import { Company } from '../model/companies.model';
+import { Company, CompanyDocument } from '../model/companies.model';
+import { StorageService } from '../../../shared/storage/storage.service';
 
-describe('CompaniesService (BEA-003)', () => {
+describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
   let service: CompaniesService;
   let mockRepo: Partial<CompaniesRepository>;
+  let mockStorage: Partial<StorageService>;
 
   const mockCompany: Company = {
     id: 1,
@@ -17,6 +19,21 @@ describe('CompaniesService (BEA-003)', () => {
     status: 'active',
     driver_share_percent: 30,
     company_share_percent: 70,
+    created_at: new Date(),
+    updated_at: new Date(),
+  };
+
+  const mockDocument: CompanyDocument = {
+    id: 1,
+    company_id: 1,
+    document_type: 'incorporation_certificate',
+    original_filename: 'incorporation.pdf',
+    stored_filename: 'stored-uuid-123.pdf',
+    document_url: 'stored-uuid-123.pdf',
+    mime_type: 'application/pdf',
+    file_size: 1024,
+    verification_status: 'pending',
+    notes: 'Initial upload',
     created_at: new Date(),
     updated_at: new Date(),
   };
@@ -46,9 +63,39 @@ describe('CompaniesService (BEA-003)', () => {
       deleteCompany: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 1 ? { ...mockCompany, status: 'inactive' } : null);
       }),
+      findDocumentsByCompanyId: jest.fn().mockResolvedValue([mockDocument]),
+      findDocumentById: jest.fn().mockImplementation((cId: number, dId: number) => {
+        return Promise.resolve(cId === 1 && dId === 1 ? mockDocument : null);
+      }),
+      addDocument: jest.fn().mockImplementation((cId: number, data: any) => {
+        return Promise.resolve({
+          ...mockDocument,
+          company_id: cId,
+          ...data,
+          id: 1,
+          verification_status: 'pending',
+        });
+      }),
+      updateDocumentStatus: jest.fn().mockImplementation((cId: number, dId: number, status: string, notes?: string) => {
+        return Promise.resolve({
+          ...mockDocument,
+          verification_status: status as any,
+          notes: notes || mockDocument.notes,
+        });
+      }),
+      deleteDocument: jest.fn().mockImplementation((cId: number, dId: number) => {
+        return Promise.resolve(cId === 1 && dId === 1 ? mockDocument : null);
+      }),
     };
 
-    service = new CompaniesService(mockRepo as CompaniesRepository);
+    mockStorage = {
+      storeFile: jest.fn().mockResolvedValue('stored-uuid-123.pdf'),
+      getFilePath: jest.fn().mockReturnValue('/uploads/stored-uuid-123.pdf'),
+      fileExists: jest.fn().mockResolvedValue(true),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+    };
+
+    service = new CompaniesService(mockRepo as CompaniesRepository, mockStorage as StorageService);
   });
 
   describe('getAllCompanies', () => {
@@ -157,6 +204,62 @@ describe('CompaniesService (BEA-003)', () => {
       await expect(
         service.updateSplit(1, { driver_share_percent: 35, company_share_percent: 70 }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('getCompanyDocuments (ADM-011)', () => {
+    it('should return documents list with internal paths stripped', async () => {
+      const result = await service.getCompanyDocuments(1);
+      expect(result).toHaveLength(1);
+      expect(result[0].document_type).toBe('incorporation_certificate');
+      expect(result[0].document_url).toBeUndefined();
+      expect(result[0].stored_filename).toBeUndefined();
+    });
+
+    it('should throw NotFoundException if company does not exist', async () => {
+      await expect(service.getCompanyDocuments(999)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('updateDocumentStatus (ADM-012)', () => {
+    it('should update document verification status', async () => {
+      const result = await service.updateDocumentStatus(1, 1, {
+        status: 'verified',
+        notes: 'Document approved by admin',
+      });
+      expect(result.verification_status).toBe('verified');
+      expect(mockRepo.updateDocumentStatus).toHaveBeenCalledWith(1, 1, 'verified', 'Document approved by admin');
+    });
+
+    it('should throw NotFoundException if document does not exist', async () => {
+      await expect(
+        service.updateDocumentStatus(1, 999, { status: 'rejected' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getDocumentForDownload', () => {
+    it('should return file path and metadata for download', async () => {
+      const result = await service.getDocumentForDownload(1, 1);
+      expect(result.originalFilename).toBe('incorporation.pdf');
+      expect(result.mimeType).toBe('application/pdf');
+      expect(result.filePath).toBe('/uploads/stored-uuid-123.pdf');
+    });
+
+    it('should throw NotFoundException if document does not exist', async () => {
+      await expect(service.getDocumentForDownload(1, 999)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('deleteCompanyDocument', () => {
+    it('should delete document and clean up stored file', async () => {
+      await service.deleteCompanyDocument(1, 1);
+      expect(mockStorage.deleteFile).toHaveBeenCalledWith('stored-uuid-123.pdf');
+      expect(mockRepo.deleteDocument).toHaveBeenCalledWith(1, 1);
+    });
+
+    it('should throw NotFoundException if document does not exist', async () => {
+      await expect(service.deleteCompanyDocument(1, 999)).rejects.toThrow(NotFoundException);
     });
   });
 });
