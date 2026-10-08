@@ -11,7 +11,7 @@ import {
   Platform,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { useTheme, type ThemeMode } from "../../hooks/useTheme";
+import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
 import { AppHeader } from "../../components/common/AppHeader";
 import { getDriverProfile } from "../../services/profile.service";
@@ -33,7 +33,7 @@ import { EditProfileModal } from "../../components/profile/EditProfileModal";
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { theme, isDark, mode, setThemeMode } = useTheme();
+  const { theme, isDark } = useTheme();
   const { user, logout, updateUser } = useAuthStore();
 
   const [profile, setProfile] = useState<DriverProfile | null>(null);
@@ -129,31 +129,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const themeOptions: Array<{
-    mode: ThemeMode;
-    title: string;
-    description: string;
-    icon: string;
-  }> = [
-    {
-      mode: "system",
-      title: "System Default",
-      description: "Automatically matches your phone's dark or light display mode.",
-      icon: "📱",
-    },
-    {
-      mode: "light",
-      title: "Light Mode",
-      description: "High-contrast bright interface optimized for daytime driving.",
-      icon: "☀️",
-    },
-    {
-      mode: "dark",
-      title: "Dark Mode",
-      description: "Glare-reducing OLED dark slate palette designed for night shifts.",
-      icon: "🌙",
-    },
-  ];
 
   // Fallback values when profile is loading or partially available
   const displayName = profile?.name || user?.name || "Driver Partner";
@@ -291,17 +266,38 @@ export default function ProfileScreen() {
               ]}
             >
               <View style={styles.heroTopRow}>
-                {/* Avatar with dynamic initial */}
-                <View
-                  style={[
-                    styles.avatarCircle,
-                    { backgroundColor: theme.primary },
+                {/* Avatar with dynamic initial & floating edit badge */}
+                <Pressable
+                  onPress={() => setIsEditModalOpen(true)}
+                  style={({ pressed }) => [
+                    styles.avatarWrapper,
+                    pressed && { opacity: 0.88, transform: [{ scale: 0.96 }] },
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit profile details"
                 >
-                  <Text style={[styles.avatarInitial, { color: theme.onPrimary }]}>
-                    {avatarLetter}
-                  </Text>
-                </View>
+                  <View
+                    style={[
+                      styles.avatarCircle,
+                      { backgroundColor: theme.primary },
+                    ]}
+                  >
+                    <Text style={[styles.avatarInitial, { color: theme.onPrimary }]}>
+                      {avatarLetter}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.avatarEditBadge,
+                      {
+                        backgroundColor: theme.primary,
+                        borderColor: theme.surface,
+                      },
+                    ]}
+                  >
+                    <EditPencilIcon color={theme.onPrimary} size={11} />
+                  </View>
+                </Pressable>
 
                 {/* Edit Button */}
                 <Pressable
@@ -606,103 +602,7 @@ export default function ProfileScreen() {
           </>
         )}
 
-        {/* 4. Appearance & Theme Section (Always accessible) */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            Appearance & Display
-          </Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Adapts to your driving conditions
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          {themeOptions.map((opt, index) => {
-            const isSelected = mode === opt.mode;
-            const isLast = index === themeOptions.length - 1;
-
-            return (
-              <Pressable
-                key={opt.mode}
-                onPress={() => setThemeMode(opt.mode)}
-                style={({ pressed }) => [
-                  styles.themeOptionRow,
-                  !isLast && {
-                    borderBottomWidth: 1,
-                    borderBottomColor: theme.border,
-                  },
-                  pressed && {
-                    backgroundColor: isDark
-                      ? "rgba(255, 255, 255, 0.04)"
-                      : "rgba(0, 0, 0, 0.02)",
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.themeIconBox,
-                    {
-                      backgroundColor: isSelected
-                        ? theme.primaryContainer
-                        : isDark
-                        ? theme.surfaceElevated
-                        : theme.surfaceContainer,
-                    },
-                  ]}
-                >
-                  <Text style={styles.themeOptionEmoji}>{opt.icon}</Text>
-                </View>
-
-                <View style={styles.themeTextContainer}>
-                  <View style={styles.themeTitleRow}>
-                    <Text
-                      style={[
-                        styles.themeOptionTitle,
-                        {
-                          color: isSelected ? theme.primary : theme.textPrimary,
-                          fontWeight: isSelected ? "700" : "600",
-                        },
-                      ]}
-                    >
-                      {opt.title}
-                    </Text>
-                    {isSelected && (
-                      <View
-                        style={[
-                          styles.activeCheckPill,
-                          { backgroundColor: theme.primary },
-                        ]}
-                      >
-                        <Text style={[styles.activeCheckText, { color: theme.onPrimary }]}>
-                          ACTIVE
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.themeOptionDescription,
-                      { color: theme.textSecondary },
-                    ]}
-                  >
-                    {opt.description}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* 5. Logout Button */}
+        {/* 4. Logout Button */}
         <Pressable
           onPress={handleLogout}
           style={[
@@ -814,6 +714,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 14,
   },
+  avatarWrapper: {
+    position: "relative",
+  },
   avatarCircle: {
     width: 68,
     height: 68,
@@ -825,6 +728,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 4,
+  },
+  avatarEditBadge: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatarInitial: {
     fontSize: 28,
@@ -964,55 +878,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontStyle: "italic",
   },
-  themeOptionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 14,
-    gap: 14,
-  },
-  themeIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  themeOptionEmoji: {
-    fontSize: 20,
-  },
-  themeTextContainer: {
-    flex: 1,
-  },
-  themeTitleRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 3,
-  },
-  themeOptionTitle: {
-    fontSize: 15,
-  },
-  activeCheckPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  activeCheckText: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  themeOptionDescription: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
   logoutBtn: {
     height: 52,
     borderRadius: 16,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 8,
+    marginTop: 20,
+    marginBottom: 24,
   },
   logoutBtnText: {
     fontSize: 15,

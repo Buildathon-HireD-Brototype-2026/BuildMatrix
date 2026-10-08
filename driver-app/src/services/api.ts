@@ -3,6 +3,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
+import { Platform } from "react-native";
 import { API_BASE_URL } from "../constants/config";
 import { storage } from "../utils/storage";
 import { refreshAccessToken } from "./token.service";
@@ -36,6 +37,11 @@ export const api = axios.create({
 // Attach current access token to every API request synchronously (no circular import deadlock)
 api.interceptors.request.use(
   (config) => {
+    // Sanitize baseURL to prevent 0.0.0.0 (non-routable destination)
+    if (config.baseURL && config.baseURL.includes("0.0.0.0")) {
+      config.baseURL = config.baseURL.replace("0.0.0.0", "localhost");
+    }
+
     console.log(`🌐 [Driver App API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
 
     if (getAccessToken) {
