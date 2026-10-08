@@ -29,6 +29,11 @@ export abstract class Messages {
     NOT_FOUND: 'Company not found',
     ALREADY_EXISTS: 'Company with this email address already exists',
     EMAIL_REQUIRED: 'Company email is required and must be unique',
+    DOCUMENTS_UPLOADED: 'Company document uploaded successfully',
+    DOCUMENT_RETRIEVED: 'Company document retrieved successfully',
+    DOCUMENT_NOT_FOUND: 'Company document not found',
+    DOCUMENT_STATUS_UPDATED: 'Company document status updated successfully',
+    DOCUMENT_DELETED: 'Company document deleted successfully',
   });
 
   public static readonly VALIDATION = Object.freeze({
