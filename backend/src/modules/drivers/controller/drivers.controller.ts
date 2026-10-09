@@ -233,14 +233,15 @@ export class DriversController {
   @ApiOperation({ summary: 'Generate pre-signed R2 PUT upload URL for direct document upload' })
   async getKycUploadUrl(@Req() req: Request, @Body() dto: KycPresignedUrlDto) {
     const user = req.user as any;
-    const data = await this.driversService.getKycUploadUrl(user.id, dto.slot, dto.mimeType);
+    const mimeType = dto.mimeType || dto.mime_type || 'image/jpeg';
+    const data = await this.driversService.getKycUploadUrl(user.id, dto.slot, mimeType);
     return {
       message: 'Presigned upload URL generated successfully',
       data,
     };
   }
 
-  @Put(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
+  @Post(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
   @ApiOperation({ summary: 'Save KYC Step 1: Personal Details' })
   async saveKycPersonal(@Req() req: Request, @Body() dto: KycStepPersonalDto) {
     const user = req.user as any;
@@ -251,7 +252,12 @@ export class DriversController {
     };
   }
 
-  @Put(DRIVERS_ROUTES.KYC_STEP_SELFIE)
+  @Put(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
+  async updateKycPersonal(@Req() req: Request, @Body() dto: KycStepPersonalDto) {
+    return this.saveKycPersonal(req, dto);
+  }
+
+  @Post(DRIVERS_ROUTES.KYC_STEP_SELFIE)
   @ApiOperation({ summary: 'Save KYC Step 2: Live Profile Selfie' })
   async saveKycSelfie(@Req() req: Request, @Body() dto: KycStepSelfieDto) {
     const user = req.user as any;
@@ -262,7 +268,12 @@ export class DriversController {
     };
   }
 
-  @Put(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
+  @Put(DRIVERS_ROUTES.KYC_STEP_SELFIE)
+  async updateKycSelfie(@Req() req: Request, @Body() dto: KycStepSelfieDto) {
+    return this.saveKycSelfie(req, dto);
+  }
+
+  @Post(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
   @ApiOperation({ summary: 'Save KYC Step 3: Core Document (driving_licence, identity_card, pan_card, police_clearance)' })
   async saveKycDocument(
     @Req() req: Request,
@@ -277,7 +288,16 @@ export class DriversController {
     };
   }
 
-  @Put(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
+  @Put(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
+  async updateKycDocument(
+    @Req() req: Request,
+    @Param('type') type: string,
+    @Body() dto: KycStepDocumentDto,
+  ) {
+    return this.saveKycDocument(req, type, dto);
+  }
+
+  @Post(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
   @ApiOperation({ summary: 'Save KYC Step 4: Nominee Details' })
   async saveKycNominee(@Req() req: Request, @Body() dto: KycStepNomineeDto) {
     const user = req.user as any;
@@ -286,6 +306,11 @@ export class DriversController {
       message: 'Nominee details saved successfully',
       data,
     };
+  }
+
+  @Put(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
+  async updateKycNominee(@Req() req: Request, @Body() dto: KycStepNomineeDto) {
+    return this.saveKycNominee(req, dto);
   }
 
   @Post(DRIVERS_ROUTES.KYC_SUBMIT)

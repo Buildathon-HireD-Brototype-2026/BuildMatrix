@@ -104,9 +104,13 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
       setLocalUri(uri);
       onUploaded(key, uri);
     } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Could not upload document. Please try again.";
       Alert.alert(
         "Upload Failed",
-        err.message || "Could not upload document. Please try again."
+        typeof msg === "string" ? msg : JSON.stringify(msg)
       );
     } finally {
       setIsUploading(false);

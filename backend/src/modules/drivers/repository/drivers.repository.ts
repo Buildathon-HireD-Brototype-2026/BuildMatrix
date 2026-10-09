@@ -238,7 +238,24 @@ export class DriversRepository {
   /**
    * KYC Step 1: Save personal details
    */
-  async saveKycPersonal(userId: number, dateOfBirth: string, gender?: string, address?: string): Promise<any> {
+  async saveKycPersonal(
+    userId: number,
+    dateOfBirth: string,
+    gender?: string,
+    address?: string,
+    name?: string,
+  ): Promise<any> {
+    await pool.query(
+      `INSERT INTO drivers (user_id, status, kyc_current_step)
+       VALUES ($1, 'onboarding', 1)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [userId],
+    );
+
+    if (name && name.trim()) {
+      await pool.query(`UPDATE users SET name = $1 WHERE id = $2`, [name.trim(), userId]);
+    }
+
     const res = await pool.query(
       `UPDATE drivers
        SET date_of_birth = $1,

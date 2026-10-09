@@ -58,6 +58,8 @@ export interface KycPersonalPayload {
   date_of_birth: string;
   gender: 'male' | 'female' | 'other';
   address: string;
+  name?: string;
+  email?: string;
 }
 
 export interface KycSelfiePayload {

@@ -367,7 +367,13 @@ export class DriversService {
       });
     }
 
-    return this.driversRepository.saveKycPersonal(userId, dto.date_of_birth, dto.gender, dto.address);
+    return this.driversRepository.saveKycPersonal(
+      userId,
+      dto.date_of_birth,
+      dto.gender,
+      dto.address,
+      dto.name,
+    );
   }
 
   /**

@@ -85,6 +85,10 @@ export class KycPresignedUrlDto {
   @IsOptional()
   @IsString()
   mimeType?: string;
+
+  @IsOptional()
+  @IsString()
+  mime_type?: string;
 }
 
 export class KycStepPersonalDto {
@@ -94,13 +98,21 @@ export class KycStepPersonalDto {
   })
   date_of_birth: string;
 
-  @IsOptional()
   @IsString()
-  gender?: string;
+  @IsNotEmpty({ message: 'Gender is required' })
+  gender: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Residential address is required' })
+  address: string;
 
   @IsOptional()
   @IsString()
-  address?: string;
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  email?: string;
 }
 
 export class KycStepSelfieDto {

@@ -40,6 +40,7 @@ import {
   LockIcon,
   ArrowLeftIcon,
 } from "../../components/forms/AuthIcons";
+import { CalendarIcon } from "../../components/profile/ProfileIcons";
 import { DocumentUploadSlot } from "../../components/kyc/DocumentUploadSlot";
 import { SelfieCaptureView } from "../../components/kyc/SelfieCaptureView";
 
@@ -63,6 +64,7 @@ export default function KycWizardScreen() {
   const [dob, setDob] = useState<string>("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
   const [address, setAddress] = useState<string>("");
+  const [isSavingPersonal, setIsSavingPersonal] = useState<boolean>(false);
 
   // Step 2 State: Selfie
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
@@ -171,16 +173,28 @@ export default function KycWizardScreen() {
     loadKyc();
   }, [loadKyc]);
 
-  // Handle Save Step 1: Personal
+  // Handle Save Step 1: Personal (All fields required)
   const handleSavePersonal = async () => {
-    if (!dob) {
-      Alert.alert("Date of Birth Required", "Please enter your date of birth (YYYY-MM-DD).");
+    if (!name.trim()) {
+      Alert.alert("Full Name Required", "Please enter your full legal name as per government records.");
+      return;
+    }
+    if (!email.trim() || !email.includes("@")) {
+      Alert.alert("Email Address Required", "Please enter a valid email address.");
+      return;
+    }
+    if (!phone.trim()) {
+      Alert.alert("Phone Number Required", "Mobile phone number is required.");
+      return;
+    }
+    if (!dob.trim()) {
+      Alert.alert("Date of Birth Required", "Please enter your date of birth in YYYY-MM-DD format.");
       return;
     }
     // Age check
-    const birthDate = new Date(dob);
+    const birthDate = new Date(dob.trim());
     if (isNaN(birthDate.getTime())) {
-      Alert.alert("Invalid Date", "Please enter a valid date in YYYY-MM-DD format.");
+      Alert.alert("Invalid Date", "Please enter a valid date in YYYY-MM-DD format (e.g. 1998-05-15).");
       return;
     }
     const today = new Date();
@@ -190,19 +204,33 @@ export default function KycWizardScreen() {
       age--;
     }
     if (age < 18) {
-      Alert.alert("Age Restriction", "You must be at least 18 years old to register as a driver.");
+      Alert.alert("Age Restriction", "You must be at least 18 years old to register as a fleet driver.");
+      return;
+    }
+    if (!address.trim() || address.trim().length < 5) {
+      Alert.alert("Residential Address Required", "Please enter your complete residential address (House/Flat No, Street, City, State, PIN).");
       return;
     }
 
+    setIsSavingPersonal(true);
     try {
       await saveKycPersonal({
-        date_of_birth: dob,
+        name: name.trim(),
+        email: email.trim(),
+        date_of_birth: dob.trim(),
         gender,
-        address: address || "Not provided",
+        address: address.trim(),
       });
       setCurrentMode("step2");
     } catch (err: any) {
-      Alert.alert("Save Error", err.message || "Failed to save personal details.");
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error?.message ||
+        err?.message ||
+        "Failed to save personal details.";
+      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+    } finally {
+      setIsSavingPersonal(false);
     }
   };
 
@@ -623,16 +651,31 @@ export default function KycWizardScreen() {
   if (currentMode === "step1") {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+        {/* Step Header with Back to Overview */}
         <View style={styles.topHeader}>
-          <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton}>
+          <Pressable
+            onPress={() => setCurrentMode("overview")}
+            style={styles.backIconButton}
+            hitSlop={12}
+          >
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
           </Pressable>
-          <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-            Step 1: Personal Details
-          </Text>
-          <Pressable onPress={handleDoLater}>
+          <View style={styles.headerCenterCol}>
+            <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
+              Step 1: Personal Details
+            </Text>
+            <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
+              Step 1 of 5 • 20% Completed
+            </Text>
+          </View>
+          <Pressable onPress={handleDoLater} style={styles.doLaterBtn}>
             <Text style={[styles.headerLaterText, { color: theme.primary }]}>Do Later</Text>
           </Pressable>
+        </View>
+
+        {/* Progress Bar Track */}
+        <View style={[styles.stepProgressBarTrack, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
+          <View style={[styles.stepProgressBarFill, { width: "20%", backgroundColor: theme.primary }]} />
         </View>
 
         <ScrollView
@@ -640,13 +683,29 @@ export default function KycWizardScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={[styles.formCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={[styles.sectionIconBadge, { backgroundColor: isDark ? "rgba(79, 70, 229, 0.2)" : "rgba(79, 70, 229, 0.1)" }]}>
+                <UserIcon color={theme.primary} size={20} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.cardHeading, { color: theme.textPrimary }]}>
+                  Personal Identification
+                </Text>
+                <Text style={[styles.cardSubheading, { color: theme.textSecondary }]}>
+                  All fields marked with <Text style={{ color: theme.danger, fontWeight: "700" }}>*</Text> are strictly required for compliance.
+                </Text>
+              </View>
+            </View>
+
             {/* Name */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Full Legal Name</Text>
+              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                Full Legal Name <Text style={{ color: theme.danger }}>*</Text>
+              </Text>
               <TextInput
                 value={name}
                 onChangeText={setName}
-                placeholder="Enter full name as per Aadhaar"
+                placeholder="Enter full legal name as per Aadhaar"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
               />
@@ -654,11 +713,14 @@ export default function KycWizardScreen() {
 
             {/* Email */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Email Address</Text>
+              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                Email Address <Text style={{ color: theme.danger }}>*</Text>
+              </Text>
               <TextInput
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
+                autoCapitalize="none"
                 placeholder="driver@example.com"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
@@ -668,7 +730,9 @@ export default function KycWizardScreen() {
             {/* Phone (DISABLED / LOCKED) */}
             <View style={styles.fieldGroup}>
               <View style={styles.labelWithBadge}>
-                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Mobile Phone Number</Text>
+                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                  Mobile Phone Number <Text style={{ color: theme.danger }}>*</Text>
+                </Text>
                 <View style={styles.lockedPill}>
                   <LockIcon color={theme.textMuted} size={12} />
                   <Text style={[styles.lockedPillText, { color: theme.textMuted }]}>Locked (Login ID)</Text>
@@ -687,7 +751,7 @@ export default function KycWizardScreen() {
                 ]}
               />
               <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
-                Phone number cannot be changed as it is permanently mapped to your authentication login.
+                Phone number is permanently linked to your login and cannot be altered.
               </Text>
             </View>
 
@@ -699,18 +763,20 @@ export default function KycWizardScreen() {
               <TextInput
                 value={dob}
                 onChangeText={setDob}
-                placeholder="1995-08-25"
+                placeholder="YYYY-MM-DD (e.g. 1998-05-15)"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
               />
               <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
-                Driver must be at least 18 years old.
+                Driver must be at least 18 years old to drive.
               </Text>
             </View>
 
             {/* Gender */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Gender</Text>
+              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                Gender <Text style={{ color: theme.danger }}>*</Text>
+              </Text>
               <View style={styles.genderRow}>
                 {(["male", "female", "other"] as const).map((g) => (
                   <Pressable
@@ -738,11 +804,13 @@ export default function KycWizardScreen() {
 
             {/* Address */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Residential Address</Text>
+              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                Residential Address <Text style={{ color: theme.danger }}>*</Text>
+              </Text>
               <TextInput
                 value={address}
                 onChangeText={setAddress}
-                placeholder="Flat / House No, Street, City, State, PIN"
+                placeholder="House/Flat No, Street Name, City, State, PIN"
                 placeholderTextColor={theme.textMuted}
                 multiline
                 numberOfLines={3}
@@ -751,6 +819,9 @@ export default function KycWizardScreen() {
                   { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary },
                 ]}
               />
+              <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
+                Must match the address on your uploaded Identity Card.
+              </Text>
             </View>
           </View>
 
@@ -766,9 +837,20 @@ export default function KycWizardScreen() {
             </Pressable>
             <Pressable
               onPress={handleSavePersonal}
-              style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, flex: 2 }]}
+              disabled={isSavingPersonal}
+              style={[
+                styles.primaryCtaBtn,
+                { backgroundColor: theme.primary, flex: 2, opacity: isSavingPersonal ? 0.75 : 1 },
+              ]}
             >
-              <Text style={styles.primaryCtaText}>Save & Next: Selfie →</Text>
+              {isSavingPersonal ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <Text style={styles.primaryCtaText}>Saving Details...</Text>
+                </View>
+              ) : (
+                <Text style={styles.primaryCtaText}>Save & Next: Selfie →</Text>
+              )}
             </Pressable>
           </View>
         </ScrollView>
@@ -783,15 +865,25 @@ export default function KycWizardScreen() {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
         <View style={styles.topHeader}>
-          <Pressable onPress={() => setCurrentMode("step1")} style={styles.backIconButton}>
+          <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
           </Pressable>
-          <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-            Step 2: Live Profile Selfie
-          </Text>
-          <Pressable onPress={handleDoLater}>
+          <View style={styles.headerCenterCol}>
+            <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
+              Step 2: Profile Selfie
+            </Text>
+            <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
+              Step 2 of 5 • 40% Completed
+            </Text>
+          </View>
+          <Pressable onPress={handleDoLater} style={styles.doLaterBtn}>
             <Text style={[styles.headerLaterText, { color: theme.primary }]}>Do Later</Text>
           </Pressable>
+        </View>
+
+        {/* Progress Bar Track */}
+        <View style={[styles.stepProgressBarTrack, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
+          <View style={[styles.stepProgressBarFill, { width: "40%", backgroundColor: theme.primary }]} />
         </View>
 
         <ScrollView
@@ -808,11 +900,11 @@ export default function KycWizardScreen() {
 
           <View style={styles.wizardNavRow}>
             <Pressable
-              onPress={() => setCurrentMode("step1")}
+              onPress={() => setCurrentMode("overview")}
               style={[styles.secondaryCtaBtn, { borderColor: theme.border, flex: 1 }]}
             >
               <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
-                ← Step 1
+                Overview
               </Text>
             </Pressable>
             <Pressable
@@ -842,23 +934,28 @@ export default function KycWizardScreen() {
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
         <View style={styles.topHeader}>
           <Pressable
-            onPress={() => {
-              if (step3Sub > 1) {
-                setStep3Sub((step3Sub - 1) as Step3SubStep);
-              } else {
-                setCurrentMode("step2");
-              }
-            }}
+            onPress={() => setCurrentMode("overview")}
             style={styles.backIconButton}
+            hitSlop={12}
           >
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
           </Pressable>
-          <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-            Step 3: Document {step3Sub}/4
-          </Text>
-          <Pressable onPress={handleDoLater}>
+          <View style={styles.headerCenterCol}>
+            <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
+              Step 3: Documents ({step3Sub}/4)
+            </Text>
+            <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
+              Step 3 of 5 • {40 + step3Sub * 5}% Completed
+            </Text>
+          </View>
+          <Pressable onPress={handleDoLater} style={styles.doLaterBtn}>
             <Text style={[styles.headerLaterText, { color: theme.primary }]}>Do Later</Text>
           </Pressable>
+        </View>
+
+        {/* Progress Bar Track */}
+        <View style={[styles.stepProgressBarTrack, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
+          <View style={[styles.stepProgressBarFill, { width: `${40 + step3Sub * 5}%`, backgroundColor: theme.primary }]} />
         </View>
 
         {/* Sub-step Segmented Indicator */}
@@ -939,12 +1036,22 @@ export default function KycWizardScreen() {
                 onUploaded={(key) => setDlBackUrl(key)}
               />
 
-              <Pressable
-                onPress={handleSaveSubDl}
-                style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, marginTop: 12 }]}
-              >
-                <Text style={styles.primaryCtaText}>Save & Next: Identity Card →</Text>
-              </Pressable>
+              <View style={styles.wizardNavRow}>
+                <Pressable
+                  onPress={() => setCurrentMode("overview")}
+                  style={[styles.secondaryCtaBtn, { borderColor: theme.border, flex: 1 }]}
+                >
+                  <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
+                    Overview
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveSubDl}
+                  style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, flex: 2 }]}
+                >
+                  <Text style={styles.primaryCtaText}>Save & Next: Identity Card →</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 
@@ -1018,12 +1125,22 @@ export default function KycWizardScreen() {
                 onUploaded={(key) => setIdBackUrl(key)}
               />
 
-              <Pressable
-                onPress={handleSaveSubId}
-                style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, marginTop: 12 }]}
-              >
-                <Text style={styles.primaryCtaText}>Save & Next: PAN Card →</Text>
-              </Pressable>
+              <View style={styles.wizardNavRow}>
+                <Pressable
+                  onPress={() => setStep3Sub(1)}
+                  style={[styles.secondaryCtaBtn, { borderColor: theme.border, flex: 1 }]}
+                >
+                  <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
+                    ← Licence
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveSubId}
+                  style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, flex: 2 }]}
+                >
+                  <Text style={styles.primaryCtaText}>Save & Next: PAN Card →</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 
@@ -1059,12 +1176,22 @@ export default function KycWizardScreen() {
                 onUploaded={(key) => setPanFrontUrl(key)}
               />
 
-              <Pressable
-                onPress={handleSaveSubPan}
-                style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, marginTop: 12 }]}
-              >
-                <Text style={styles.primaryCtaText}>Save & Next: Police Clearance (PCC) →</Text>
-              </Pressable>
+              <View style={styles.wizardNavRow}>
+                <Pressable
+                  onPress={() => setStep3Sub(2)}
+                  style={[styles.secondaryCtaBtn, { borderColor: theme.border, flex: 1 }]}
+                >
+                  <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
+                    ← Identity
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveSubPan}
+                  style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, flex: 2 }]}
+                >
+                  <Text style={styles.primaryCtaText}>Save & Next: PCC →</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 
@@ -1117,12 +1244,22 @@ export default function KycWizardScreen() {
                 onUploaded={(key) => setPccFrontUrl(key)}
               />
 
-              <Pressable
-                onPress={handleSaveSubPcc}
-                style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, marginTop: 12 }]}
-              >
-                <Text style={styles.primaryCtaText}>Complete Documents & Next: Nominee →</Text>
-              </Pressable>
+              <View style={styles.wizardNavRow}>
+                <Pressable
+                  onPress={() => setStep3Sub(3)}
+                  style={[styles.secondaryCtaBtn, { borderColor: theme.border, flex: 1 }]}
+                >
+                  <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
+                    ← PAN Card
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveSubPcc}
+                  style={[styles.primaryCtaBtn, { backgroundColor: theme.primary, flex: 2 }]}
+                >
+                  <Text style={styles.primaryCtaText}>Save & Next: Nominee →</Text>
+                </Pressable>
+              </View>
             </View>
           )}
         </ScrollView>
@@ -1137,15 +1274,25 @@ export default function KycWizardScreen() {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
         <View style={styles.topHeader}>
-          <Pressable onPress={() => { setCurrentMode("step3"); setStep3Sub(4); }} style={styles.backIconButton}>
+          <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
           </Pressable>
-          <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-            Step 4: Nominee Details
-          </Text>
-          <Pressable onPress={handleDoLater}>
+          <View style={styles.headerCenterCol}>
+            <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
+              Step 4: Nominee Details
+            </Text>
+            <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
+              Step 4 of 5 • 80% Completed
+            </Text>
+          </View>
+          <Pressable onPress={handleDoLater} style={styles.doLaterBtn}>
             <Text style={[styles.headerLaterText, { color: theme.primary }]}>Do Later</Text>
           </Pressable>
+        </View>
+
+        {/* Progress Bar Track */}
+        <View style={[styles.stepProgressBarTrack, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
+          <View style={[styles.stepProgressBarFill, { width: "80%", backgroundColor: theme.primary }]} />
         </View>
 
         <ScrollView
@@ -1225,11 +1372,11 @@ export default function KycWizardScreen() {
 
           <View style={styles.wizardNavRow}>
             <Pressable
-              onPress={() => { setCurrentMode("step3"); setStep3Sub(4); }}
+              onPress={() => setCurrentMode("overview")}
               style={[styles.secondaryCtaBtn, { borderColor: theme.border, flex: 1 }]}
             >
               <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
-                ← Documents
+                Overview
               </Text>
             </Pressable>
             <Pressable
@@ -1250,15 +1397,25 @@ export default function KycWizardScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
       <View style={styles.topHeader}>
-        <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton}>
+        <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
           <ArrowLeftIcon color={theme.textPrimary} size={22} />
         </Pressable>
-        <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-          Step 5: Review & Submit
-        </Text>
-        <Pressable onPress={handleDoLater}>
+        <View style={styles.headerCenterCol}>
+          <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
+            Step 5: Review & Submit
+          </Text>
+          <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
+            Step 5 of 5 • 100% Completed
+          </Text>
+        </View>
+        <Pressable onPress={handleDoLater} style={styles.doLaterBtn}>
           <Text style={[styles.headerLaterText, { color: theme.primary }]}>Do Later</Text>
         </Pressable>
+      </View>
+
+      {/* Progress Bar Track */}
+      <View style={[styles.stepProgressBarTrack, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
+        <View style={[styles.stepProgressBarFill, { width: "100%", backgroundColor: theme.primary }]} />
       </View>
 
       <ScrollView
@@ -1439,13 +1596,48 @@ const styles = StyleSheet.create({
   backIconButton: {
     padding: 6,
   },
+  headerCenterCol: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   topHeaderTitle: {
     fontSize: 16,
     fontWeight: "700",
   },
+  headerStepCounter: {
+    fontSize: 11,
+    fontWeight: "500",
+    marginTop: 2,
+  },
+  doLaterBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+  },
   headerLaterText: {
     fontSize: 13,
     fontWeight: "600",
+  },
+  stepProgressBarTrack: {
+    height: 4,
+    width: "100%",
+    overflow: "hidden",
+  },
+  stepProgressBarFill: {
+    height: "100%",
+    borderRadius: 2,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 4,
+  },
+  sectionIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   scrollContent: {
     padding: 16,
