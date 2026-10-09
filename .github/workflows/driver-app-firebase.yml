@@ -72,7 +72,7 @@ jobs:
           echo 'allprojects { tasks.configureEach { if (name.toLowerCase().contains("lint")) { enabled = false } } }' > disable-lint.gradle
           ./gradlew assembleRelease \
             --init-script disable-lint.gradle \
-            -PreactNativeArchitectures=arm64-v8a \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -x test \
             -x testReleaseUnitTest \
             --build-cache \
