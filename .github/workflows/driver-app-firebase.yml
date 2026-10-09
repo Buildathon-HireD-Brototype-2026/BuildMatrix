@@ -27,6 +27,11 @@ jobs:
       - name: ⬇️ Checkout Repository
         uses: actions/checkout@v4
 
+      - name: 🧹 Free Disk Space on Runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h
+
       - name: ⚡ Setup ccache for C++ Compilation
         uses: hendrikmuhs/ccache-action@v1.2
         with:
