@@ -86,9 +86,13 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
       onSaved(key);
       Alert.alert("Success", "Live selfie uploaded and saved successfully!");
     } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to upload selfie. Please try again.";
       Alert.alert(
         "Upload Error",
-        err.message || "Failed to upload selfie. Please try again."
+        typeof msg === "string" ? msg : JSON.stringify(msg)
       );
     } finally {
       setIsUploading(false);

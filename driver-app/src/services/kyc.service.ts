@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { ENDPOINTS } from "../constants/endpoints";
+import { API_BASE_URL } from "../constants/config";
 import type {
   KycStateResponse,
   KycUploadUrlResponse,
@@ -26,7 +27,7 @@ export const getKycUploadUrl = async (
 ): Promise<KycUploadUrlResponse> => {
   const response = await api.post<KycUploadUrlResponse>(
     ENDPOINTS.KYC.UPLOAD_URL,
-    { slot, mime_type: mimeType }
+    { slot, mimeType, mime_type: mimeType }
   );
   return response.data;
 };
@@ -40,10 +41,17 @@ export const uploadFileToR2 = async (
   mimeType: string = "image/jpeg"
 ): Promise<void> => {
   try {
+    let targetUrl = uploadUrl;
+    if (targetUrl.startsWith("/")) {
+      // Resolve relative URL against API_BASE_URL origin
+      const baseOrigin = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
+      targetUrl = `${baseOrigin}${targetUrl}`;
+    }
+
     const fileResponse = await fetch(localUri);
     const blob = await fileResponse.blob();
 
-    const uploadResponse = await fetch(uploadUrl, {
+    const uploadResponse = await fetch(targetUrl, {
       method: "PUT",
       headers: {
         "Content-Type": mimeType,
@@ -53,7 +61,7 @@ export const uploadFileToR2 = async (
 
     if (!uploadResponse.ok) {
       throw new Error(
-        `R2 upload failed with status ${uploadResponse.status}: ${uploadResponse.statusText}`
+        `Upload failed with status ${uploadResponse.status}: ${uploadResponse.statusText}`
       );
     }
   } catch (error: any) {
