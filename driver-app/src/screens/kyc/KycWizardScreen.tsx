@@ -5,13 +5,14 @@ import {
   View,
   ScrollView,
   Pressable,
-  SafeAreaView,
   TextInput,
   ActivityIndicator,
   Alert,
   Platform,
   Image,
+  StatusBar as RNStatusBar,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
@@ -51,6 +52,11 @@ export default function KycWizardScreen() {
   const router = useRouter();
   const { theme, isDark } = useTheme();
   const authUser = useAuthStore((state) => state.user);
+  const insets = useSafeAreaInsets();
+
+  const topInset = Platform.OS === "android"
+    ? Math.max(insets.top, RNStatusBar.currentHeight || 28)
+    : insets.top;
 
   const [kycData, setKycData] = useState<KycState | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -374,7 +380,8 @@ export default function KycWizardScreen() {
 
   if (isLoading) {
     return (
-      <View style={[styles.loadingCenter, { backgroundColor: theme.background }]}>
+      <View style={[styles.loadingCenter, { backgroundColor: theme.background, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.background} />
         <ActivityIndicator size="large" color={theme.primary} />
         <Text style={[styles.loadingLabel, { color: theme.textSecondary }]}>
           Loading verification dossier...
@@ -388,7 +395,8 @@ export default function KycWizardScreen() {
   // ==========================================
   if (currentMode === "success") {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
         <View style={styles.successContainer}>
           <View
             style={[
@@ -434,7 +442,7 @@ export default function KycWizardScreen() {
             <Text style={styles.primaryCtaText}>Return to Dashboard</Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -457,7 +465,8 @@ export default function KycWizardScreen() {
     const s4Complete = Boolean(kycData?.nominee_name);
 
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
         <View style={styles.topHeader}>
           <Pressable onPress={() => router.back()} style={styles.backIconButton}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
@@ -648,7 +657,7 @@ export default function KycWizardScreen() {
             </Pressable>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -657,7 +666,8 @@ export default function KycWizardScreen() {
   // ==========================================
   if (currentMode === "step1") {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
         {/* Step Header with Back to Overview */}
         <View style={styles.topHeader}>
           <Pressable
@@ -861,7 +871,7 @@ export default function KycWizardScreen() {
             </Pressable>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -870,7 +880,8 @@ export default function KycWizardScreen() {
   // ==========================================
   if (currentMode === "step2") {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
         <View style={styles.topHeader}>
           <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
@@ -929,7 +940,7 @@ export default function KycWizardScreen() {
             </Pressable>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -938,7 +949,8 @@ export default function KycWizardScreen() {
   // ==========================================
   if (currentMode === "step3") {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
         <View style={styles.topHeader}>
           <Pressable
             onPress={() => setCurrentMode("overview")}
@@ -1270,7 +1282,7 @@ export default function KycWizardScreen() {
             </View>
           )}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -1279,7 +1291,8 @@ export default function KycWizardScreen() {
   // ==========================================
   if (currentMode === "step4") {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+        <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
         <View style={styles.topHeader}>
           <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
@@ -1394,7 +1407,7 @@ export default function KycWizardScreen() {
             </Pressable>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -1402,7 +1415,8 @@ export default function KycWizardScreen() {
   // RENDER: STEP 5: REVIEW & FINAL SUBMISSION
   // ==========================================
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+    <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
+      <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
       <View style={styles.topHeader}>
         <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
           <ArrowLeftIcon color={theme.textPrimary} size={22} />
@@ -1583,7 +1597,7 @@ export default function KycWizardScreen() {
           )}
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1592,33 +1606,42 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   topHeader: {
-    height: 56,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+    paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: "rgba(150, 150, 150, 0.15)",
   },
   backIconButton: {
-    padding: 6,
+    padding: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerCenterCol: {
     alignItems: "center",
     justifyContent: "center",
+    flex: 1,
+    marginHorizontal: 8,
   },
   topHeaderTitle: {
     fontSize: 16,
     fontWeight: "700",
+    textAlign: "center",
   },
   headerStepCounter: {
     fontSize: 11,
     fontWeight: "500",
     marginTop: 2,
+    textAlign: "center",
   },
   doLaterBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerLaterText: {
     fontSize: 13,
