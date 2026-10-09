@@ -1,4 +1,4 @@
-import { ClipboardList, FileText, LayoutDashboard, ListChecks, MapPinned, Package, PackageSearch, Plus, Receipt, Route, ScrollText, type LucideIcon } from 'lucide-react';
+import { Building2, ClipboardList, Files, FileText, LayoutDashboard, ListChecks, MapPinned, Package, PackageSearch, Plus, Receipt, Route, ScrollText, type LucideIcon } from 'lucide-react';
 
 export interface NavigationItem { label: string; path: string; icon: LucideIcon }
 export interface NavigationGroup { label: string; icon: LucideIcon; description: string; items: NavigationItem[] }
@@ -25,7 +25,16 @@ export const companyNavigation: NavigationGroup[] = [
   ] },
 ];
 
+const profileNavigation: NavigationGroup = {
+  label: 'Account', icon: Building2, description: 'Your company profile and documents.', items: [
+    { label: 'Company Profile', path: '/profile', icon: Building2 },
+    { label: 'Company Documents', path: '/documents', icon: Files },
+  ],
+};
+
 export function getNavigationEntry(path: string) {
+  const accountItem = profileNavigation.items.find(item => item.path === path);
+  if (accountItem) return { group: profileNavigation, item: accountItem };
   const group = companyNavigation.find(section => section.items.some(item => item.path === path)) || companyNavigation[0];
   return { group, item: group.items.find(item => item.path === path) || group.items[0] };
 }
