@@ -97,6 +97,7 @@ erDiagram
         varchar license_number
         date license_expiry
         varchar license_type
+        varchar profile_photo_url
         varchar status
         timestamp created_at
         timestamp updated_at
@@ -150,6 +151,9 @@ erDiagram
         integer estimated_duration_minutes
         decimal estimated_distance_km
         varchar status
+        varchar payment_method
+        varchar external_transaction_id
+        timestamp settled_at
         timestamp created_at
         timestamp updated_at
     }

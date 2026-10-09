@@ -1,10 +1,10 @@
-﻿# HireD Database Documentation
+# HireD Database Documentation
 
 This document describes the database schema, collection/table purposes, foreign key relationships, performance indexes, and data integrity constraints for the HireD Transportation Management System (TMS). The database uses PostgreSQL as the primary relational SQL storage engine (with schema design compatible with document/collection representations).
 
 ---
 
-## ðŸ”— Documentation Links
+## 🔗 Documentation Links
 
 - [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
 - [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
@@ -12,9 +12,7 @@ This document describes the database schema, collection/table purposes, foreign 
 - [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
 - [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
 
----git add .
-git rebase --continuegit add .
-git rebase --continue
+---
 
 ## Table of Contents
 1. [Overview](#1-overview)
@@ -45,7 +43,7 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 
 | Collection / Table | Primary Business Purpose | Primary Data Producer | Key Consumers | Related Collections |
 |---|---|---|---|---|
-| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications) |
+| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications), [`orders`](#36-orders) |
 | [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. Strictly keyed by unique company `email`. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
 | [`otps`](#33-otps) | Secure storage, attempt tracking, and expiration lifecycle management for numeric 6-digit OTP codes. | OTP Engine / Trips | Trips Module, Auth Module, Mobile App | [`users`](#31-users), [`trips`](#37-trips) |
 | [`drivers`](#34-drivers) | Operational driver profile, vehicle details, and active status. | Driver App Onboarding | Admin Portal, Driver App, Trips | [`users`](#31-users), [`driver_documents`](#35-driver_documents), [`driver_availability`](#320-driver_availability), [`trips`](#37-trips), [`wallets`](#39-wallets) |
@@ -182,6 +180,7 @@ Stores driver profiles linked to user accounts.
 - `license_number` (VARCHAR): Driving license number.
 - `license_expiry` (DATE): Driving license expiration date.
 - `license_type` (VARCHAR NOT NULL DEFAULT 'car'): Type / category of driving license held by driver (`bike`, `car`, `heavy_vehicle`, `three_wheeler`).
+- `profile_photo_url` (VARCHAR(500)): Profile face selfie / live identity photo URL captured during driver onboarding.
 - `status` (VARCHAR NOT NULL DEFAULT 'pending'): Driver status (`active`, `inactive`, `blocked`, `pending`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver update timestamp.
@@ -190,7 +189,7 @@ Stores driver profiles linked to user accounts.
 Stores driver document uploads during onboarding and verification updates.
 - `id` (SERIAL PRIMARY KEY): Unique document identifier.
 - `driver_id` (INTEGER NOT NULL REFERENCES [`drivers(id)`](#34-drivers) ON DELETE CASCADE): Foreign Key to driver.
-- `document_type` (VARCHAR NOT NULL): Document type (`license`, `identity`).
+- `document_type` (VARCHAR NOT NULL): Document type (`license`, `identity`, `selfie`).
 - `document_url` (VARCHAR NOT NULL): File URL / storage path.
 - `expiry_date` (DATE): Document expiration date.
 - `verification_status` (VARCHAR NOT NULL DEFAULT 'pending'): Status (`pending`, `verified`, `rejected`).
@@ -235,6 +234,9 @@ Stores active, unassigned, ongoing, and closed trip records created when orders 
 - `estimated_duration_minutes` (INTEGER): Estimated trip duration in minutes.
 - `estimated_distance_km` (DECIMAL(6,2)): Estimated trip distance in kilometers.
 - `status` (VARCHAR NOT NULL DEFAULT 'unassigned'): Status (`unassigned`, `assigned`, `ongoing`, `completed`, `cancelled`).
+- `payment_method` (VARCHAR(50) DEFAULT 'wallet'): Payment settlement mechanism (`wallet`, `cash`, `bank_transfer`, `upi`, `cheque`).
+- `external_transaction_id` (VARCHAR(100)): External audit transaction reference (UTR #, Cheque #, or offline Cash receipt ID).
+- `settled_at` (TIMESTAMP): Audit timestamp when external offline settlement was finalized.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Trip creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
