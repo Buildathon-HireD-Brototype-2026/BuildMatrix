@@ -49,7 +49,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView
+    <View
       style={[
         styles.safeArea,
         { backgroundColor: theme.surface },
@@ -571,7 +571,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

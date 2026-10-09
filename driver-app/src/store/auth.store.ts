@@ -96,18 +96,20 @@ export const useAuthStore = create<AuthState>((set) => ({
         ? (JSON.parse(userJson) as DriverUser)
         : null;
 
-      set({
-        accessToken: null,
-        user,
-        isAuthenticated: false,
-        isLoading: false,
-      });
-
-      // Refresh token exists.
-      // API layer will refresh the access token
-      // when needed.
-      if (!refreshToken || !user) {
-        return;
+      if (refreshToken && user) {
+        set({
+          accessToken: null,
+          user,
+          isAuthenticated: true,
+          isLoading: false,
+        });
+      } else {
+        set({
+          accessToken: null,
+          user: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
       }
     } catch {
       set({

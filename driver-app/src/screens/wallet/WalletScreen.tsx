@@ -39,7 +39,7 @@ export default function WalletScreen() {
   ];
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+    <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
       {/* Unified Static Header (Branding & Global Controls) */}
       <AppHeader />
 
@@ -189,7 +189,7 @@ export default function WalletScreen() {
           })}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

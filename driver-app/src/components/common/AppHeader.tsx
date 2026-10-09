@@ -6,7 +6,9 @@ import {
   View,
   Pressable,
   Platform,
+  StatusBar as RNStatusBar,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 import { useDutyStore } from "../../store/duty.store";
 import { SunIcon, MoonIcon } from "./DashboardIcons";
@@ -20,12 +22,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const { theme, isDark, toggleTheme } = useTheme();
   const { isOnline, toggleDuty } = useDutyStore();
+  const insets = useSafeAreaInsets();
+
+  const topInset = Platform.OS === "android"
+    ? Math.max(insets.top, RNStatusBar.currentHeight || 28)
+    : insets.top;
 
   return (
     <View
       style={[
         styles.staticHeaderBar,
         {
+          paddingTop: topInset + 6,
           backgroundColor: theme.surface,
           borderBottomColor: theme.border,
           shadowColor: isDark ? "#000000" : "#0F172A",
@@ -124,10 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingTop: Platform.OS === "android" ? 8 : 6,
-    paddingBottom: 8,
-    minHeight: 56,
-    maxHeight: 64,
+    paddingBottom: 10,
     borderBottomWidth: 1,
     zIndex: 30,
     shadowOffset: { width: 0, height: 1 },

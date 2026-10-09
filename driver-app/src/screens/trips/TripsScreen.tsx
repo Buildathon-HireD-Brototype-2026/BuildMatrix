@@ -47,7 +47,7 @@ export default function TripsScreen() {
   ];
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+    <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
       {/* Unified Static Header (Branding & Global Controls) */}
       <AppHeader />
 
@@ -182,7 +182,7 @@ export default function TripsScreen() {
           </View>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

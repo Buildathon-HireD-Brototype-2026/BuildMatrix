@@ -29,5 +29,6 @@ export interface RefreshResponse {
   message: string;
   data: {
     accessToken: string;
+    refreshToken?: string;
   };
 }

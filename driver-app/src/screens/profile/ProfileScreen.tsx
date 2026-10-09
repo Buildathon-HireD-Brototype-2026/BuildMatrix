@@ -138,7 +138,7 @@ export default function ProfileScreen() {
   const avatarLetter = displayName ? displayName.charAt(0).toUpperCase() : "D";
 
   return (
-    <SafeAreaView
+    <View
       style={[
         styles.safeArea,
         { backgroundColor: theme.surface },
@@ -628,7 +628,7 @@ export default function ProfileScreen() {
         onClose={() => setIsEditModalOpen(false)}
         onSuccess={handleProfileUpdated}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
