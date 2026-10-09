@@ -20,7 +20,7 @@ jobs:
     name: Build APK and Upload to Firebase App Distribution
     runs-on: ubuntu-latest
     env:
-      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL || 'https://hired-be.sidhartht.online/api/v1' }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL || vars.EXPO_PUBLIC_API_BASE_URL || 'https://hired-be.sidhartht.online/api/v1' }}
       EXPO_PUBLIC_APP_ENV: production
 
     steps:
@@ -60,6 +60,12 @@ jobs:
       - name: 📦 Install Driver App Dependencies
         working-directory: driver-app
         run: npm install
+
+      - name: 📝 Setup Production Environment (.env)
+        working-directory: driver-app
+        run: |
+          echo "EXPO_PUBLIC_API_BASE_URL=${{ secrets.EXPO_PUBLIC_API_BASE_URL || vars.EXPO_PUBLIC_API_BASE_URL || 'https://hired-be.sidhartht.online/api/v1' }}" > .env
+          echo "EXPO_PUBLIC_APP_ENV=production" >> .env
 
       - name: 🔨 Generate Android Native Project (Expo Prebuild)
         working-directory: driver-app

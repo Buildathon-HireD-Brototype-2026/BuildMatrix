@@ -36,6 +36,8 @@ const replaceHostInUrl = (url: string, newHost: string): string => {
   return url.replace(/^(https?:\/\/)([^:/]+)/i, `$1${newHost}`);
 };
 
+const DEFAULT_PRODUCTION_API_URL = "https://hired-be.sidhartht.online/api/v1";
+
 const resolveApiBaseUrl = (): string => {
   const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
 
@@ -50,26 +52,33 @@ const resolveApiBaseUrl = (): string => {
         return `http://${hostname}:5000/api/v1`;
       }
     }
-    return "http://localhost:5000/api/v1";
+    return typeof __DEV__ !== "undefined" && !__DEV__
+      ? DEFAULT_PRODUCTION_API_URL
+      : "http://localhost:5000/api/v1";
   }
 
-  // 2. Discover active Metro bundler host LAN IP from Expo Constants (the live IP the device is communicating with right now)
-  const candidateUris = [
-    Constants.expoConfig?.hostUri,
-    (Constants as any).expoGoConfig?.debuggerHost,
-    (Constants as any).manifest?.debuggerHost,
-    (Constants as any).manifest2?.extra?.expoClient?.hostUri,
-    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost,
-    Constants.linkingUri,
-    (Constants as any).experienceUrl,
-  ];
+  // 2. In release / standalone builds (non-development), always prioritize valid production URL
+  const isDev = typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
 
+  // Discover active Metro bundler host LAN IP from Expo Constants (only relevant in development)
   let metroHost: string | null = null;
-  for (const uri of candidateUris) {
-    const host = extractHostFromUri(uri);
-    if (host) {
-      metroHost = host;
-      break;
+  if (isDev) {
+    const candidateUris = [
+      Constants.expoConfig?.hostUri,
+      (Constants as any).expoGoConfig?.debuggerHost,
+      (Constants as any).manifest?.debuggerHost,
+      (Constants as any).manifest2?.extra?.expoClient?.hostUri,
+      (Constants as any).manifest2?.extra?.expoGo?.debuggerHost,
+      Constants.linkingUri,
+      (Constants as any).experienceUrl,
+    ];
+
+    for (const uri of candidateUris) {
+      const host = extractHostFromUri(uri);
+      if (host) {
+        metroHost = host;
+        break;
+      }
     }
   }
 
@@ -83,8 +92,8 @@ const resolveApiBaseUrl = (): string => {
       return envUrl;
     }
 
-    // If it's a private LAN host or localhost, align with the active Metro host if available
-    if (metroHost) {
+    // In DEV: If it's a private LAN host or localhost, align with the active Metro host if available
+    if (isDev && metroHost) {
       if (envHost && envHost !== metroHost) {
         console.warn(
           `⚠️ [Driver App Config] EXPO_PUBLIC_API_BASE_URL host (${envHost}) differs from active Metro host (${metroHost}). Auto-aligning to active host to prevent network timeout.`
@@ -95,33 +104,45 @@ const resolveApiBaseUrl = (): string => {
       return alignedUrl;
     }
 
-    // If on Android Emulator and host is localhost/127.0.0.1, fallback to 10.0.2.2
-    if (Platform.OS === "android" && (!envHost || envHost === "localhost" || envHost === "127.0.0.1")) {
+    // If on Android Emulator in DEV and host is localhost/127.0.0.1, fallback to 10.0.2.2
+    if (isDev && Platform.OS === "android" && (!envHost || envHost === "localhost" || envHost === "127.0.0.1")) {
       const emulatorUrl = replaceHostInUrl(envUrl, "10.0.2.2");
       console.log(`🌐 [Driver App Config] Using Android Emulator fallback: ${emulatorUrl}`);
       return emulatorUrl;
+    }
+
+    // In release mode without a valid public host in envUrl, fallback to production backend
+    if (!isDev && (!envHost || isPrivateLanHost(envHost))) {
+      console.warn(`⚠️ [Driver App Config] Private host found in release build. Using production URL.`);
+      return DEFAULT_PRODUCTION_API_URL;
     }
 
     console.log(`🌐 [Driver App Config] Using explicit EXPO_PUBLIC_API_BASE_URL: ${envUrl}`);
     return envUrl;
   }
 
-  // 4. No envUrl provided: auto-construct using Metro host
+  // 4. In standalone / release builds, always fallback to live production backend
+  if (!isDev) {
+    console.log(`🌐 [Driver App Config] Using default production API URL: ${DEFAULT_PRODUCTION_API_URL}`);
+    return DEFAULT_PRODUCTION_API_URL;
+  }
+
+  // 5. In DEV: Auto-construct using Metro host if available
   if (metroHost) {
     const autoUrl = `http://${metroHost}:5000/api/v1`;
     console.log(`🌐 [Driver App Config] Auto-detected Metro LAN API URL: ${autoUrl}`);
     return autoUrl;
   }
 
-  // 5. Android Studio Emulator fallback (10.0.2.2 maps to host machine localhost)
+  // 6. In DEV on Android Studio Emulator: fallback to 10.0.2.2
   if (Platform.OS === "android") {
     console.warn(
-      "⚠️ [Driver App Config] Could not auto-detect LAN host from Expo. Falling back to 10.0.2.2 (Android Emulator)."
+      "⚠️ [Driver App Config] DEV: Could not auto-detect LAN host from Expo. Falling back to 10.0.2.2 (Android Emulator)."
     );
     return "http://10.0.2.2:5000/api/v1";
   }
 
-  // 6. iOS simulator / default fallback
+  // 7. DEV default fallback
   return "http://localhost:5000/api/v1";
 };
 
