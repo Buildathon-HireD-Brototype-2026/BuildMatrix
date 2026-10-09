@@ -45,6 +45,7 @@ export interface ThemeColors {
   error: string;
   errorLight: string;
   errorContainer: string;
+  danger: string;
 
   info: string;
   infoLight: string;
@@ -108,6 +109,7 @@ export const LIGHT_COLORS: ThemeColors = {
   error: "#DC2626",
   errorLight: "#FEE2E2",
   errorContainer: "#FEE2E2",
+  danger: "#DC2626",
 
   info: "#0284C7",
   infoLight: "#E0F2FE",
@@ -172,6 +174,7 @@ export const DARK_COLORS: ThemeColors = {
   error: "#FFB4AB",
   errorLight: "rgba(255, 180, 171, 0.15)",
   errorContainer: "#93000A",
+  danger: "#FFB4AB",
 
   info: "#8BCEFF",
   infoLight: "rgba(139, 206, 255, 0.15)",

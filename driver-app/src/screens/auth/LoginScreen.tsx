@@ -31,10 +31,12 @@ import {
   CheckCircleFilledIcon,
   XCircleIcon,
 } from "../../components/forms/AuthIcons";
-import { AuthHeader } from "../../components/forms/AuthHeader";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AuthHeader, AuthTopBar } from "../../components/forms/AuthHeader";
 
 export default function LoginScreen() {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
@@ -140,30 +142,33 @@ export default function LoginScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
     >
+      <AuthTopBar />
       <ScrollView
         ref={scrollViewRef}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingBottom: keyboardHeight > 0
-                ? (Platform.OS === "ios" ? 120 : 140)
-                : 32,
-            },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          bounces={Platform.OS === "ios"}
-          overScrollMode="never"
-        >
-          <View style={styles.centerWrapper}>
-            {/* Simple Clean Header */}
-            <AuthHeader
-              title="Welcome Back"
-              subtitle="Sign in to your account"
-              compact={keyboardHeight > 0}
-            />
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            justifyContent: keyboardHeight > 0 ? "flex-start" : "center",
+            paddingBottom: keyboardHeight > 0
+              ? (Platform.OS === "ios" ? 120 : 140)
+              : Math.max(insets.bottom, 20) + 16,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
+      >
+        <View style={styles.centerWrapper}>
+          {/* Simple Clean Header */}
+          <AuthHeader
+            title="Welcome Back"
+            subtitle="Sign in to your account"
+            compact={keyboardHeight > 0}
+            hideTopActions
+          />
 
             {/* Quick Demo Fill - auto-hidden when keyboard is open */}
             {!keyboardHeight ? (
@@ -487,8 +492,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "ios" ? 16 : 24,
-    paddingBottom: 32,
+    paddingTop: 8,
   },
   centerWrapper: {
     width: "100%",

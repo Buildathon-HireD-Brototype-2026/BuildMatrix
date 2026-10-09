@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -7,11 +7,16 @@ import {
   Pressable,
   SafeAreaView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
 import { AppHeader } from "../../components/common/AppHeader";
+import { getKycState } from "../../services/kyc.service";
+import type { KycState } from "../../types/kyc";
+import { LockIcon, ShieldCheckIcon } from "../../components/forms/AuthIcons";
+import { AlertCircleIcon } from "../../components/profile/ProfileIcons";
 import {
   EarningsIcon,
   TripsTruckIcon,
@@ -26,6 +31,26 @@ export default function HomeScreen() {
   const router = useRouter();
   const { theme, isDark } = useTheme();
   const user = useAuthStore((state) => state.user);
+
+  const [kycState, setKycState] = useState<KycState | null>(null);
+  const [isLoadingKyc, setIsLoadingKyc] = useState<boolean>(true);
+
+  const fetchKyc = useCallback(async () => {
+    try {
+      const res = await getKycState();
+      if (res && res.data) {
+        setKycState(res.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch KYC state on home:", err);
+    } finally {
+      setIsLoadingKyc(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchKyc();
+  }, [fetchKyc]);
 
   // Dynamic time-of-day greeting
   const getGreeting = () => {
@@ -99,28 +124,130 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 3. Highest Priority Focal Point: ACTIVE DISPATCH / LIVE TRIP HERO CARD */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            Active Dispatch
-          </Text>
+        {/* 3. Conditional Hero Focal Point: Active Dispatch IF active, OR KYC Gating Card if onboarding/under_review/rejected */}
+        {kycState && kycState.status !== "active" ? (
           <View
             style={[
-              styles.liveStatusPill,
+              styles.kycGatingCard,
               {
-                backgroundColor: isDark
-                  ? "rgba(16, 185, 129, 0.18)"
-                  : "#ECFDF5",
-                borderColor: isDark
-                  ? "rgba(16, 185, 129, 0.35)"
-                  : "rgba(16, 185, 129, 0.25)",
+                backgroundColor: theme.surface,
+                borderColor:
+                  kycState.status === "rejected"
+                    ? theme.danger
+                    : kycState.status === "under_review"
+                    ? theme.warning
+                    : theme.primary,
+                shadowColor: isDark ? "#000000" : theme.primary,
               },
             ]}
           >
-            <View style={styles.livePulsingDot} />
-            <Text style={styles.liveStatusPillText}>LIVE TRIP</Text>
+            {/* Top Badge & Header */}
+            <View style={styles.kycTopRow}>
+              <View
+                style={[
+                  styles.kycStatusBadge,
+                  {
+                    backgroundColor:
+                      kycState.status === "rejected"
+                        ? isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2"
+                        : kycState.status === "under_review"
+                        ? isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7"
+                        : isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF",
+                  },
+                ]}
+              >
+                {kycState.status === "rejected" ? (
+                  <AlertCircleIcon color={theme.danger} size={16} />
+                ) : kycState.status === "under_review" ? (
+                  <ShieldCheckIcon color={theme.warning} size={16} />
+                ) : (
+                  <LockIcon color={theme.primary} size={16} />
+                )}
+                <Text
+                  style={[
+                    styles.kycStatusBadgeText,
+                    {
+                      color:
+                        kycState.status === "rejected"
+                          ? theme.danger
+                          : kycState.status === "under_review"
+                          ? theme.warning
+                          : theme.primary,
+                    },
+                  ]}
+                >
+                  {kycState.status === "rejected"
+                    ? "ACTION REQUIRED: KYC REJECTED"
+                    : kycState.status === "under_review"
+                    ? "KYC UNDER REVIEW"
+                    : "TRIP ASSIGNMENT LOCKED"}
+                </Text>
+              </View>
+            </View>
+
+            {/* Title & Description */}
+            <Text style={[styles.kycTitle, { color: theme.textPrimary }]}>
+              {kycState.status === "rejected"
+                ? "Verification Needs Correction"
+                : kycState.status === "under_review"
+                ? "Dossier Verification in Progress"
+                : "Complete KYC to Unlock Trips"}
+            </Text>
+
+            <Text style={[styles.kycSubtitle, { color: theme.textSecondary }]}>
+              {kycState.status === "rejected"
+                ? kycState.rejection_reason || "Some documents were rejected by dispatch. Please inspect and update your submitted details."
+                : kycState.status === "under_review"
+                ? "Your 5-step verification documents and selfie are being verified by fleet dispatch. You will be able to accept trip assignments as soon as approval is granted."
+                : "You cannot receive or accept trip dispatches until your 5-step KYC verification (Personal details, selfie, licence, ID documents, and nominee) is completed and approved."}
+            </Text>
+
+            {/* Action CTA */}
+            <Pressable
+              onPress={() => router.push("/kyc")}
+              style={[
+                styles.kycCtaBtn,
+                {
+                  backgroundColor:
+                    kycState.status === "rejected"
+                      ? theme.danger
+                      : theme.primary,
+                },
+              ]}
+            >
+              <Text style={styles.kycCtaBtnText}>
+                {kycState.status === "rejected"
+                  ? "Fix & Resubmit Documents →"
+                  : kycState.status === "under_review"
+                  ? "View Submitted KYC Dossier →"
+                  : "Complete KYC Verification Process →"}
+              </Text>
+            </Pressable>
           </View>
-        </View>
+        ) : (
+          /* ACTIVE DISPATCH LIVE TRIP CARD (shown only when status === 'active') */
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Active Dispatch
+              </Text>
+              <View
+                style={[
+                  styles.liveStatusPill,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(16, 185, 129, 0.18)"
+                      : "#ECFDF5",
+                    borderColor: isDark
+                      ? "rgba(16, 185, 129, 0.35)"
+                      : "rgba(16, 185, 129, 0.25)",
+                  },
+                ]}
+              >
+                <View style={styles.livePulsingDot} />
+                <Text style={styles.liveStatusPillText}>LIVE TRIP</Text>
+              </View>
+            </View>
 
         <View
           style={[
@@ -271,6 +398,8 @@ export default function HomeScreen() {
             </Text>
           </Pressable>
         </View>
+        </>
+        )}
 
         {/* 4. TODAY'S SUMMARY (Compact 2x2 Statistics) */}
         <View style={styles.sectionHeader}>
@@ -911,5 +1040,55 @@ const styles = StyleSheet.create({
   btnPressed: {
     opacity: 0.86,
     transform: [{ scale: 0.98 }],
+  },
+
+  // KYC Gating Hero Card Styles
+  kycGatingCard: {
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1.5,
+    marginVertical: 10,
+    gap: 12,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  kycTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  kycStatusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  kycStatusBadgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  kycTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  kycSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  kycCtaBtn: {
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  kycCtaBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

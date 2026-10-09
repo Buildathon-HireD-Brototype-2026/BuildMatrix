@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Query,
   Param,
   Body,
   UseGuards,
@@ -19,9 +21,19 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { ApiTags, ApiBearerAuth, ApiConsumes, ApiBody, ApiOperation } from '@nestjs/swagger';
 import { DriversService } from '../service/drivers.service';
-import { CreateDriverProfileDto, UploadDocumentDto } from '../validation/drivers.dto';
+import {
+  CreateDriverProfileDto,
+  UploadDocumentDto,
+  KycPresignedUrlDto,
+  KycStepPersonalDto,
+  KycStepSelfieDto,
+  KycStepDocumentDto,
+  KycStepNomineeDto,
+  AdminRejectKycDto,
+} from '../validation/drivers.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { DRIVERS_ROUTES } from '../routes/drivers.routes';
 import { MAX_FILE_SIZE, ALLOWED_MIME_TYPES } from '../../../config/upload.config';
@@ -200,6 +212,150 @@ export class DriversController {
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${originalFilename}"`);
     res.sendFile(filePath);
+  }
+
+  // ==========================================
+  // DRIVER APP: 5-STEP KYC FLOW ENDPOINTS
+  // ==========================================
+
+  @Get(DRIVERS_ROUTES.KYC_STATE)
+  @ApiOperation({ summary: 'Get current driver KYC state, draft steps, and rejection feedback' })
+  async getKycState(@Req() req: Request) {
+    const user = req.user as any;
+    const data = await this.driversService.getKycState(user.id);
+    return {
+      message: 'Driver KYC state retrieved successfully',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.KYC_UPLOAD_URL)
+  @ApiOperation({ summary: 'Generate pre-signed R2 PUT upload URL for direct document upload' })
+  async getKycUploadUrl(@Req() req: Request, @Body() dto: KycPresignedUrlDto) {
+    const user = req.user as any;
+    const data = await this.driversService.getKycUploadUrl(user.id, dto.slot, dto.mimeType);
+    return {
+      message: 'Presigned upload URL generated successfully',
+      data,
+    };
+  }
+
+  @Put(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
+  @ApiOperation({ summary: 'Save KYC Step 1: Personal Details' })
+  async saveKycPersonal(@Req() req: Request, @Body() dto: KycStepPersonalDto) {
+    const user = req.user as any;
+    const data = await this.driversService.saveKycPersonal(user.id, dto);
+    return {
+      message: 'Personal details saved successfully',
+      data,
+    };
+  }
+
+  @Put(DRIVERS_ROUTES.KYC_STEP_SELFIE)
+  @ApiOperation({ summary: 'Save KYC Step 2: Live Profile Selfie' })
+  async saveKycSelfie(@Req() req: Request, @Body() dto: KycStepSelfieDto) {
+    const user = req.user as any;
+    const data = await this.driversService.saveKycSelfie(user.id, dto);
+    return {
+      message: 'Profile selfie saved successfully',
+      data,
+    };
+  }
+
+  @Put(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
+  @ApiOperation({ summary: 'Save KYC Step 3: Core Document (driving_licence, identity_card, pan_card, police_clearance)' })
+  async saveKycDocument(
+    @Req() req: Request,
+    @Param('type') type: string,
+    @Body() dto: KycStepDocumentDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.saveKycDocument(user.id, type, dto);
+    return {
+      message: `${type} document saved successfully`,
+      data,
+    };
+  }
+
+  @Put(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
+  @ApiOperation({ summary: 'Save KYC Step 4: Nominee Details' })
+  async saveKycNominee(@Req() req: Request, @Body() dto: KycStepNomineeDto) {
+    const user = req.user as any;
+    const data = await this.driversService.saveKycNominee(user.id, dto);
+    return {
+      message: 'Nominee details saved successfully',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.KYC_SUBMIT)
+  @ApiOperation({ summary: 'Submit KYC for Admin Verification (strictly checks PCC & mandatory documents)' })
+  async submitKyc(@Req() req: Request) {
+    const user = req.user as any;
+    const data = await this.driversService.submitKyc(user.id);
+    return {
+      message: 'KYC submitted successfully and is now under review',
+      data,
+    };
+  }
+
+  // ==========================================
+  // ADMIN PORTAL: KYC VERIFICATION ENDPOINTS
+  // ==========================================
+
+  @Get(DRIVERS_ROUTES.ADMIN_KYC_QUEUE)
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Admin: Get pending KYC queue' })
+  async getAdminKycQueue(
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '20',
+  ) {
+    const pageNum = parseInt(page, 10) || 1;
+    const limitNum = parseInt(limit, 10) || 20;
+    const data = await this.driversService.getAdminKycQueue(pageNum, limitNum);
+    return {
+      message: 'KYC verification queue retrieved',
+      data,
+    };
+  }
+
+  @Get(DRIVERS_ROUTES.ADMIN_KYC_DOSSIER)
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Admin: Get driver KYC dossier with signed document viewing URLs' })
+  async getAdminKycDossier(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.driversService.getAdminKycDossier(id);
+    return {
+      message: 'Driver dossier retrieved successfully',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.ADMIN_KYC_APPROVE)
+  @Roles('admin')
+  @ApiOperation({ summary: 'Admin: Approve driver KYC and activate account' })
+  async adminApproveKyc(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    const admin = req.user as any;
+    const data = await this.driversService.adminApproveKyc(id, admin.id);
+    return {
+      message: 'Driver KYC successfully approved and activated',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.ADMIN_KYC_REJECT)
+  @Roles('admin')
+  @ApiOperation({ summary: 'Admin: Reject driver KYC with structured feedback' })
+  async adminRejectKyc(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Body() dto: AdminRejectKycDto,
+  ) {
+    const admin = req.user as any;
+    const data = await this.driversService.adminRejectKyc(id, admin.id, dto);
+    return {
+      message: 'Driver KYC rejected and feedback recorded',
+      data,
+    };
   }
 }
 

@@ -5,5 +5,20 @@ export const DRIVERS_ROUTES = {
   DOCUMENTS: ':id/documents',
   UPLOAD_DOCUMENT: ':id/documents/upload',
   DOCUMENT_DOWNLOAD: ':id/documents/:documentId/download',
+
+  // Driver KYC Flow
+  KYC_STATE: 'kyc/state',
+  KYC_UPLOAD_URL: 'kyc/upload-url',
+  KYC_STEP_PERSONAL: 'kyc/step/personal',
+  KYC_STEP_SELFIE: 'kyc/step/selfie',
+  KYC_STEP_DOCUMENT: 'kyc/step/document/:type',
+  KYC_STEP_NOMINEE: 'kyc/step/nominee',
+  KYC_SUBMIT: 'kyc/submit',
+
+  // Admin KYC Review
+  ADMIN_KYC_QUEUE: 'kyc/queue',
+  ADMIN_KYC_DOSSIER: 'kyc/:id',
+  ADMIN_KYC_APPROVE: 'kyc/:id/approve',
+  ADMIN_KYC_REJECT: 'kyc/:id/reject',
 } as const;
 

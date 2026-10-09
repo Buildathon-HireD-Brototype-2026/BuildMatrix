@@ -1,0 +1,601 @@
+import React, { useState } from 'react';
+import type { AdminKycDossier } from '../types';
+import { driverKycService } from '../services/driverKyc.service';
+import { Button } from '../../../components/common/Button';
+import { Badge } from '../../../components/common/Badge';
+
+interface KycInspectionModalProps {
+  dossier: AdminKycDossier;
+  onClose: () => void;
+  onActionComplete: () => void;
+}
+
+export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
+  dossier,
+  onClose,
+  onActionComplete,
+}) => {
+  const [activeTab, setActiveTab] = useState<'all' | 'personal' | 'selfie' | 'documents' | 'nominee'>('all');
+  const [isApproving, setIsApproving] = useState<boolean>(false);
+  const [showRejectForm, setShowRejectForm] = useState<boolean>(false);
+  const [rejectionReason, setRejectionReason] = useState<string>('');
+  const [rejectedFields, setRejectedFields] = useState<string[]>([]);
+  const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
+  const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
+
+  const getDoc = (type: string) => {
+    return dossier.documents?.find((d) => d.document_type === type);
+  };
+
+  const handleApprove = async () => {
+    const confirmApprove = window.confirm(
+      `Are you sure you want to approve driver ${dossier.name}? This will activate their account and immediately unlock live trip assignments on their mobile app.`
+    );
+    if (!confirmApprove) return;
+
+    setIsApproving(true);
+    try {
+      await driverKycService.approveDriverKyc(dossier.driver_id);
+      alert(`Driver ${dossier.name} successfully approved and activated!`);
+      onActionComplete();
+      onClose();
+    } catch (err: any) {
+      alert(`Approval failed: ${err.message || 'Unknown error'}`);
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  const toggleRejectedField = (field: string) => {
+    if (rejectedFields.includes(field)) {
+      setRejectedFields(rejectedFields.filter((f) => f !== field));
+    } else {
+      setRejectedFields([...rejectedFields, field]);
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectionReason.trim()) {
+      alert('Please enter a clear explanation for the driver explaining why the dossier was rejected.');
+      return;
+    }
+
+    setIsSubmittingReject(true);
+    try {
+      await driverKycService.rejectDriverKyc(dossier.driver_id, {
+        reason: rejectionReason.trim(),
+        rejected_fields: rejectedFields,
+      });
+      alert(`Driver ${dossier.name} dossier marked as rejected. Explanation sent to driver app.`);
+      onActionComplete();
+      onClose();
+    } catch (err: any) {
+      alert(`Rejection submission failed: ${err.message || 'Unknown error'}`);
+    } finally {
+      setIsSubmittingReject(false);
+    }
+  };
+
+  const dl = getDoc('driving_licence');
+  const idDoc = getDoc('identity_card');
+  const pan = getDoc('pan_card');
+  const pcc = getDoc('police_clearance');
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+      <div className="bg-surface border border-border rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-scale-in">
+        {/* Modal Header */}
+        <div className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-container/40">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xl">
+              {dossier.name ? dossier.name.charAt(0).toUpperCase() : 'D'}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl font-bold text-on-surface">{dossier.name}</h2>
+                <Badge
+                  variant={
+                    dossier.status === 'active'
+                      ? 'success'
+                      : dossier.status === 'rejected'
+                      ? 'error'
+                      : dossier.status === 'under_review'
+                      ? 'warning'
+                      : 'secondary'
+                  }
+                >
+                  {dossier.status.toUpperCase()}
+                </Badge>
+              </div>
+              <p className="text-xs text-on-surface-variant">
+                Driver ID #{dossier.driver_id} • User #{dossier.user_id} • Phone: {dossier.phone}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowRejectForm(true)}
+              className="border-error/40 text-error hover:bg-error/10"
+              leftIcon={<span className="material-symbols-outlined text-[16px]">close</span>}
+            >
+              Reject Dossier
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={isApproving}
+              onClick={handleApprove}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
+            >
+              Approve & Activate
+            </Button>
+            <button
+              onClick={onClose}
+              className="p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-variant rounded-lg transition-colors ml-2"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Existing Rejection Notice if any */}
+        {dossier.rejection_reason && (
+          <div className="bg-error/10 border-b border-error/20 p-3 px-6 flex items-start gap-3">
+            <span className="material-symbols-outlined text-error text-[20px] mt-0.5">warning</span>
+            <div>
+              <p className="text-xs font-bold text-error">Current Rejection Reason on File:</p>
+              <p className="text-xs text-on-surface">{dossier.rejection_reason}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Navigation Tabs */}
+        <div className="flex border-b border-border bg-surface px-6 overflow-x-auto">
+          {[
+            { key: 'all', label: 'Complete Dossier' },
+            { key: 'personal', label: '1. Personal' },
+            { key: 'selfie', label: '2. Selfie' },
+            { key: 'documents', label: '3. Documents (4)' },
+            { key: 'nominee', label: '4. Nominee' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key as any)}
+              className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
+                activeTab === tab.key
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Modal Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {/* SECTION 1: PERSONAL INFORMATION */}
+          {(activeTab === 'all' || activeTab === 'personal') && (
+            <div className="bg-surface-container/30 border border-border rounded-xl p-5">
+              <h3 className="text-sm font-bold text-on-surface uppercase tracking-wider mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[18px]">person</span>
+                1. Personal Identification
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Full Legal Name</span>
+                  <span className="font-semibold text-on-surface text-sm">{dossier.name || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Verified Mobile (Login)</span>
+                  <span className="font-semibold text-on-surface text-sm">{dossier.phone || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Email Address</span>
+                  <span className="font-semibold text-on-surface text-sm">{dossier.email || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Date of Birth</span>
+                  <span className="font-semibold text-on-surface">{dossier.date_of_birth ? dossier.date_of_birth.substring(0, 10) : '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Gender</span>
+                  <span className="font-semibold text-on-surface uppercase">{dossier.gender || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">KYC Step Completed</span>
+                  <span className="font-semibold text-on-surface">Step {dossier.kyc_current_step || 1} of 5</span>
+                </div>
+                <div className="sm:col-span-2 md:col-span-3">
+                  <span className="text-on-surface-variant block mb-1">Residential Address</span>
+                  <span className="font-semibold text-on-surface">{dossier.address || '—'}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 2: PROFILE SELFIE */}
+          {(activeTab === 'all' || activeTab === 'selfie') && (
+            <div className="bg-surface-container/30 border border-border rounded-xl p-5">
+              <h3 className="text-sm font-bold text-on-surface uppercase tracking-wider mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[18px]">photo_camera</span>
+                2. Live Driver Profile Selfie
+              </h3>
+              <div className="flex flex-col sm:flex-row items-center gap-6">
+                {dossier.selfie_view_url || dossier.selfie_url ? (
+                  <div className="relative group cursor-pointer" onClick={() => setEnlargedImage({ url: dossier.selfie_view_url || dossier.selfie_url || '', title: 'Driver Live Selfie' })}>
+                    <img
+                      src={dossier.selfie_view_url || dossier.selfie_url || ''}
+                      alt="Driver Selfie"
+                      className="w-40 h-48 rounded-2xl object-cover border-2 border-primary/40 shadow-md group-hover:scale-105 transition-transform"
+                    />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl flex items-center justify-center text-white text-xs font-bold gap-1">
+                      <span className="material-symbols-outlined text-[18px]">zoom_in</span> Click to Enlarge
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-40 h-48 rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center text-on-surface-variant gap-2">
+                    <span className="material-symbols-outlined text-[32px]">no_photography</span>
+                    <span className="text-xs">Selfie not uploaded</span>
+                  </div>
+                )}
+                <div className="text-xs space-y-2 text-on-surface-variant">
+                  <p className="font-semibold text-on-surface text-sm">Selfie Verification Checklist:</p>
+                  <p className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-emerald-500 text-[16px]">check_circle</span>
+                    Good lighting with clear facial contours
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-emerald-500 text-[16px]">check_circle</span>
+                    No sunglasses, masks, or face occlusions
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-emerald-500 text-[16px]">check_circle</span>
+                    Full head and face centered within frame
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 3: 4 CORE DOCUMENTS */}
+          {(activeTab === 'all' || activeTab === 'documents') && (
+            <div className="bg-surface-container/30 border border-border rounded-xl p-5 space-y-6">
+              <h3 className="text-sm font-bold text-on-surface uppercase tracking-wider flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[18px]">badge</span>
+                3. Four Core KYC Documents
+              </h3>
+
+              {/* 3.1 DRIVING LICENCE */}
+              <div className="bg-surface border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[20px]">directions_car</span>
+                    <h4 className="font-bold text-on-surface text-sm">3.1 Driving Licence (DL)</h4>
+                  </div>
+                  <Badge variant={dl ? 'success' : 'error'}>
+                    {dl ? `NO: ${dl.document_number || 'UPLOADED'}` : 'MISSING'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-on-surface-variant">
+                  <p><span className="font-semibold text-on-surface">Expiry Date:</span> {dl?.expiry_date ? dl.expiry_date.substring(0, 10) : 'Not specified'}</p>
+                  <p><span className="font-semibold text-on-surface">Status:</span> {dl?.status || 'Pending'}</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  {dl?.front_view_url || dl?.document_url ? (
+                    <div
+                      className="border border-border rounded-lg overflow-hidden cursor-pointer group"
+                      onClick={() => setEnlargedImage({ url: dl.front_view_url || dl.document_url, title: 'Driving Licence - Front' })}
+                    >
+                      <img src={dl.front_view_url || dl.document_url} alt="DL Front" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
+                      <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">Licence Front Photo</div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-border rounded-lg h-36 flex items-center justify-center text-xs text-on-surface-variant">
+                      Front Photo Missing
+                    </div>
+                  )}
+
+                  {dl?.back_view_url || dl?.back_document_url ? (
+                    <div
+                      className="border border-border rounded-lg overflow-hidden cursor-pointer group"
+                      onClick={() => setEnlargedImage({ url: dl.back_view_url || dl.back_document_url!, title: 'Driving Licence - Back' })}
+                    >
+                      <img src={dl.back_view_url || dl.back_document_url!} alt="DL Back" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
+                      <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">Licence Back Photo</div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-border rounded-lg h-36 flex items-center justify-center text-xs text-on-surface-variant">
+                      Back Photo Not Provided
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 3.2 IDENTITY CARD (Aadhaar / Voter) */}
+              <div className="bg-surface border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[20px]">fingerprint</span>
+                    <h4 className="font-bold text-on-surface text-sm">3.2 Identity Proof (Aadhaar / Voter ID)</h4>
+                  </div>
+                  <Badge variant={idDoc ? 'success' : 'error'}>
+                    {idDoc ? `ID: ${idDoc.document_number || 'UPLOADED'}` : 'MISSING'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  {idDoc?.front_view_url || idDoc?.document_url ? (
+                    <div
+                      className="border border-border rounded-lg overflow-hidden cursor-pointer group"
+                      onClick={() => setEnlargedImage({ url: idDoc.front_view_url || idDoc.document_url, title: 'Identity Card - Front' })}
+                    >
+                      <img src={idDoc.front_view_url || idDoc.document_url} alt="ID Front" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
+                      <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">Identity Front Photo</div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-border rounded-lg h-36 flex items-center justify-center text-xs text-on-surface-variant">
+                      Front Photo Missing
+                    </div>
+                  )}
+
+                  {idDoc?.back_view_url || idDoc?.back_document_url ? (
+                    <div
+                      className="border border-border rounded-lg overflow-hidden cursor-pointer group"
+                      onClick={() => setEnlargedImage({ url: idDoc.back_view_url || idDoc.back_document_url!, title: 'Identity Card - Back' })}
+                    >
+                      <img src={idDoc.back_view_url || idDoc.back_document_url!} alt="ID Back" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
+                      <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">Identity Back Photo</div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-border rounded-lg h-36 flex items-center justify-center text-xs text-on-surface-variant">
+                      Back Photo Not Provided
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 3.3 PAN CARD */}
+              <div className="bg-surface border border-border rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[20px]">credit_card</span>
+                    <h4 className="font-bold text-on-surface text-sm">3.3 PAN Card</h4>
+                  </div>
+                  <Badge variant={pan ? 'success' : 'error'}>
+                    {pan ? `PAN: ${pan.document_number || 'UPLOADED'}` : 'MISSING'}
+                  </Badge>
+                </div>
+
+                <div className="pt-2">
+                  {pan?.front_view_url || pan?.document_url ? (
+                    <div
+                      className="border border-border rounded-lg overflow-hidden cursor-pointer group max-w-sm"
+                      onClick={() => setEnlargedImage({ url: pan.front_view_url || pan.document_url, title: 'PAN Card' })}
+                    >
+                      <img src={pan.front_view_url || pan.document_url} alt="PAN Front" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
+                      <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">PAN Card Front Photo</div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-border rounded-lg h-36 flex items-center justify-center text-xs text-on-surface-variant">
+                      PAN Card Photo Missing
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 3.4 POLICE CLEARANCE CERTIFICATE (PCC) - STRICTLY MANDATORY */}
+              <div className="bg-surface border-2 border-primary/30 rounded-xl p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-error text-[22px]">security</span>
+                    <div>
+                      <h4 className="font-bold text-on-surface text-sm">3.4 Police Clearance Certificate (PCC)</h4>
+                      <p className="text-[11px] font-bold text-error uppercase tracking-wider">* STRICTLY MANDATORY COMPLIANCE DOCUMENT</p>
+                    </div>
+                  </div>
+                  <Badge variant={pcc ? 'success' : 'error'}>
+                    {pcc ? 'PCC ATTACHED' : 'MISSING (CRITICAL)'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-on-surface-variant">
+                  <p><span className="font-semibold text-on-surface">Certificate / Ref No:</span> {pcc?.document_number || 'Not specified'}</p>
+                  <p><span className="font-semibold text-on-surface">Issue Date:</span> {pcc?.issue_date ? pcc.issue_date.substring(0, 10) : 'Not specified'}</p>
+                </div>
+
+                <div className="pt-2">
+                  {pcc?.front_view_url || pcc?.document_url ? (
+                    <div
+                      className="border border-border rounded-lg overflow-hidden cursor-pointer group max-w-sm"
+                      onClick={() => setEnlargedImage({ url: pcc.front_view_url || pcc.document_url, title: 'Police Clearance Certificate (PCC)' })}
+                    >
+                      <img src={pcc.front_view_url || pcc.document_url} alt="PCC Document" className="w-full h-44 object-cover group-hover:scale-105 transition-transform" />
+                      <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">PCC Document / Photo</div>
+                    </div>
+                  ) : (
+                    <div className="border border-dashed border-error/50 bg-error/5 rounded-lg h-36 flex flex-col items-center justify-center text-xs text-error gap-1">
+                      <span className="material-symbols-outlined text-[24px]">warning</span>
+                      <span>PCC Document Missing — Cannot Approve</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 4: NOMINEE RECORD */}
+          {(activeTab === 'all' || activeTab === 'nominee') && (
+            <div className="bg-surface-container/30 border border-border rounded-xl p-5 space-y-4">
+              <h3 className="text-sm font-bold text-on-surface uppercase tracking-wider flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[18px]">family_restroom</span>
+                4. Nominee & Emergency Contact
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Nominee Full Name</span>
+                  <span className="font-semibold text-on-surface text-sm">{dossier.nominee_name || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Relationship</span>
+                  <span className="font-semibold text-on-surface text-sm">{dossier.nominee_relationship || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant block mb-1">Date of Birth</span>
+                  <span className="font-semibold text-on-surface">{dossier.nominee_dob ? dossier.nominee_dob.substring(0, 10) : '—'}</span>
+                </div>
+              </div>
+
+              {dossier.nominee_id_view_url || dossier.nominee_id_url ? (
+                <div className="pt-2">
+                  <span className="text-xs font-semibold text-on-surface block mb-2">Nominee ID Proof:</span>
+                  <div
+                    className="border border-border rounded-lg overflow-hidden cursor-pointer group max-w-sm"
+                    onClick={() => setEnlargedImage({ url: dossier.nominee_id_view_url || dossier.nominee_id_url!, title: 'Nominee ID Proof' })}
+                  >
+                    <img src={dossier.nominee_id_view_url || dossier.nominee_id_url!} alt="Nominee ID" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
+                    <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">Nominee Identity Photo</div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="p-4 border-t border-border flex items-center justify-between bg-surface-container/20">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Close
+          </Button>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowRejectForm(true)}
+              className="border-error/40 text-error hover:bg-error/10"
+            >
+              Reject Dossier
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={isApproving}
+              onClick={handleApprove}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              Approve & Activate Driver
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* REJECTION FORM SUB-MODAL */}
+      {showRejectForm && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
+          <div className="bg-surface border border-border rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-error text-[24px]">cancel</span>
+                <h3 className="text-lg font-bold text-on-surface">Reject Driver Dossier</h3>
+              </div>
+              <button onClick={() => setShowRejectForm(false)} className="text-on-surface-variant hover:text-on-surface">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <p className="text-xs text-on-surface-variant">
+              Provide a clear, detailed reason for rejecting this driver's application. The explanation and marked documents will be displayed directly on the driver's mobile app so they can make corrections and re-submit.
+            </p>
+
+            {/* Explanation Field */}
+            <div>
+              <label className="text-xs font-bold text-on-surface block mb-1">
+                Rejection Explanation Note <span className="text-error">*</span>
+              </label>
+              <textarea
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="e.g. Police Clearance Certificate scan is blurry and unreadable; please upload a high-resolution color scan. Driving Licence has expired."
+                rows={4}
+                className="w-full text-xs p-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-error resize-none"
+              />
+            </div>
+
+            {/* Failed Document Checkboxes */}
+            <div>
+              <label className="text-xs font-bold text-on-surface block mb-2">
+                Select Failed Document(s) to Flag for Resubmission:
+              </label>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {[
+                  { id: 'driving_licence', label: 'Driving Licence' },
+                  { id: 'identity_card', label: 'Identity Card (Aadhaar/Voter)' },
+                  { id: 'pan_card', label: 'PAN Card' },
+                  { id: 'police_clearance', label: 'Police Clearance (PCC)' },
+                  { id: 'selfie', label: 'Profile Live Selfie' },
+                  { id: 'personal_details', label: 'Personal Information' },
+                ].map((item) => (
+                  <label
+                    key={item.id}
+                    onClick={() => toggleRejectedField(item.id)}
+                    className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors ${
+                      rejectedFields.includes(item.id)
+                        ? 'border-error bg-error/10 text-error font-semibold'
+                        : 'border-border text-on-surface hover:bg-surface-variant'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={rejectedFields.includes(item.id)}
+                      onChange={() => {}}
+                      className="accent-error"
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <Button variant="ghost" size="sm" onClick={() => setShowRejectForm(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={isSubmittingReject}
+                onClick={handleConfirmReject}
+                className="bg-error hover:bg-error/90 text-white"
+              >
+                Confirm Rejection & Send to Driver
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ENLARGED IMAGE VIEWER MODAL */}
+      {enlargedImage && (
+        <div className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/85" onClick={() => setEnlargedImage(null)}>
+          <div className="relative max-w-3xl max-h-[90vh] bg-surface rounded-xl overflow-hidden shadow-2xl p-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-3 border-b border-border">
+              <h4 className="text-sm font-bold text-on-surface">{enlargedImage.title}</h4>
+              <button onClick={() => setEnlargedImage(null)} className="text-on-surface-variant hover:text-on-surface">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <img src={enlargedImage.url} alt={enlargedImage.title} className="max-h-[75vh] w-auto mx-auto object-contain p-2" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

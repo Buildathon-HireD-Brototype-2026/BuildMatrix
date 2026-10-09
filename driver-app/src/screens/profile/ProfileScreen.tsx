@@ -400,6 +400,60 @@ export default function ProfileScreen() {
               </View>
             </View>
 
+            {/* KYC Verification Status Action Card */}
+            <Pressable
+              onPress={() => router.push("/kyc")}
+              style={[
+                styles.card,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor:
+                    displayStatus === "ACTIVE"
+                      ? theme.tertiary
+                      : displayStatus === "REJECTED"
+                      ? theme.error
+                      : theme.primary,
+                  padding: 16,
+                  gap: 8,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ fontSize: 14, fontWeight: "700", color: theme.textPrimary }}>
+                  📋 5-Step KYC Verification
+                </Text>
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 12,
+                    backgroundColor:
+                      displayStatus === "ACTIVE"
+                        ? isDark ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5"
+                        : isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "700",
+                      color: displayStatus === "ACTIVE" ? theme.tertiary : theme.primary,
+                    }}
+                  >
+                    {displayStatus === "ACTIVE" ? "✓ VERIFIED" : "VERIFICATION REQUIRED"}
+                  </Text>
+                </View>
+              </View>
+              <Text style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 16 }}>
+                {displayStatus === "ACTIVE"
+                  ? "Your driver identity, Driving Licence, PAN, PCC, and Nominee details are verified."
+                  : "Complete personal details, live selfie, 4 core documents, and nominee records to unlock active trips."}
+              </Text>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: theme.primary, marginTop: 4 }}>
+                {displayStatus === "ACTIVE" ? "View KYC Records →" : "Continue KYC Verification →"}
+              </Text>
+            </Pressable>
+
             {/* 2. Personal Information Section */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>

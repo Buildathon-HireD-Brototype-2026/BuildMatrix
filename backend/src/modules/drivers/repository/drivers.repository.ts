@@ -182,4 +182,392 @@ export class DriversRepository {
     ]);
     return res.rows[0];
   }
+
+  /**
+   * KYC: Gets full KYC state for authenticated driver user, auto-creating a driver profile if missing.
+   */
+  async getOrCreateKycStateByUserId(userId: number): Promise<any> {
+    let driver = await this.findByUserId(userId);
+    if (!driver) {
+      const res = await pool.query<Driver>(
+        `INSERT INTO drivers (user_id, status, kyc_current_step)
+         VALUES ($1, 'onboarding', 1)
+         RETURNING *`,
+        [userId],
+      );
+      driver = res.rows[0];
+    }
+
+    const userRes = await pool.query('SELECT id, name, email, phone, status FROM users WHERE id = $1', [userId]);
+    const user = userRes.rows[0] || {};
+
+    const docsRes = await pool.query(
+      `SELECT id, document_type, document_url, back_document_url, document_number, expiry_date, issue_date, verification_status, rejection_note
+       FROM driver_documents
+       WHERE driver_id = $1
+       ORDER BY id ASC`,
+      [driver.id],
+    );
+
+    return {
+      driver_id: driver.id,
+      user_id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      status: driver.status,
+      kyc_current_step: (driver as any).kyc_current_step || 1,
+      rejection_reason: (driver as any).rejection_reason || null,
+      rejected_fields: (driver as any).rejected_fields || [],
+      date_of_birth: driver.date_of_birth || null,
+      gender: (driver as any).gender || null,
+      address: (driver as any).address || null,
+      selfie_url: (driver as any).selfie_url || null,
+      nominee_name: (driver as any).nominee_name || null,
+      nominee_relation: (driver as any).nominee_relation || null,
+      nominee_dob: (driver as any).nominee_dob || null,
+      nominee_id_type: (driver as any).nominee_id_type || null,
+      nominee_id_url: (driver as any).nominee_id_url || null,
+      nominee_id_number: (driver as any).nominee_id_number || null,
+      submitted_at: (driver as any).submitted_at || null,
+      reviewed_at: (driver as any).reviewed_at || null,
+      documents: docsRes.rows,
+    };
+  }
+
+  /**
+   * KYC Step 1: Save personal details
+   */
+  async saveKycPersonal(userId: number, dateOfBirth: string, gender?: string, address?: string): Promise<any> {
+    const res = await pool.query(
+      `UPDATE drivers
+       SET date_of_birth = $1,
+           gender = $2,
+           address = $3,
+           kyc_current_step = GREATEST(kyc_current_step, 2),
+           updated_at = NOW()
+       WHERE user_id = $4
+       RETURNING *`,
+      [dateOfBirth, gender || null, address || null, userId],
+    );
+    return res.rows[0];
+  }
+
+  /**
+   * KYC Step 2: Save selfie photo URL
+   */
+  async saveKycSelfie(userId: number, selfieUrl: string): Promise<any> {
+    const res = await pool.query(
+      `UPDATE drivers
+       SET selfie_url = $1,
+           kyc_current_step = GREATEST(kyc_current_step, 3),
+           updated_at = NOW()
+       WHERE user_id = $2
+       RETURNING *`,
+      [selfieUrl, userId],
+    );
+    return res.rows[0];
+  }
+
+  /**
+   * KYC Step 3: Upsert core document (sub-steps 3.1 to 3.4)
+   */
+  async saveKycDocument(
+    userId: number,
+    docType: string,
+    data: {
+      front_image_url: string;
+      back_image_url?: string;
+      document_number?: string;
+      expiry_date?: string;
+      issue_date?: string;
+    },
+  ): Promise<any> {
+    const driver = await this.findByUserId(userId);
+    if (!driver) throw new Error('Driver profile not found');
+
+    // Delete existing document of this type if any, to keep latest clean version
+    await pool.query(
+      'DELETE FROM driver_documents WHERE driver_id = $1 AND document_type = $2',
+      [driver.id, docType],
+    );
+
+    const docRes = await pool.query(
+      `INSERT INTO driver_documents (driver_id, document_type, document_url, back_document_url, document_number, expiry_date, issue_date, verification_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+       RETURNING *`,
+      [
+        driver.id,
+        docType,
+        data.front_image_url,
+        data.back_image_url || null,
+        data.document_number || null,
+        data.expiry_date || null,
+        data.issue_date || null,
+      ],
+    );
+
+    // If driving licence, also update drivers table columns
+    if (docType === 'driving_licence') {
+      await pool.query(
+        `UPDATE drivers
+         SET license_number = $1,
+             license_expiry = $2,
+             updated_at = NOW()
+         WHERE id = $3`,
+        [data.document_number || null, data.expiry_date || null, driver.id],
+      );
+    }
+
+    // Check if all 4 core documents are uploaded
+    const countRes = await pool.query(
+      `SELECT COUNT(DISTINCT document_type)::int AS count
+       FROM driver_documents
+       WHERE driver_id = $1 AND document_type IN ('driving_licence', 'identity_card', 'pan_card', 'police_clearance')`,
+      [driver.id],
+    );
+
+    if (countRes.rows[0]?.count >= 4) {
+      await pool.query(
+        `UPDATE drivers SET kyc_current_step = GREATEST(kyc_current_step, 4), updated_at = NOW() WHERE id = $1`,
+        [driver.id],
+      );
+    }
+
+    return docRes.rows[0];
+  }
+
+  /**
+   * KYC Step 4: Save Nominee details
+   */
+  async saveKycNominee(
+    userId: number,
+    data: {
+      nominee_name: string;
+      nominee_relation: string;
+      nominee_dob?: string;
+      nominee_id_type?: string;
+      nominee_id_url?: string;
+      nominee_id_number?: string;
+    },
+  ): Promise<any> {
+    const res = await pool.query(
+      `UPDATE drivers
+       SET nominee_name = $1,
+           nominee_relation = $2,
+           nominee_dob = $3,
+           nominee_id_type = $4,
+           nominee_id_url = $5,
+           nominee_id_number = $6,
+           kyc_current_step = GREATEST(kyc_current_step, 5),
+           updated_at = NOW()
+       WHERE user_id = $7
+       RETURNING *`,
+      [
+        data.nominee_name,
+        data.nominee_relation,
+        data.nominee_dob || null,
+        data.nominee_id_type || null,
+        data.nominee_id_url || null,
+        data.nominee_id_number || null,
+        userId,
+      ],
+    );
+    return res.rows[0];
+  }
+
+  /**
+   * KYC Step 5: Final Submission with strict verification
+   */
+  async submitKyc(userId: number): Promise<any> {
+    const driver = await this.findByUserId(userId);
+    if (!driver) throw new Error('Driver profile not found');
+
+    const docsRes = await pool.query(
+      `SELECT document_type FROM driver_documents WHERE driver_id = $1`,
+      [driver.id],
+    );
+    const uploadedTypes = new Set(docsRes.rows.map((r) => r.document_type));
+
+    // Mandatory document checks
+    const missing: string[] = [];
+    if (!uploadedTypes.has('driving_licence')) missing.push('Driving Licence');
+    if (!uploadedTypes.has('identity_card')) missing.push('Identity Card (Aadhaar/Voter ID)');
+    if (!uploadedTypes.has('pan_card')) missing.push('PAN Card');
+    if (!uploadedTypes.has('police_clearance')) missing.push('Police Clearance Certificate (PCC)');
+    if (!(driver as any).selfie_url) missing.push('Profile Selfie');
+    if (!(driver as any).nominee_name) missing.push('Nominee Details');
+
+    if (missing.length > 0) {
+      throw new Error(`Cannot submit KYC. Missing mandatory items: ${missing.join(', ')}`);
+    }
+
+    const res = await pool.query(
+      `UPDATE drivers
+       SET status = 'under_review',
+           submitted_at = NOW(),
+           rejection_reason = NULL,
+           rejected_fields = '{}',
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [driver.id],
+    );
+
+    return res.rows[0];
+  }
+
+  /**
+   * Admin: Get queue of pending KYC drivers
+   */
+  async getAdminKycQueue(page: number = 1, limit: number = 20): Promise<{ drivers: any[]; total: number }> {
+    const offset = (page - 1) * limit;
+
+    const totalRes = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM drivers WHERE status IN ('under_review', 'rejected', 'onboarding')`,
+    );
+    const total = totalRes.rows[0]?.total || 0;
+
+    const res = await pool.query(
+      `SELECT
+         d.id AS driver_id,
+         d.user_id,
+         u.name,
+         u.email,
+         u.phone,
+         d.status,
+         d.kyc_current_step,
+         d.submitted_at,
+         d.rejection_reason,
+         d.created_at
+       FROM drivers d
+       INNER JOIN users u ON u.id = d.user_id
+       WHERE d.status IN ('under_review', 'rejected', 'onboarding')
+       ORDER BY
+         CASE WHEN d.status = 'under_review' THEN 1 WHEN d.status = 'rejected' THEN 2 ELSE 3 END,
+         d.submitted_at DESC NULLS LAST
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    );
+
+    return { drivers: res.rows, total };
+  }
+
+  /**
+   * Admin: Get driver's complete dossier
+   */
+  async getAdminKycDossier(driverId: number): Promise<any> {
+    const res = await pool.query(
+      `SELECT
+         d.*,
+         u.name,
+         u.email,
+         u.phone,
+         u.status AS user_status
+       FROM drivers d
+       INNER JOIN users u ON u.id = d.user_id
+       WHERE d.id = $1`,
+      [driverId],
+    );
+    if (!res.rows[0]) return null;
+
+    const docsRes = await pool.query(
+      `SELECT * FROM driver_documents WHERE driver_id = $1 ORDER BY id ASC`,
+      [driverId],
+    );
+
+    return {
+      ...res.rows[0],
+      documents: docsRes.rows,
+    };
+  }
+
+  /**
+   * Admin: Approve KYC
+   */
+  async adminApproveKyc(driverId: number, adminId: number): Promise<any> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const driverRes = await client.query(
+        `UPDATE drivers
+         SET status = 'active',
+             reviewed_at = NOW(),
+             reviewed_by = $1,
+             rejection_reason = NULL,
+             rejected_fields = '{}',
+             updated_at = NOW()
+         WHERE id = $2
+         RETURNING *`,
+        [adminId, driverId],
+      );
+
+      // Approve all driver documents
+      await client.query(
+        `UPDATE driver_documents
+         SET verification_status = 'approved',
+             updated_at = NOW()
+         WHERE driver_id = $1`,
+        [driverId],
+      );
+
+      await client.query('COMMIT');
+      return driverRes.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Admin: Reject KYC with specific reason and fields
+   */
+  async adminRejectKyc(
+    driverId: number,
+    adminId: number,
+    rejectionReason: string,
+    rejectedFields: string[],
+  ): Promise<any> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const driverRes = await client.query(
+        `UPDATE drivers
+         SET status = 'rejected',
+             rejection_reason = $1,
+             rejected_fields = $2,
+             reviewed_at = NOW(),
+             reviewed_by = $3,
+             updated_at = NOW()
+         WHERE id = $4
+         RETURNING *`,
+        [rejectionReason, rejectedFields, adminId, driverId],
+      );
+
+      // Flag rejected documents if any match
+      if (rejectedFields.length > 0) {
+        await client.query(
+          `UPDATE driver_documents
+           SET verification_status = 'rejected',
+               rejection_note = $1,
+               updated_at = NOW()
+           WHERE driver_id = $2 AND document_type = ANY($3::text[])`,
+          [rejectionReason, driverId, rejectedFields],
+        );
+      }
+
+      await client.query('COMMIT');
+      return driverRes.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 }
+

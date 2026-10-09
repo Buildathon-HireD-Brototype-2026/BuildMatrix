@@ -16,13 +16,15 @@ import { router } from "expo-router";
 import { useTheme } from "../../context/ThemeContext";
 import { verifyDriverOtp, sendDriverOtp } from "../../services/signup.service";
 import { useSignupStore } from "../../store/signup.store";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SparklesIcon } from "../../components/forms/AuthIcons";
-import { AuthHeader } from "../../components/forms/AuthHeader";
+import { AuthHeader, AuthTopBar } from "../../components/forms/AuthHeader";
 
 const OTP_LENGTH = 6;
 
 export default function SignupOtpScreen() {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const phone = useSignupStore((state) => state.phone);
   const setPhoneVerified = useSignupStore((state) => state.setPhoneVerified);
 
@@ -196,33 +198,35 @@ export default function SignupOtpScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
     >
+      <AuthTopBar onBack={() => router.back()} />
       <ScrollView
         ref={scrollViewRef}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingBottom: keyboardHeight > 0
-                ? (Platform.OS === "ios" ? 120 : 140)
-                : 32,
-            },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          bounces={Platform.OS === "ios"}
-          overScrollMode="never"
-        >
-          <View style={styles.centerWrapper}>
-            {/* Header */}
-            <AuthHeader
-              title="Enter Code"
-              subtitle={`Sent to ${formattedPhone}`}
-              stepNumber={2}
-              totalSteps={3}
-              compact={keyboardHeight > 0}
-              onBack={() => router.back()}
-            />
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            justifyContent: keyboardHeight > 0 ? "flex-start" : "center",
+            paddingBottom: keyboardHeight > 0
+              ? (Platform.OS === "ios" ? 120 : 140)
+              : Math.max(insets.bottom, 20) + 16,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
+      >
+        <View style={styles.centerWrapper}>
+          {/* Header */}
+          <AuthHeader
+            title="Enter Code"
+            subtitle={`Sent to ${formattedPhone}`}
+            stepNumber={2}
+            totalSteps={3}
+            compact={keyboardHeight > 0}
+            hideTopActions
+          />
 
             {/* Quick Demo Fill - auto-hidden when keyboard is open */}
             {!keyboardHeight ? (
@@ -392,8 +396,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "ios" ? 16 : 24,
-    paddingBottom: 32,
+    paddingTop: 8,
   },
   centerWrapper: {
     width: "100%",

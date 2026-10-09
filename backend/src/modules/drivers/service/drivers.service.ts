@@ -2,7 +2,17 @@ import { Injectable, NotFoundException, BadRequestException, ForbiddenException,
 import * as fs from 'fs';
 import { DriversRepository, DriverFullProfile } from '../repository/drivers.repository';
 import { Driver, DriverDocument } from '../model/drivers.model';
-import { CreateDriverProfileDto, UpdateDriverProfileDto, UploadDocumentDto } from '../validation/drivers.dto';
+import { R2StorageService } from '../../../shared/storage/r2-storage.service';
+import {
+  CreateDriverProfileDto,
+  UpdateDriverProfileDto,
+  UploadDocumentDto,
+  KycStepPersonalDto,
+  KycStepSelfieDto,
+  KycStepDocumentDto,
+  KycStepNomineeDto,
+  AdminRejectKycDto,
+} from '../validation/drivers.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { StorageService } from '../../../shared/storage/storage.service';
 import {
@@ -20,6 +30,7 @@ export class DriversService {
   constructor(
     private readonly driversRepository: DriversRepository,
     private readonly storageService: StorageService,
+    private readonly r2StorageService: R2StorageService,
   ) {}
 
   async getAllDrivers(): Promise<Driver[]> {
@@ -295,6 +306,204 @@ export class DriversService {
     } catch {
       // Silently ignore cleanup failures
     }
+  }
+
+  // ==========================================
+  // KYC ONBOARDING & VERIFICATION METHODS
+  // ==========================================
+
+  /**
+   * Driver: Get current KYC status, current step, saved drafts, and rejection notes.
+   */
+  async getKycState(userId: number) {
+    const state = await this.driversRepository.getOrCreateKycStateByUserId(userId);
+
+    // Convert document URLs to presigned view URLs so mobile can securely display previews
+    if (state.selfie_url) {
+      state.selfie_view_url = await this.r2StorageService.getPresignedViewUrl(state.selfie_url);
+    }
+    if (state.nominee_id_url) {
+      state.nominee_id_view_url = await this.r2StorageService.getPresignedViewUrl(state.nominee_id_url);
+    }
+    if (state.documents && state.documents.length > 0) {
+      for (const doc of state.documents) {
+        if (doc.document_url) {
+          doc.front_view_url = await this.r2StorageService.getPresignedViewUrl(doc.document_url);
+        }
+        if (doc.back_document_url) {
+          doc.back_view_url = await this.r2StorageService.getPresignedViewUrl(doc.back_document_url);
+        }
+      }
+    }
+
+    return state;
+  }
+
+  /**
+   * Driver: Get pre-signed PUT upload URL for direct client upload to R2
+   */
+  async getKycUploadUrl(userId: number, slot: string, mimeType?: string) {
+    const driver = await this.driversRepository.findByUserId(userId);
+    const driverId = driver ? driver.id : userId;
+    return this.r2StorageService.getPresignedUploadUrl(slot, driverId, mimeType || 'image/jpeg');
+  }
+
+  /**
+   * Driver: Save Step 1 (Personal details: DOB, gender, address)
+   */
+  async saveKycPersonal(userId: number, dto: KycStepPersonalDto) {
+    // Validate age (minimum 18 years old)
+    const birthDate = new Date(dto.date_of_birth);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    if (age < 18) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Driver must be at least 18 years of age to register.',
+      });
+    }
+
+    return this.driversRepository.saveKycPersonal(userId, dto.date_of_birth, dto.gender, dto.address);
+  }
+
+  /**
+   * Driver: Save Step 2 (Profile selfie URL)
+   */
+  async saveKycSelfie(userId: number, dto: KycStepSelfieDto) {
+    if (!dto.selfie_url) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Selfie photo URL is required.',
+      });
+    }
+    return this.driversRepository.saveKycSelfie(userId, dto.selfie_url);
+  }
+
+  /**
+   * Driver: Save Step 3 (Core documents: DL, Aadhaar/Voter, PAN, PCC)
+   */
+  async saveKycDocument(userId: number, docType: string, dto: KycStepDocumentDto) {
+    const allowedTypes = ['driving_licence', 'identity_card', 'pan_card', 'police_clearance'];
+    if (!allowedTypes.includes(docType)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: `Invalid document type '${docType}'. Must be one of: ${allowedTypes.join(', ')}`,
+      });
+    }
+
+    if (docType === 'driving_licence' && !dto.document_number) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Driving Licence number is required.',
+      });
+    }
+
+    if (docType === 'police_clearance' && !dto.front_image_url) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Police Clearance Certificate image/document is strictly required.',
+      });
+    }
+
+    return this.driversRepository.saveKycDocument(userId, docType, dto);
+  }
+
+  /**
+   * Driver: Save Step 4 (Nominee details)
+   */
+  async saveKycNominee(userId: number, dto: KycStepNomineeDto) {
+    return this.driversRepository.saveKycNominee(userId, dto);
+  }
+
+  /**
+   * Driver: Step 5 Final Submit
+   */
+  async submitKyc(userId: number) {
+    try {
+      return await this.driversRepository.submitKyc(userId);
+    } catch (error) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: error.message,
+      });
+    }
+  }
+
+  /**
+   * Admin: List pending KYC queue
+   */
+  async getAdminKycQueue(page: number = 1, limit: number = 20) {
+    return this.driversRepository.getAdminKycQueue(page, limit);
+  }
+
+  /**
+   * Admin: Get complete driver dossier with presigned document URLs
+   */
+  async getAdminKycDossier(driverId: number) {
+    const dossier = await this.driversRepository.getAdminKycDossier(driverId);
+    if (!dossier) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+
+    // Attach signed URLs for admin inspection
+    if (dossier.selfie_url) {
+      dossier.selfie_view_url = await this.r2StorageService.getPresignedViewUrl(dossier.selfie_url);
+    }
+    if (dossier.nominee_id_url) {
+      dossier.nominee_id_view_url = await this.r2StorageService.getPresignedViewUrl(dossier.nominee_id_url);
+    }
+    if (dossier.documents && dossier.documents.length > 0) {
+      for (const doc of dossier.documents) {
+        if (doc.document_url) {
+          doc.front_view_url = await this.r2StorageService.getPresignedViewUrl(doc.document_url);
+        }
+        if (doc.back_document_url) {
+          doc.back_view_url = await this.r2StorageService.getPresignedViewUrl(doc.back_document_url);
+        }
+      }
+    }
+
+    return dossier;
+  }
+
+  /**
+   * Admin: Approve driver KYC
+   */
+  async adminApproveKyc(driverId: number, adminId: number) {
+    const dossier = await this.driversRepository.getAdminKycDossier(driverId);
+    if (!dossier) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.adminApproveKyc(driverId, adminId);
+  }
+
+  /**
+   * Admin: Reject driver KYC with reason
+   */
+  async adminRejectKyc(driverId: number, adminId: number, dto: AdminRejectKycDto) {
+    const dossier = await this.driversRepository.getAdminKycDossier(driverId);
+    if (!dossier) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.adminRejectKyc(
+      driverId,
+      adminId,
+      dto.rejection_reason,
+      dto.rejected_fields,
+    );
   }
 }
 

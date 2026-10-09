@@ -33,13 +33,14 @@ import {
   CheckIcon,
   ShieldCheckIcon,
   SparklesIcon,
-  PhoneIcon,
 } from "../../components/forms/AuthIcons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseIcon } from "../../components/profile/ProfileIcons";
-import { AuthHeader } from "../../components/forms/AuthHeader";
+import { AuthHeader, AuthTopBar } from "../../components/forms/AuthHeader";
 
 export default function SignupDetailsScreen() {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const phone = useSignupStore((state) => state.phone);
   const isPhoneVerified = useSignupStore((state) => state.isPhoneVerified);
   const reset = useSignupStore((state) => state.reset);
@@ -242,33 +243,34 @@ export default function SignupDetailsScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
     >
+      <AuthTopBar onBack={() => router.replace("/signup-phone")} />
       <ScrollView
         ref={scrollViewRef}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingBottom: keyboardHeight > 0
-                ? (Platform.OS === "ios" ? 140 : 160)
-                : 36,
-            },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          bounces={Platform.OS === "ios"}
-          overScrollMode="never"
-        >
-          <View style={styles.centerWrapper}>
-            {/* Header */}
-            <AuthHeader
-              title="Create Account"
-              subtitle="Fill in your profile details to finish signup"
-              stepNumber={3}
-              totalSteps={3}
-              compact={keyboardHeight > 0}
-              onBack={() => router.replace("/signup-phone")}
-            />
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingBottom: keyboardHeight > 0
+              ? (Platform.OS === "ios" ? 140 : 160)
+              : Math.max(insets.bottom, 24) + 16,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        bounces={Platform.OS === "ios"}
+        overScrollMode="never"
+      >
+        <View style={styles.centerWrapper}>
+          {/* Header */}
+          <AuthHeader
+            title="Create Account"
+            subtitle="Fill in your profile details to finish signup"
+            stepNumber={3}
+            totalSteps={3}
+            compact={keyboardHeight > 0}
+            hideTopActions
+          />
 
             {/* Quick Demo Fill Bar - auto-hidden when keyboard is open to preserve vertical space */}
             {!keyboardHeight ? (
@@ -1122,7 +1124,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 18,
-    paddingTop: Platform.OS === "ios" ? 12 : 20,
+    paddingTop: 8,
     paddingBottom: 36,
   },
   centerWrapper: {

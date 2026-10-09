@@ -29,4 +29,14 @@ export const ENDPOINTS = {
     BALANCE: "/driver/wallet",
     TRANSACTIONS: "/driver/wallet/transactions",
   },
+
+  KYC: {
+    STATE: "/drivers/kyc/state",
+    UPLOAD_URL: "/drivers/kyc/upload-url",
+    STEP_PERSONAL: "/drivers/kyc/step/personal",
+    STEP_SELFIE: "/drivers/kyc/step/selfie",
+    STEP_DOCUMENT: (type: string) => `/drivers/kyc/step/document/${type}`,
+    STEP_NOMINEE: "/drivers/kyc/step/nominee",
+    SUBMIT: "/drivers/kyc/submit",
+  },
 } as const;

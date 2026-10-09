@@ -10,6 +10,7 @@ import {
 import { DriversService } from './drivers.service';
 import { DriversRepository } from '../repository/drivers.repository';
 import { StorageService } from '../../../shared/storage/storage.service';
+import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 import { ERROR_CODES } from '../../../shared/constants/messages';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
 import {
@@ -27,6 +28,7 @@ describe('DriversService - Document Upload & Security (BEA-002)', () => {
   let service: DriversService;
   let mockDriversRepository: Partial<DriversRepository>;
   let mockStorageService: Partial<StorageService>;
+  let mockR2StorageService: Partial<R2StorageService>;
   let tempDir: string;
 
   const mockDriver = {
@@ -96,9 +98,16 @@ describe('DriversService - Document Upload & Security (BEA-002)', () => {
       deleteFile: jest.fn().mockResolvedValue(undefined),
     };
 
+    mockR2StorageService = {
+      getPresignedUploadUrl: jest.fn().mockResolvedValue({ uploadUrl: 'https://r2.test/upload', fileKey: 'test-key' }),
+      getPresignedViewUrl: jest.fn().mockResolvedValue('https://r2.test/view'),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+    };
+
     service = new DriversService(
       mockDriversRepository as DriversRepository,
       mockStorageService as StorageService,
+      mockR2StorageService as R2StorageService,
     );
   });
 
