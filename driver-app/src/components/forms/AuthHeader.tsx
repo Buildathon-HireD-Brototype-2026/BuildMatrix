@@ -80,21 +80,11 @@ export const AuthHeader: React.FC<AuthHeaderProps> = ({
       {/* Brand Logo - hidden in compact mode to preserve keyboard space */}
       {!compact && (
         <View style={styles.brandRow}>
-          <View
-            style={[
-              styles.logoCard,
-              {
-                backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-                borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
-              },
-            ]}
-          >
-            <Image
-              source={require("../../../assets/images/hired-logo.png")}
-              style={styles.logoImage}
-              resizeMode="contain"
-            />
-          </View>
+          <Image
+            source={require("../../../assets/images/hired-logo.png")}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
         </View>
       )}
 
@@ -185,18 +175,11 @@ const styles = StyleSheet.create({
   },
   brandRow: {
     alignItems: "center",
-    marginBottom: 10,
-  },
-  logoCard: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: "center",
     justifyContent: "center",
+    marginBottom: 12,
   },
   logoImage: {
-    width: 38,
+    width: 114,
     height: 38,
   },
   stepperContainer: {

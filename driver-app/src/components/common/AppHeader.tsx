@@ -40,16 +40,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         },
       ]}
     >
-      {/* Official Brand Logo with Rounded Sides & Border */}
-      <View
-        style={[
-          styles.dashboardLogoWrapper,
-          {
-            backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-            borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : theme.border,
-          },
-        ]}
-      >
+      {/* Official Brand Logo matching background seamlessly */}
+      <View style={styles.dashboardLogoWrapper}>
         <Image
           source={require("../../../assets/images/hired-logo.png")}
           style={styles.dashboardLogoImage}
@@ -142,18 +134,13 @@ const styles = StyleSheet.create({
   },
 
   dashboardLogoWrapper: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
+    alignItems: "flex-start",
   },
 
   dashboardLogoImage: {
-    width: 82,
-    height: 26,
+    width: 90,
+    height: 30,
   },
 
   headerActionsGroup: {

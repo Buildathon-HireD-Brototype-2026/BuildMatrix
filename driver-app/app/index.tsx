@@ -119,28 +119,11 @@ export default function LoadingScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <Animated.View style={[styles.contentWrapper, { opacity: fadeAnim }]}>
-        {/* Outer breathing halo ring around the bordered logo */}
-        <Animated.View
-          style={[
-            styles.outerHaloRing,
-            {
-              borderColor: isDark
-                ? "rgba(99, 102, 241, 0.35)"
-                : "rgba(79, 70, 229, 0.22)",
-              transform: [{ scale: outerHaloScale }],
-              opacity: outerHaloOpacity,
-            },
-          ]}
-        />
-
-        {/* Central Logo Container with Rounded Sides and Defined Border Width */}
+        {/* Central Logo */}
         <Animated.View
           style={[
             styles.logoContainer,
             {
-              backgroundColor: isDark ? theme.surfaceElevated : "#FFFFFF",
-              borderColor: theme.primary,
-              shadowColor: isDark ? "#000000" : theme.primary,
               transform: [{ scale: logoScale }],
             },
           ]}
@@ -207,33 +190,15 @@ const styles = StyleSheet.create({
     position: "relative",
   },
 
-  outerHaloRing: {
-    position: "absolute",
-    width: 224,
-    height: 94,
-    borderRadius: 32,
-    borderWidth: 2,
-    zIndex: 1,
-  },
-
   logoContainer: {
-    paddingHorizontal: 26,
-    paddingVertical: 14,
-    borderRadius: 26,
-    borderWidth: 2.5,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
     zIndex: 2,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.14,
-    shadowRadius: 16,
-    elevation: 6,
   },
 
   logoImage: {
-    width: 156,
-    height: 52,
+    width: 170,
+    height: 58,
   },
 
   loadingSection: {
