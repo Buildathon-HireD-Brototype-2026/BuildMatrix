@@ -75,13 +75,18 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
     try {
       // 1. Get presigned R2 upload URL
       const presigned = await getKycUploadUrl("selfie", "image/jpeg");
-      const { uploadUrl, key } = presigned.data;
+      const uploadUrl = presigned.data?.uploadUrl;
+      const key = presigned.data?.key || presigned.data?.fileKey;
+
+      if (!uploadUrl || !key) {
+        throw new Error("Invalid presigned upload response from server");
+      }
 
       // 2. Upload to Cloudflare R2
       await uploadFileToR2(uploadUrl, photoUri, "image/jpeg");
 
       // 3. Save to backend
-      await saveKycSelfie({ selfie_url: key });
+      await saveKycSelfie({ selfie_url: key, selfieUrl: key });
 
       onSaved(key);
       Alert.alert("Success", "Live selfie uploaded and saved successfully!");

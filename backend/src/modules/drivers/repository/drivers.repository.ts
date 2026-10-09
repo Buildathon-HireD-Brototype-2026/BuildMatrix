@@ -381,12 +381,12 @@ export class DriversRepository {
        WHERE user_id = $7
        RETURNING *`,
       [
-        data.nominee_name,
-        data.nominee_relation,
-        data.nominee_dob || null,
-        data.nominee_id_type || null,
-        data.nominee_id_url || null,
-        data.nominee_id_number || null,
+        data.nominee_name || (data as any).nomineeName,
+        data.nominee_relation || (data as any).nomineeRelation || (data as any).nominee_relationship || (data as any).nomineeRelationship,
+        data.nominee_dob || (data as any).nomineeDob || null,
+        data.nominee_id_type || (data as any).nomineeIdType || null,
+        data.nominee_id_url || (data as any).nomineeIdUrl || null,
+        data.nominee_id_number || (data as any).nomineeIdNumber || null,
         userId,
       ],
     );
