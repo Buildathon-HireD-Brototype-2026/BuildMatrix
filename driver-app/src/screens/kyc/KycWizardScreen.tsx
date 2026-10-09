@@ -254,7 +254,8 @@ export default function KycWizardScreen() {
       });
       setStep3Sub(2);
     } catch (err: any) {
-      Alert.alert("Save Error", err.message || "Failed to save Driving Licence.");
+      const msg = err?.response?.data?.message || err?.message || "Failed to save Driving Licence.";
+      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
     }
   };
 
@@ -276,7 +277,8 @@ export default function KycWizardScreen() {
       });
       setStep3Sub(3);
     } catch (err: any) {
-      Alert.alert("Save Error", err.message || "Failed to save Identity Card.");
+      const msg = err?.response?.data?.message || err?.message || "Failed to save Identity Card.";
+      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
     }
   };
 
@@ -296,7 +298,8 @@ export default function KycWizardScreen() {
       });
       setStep3Sub(4);
     } catch (err: any) {
-      Alert.alert("Save Error", err.message || "Failed to save PAN Card.");
+      const msg = err?.response?.data?.message || err?.message || "Failed to save PAN Card.";
+      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
     }
   };
 
@@ -313,7 +316,8 @@ export default function KycWizardScreen() {
       });
       setCurrentMode("step4");
     } catch (err: any) {
-      Alert.alert("Save Error", err.message || "Failed to save Police Clearance Certificate.");
+      const msg = err?.response?.data?.message || err?.message || "Failed to save Police Clearance Certificate.";
+      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
     }
   };
 
@@ -327,12 +331,14 @@ export default function KycWizardScreen() {
       await saveKycNominee({
         nominee_name: nomineeName.trim(),
         nominee_relationship: nomineeRelationship,
+        nominee_relation: nomineeRelationship,
         nominee_dob: nomineeDob || undefined,
         nominee_id_url: nomineeIdUrl || undefined,
       });
       setCurrentMode("step5");
     } catch (err: any) {
-      Alert.alert("Save Error", err.message || "Failed to save nominee details.");
+      const msg = err?.response?.data?.message || err?.message || "Failed to save nominee details.";
+      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
     }
   };
 
@@ -347,7 +353,8 @@ export default function KycWizardScreen() {
       await submitKyc();
       setCurrentMode("success");
     } catch (err: any) {
-      Alert.alert("Submission Failed", err.message || "Could not submit KYC dossier. Please ensure all mandatory documents are uploaded.");
+      const msg = err?.response?.data?.message || err?.message || "Could not submit KYC dossier. Please ensure all mandatory documents are uploaded.";
+      Alert.alert("Submission Failed", typeof msg === "string" ? msg : JSON.stringify(msg));
     } finally {
       setIsSubmitting(false);
     }

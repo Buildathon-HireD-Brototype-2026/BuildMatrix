@@ -51,7 +51,7 @@ export class R2StorageService {
     slot: string,
     driverId: string | number,
     mimeType: string = 'image/jpeg',
-  ): Promise<{ uploadUrl: string; fileKey: string }> {
+  ): Promise<{ uploadUrl: string; fileKey: string; key: string }> {
     const ext = mimeType.includes('pdf') ? 'pdf' : mimeType.includes('png') ? 'png' : 'jpg';
     const uuid = crypto.randomUUID();
     const fileKey = `kyc/driver_${driverId}/${slot}_${uuid}.${ext}`;
@@ -67,12 +67,12 @@ export class R2StorageService {
         expiresIn: 900, // 15 minutes validity
       });
 
-      return { uploadUrl, fileKey };
+      return { uploadUrl, fileKey, key: fileKey };
     }
 
     // Fallback for local dev when R2 is not configured
     const localUploadUrl = `/api/v1/drivers/kyc/local-upload?fileKey=${encodeURIComponent(fileKey)}`;
-    return { uploadUrl: localUploadUrl, fileKey };
+    return { uploadUrl: localUploadUrl, fileKey, key: fileKey };
   }
 
   /**

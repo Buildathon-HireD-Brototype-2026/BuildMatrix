@@ -116,15 +116,23 @@ export class KycStepPersonalDto {
 }
 
 export class KycStepSelfieDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  selfie_url: string;
+  selfie_url?: string;
+
+  @IsOptional()
+  @IsString()
+  selfieUrl?: string;
 }
 
 export class KycStepDocumentDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  front_image_url: string;
+  front_image_url?: string;
+
+  @IsOptional()
+  @IsString()
+  frontImageUrl?: string;
 
   @IsOptional()
   @IsString()
@@ -132,7 +140,15 @@ export class KycStepDocumentDto {
 
   @IsOptional()
   @IsString()
+  backImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
   document_number?: string;
+
+  @IsOptional()
+  @IsString()
+  documentNumber?: string;
 
   @IsOptional()
   @IsString()
@@ -140,21 +156,59 @@ export class KycStepDocumentDto {
 
   @IsOptional()
   @IsString()
+  expiryDate?: string;
+
+  @IsOptional()
+  @IsString()
   issue_date?: string;
 
   @IsOptional()
   @IsString()
+  issueDate?: string;
+
+  @IsOptional()
+  @IsString()
   id_type?: string;
+
+  @IsOptional()
+  @IsString()
+  id_sub_type?: string;
+
+  @IsOptional()
+  @IsString()
+  idSubType?: string;
+
+  @IsOptional()
+  license_types?: any;
+
+  @IsOptional()
+  licenseTypes?: any;
 }
 
 export class KycStepNomineeDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  nominee_name: string;
+  nominee_name?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  nominee_relation: string;
+  nomineeName?: string;
+
+  @IsOptional()
+  @IsString()
+  nominee_relation?: string;
+
+  @IsOptional()
+  @IsString()
+  nomineeRelation?: string;
+
+  @IsOptional()
+  @IsString()
+  nominee_relationship?: string;
+
+  @IsOptional()
+  @IsString()
+  nomineeRelationship?: string;
 
   @IsOptional()
   @IsString()
@@ -162,7 +216,15 @@ export class KycStepNomineeDto {
 
   @IsOptional()
   @IsString()
+  nomineeDob?: string;
+
+  @IsOptional()
+  @IsString()
   nominee_id_type?: string;
+
+  @IsOptional()
+  @IsString()
+  nomineeIdType?: string;
 
   @IsOptional()
   @IsString()
@@ -170,7 +232,15 @@ export class KycStepNomineeDto {
 
   @IsOptional()
   @IsString()
+  nomineeIdUrl?: string;
+
+  @IsOptional()
+  @IsString()
   nominee_id_number?: string;
+
+  @IsOptional()
+  @IsString()
+  nomineeIdNumber?: string;
 }
 
 export class AdminRejectKycDto {

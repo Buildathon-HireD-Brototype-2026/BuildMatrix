@@ -48,9 +48,10 @@ export interface KycUploadUrlResponse {
   success: boolean;
   data: {
     uploadUrl: string;
-    key: string;
-    publicUrl: string;
-    expiresIn: number;
+    key?: string;
+    fileKey?: string;
+    publicUrl?: string;
+    expiresIn?: number;
   };
 }
 
@@ -64,6 +65,7 @@ export interface KycPersonalPayload {
 
 export interface KycSelfiePayload {
   selfie_url: string;
+  selfieUrl?: string;
 }
 
 export interface KycDocumentPayload {
@@ -79,6 +81,7 @@ export interface KycDocumentPayload {
 export interface KycNomineePayload {
   nominee_name: string;
   nominee_relationship: string;
+  nominee_relation?: string;
   nominee_dob?: string;
   nominee_id_url?: string;
 }

@@ -380,13 +380,14 @@ export class DriversService {
    * Driver: Save Step 2 (Profile selfie URL)
    */
   async saveKycSelfie(userId: number, dto: KycStepSelfieDto) {
-    if (!dto.selfie_url) {
+    const selfieUrl = dto.selfie_url || dto.selfieUrl;
+    if (!selfieUrl) {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: 'Selfie photo URL is required.',
       });
     }
-    return this.driversRepository.saveKycSelfie(userId, dto.selfie_url);
+    return this.driversRepository.saveKycSelfie(userId, selfieUrl);
   }
 
   /**
@@ -401,28 +402,64 @@ export class DriversService {
       });
     }
 
-    if (docType === 'driving_licence' && !dto.document_number) {
+    const frontImageUrl = dto.front_image_url || dto.frontImageUrl;
+    const documentNumber = dto.document_number || dto.documentNumber;
+
+    if (docType === 'driving_licence' && !documentNumber) {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: 'Driving Licence number is required.',
       });
     }
 
-    if (docType === 'police_clearance' && !dto.front_image_url) {
+    if (docType === 'police_clearance' && !frontImageUrl) {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: 'Police Clearance Certificate image/document is strictly required.',
       });
     }
 
-    return this.driversRepository.saveKycDocument(userId, docType, dto);
+    const normalizedDto = {
+      ...dto,
+      front_image_url: frontImageUrl || '',
+      back_image_url: dto.back_image_url || dto.backImageUrl,
+      document_number: documentNumber,
+      expiry_date: dto.expiry_date || dto.expiryDate,
+      issue_date: dto.issue_date || dto.issueDate,
+      id_type: dto.id_type || dto.id_sub_type || dto.idSubType,
+    };
+
+    return this.driversRepository.saveKycDocument(userId, docType, normalizedDto);
   }
 
   /**
    * Driver: Save Step 4 (Nominee details)
    */
   async saveKycNominee(userId: number, dto: KycStepNomineeDto) {
-    return this.driversRepository.saveKycNominee(userId, dto);
+    const nomineeName = dto.nominee_name || dto.nomineeName;
+    const nomineeRelation =
+      dto.nominee_relation ||
+      dto.nomineeRelation ||
+      dto.nominee_relationship ||
+      dto.nomineeRelationship;
+
+    if (!nomineeName || !nomineeRelation) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Nominee name and relationship are required.',
+      });
+    }
+
+    const normalizedDto = {
+      nominee_name: nomineeName,
+      nominee_relation: nomineeRelation,
+      nominee_dob: dto.nominee_dob || dto.nomineeDob,
+      nominee_id_type: dto.nominee_id_type || dto.nomineeIdType,
+      nominee_id_url: dto.nominee_id_url || dto.nomineeIdUrl,
+      nominee_id_number: dto.nominee_id_number || dto.nomineeIdNumber,
+    };
+
+    return this.driversRepository.saveKycNominee(userId, normalizedDto);
   }
 
   /**

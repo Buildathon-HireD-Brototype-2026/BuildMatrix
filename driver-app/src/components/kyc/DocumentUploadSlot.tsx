@@ -95,7 +95,12 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
     try {
       // 1. Get presigned R2 upload URL
       const presignedRes = await getKycUploadUrl(slotName, mimeType);
-      const { uploadUrl, key } = presignedRes.data;
+      const uploadUrl = presignedRes.data?.uploadUrl;
+      const key = presignedRes.data?.key || presignedRes.data?.fileKey;
+
+      if (!uploadUrl || !key) {
+        throw new Error("Invalid presigned upload response from server");
+      }
 
       // 2. Direct upload to R2
       await uploadFileToR2(uploadUrl, uri, mimeType);
