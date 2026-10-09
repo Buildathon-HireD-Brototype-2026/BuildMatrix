@@ -71,8 +71,8 @@ export class AuthService {
       { secret: config.refreshSecret, expiresIn: config.refreshExpiresIn as any },
     );
 
-    // Hash refresh token using Argon2 & store in PostgreSQL
-    const tokenHash = await PasswordUtil.hash(refreshToken);
+    // Fast cryptographic SHA-256 hashing for refresh token
+    const tokenHash = PasswordUtil.hashToken(refreshToken);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     await this.authRepository.createRefreshToken(user.id, tokenHash, expiresAt, ipAddress, userAgent);
@@ -249,7 +249,7 @@ export class AuthService {
     let matchedTokenRecord: any = null;
 
     for (const tokenRecord of activeTokens) {
-      const isMatch = await PasswordUtil.compare(providedRefreshToken, tokenRecord.token_hash);
+      const isMatch = await PasswordUtil.compareToken(providedRefreshToken, tokenRecord.token_hash);
       if (isMatch) {
         matchedTokenRecord = tokenRecord;
         break;
