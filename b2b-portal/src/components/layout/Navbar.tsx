@@ -2,21 +2,19 @@ import { Building2, ChevronDown, ChevronRight, Files, LoaderCircle, LogOut, Menu
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
+import { useTheme } from '../../hooks/useTheme';
 import { getNavigationEntry } from './navigation';
-
-type Theme = 'light' | 'dark';
 
 interface NavbarProps {
   onOpenMenu: () => void;
   menuOpen: boolean;
   onSignOut: () => void;
   signingOut: boolean;
-  theme: Theme;
-  onToggleTheme: () => void;
 }
 
-export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut, theme, onToggleTheme }: NavbarProps) {
+export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarProps) {
   const { session } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -78,7 +76,7 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut, theme, onT
         <div className="portal-profile-theme">
           <span className="portal-profile-theme-icon" aria-hidden="true">{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</span>
           <span className="portal-profile-theme-label"><strong>Appearance</strong><span>{theme === 'dark' ? 'Dark theme' : 'Light theme'}</span></span>
-          <button type="button" className="portal-theme-switch" role="switch" aria-label="Dark theme" aria-checked={theme === 'dark'} onClick={onToggleTheme}>
+          <button type="button" className="portal-theme-switch" role="switch" aria-label="Dark theme" aria-checked={theme === 'dark'} onClick={toggleTheme}>
             <span className="portal-theme-switch-thumb" />
           </button>
         </div>
