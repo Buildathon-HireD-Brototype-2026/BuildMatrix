@@ -135,7 +135,10 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       };
       const result = await service.createCompany(dto);
       expect(result.name).toBe('Blue Dart Logistics');
-      expect(mockRepo.create).toHaveBeenCalledWith(dto);
+      expect(mockRepo.create).toHaveBeenCalledWith({
+        status: 'onboarding',
+        ...dto,
+      });
     });
 
     it('should throw ConflictException if company email already exists', async () => {

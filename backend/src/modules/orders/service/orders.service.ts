@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { OrdersRepository } from '../repository/orders.repository';
 import { TripsRepository } from '../../trips/repository/trips.repository';
+import { CompaniesRepository } from '../../companies/repository/companies.repository';
 import { Order } from '../model/orders.model';
 import { Trip } from '../../trips/model/trips.model';
 import { CreateOrderDto, AcceptOrderDto, RejectOrderDto } from '../validation/orders.dto';
@@ -13,6 +14,7 @@ export class OrdersService {
   constructor(
     private readonly ordersRepository: OrdersRepository,
     private readonly tripsRepository: TripsRepository,
+    private readonly companiesRepository: CompaniesRepository,
   ) {}
 
   async getAllOrders(): Promise<Order[]> {
@@ -35,6 +37,21 @@ export class OrdersService {
   }
 
   async createOrder(dto: CreateOrderDto): Promise<Order> {
+    const company = await this.companiesRepository.findById(dto.company_id);
+    if (!company) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+
+    if (company.status !== 'verified' && company.status !== 'active') {
+      throw new BadRequestException({
+        code: ERROR_CODES.COMPANY_NOT_VERIFIED,
+        message: `Company must be verified before creating orders. Current account status: '${company.status}'. Please upload compliance documents and wait for verification.`,
+      });
+    }
+
     return this.ordersRepository.create(dto);
   }
 

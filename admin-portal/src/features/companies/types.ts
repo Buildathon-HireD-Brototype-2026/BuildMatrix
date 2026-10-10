@@ -1,4 +1,10 @@
-export type CompanyStatus = 'active' | 'inactive';
+export type CompanyStatus =
+  | 'onboarding'
+  | 'under_review'
+  | 'verified'
+  | 'active'
+  | 'inactive'
+  | 'suspended';
 
 export interface Company {
   id: number;

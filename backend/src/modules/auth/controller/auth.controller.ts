@@ -1,4 +1,24 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Get, Patch, UseGuards, Req, Res, Query, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  Get,
+  Patch,
+  Delete,
+  Param,
+  ParseIntPipe,
+  UseGuards,
+  Req,
+  Res,
+  Query,
+  BadRequestException,
+  ForbiddenException,
+  UseInterceptors,
+  UploadedFile,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -20,10 +40,10 @@ import {
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
 import { UpdateDriverProfileDto } from '../../drivers/validation/drivers.dto';
-import { CreateCompanyDto, UpdateCompanyDto } from '../../companies/validation/companies.dto';
+import { CreateCompanyDto, UpdateCompanyDto, UploadCompanyDocumentDto } from '../../companies/validation/companies.dto';
 import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
-import { MESSAGES } from '../../../shared/constants/messages';
+import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { AUTH_ROUTES } from '../routes/auth.routes';
 import { ResponseUtil } from '../../../shared/utils/response.util';
 
@@ -184,6 +204,90 @@ export class CompanyAuthController {
     const companyId = req.user?.company_id || dto.company_id || 1;
     const data = await this.ordersService.createOrder({ ...dto, company_id: companyId });
     return ResponseUtil.success(data, MESSAGES.ORDERS.CREATED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Get('documents')
+  @ApiOperation({ summary: 'Get current company compliance documents (GET /api/v1/company/documents)' })
+  async getDocuments(@Req() req: any) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
+    const data = await this.companiesService.getCompanyDocuments(companyId);
+    return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Post('documents')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiOperation({ summary: 'Upload company compliance document (POST /api/v1/company/documents)' })
+  async uploadDocument(
+    @Req() req: any,
+    @Body() dto: UploadCompanyDocumentDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
+    if (!file) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: MESSAGES.DRIVERS.NO_FILE_PROVIDED,
+      });
+    }
+    const data = await this.companiesService.uploadCompanyDocument(companyId, dto, file);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.DOCUMENTS_UPLOADED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Delete('documents/:documentId')
+  @ApiOperation({ summary: 'Delete company compliance document (DELETE /api/v1/company/documents/:documentId)' })
+  async deleteDocument(@Req() req: any, @Param('documentId', ParseIntPipe) documentId: number) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
+    await this.companiesService.deleteCompanyDocument(companyId, documentId);
+    return ResponseUtil.success(null, MESSAGES.COMPANIES.DOCUMENT_DELETED);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Get('documents/:documentId/download')
+  @ApiOperation({ summary: 'Download company compliance document (GET /api/v1/company/documents/:documentId/download)' })
+  async downloadDocument(
+    @Req() req: any,
+    @Param('documentId', ParseIntPipe) documentId: number,
+    @Res() res: Response,
+  ) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
+    const { filePath, mimeType, originalFilename } =
+      await this.companiesService.getDocumentForDownload(companyId, documentId);
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${originalFilename}"`);
+    res.sendFile(filePath);
+  }
+
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Post('submit-review')
+  @ApiOperation({ summary: 'Submit company compliance documents for verification (POST /api/v1/company/submit-review)' })
+  async submitReview(@Req() req: any) {
+    const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
+    if (!companyId) {
+      throw new ForbiddenException('User account is not associated with any company profile');
+    }
+    const data = await this.companiesService.submitForReview(companyId);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.SUBMITTED_FOR_REVIEW);
   }
 }
 

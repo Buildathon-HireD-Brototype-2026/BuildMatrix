@@ -80,7 +80,9 @@ export const updateCompanySchema = z
       .trim()
       .optional()
       .or(z.literal('')),
-    status: z.enum(['active', 'inactive']).optional(),
+    status: z
+      .enum(['onboarding', 'under_review', 'verified', 'active', 'inactive', 'suspended'])
+      .optional(),
     driver_share_percent: z
       .number({ message: 'Driver share must be a valid number.' })
       .min(0, 'Driver share must be at least 0%.')

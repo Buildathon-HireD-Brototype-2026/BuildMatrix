@@ -1,4 +1,5 @@
 import { IsString, IsNotEmpty, IsEmail, IsOptional, IsNumber, Min, Max, IsIn } from 'class-validator';
+import { CompanyStatus } from '../model/companies.model';
 
 export class CreateCompanyDto {
   @IsString()
@@ -20,6 +21,11 @@ export class CreateCompanyDto {
   @IsOptional()
   @IsString()
   address?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['onboarding', 'under_review', 'verified', 'active', 'inactive', 'suspended'])
+  status?: CompanyStatus;
 
   @IsOptional()
   @IsNumber()
@@ -58,8 +64,8 @@ export class UpdateCompanyDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['active', 'inactive'])
-  status?: 'active' | 'inactive';
+  @IsIn(['onboarding', 'under_review', 'verified', 'active', 'inactive', 'suspended'])
+  status?: CompanyStatus;
 
   @IsOptional()
   @IsNumber()

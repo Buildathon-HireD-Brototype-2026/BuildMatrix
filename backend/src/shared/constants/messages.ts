@@ -37,6 +37,8 @@ export abstract class Messages {
     DOCUMENT_EXISTS: 'A document of this type already exists for this company. Please replace or delete the existing document.',
     DOCUMENT_VERIFIED_LOCKED: 'Verified compliance documents are locked and cannot have their status modified.',
     DOCUMENT_REJECTION_REASON_REQUIRED: 'A rejection reason (notes) is required when rejecting a document.',
+    SUBMITTED_FOR_REVIEW: 'Company compliance documents submitted for review successfully',
+    VERIFIED: 'Company verified successfully',
   });
 
   public static readonly VALIDATION = Object.freeze({
@@ -78,6 +80,7 @@ export abstract class Messages {
     REJECTED: 'Order rejected successfully',
     NOT_FOUND: 'Order not found',
     INVALID_STATUS_TRANSITION: 'Order cannot be modified from current status',
+    COMPANY_NOT_VERIFIED: 'Company must be verified before creating orders',
   });
 
   public static readonly INVOICES = Object.freeze({
@@ -134,6 +137,7 @@ export abstract class ErrorCodes {
   public static readonly INVALID_DOCUMENT_TYPE = 'INVALID_DOCUMENT_TYPE';
   public static readonly STORAGE_FAILURE = 'STORAGE_FAILURE';
   public static readonly DOCUMENT_ACCESS_DENIED = 'DOCUMENT_ACCESS_DENIED';
+  public static readonly COMPANY_NOT_VERIFIED = 'COMPANY_NOT_VERIFIED';
 }
 
 // Aliases for backward compatibility across modules

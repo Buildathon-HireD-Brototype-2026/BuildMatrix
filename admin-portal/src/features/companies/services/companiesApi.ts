@@ -192,6 +192,18 @@ export class CompaniesApi {
       filename || `company-${companyId}-doc-${documentId}`
     );
   }
+
+  /**
+   * Admin verifies company compliance status
+   * Endpoint: POST /api/v1/admin/companies/:id/verify
+   */
+  async verify(id: number | string): Promise<Company> {
+    const res = await apiClient.post<ApiResponse<Company> | Company>(`/admin/companies/${id}/verify`);
+    if ('data' in res && res.data) {
+      return res.data;
+    }
+    return res as Company;
+  }
 }
 
 export const companiesApi = new CompaniesApi();

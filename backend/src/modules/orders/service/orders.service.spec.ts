@@ -2,6 +2,7 @@ import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { OrdersRepository } from '../repository/orders.repository';
 import { TripsRepository } from '../../trips/repository/trips.repository';
+import { CompaniesRepository } from '../../companies/repository/companies.repository';
 import { Order } from '../model/orders.model';
 import { Trip } from '../../trips/model/trips.model';
 
@@ -9,6 +10,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
   let service: OrdersService;
   let mockOrdersRepo: Partial<OrdersRepository>;
   let mockTripsRepo: Partial<TripsRepository>;
+  let mockCompaniesRepo: Partial<CompaniesRepository>;
 
   const mockOrder: Order = {
     id: 1,
@@ -66,9 +68,20 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       }),
     };
 
+    mockCompaniesRepo = {
+      findById: jest.fn().mockImplementation((id: number) => {
+        if (id === 10) return Promise.resolve({ id: 10, name: 'Apex Logistics', status: 'verified' } as any);
+        if (id === 20) return Promise.resolve({ id: 20, name: 'Onboarding Co', status: 'onboarding' } as any);
+        if (id === 30) return Promise.resolve({ id: 30, name: 'Review Co', status: 'under_review' } as any);
+        if (id === 40) return Promise.resolve({ id: 40, name: 'Active Co', status: 'active' } as any);
+        return Promise.resolve(null);
+      }),
+    };
+
     service = new OrdersService(
       mockOrdersRepo as OrdersRepository,
       mockTripsRepo as TripsRepository,
+      mockCompaniesRepo as CompaniesRepository,
     );
   });
 
@@ -142,6 +155,68 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
         'No heavy vehicles available for scheduled slot',
         42,
       );
+    });
+  });
+
+  describe('createOrder (Company Verification Enforcement)', () => {
+    it('should create order when company status is verified', async () => {
+      const result = await service.createOrder({
+        company_id: 10,
+        pickup_location: 'Location A',
+        drop_location: 'Location B',
+        requested_date: '2026-10-15',
+        requested_time: '10:00',
+      });
+      expect(result).toBeDefined();
+      expect(mockOrdersRepo.create).toHaveBeenCalled();
+    });
+
+    it('should create order when company status is active', async () => {
+      const result = await service.createOrder({
+        company_id: 40,
+        pickup_location: 'Location A',
+        drop_location: 'Location B',
+        requested_date: '2026-10-15',
+        requested_time: '10:00',
+      });
+      expect(result).toBeDefined();
+      expect(mockOrdersRepo.create).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException if company is in onboarding status', async () => {
+      await expect(
+        service.createOrder({
+          company_id: 20,
+          pickup_location: 'Location A',
+          drop_location: 'Location B',
+          requested_date: '2026-10-15',
+          requested_time: '10:00',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if company is in under_review status', async () => {
+      await expect(
+        service.createOrder({
+          company_id: 30,
+          pickup_location: 'Location A',
+          drop_location: 'Location B',
+          requested_date: '2026-10-15',
+          requested_time: '10:00',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw NotFoundException if company does not exist', async () => {
+      await expect(
+        service.createOrder({
+          company_id: 999,
+          pickup_location: 'Location A',
+          drop_location: 'Location B',
+          requested_date: '2026-10-15',
+          requested_time: '10:00',
+        }),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

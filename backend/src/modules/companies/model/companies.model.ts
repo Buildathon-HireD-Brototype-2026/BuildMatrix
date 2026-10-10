@@ -1,3 +1,11 @@
+export type CompanyStatus =
+  | 'onboarding'
+  | 'under_review'
+  | 'verified'
+  | 'active'
+  | 'inactive'
+  | 'suspended';
+
 export interface Company {
   id: number;
   name: string;
@@ -5,7 +13,7 @@ export interface Company {
   email?: string;
   phone?: string;
   address?: string;
-  status: 'active' | 'inactive';
+  status: CompanyStatus;
   driver_share_percent: number;
   company_share_percent: number;
   created_at: Date;

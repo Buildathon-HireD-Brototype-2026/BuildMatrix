@@ -54,7 +54,7 @@ export class CompaniesRepository {
       data.address || null,
       data.driver_share_percent ?? 30.00,
       data.company_share_percent ?? 70.00,
-      data.status || 'active',
+      data.status || 'onboarding',
     ];
     const res = await pool.query<Company>(query, values);
     return res.rows[0];

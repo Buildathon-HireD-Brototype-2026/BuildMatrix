@@ -73,6 +73,8 @@ export const CompanyDetailsPage: React.FC = () => {
     }
   }, [toastMessage]);
 
+  const [isVerifying, setIsVerifying] = useState(false);
+
   const handleUpdateSuccess = (updatedCompany: Company) => {
     setCompany(updatedCompany);
     setToastMessage('Company details updated successfully!');
@@ -83,6 +85,21 @@ export const CompanyDetailsPage: React.FC = () => {
     setToastMessage(
       `Company ${updatedCompany.status === 'active' ? 'activated' : 'deactivated'} successfully!`
     );
+  };
+
+  const handleVerifyCompany = async () => {
+    if (!company) return;
+    setIsVerifying(true);
+    try {
+      const updated = await companiesApi.verify(company.id);
+      setCompany(updated);
+      setToastMessage(`Company "${updated.name}" verified successfully! Transport order creation is now enabled.`);
+    } catch (err: unknown) {
+      console.error('[Verify company error]:', err);
+      setToastMessage(err instanceof Error ? err.message : 'Failed to verify company.');
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   if (isLoading) {
@@ -183,6 +200,17 @@ export const CompanyDetailsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            {(company.status === 'under_review' || company.status === 'onboarding') && (
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<span className="material-symbols-outlined text-[18px]">verified</span>}
+                onClick={handleVerifyCompany}
+                isLoading={isVerifying}
+              >
+                Verify Company
+              </Button>
+            )}
             <Button
               variant="outline"
               size="md"
@@ -192,20 +220,68 @@ export const CompanyDetailsPage: React.FC = () => {
               Edit Details
             </Button>
             <Button
-              variant={company.status === 'active' ? 'destructive' : 'secondary'}
+              variant={company.status === 'active' || company.status === 'verified' ? 'destructive' : 'secondary'}
               size="md"
               leftIcon={
                 <span className="material-symbols-outlined text-[18px]">
-                  {company.status === 'active' ? 'block' : 'check_circle'}
+                  {company.status === 'active' || company.status === 'verified' ? 'block' : 'check_circle'}
                 </span>
               }
               onClick={() => setIsStatusModalOpen(true)}
             >
-              {company.status === 'active' ? 'Deactivate' : 'Activate'}
+              {company.status === 'active' || company.status === 'verified' ? 'Deactivate' : 'Activate'}
             </Button>
           </div>
         </div>
       </div>
+
+      {/* Compliance Verification Action Notice */}
+      {company.status === 'under_review' && (
+        <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-on-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-500 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[24px]">verified_user</span>
+            </div>
+            <div>
+              <p className="font-headline-sm text-sm font-bold text-on-surface">Documents Under Review</p>
+              <p className="text-xs text-on-surface-variant">This company has uploaded statutory documents and is awaiting admin verification. Review documents below and click Verify Company.</p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<span className="material-symbols-outlined text-[16px]">check</span>}
+            onClick={handleVerifyCompany}
+            isLoading={isVerifying}
+            className="sm:self-center self-start"
+          >
+            Verify Company
+          </Button>
+        </div>
+      )}
+
+      {company.status === 'onboarding' && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-on-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[24px]">pending_actions</span>
+            </div>
+            <div>
+              <p className="font-headline-sm text-sm font-bold text-on-surface">Account in Onboarding</p>
+              <p className="text-xs text-on-surface-variant">Client is in the process of submitting required compliance documents. You may also directly approve verification.</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleVerifyCompany}
+            isLoading={isVerifying}
+            className="sm:self-center self-start"
+          >
+            Mark as Verified
+          </Button>
+        </div>
+      )}
 
       {/* Main Details Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

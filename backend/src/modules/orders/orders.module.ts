@@ -3,9 +3,10 @@ import { OrdersController } from './controller/orders.controller';
 import { OrdersService } from './service/orders.service';
 import { OrdersRepository } from './repository/orders.repository';
 import { TripsModule } from '../trips/trips.module';
+import { CompaniesModule } from '../companies/companies.module';
 
 @Module({
-  imports: [TripsModule],
+  imports: [TripsModule, CompaniesModule],
   controllers: [OrdersController],
   providers: [OrdersService, OrdersRepository],
   exports: [OrdersService, OrdersRepository],

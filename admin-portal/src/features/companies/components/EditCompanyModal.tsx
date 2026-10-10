@@ -357,6 +357,24 @@ export const EditCompanyModal: React.FC<EditCompanyModalProps> = ({
               />
             </div>
           </div>
+
+          <div className="sm:col-span-2 flex flex-col gap-1.5">
+            <label className="font-label-md text-label-md text-on-surface-variant">
+              Account Lifecycle Status
+            </label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as CompanyStatus)}
+              className="w-full h-10 px-3.5 bg-surface-container-high rounded-lg text-on-surface font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            >
+              <option value="onboarding">Onboarding</option>
+              <option value="under_review">Under Review</option>
+              <option value="verified">Verified</option>
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
         </div>
 
         {/* Commission Split Section */}

@@ -69,6 +69,7 @@ export class CompaniesService {
       }
     }
     return this.companiesRepository.create({
+      status: dto.status || 'onboarding',
       ...dto,
       email: normalizedEmail,
     });
@@ -268,6 +269,12 @@ export class CompaniesService {
         notes: dto.notes,
       });
 
+      // Transition company to 'under_review' if it was in 'onboarding'
+      const currentCompany = await this.companiesRepository.findById(companyId);
+      if (currentCompany && currentCompany.status === 'onboarding') {
+        await this.companiesRepository.updateCompany(companyId, { status: 'under_review' });
+      }
+
       return {
         ...document,
         document_url: undefined,
@@ -323,11 +330,45 @@ export class CompaniesService {
       dto.notes,
     );
 
+    // If document was verified, check if all uploaded documents for company are verified
+    if (dto.status === 'verified') {
+      const allDocs = await this.companiesRepository.findDocumentsByCompanyId(companyId);
+      const allVerified = allDocs.length > 0 && allDocs.every((d) => d.verification_status === 'verified');
+      if (allVerified) {
+        await this.companiesRepository.updateCompany(companyId, { status: 'verified' });
+      }
+    }
+
     return {
       ...updated!,
       document_url: undefined,
       stored_filename: undefined,
     } as CompanyDocument;
+  }
+
+  /**
+   * Submits company documents for review, moving status from 'onboarding' to 'under_review'.
+   */
+  async submitForReview(companyId: number): Promise<Company> {
+    await this.getCompanyById(companyId);
+    const docs = await this.companiesRepository.findDocumentsByCompanyId(companyId);
+    if (!docs || docs.length === 0) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Please upload at least one compliance document before submitting for review.',
+      });
+    }
+    const updated = await this.companiesRepository.updateCompany(companyId, { status: 'under_review' });
+    return updated!;
+  }
+
+  /**
+   * Admin approves company verification, transitioning status to 'verified'.
+   */
+  async verifyCompany(companyId: number): Promise<Company> {
+    await this.getCompanyById(companyId);
+    const updated = await this.companiesRepository.updateCompany(companyId, { status: 'verified' });
+    return updated!;
   }
 
   /**

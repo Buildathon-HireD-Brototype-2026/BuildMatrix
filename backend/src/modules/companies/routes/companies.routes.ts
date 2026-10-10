@@ -7,4 +7,6 @@ export const COMPANIES_ROUTES = {
   DOCUMENT_BY_ID: ':id/documents/:documentId',
   DOCUMENT_STATUS: ':id/documents/:documentId/status',
   DOCUMENT_DOWNLOAD: ':id/documents/:documentId/download',
+  SUBMIT_REVIEW: ':id/submit-review',
+  VERIFY: ':id/verify',
 } as const;

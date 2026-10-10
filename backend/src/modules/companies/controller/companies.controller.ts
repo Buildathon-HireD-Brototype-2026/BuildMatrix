@@ -17,7 +17,9 @@ import {
   UseInterceptors,
   UploadedFile,
   Res,
+  Req,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -264,5 +266,27 @@ export class CompaniesController {
   ) {
     await this.companiesService.deleteCompanyDocument(id, documentId);
     return ResponseUtil.success(null, MESSAGES.COMPANIES.DOCUMENT_DELETED);
+  }
+
+  /**
+   * POST /api/v1/companies/:id/submit-review or POST /api/v1/admin/companies/:id/submit-review
+   * Transitions company onboarding status to under_review after compliance docs are submitted
+   */
+  @Post(COMPANIES_ROUTES.SUBMIT_REVIEW)
+  @ApiOperation({ summary: 'Submit company documents for review (transitions status to under_review)' })
+  async submitForReview(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.companiesService.submitForReview(id);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.SUBMITTED_FOR_REVIEW);
+  }
+
+  /**
+   * POST /api/v1/companies/:id/verify or POST /api/v1/admin/companies/:id/verify
+   * Admin approves and verifies company compliance status
+   */
+  @Post(COMPANIES_ROUTES.VERIFY)
+  @ApiOperation({ summary: 'Admin approves company status to verified' })
+  async verifyCompany(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.companiesService.verifyCompany(id);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.VERIFIED);
   }
 }

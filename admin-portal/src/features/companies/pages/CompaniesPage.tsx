@@ -80,9 +80,12 @@ export const CompaniesPage: React.FC = () => {
   // Compute counts for status tabs
   const counts = useMemo(() => {
     const total = companies.length;
+    const onboarding = companies.filter((c) => c.status === 'onboarding').length;
+    const under_review = companies.filter((c) => c.status === 'under_review').length;
+    const verified = companies.filter((c) => c.status === 'verified').length;
     const active = companies.filter((c) => c.status === 'active').length;
     const inactive = companies.filter((c) => c.status === 'inactive').length;
-    return { total, active, inactive };
+    return { total, onboarding, under_review, verified, active, inactive };
   }, [companies]);
 
   const handleAddSuccess = (newComp: Company) => {
@@ -267,7 +270,7 @@ export const CompaniesPage: React.FC = () => {
       {/* Search & Status Filters Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Status Filter Tabs */}
-        <div className="inline-flex p-1 bg-surface-container rounded-xl border border-border self-start">
+        <div className="inline-flex p-1 bg-surface-container rounded-xl border border-border self-start flex-wrap gap-1">
           <button
             type="button"
             onClick={() => setStatusFilter('all')}
@@ -280,6 +283,51 @@ export const CompaniesPage: React.FC = () => {
             All Accounts
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-surface-container-high text-on-surface-variant">
               {counts.total}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('onboarding')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              statusFilter === 'onboarding'
+                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30 shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            Onboarding
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/15 text-amber-400">
+              {counts.onboarding}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('under_review')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              statusFilter === 'under_review'
+                ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30 shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-blue-400" />
+            Under Review
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-500/15 text-blue-400">
+              {counts.under_review}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('verified')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              statusFilter === 'verified'
+                ? 'bg-teal-500/20 text-teal-400 border border-teal-500/30 shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-teal-400" />
+            Verified
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-teal-500/15 text-teal-400">
+              {counts.verified}
             </span>
           </button>
           <button

@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { CompanyHomePage } from '../features/dashboard/pages/DashboardPage';
 import { CompanyProfilePage, CompanyDocumentsPage } from '../features/profile';
+import { CreateOrderPage } from '../features/orders/pages/CreateOrderPage';
 import { NavigationPlaceholderPage } from '../components/common/NavigationPlaceholderPage';
 import { companyNavigation } from '../components/layout/navigation';
 import { ROUTES } from './config';
@@ -86,9 +87,11 @@ export const AppRoutes: React.FC = () => {
         <Route path={ROUTES.COMPANY.DASHBOARD_ALIAS} element={<Navigate to="/" replace />} />
         <Route path={ROUTES.COMPANY.PROFILE} element={<CompanyProfilePage />} />
         <Route path="/documents" element={<CompanyDocumentsPage />} />
+        <Route path="/orders/create" element={<CreateOrderPage />} />
         {companyNavigation
           .slice(1)
           .flatMap((group) => group.items)
+          .filter((item) => item.path !== '/orders/create')
           .map((item) => (
             <Route key={item.path} path={item.path} element={<NavigationPlaceholderPage />} />
           ))}
