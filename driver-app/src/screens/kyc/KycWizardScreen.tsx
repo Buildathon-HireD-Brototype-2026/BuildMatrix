@@ -62,6 +62,7 @@ import {
   validateDateAndAge,
   parseStoredAddress,
 } from "../../utils/indianFormatters";
+import { lookupPincodeHybrid } from "../../services/pincode.service";
 
 type WizardScreenMode = "overview" | "step1" | "step2" | "step3" | "step4" | "step5" | "success";
 type Step3SubStep = 1 | 2 | 3 | 4; // 1: DL, 2: Aadhaar/Voter, 3: PAN, 4: PCC
@@ -88,20 +89,55 @@ export default function KycWizardScreen() {
   const [dobIndian, setDobIndian] = useState<string>("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
 
-  // Granular Indian address fields
-  const [house, setHouse] = useState<string>("");
-  const [street, setStreet] = useState<string>("");
-  const [selectedState, setSelectedState] = useState<string>("Kerala");
-  const [selectedDistrict, setSelectedDistrict] = useState<string>("");
+  // Location Fields: PIN Code First + Hybrid State & District
   const [pincode, setPincode] = useState<string>("");
+  const [selectedState, setSelectedState] = useState<string>("");
+  const [selectedDistrict, setSelectedDistrict] = useState<string>("");
 
-  // Modals for State & District selection
+  // PIN Code Auto-Detection State
+  const [isDetectingLocation, setIsDetectingLocation] = useState<boolean>(false);
+  const [locationLookupError, setLocationLookupError] = useState<string | null>(null);
+  const [pincodeVerified, setPincodeVerified] = useState<boolean>(false);
+
+  // Modals for State & District selection (fallback / manual override)
   const [isStateModalVisible, setIsStateModalVisible] = useState<boolean>(false);
   const [isDistrictModalVisible, setIsDistrictModalVisible] = useState<boolean>(false);
   const [stateSearch, setStateSearch] = useState<string>("");
   const [districtSearch, setDistrictSearch] = useState<string>("");
 
   const [isSavingPersonal, setIsSavingPersonal] = useState<boolean>(false);
+
+  // Hybrid PIN Code change handler
+  const handlePincodeChange = async (val: string) => {
+    const digits = val.replace(/\D/g, "").slice(0, 6);
+    setPincode(digits);
+
+    if (digits.length === 6) {
+      setIsDetectingLocation(true);
+      setLocationLookupError(null);
+      try {
+        const result = await lookupPincodeHybrid(digits);
+        if (result && result.state) {
+          setSelectedState(result.state);
+          if (result.district) {
+            setSelectedDistrict(result.district);
+          }
+          setPincodeVerified(true);
+        } else {
+          setPincodeVerified(false);
+          setLocationLookupError("Could not auto-detect location. Please pick State & District manually below.");
+        }
+      } catch {
+        setPincodeVerified(false);
+        setLocationLookupError("Could not auto-detect location. Please pick State & District manually below.");
+      } finally {
+        setIsDetectingLocation(false);
+      }
+    } else {
+      setPincodeVerified(false);
+      setLocationLookupError(null);
+    }
+  };
 
   // Step 2 State: Selfie
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
@@ -164,11 +200,12 @@ export default function KycWizardScreen() {
 
         if (d.address) {
           const parsed = parseStoredAddress(d.address);
-          setHouse(parsed.house);
-          setStreet(parsed.street);
           if (parsed.state) setSelectedState(parsed.state);
           if (parsed.district) setSelectedDistrict(parsed.district);
-          setPincode(parsed.pincode);
+          if (parsed.pincode) {
+            setPincode(parsed.pincode);
+            setPincodeVerified(true);
+          }
         }
 
         // Selfie
@@ -251,36 +288,26 @@ export default function KycWizardScreen() {
       return;
     }
 
-    if (!house.trim()) {
-      Alert.alert("House / Building Required", "Please enter your Flat, House No, or Building Name (e.g. TC 14/820, Rose Villa).");
-      return;
-    }
-    if (!street.trim()) {
-      Alert.alert("Street / Area Required", "Please enter your Street, Road, or Locality (e.g. MG Road, Kaloor).");
+    if (!pincode.trim() || !isValidIndianPincode(pincode)) {
+      Alert.alert("Valid PIN Code Required", "Please enter a valid 6-digit Indian Postal PIN code (e.g. 682017).");
       return;
     }
     if (!selectedState.trim()) {
-      Alert.alert("State Required", "Please select your State or Union Territory.");
+      Alert.alert("State Required", "Please select or verify your State / Union Territory.");
       return;
     }
     if (!selectedDistrict.trim()) {
-      Alert.alert("District Required", "Please select your District or City.");
-      return;
-    }
-    if (!pincode.trim() || !isValidIndianPincode(pincode)) {
-      Alert.alert("Valid PIN Code Required", "Please enter a valid 6-digit Indian Postal PIN code (e.g. 682017).");
+      Alert.alert("District Required", "Please select or verify your District / City.");
       return;
     }
 
     const isoDob = parseIndianDateToIso(dobIndian);
     const addressObj = {
-      house: house.trim(),
-      street: street.trim(),
       district: selectedDistrict.trim(),
       city: selectedDistrict.trim(),
       state: selectedState.trim(),
       pincode: pincode.trim(),
-      formatted: `${house.trim()}, ${street.trim()}, ${selectedDistrict.trim()}, ${selectedState.trim()} - ${pincode.trim()}`,
+      formatted: `${selectedDistrict.trim()}, ${selectedState.trim()} - ${pincode.trim()}`,
     };
 
     setIsSavingPersonal(true);
@@ -951,52 +978,84 @@ export default function KycWizardScreen() {
               </View>
             </View>
 
-            {/* Granular Indian Address Section */}
+            {/* Indian Administrative Location Section (PIN Code First + State & District) */}
             <View style={styles.addressSectionBox}>
               <View style={styles.addressSectionHeader}>
                 <MapPinIcon color={theme.primary} size={20} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.addressSectionTitle, { color: theme.textPrimary }]}>
-                    Permanent Residential Address <Text style={{ color: theme.danger }}>*</Text>
+                    Operating Address / Jurisdiction <Text style={{ color: theme.danger }}>*</Text>
                   </Text>
                   <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
-                    Must match the address on your Aadhaar / Identity document.
+                    Enter your 6-digit PIN code to auto-detect State & District.
                   </Text>
                 </View>
                 <View style={styles.inFlagPill}>
-                  <Text style={styles.inFlagText}>🇮🇳 Indian Format</Text>
+                  <Text style={styles.inFlagText}>🇮🇳 Indian PIN</Text>
                 </View>
               </View>
 
-              {/* Flat / House No / House Name */}
+              {/* 1. Postal PIN Code (6 Digits) - FIRST */}
               <View style={styles.subFieldGroup}>
-                <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
-                  Flat / House No. / Building / House Name <Text style={{ color: theme.danger }}>*</Text>
-                </Text>
+                <View style={styles.labelWithBadge}>
+                  <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
+                    Postal PIN Code (6 Digits) <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  {isDetectingLocation ? (
+                    <View style={styles.detectingPill}>
+                      <ActivityIndicator size="small" color={theme.primary} />
+                      <Text style={[styles.detectingText, { color: theme.primary }]}>Detecting...</Text>
+                    </View>
+                  ) : pincodeVerified ? (
+                    <View style={[styles.pincodeValidPill, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5" }]}>
+                      <Text style={{ fontSize: 11, fontWeight: "600", color: "#10B981" }}>
+                        ✓ Verified Location
+                      </Text>
+                    </View>
+                  ) : pincode.length === 6 && !isValidIndianPincode(pincode) ? (
+                    <View style={[styles.pincodeValidPill, { backgroundColor: isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2" }]}>
+                      <Text style={{ fontSize: 11, fontWeight: "600", color: "#EF4444" }}>
+                        Invalid PIN
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 <TextInput
-                  value={house}
-                  onChangeText={setHouse}
-                  placeholder="e.g. TC 14/820, Rose Villa or Flat 402, Skyline Apts"
+                  value={pincode}
+                  onChangeText={handlePincodeChange}
+                  keyboardType="numeric"
+                  maxLength={6}
+                  placeholder="6-digit PIN code (e.g. 682017)"
                   placeholderTextColor={theme.textMuted}
-                  style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
+                  style={[
+                    styles.inputBox,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: pincodeVerified ? "#10B981" : theme.border,
+                      color: theme.textPrimary,
+                      letterSpacing: 2,
+                    },
+                  ]}
                 />
+                {/* Auto-detected pill banner or fallback notice */}
+                {pincodeVerified && selectedDistrict && selectedState ? (
+                  <View style={[styles.detectedLocationBanner, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#F0FDF4", borderColor: "#10B981" }]}>
+                    <CheckCircleIcon color="#10B981" size={16} />
+                    <Text style={[styles.detectedLocationText, { color: isDark ? "#34D399" : "#047857" }]}>
+                      Auto-detected: {selectedDistrict}, {selectedState}
+                    </Text>
+                  </View>
+                ) : null}
+                {locationLookupError ? (
+                  <View style={[styles.detectedLocationBanner, { backgroundColor: isDark ? "rgba(239, 68, 68, 0.12)" : "#FEF2F2", borderColor: "#F87171" }]}>
+                    <Text style={[styles.detectedLocationText, { color: isDark ? "#F87171" : "#B91C1C" }]}>
+                      {locationLookupError}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
-              {/* Street / Road / Locality */}
-              <View style={styles.subFieldGroup}>
-                <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
-                  Street / Road / Locality / Area <Text style={{ color: theme.danger }}>*</Text>
-                </Text>
-                <TextInput
-                  value={street}
-                  onChangeText={setStreet}
-                  placeholder="e.g. MG Road, Kaloor or Sector 14, Ring Road"
-                  placeholderTextColor={theme.textMuted}
-                  style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
-                />
-              </View>
-
-              {/* State Dropdown & District Dropdown Grid */}
+              {/* 2. State Dropdown & District Dropdown Grid */}
               <View style={styles.twoColRow}>
                 {/* State Dropdown */}
                 <View style={{ flex: 1 }}>
@@ -1047,54 +1106,21 @@ export default function KycWizardScreen() {
                 </View>
               </View>
 
-              {/* Postal PIN Code */}
-              <View style={styles.subFieldGroup}>
-                <View style={styles.labelWithBadge}>
-                  <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
-                    Postal PIN Code (6 Digits) <Text style={{ color: theme.danger }}>*</Text>
-                  </Text>
-                  {pincode.length === 6 && (
-                    <View style={[
-                      styles.pincodeValidPill,
-                      {
-                        backgroundColor: isValidIndianPincode(pincode)
-                          ? (isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5")
-                          : (isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2")
-                      }
-                    ]}>
-                      <Text style={{ fontSize: 11, fontWeight: "600", color: isValidIndianPincode(pincode) ? "#10B981" : "#EF4444" }}>
-                        {isValidIndianPincode(pincode) ? "✓ Valid PIN" : "Invalid PIN"}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <TextInput
-                  value={pincode}
-                  onChangeText={(val) => setPincode(val.replace(/\D/g, "").slice(0, 6))}
-                  keyboardType="numeric"
-                  maxLength={6}
-                  placeholder="6-digit PIN code (e.g. 682017)"
-                  placeholderTextColor={theme.textMuted}
-                  style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary, letterSpacing: 2 }]}
-                />
-              </View>
-
-              {/* Real-time Composite Address Preview Card */}
-              {(house.trim() || street.trim() || selectedDistrict || selectedState || pincode) && (
+              {/* 3. Real-time Location Preview Card */}
+              {(selectedDistrict || selectedState || pincode) && (
                 <View style={[styles.addressPreviewCard, { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC", borderColor: theme.border }]}>
                   <View style={styles.previewHeaderRow}>
                     <Text style={[styles.previewHeading, { color: theme.textMuted }]}>
-                      OFFICIAL ADDRESS PREVIEW
+                      SERVICE REGION PREVIEW
                     </Text>
-                    <Text style={styles.previewPinBadge}>
-                      PIN: {pincode || "------"}
-                    </Text>
+                    {pincode ? (
+                      <Text style={styles.previewPinBadge}>
+                        PIN: {pincode}
+                      </Text>
+                    ) : null}
                   </View>
                   <Text style={[styles.previewContentText, { color: theme.textPrimary }]}>
-                    {[house.trim(), street.trim()].filter(Boolean).join(", ") || "House & Street"}
-                  </Text>
-                  <Text style={[styles.previewSubText, { color: theme.textSecondary }]}>
-                    {[selectedDistrict, selectedState].filter(Boolean).join(", ")} {pincode ? `- ${pincode}` : ""}
+                    {[selectedDistrict, selectedState].filter(Boolean).join(", ") || "Select District & State"}
                   </Text>
                 </View>
               )}
@@ -1897,9 +1923,9 @@ export default function KycWizardScreen() {
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{dobIndian || "—"}</Text>
             <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Gender:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{gender || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Address:</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Location:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
-              {[house, street, selectedDistrict, selectedState].filter(Boolean).join(", ") + (pincode ? ` - ${pincode}` : "") || "—"}
+              {[selectedDistrict, selectedState].filter(Boolean).join(", ") + (pincode ? ` - ${pincode}` : "") || "—"}
             </Text>
           </View>
         </View>
@@ -2528,6 +2554,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
+  },
+  detectingPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  detectingText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  detectedLocationBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  detectedLocationText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   addressPreviewCard: {
     padding: 12,

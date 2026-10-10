@@ -56,8 +56,8 @@ export interface KycUploadUrlResponse {
 }
 
 export interface IndianAddressPayload {
-  house: string;
-  street: string;
+  house?: string;
+  street?: string;
   district: string;
   state: string;
   pincode: string;
