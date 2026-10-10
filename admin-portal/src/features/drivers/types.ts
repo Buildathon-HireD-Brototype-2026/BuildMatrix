@@ -14,7 +14,8 @@ export interface Driver {
 }
 
 export interface KycQueueItem {
-  id: number;
+  id?: number;
+  driver_id: number;
   user_id: number;
   name: string;
   phone: string;
@@ -23,8 +24,9 @@ export interface KycQueueItem {
   kyc_current_step: number;
   rejection_reason?: string | null;
   rejected_fields?: string[] | null;
+  submitted_at?: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface AdminKycDocument {
