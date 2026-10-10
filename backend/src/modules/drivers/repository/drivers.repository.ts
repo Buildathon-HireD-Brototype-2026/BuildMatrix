@@ -447,6 +447,7 @@ export class DriversRepository {
 
     const res = await pool.query(
       `SELECT
+         d.id,
          d.id AS driver_id,
          d.user_id,
          u.name,

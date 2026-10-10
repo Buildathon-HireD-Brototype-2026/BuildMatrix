@@ -152,7 +152,9 @@ export const DriversPage: React.FC = () => {
       header: 'Last Update',
       render: (item) => (
         <span className="text-xs text-on-surface-variant">
-          {item.updated_at ? new Date(item.updated_at).toLocaleDateString() : '—'}
+          {item.submitted_at || item.updated_at || item.created_at
+            ? new Date(item.submitted_at || item.updated_at || item.created_at).toLocaleDateString()
+            : '—'}
         </span>
       ),
     },
@@ -164,7 +166,7 @@ export const DriversPage: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => handleInspect(item.id)}
+          onClick={() => handleInspect(item.driver_id || item.id!)}
           className="text-xs py-1"
           leftIcon={<span className="material-symbols-outlined text-[15px]">fact_check</span>}
         >
@@ -359,7 +361,7 @@ export const DriversPage: React.FC = () => {
           <DataTable<KycQueueItem>
             columns={queueColumns}
             data={filteredQueue}
-            keyExtractor={(item) => String(item.id)}
+            keyExtractor={(item) => String(item.driver_id || item.id)}
             isLoading={isLoading}
             emptyMessage={
               searchQuery || statusFilter !== 'all'
