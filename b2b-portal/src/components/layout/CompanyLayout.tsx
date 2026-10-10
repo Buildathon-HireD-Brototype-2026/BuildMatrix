@@ -6,39 +6,15 @@ import { useAuth } from '../../features/auth/hooks/useAuth';
 import { errorMessage } from '../../utils/errors';
 import '../../assets/portal.css';
 
-type Theme = 'light' | 'dark';
-const THEME_STORAGE_KEY = 'hired-company-theme';
-
-function getInitialTheme(): Theme {
-  const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-  if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 export function CompanyLayout() {
   const { logout } = useAuth();
   const drawer = useRef<HTMLDialogElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-    if (savedTheme === 'light' || savedTheme === 'dark') {
-      document.documentElement.dataset.theme = savedTheme;
-    } else {
-      delete document.documentElement.dataset.theme;
-    }
-  }, [theme]);
 
   function openMenu() { drawer.current?.showModal(); setMenuOpen(true); }
   function closeMenu() { drawer.current?.close(); }
-  function toggleTheme() {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-    setTheme(nextTheme);
-  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -67,7 +43,7 @@ export function CompanyLayout() {
       <Sidebar onNavigate={closeMenu} onClose={closeMenu} />
     </dialog>
     <div className="portal-main-column">
-      <Navbar onOpenMenu={openMenu} menuOpen={menuOpen} onSignOut={signOut} signingOut={signingOut} theme={theme} onToggleTheme={toggleTheme} />
+      <Navbar onOpenMenu={openMenu} menuOpen={menuOpen} onSignOut={signOut} signingOut={signingOut} />
       <main id="company-main" className="portal-main" tabIndex={-1}>
         {error && <div className="alert error portal-signout-error" role="alert">{error}</div>}
         <Outlet />
