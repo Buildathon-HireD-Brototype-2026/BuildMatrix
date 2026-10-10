@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import * as Updates from "expo-updates";
 
 import { useTheme } from "../src/context/ThemeContext";
 import { useAuthStore } from "../src/store/auth.store";
@@ -15,6 +16,9 @@ import { useAuthStore } from "../src/store/auth.store";
 export default function LoadingScreen() {
   const { theme, isDark } = useTheme();
   const hydrate = useAuthStore((state) => state.hydrate);
+
+  const [statusMessage, setStatusMessage] = useState<string>("Driver Portal");
+  const [isUpdating, setIsUpdating] = useState<boolean>(false);
 
   // Animation drivers
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -61,11 +65,53 @@ export default function LoadingScreen() {
     breathingLoop.start();
     progressLoop.start();
 
-    // 4. Hydration & intentional smooth entry
+    // 4. OTA Update Check & Hydration
     let isMounted = true;
+
+    const checkAndApplyOtaUpdate = async (): Promise<boolean> => {
+      // In dev mode (Expo Go / local metro), Updates API is disabled
+      if (__DEV__ || !Updates.isEnabled) {
+        return false;
+      }
+
+      try {
+        // Enforce a 3.5-second safety timeout so poor signal / offline devices never hang
+        const timeoutPromise = new Promise<{ isAvailable: boolean }>((resolve) =>
+          setTimeout(() => resolve({ isAvailable: false }), 3500)
+        );
+
+        const checkPromise = Updates.checkForUpdateAsync();
+        const result = await Promise.race([checkPromise, timeoutPromise]);
+
+        if (result && result.isAvailable) {
+          if (!isMounted) return true;
+          setStatusMessage("Updating to latest version...");
+          setIsUpdating(true);
+
+          const fetchResult = await Updates.fetchUpdateAsync();
+          if (fetchResult && fetchResult.isNew) {
+            // Immediately restart the JS runtime into the new bundle!
+            await Updates.reloadAsync();
+            return true;
+          }
+        }
+      } catch (err) {
+        // Network timeout or offline - gracefully skip and continue
+        console.log("OTA update check skipped or timed out:", err);
+      }
+      return false;
+    };
+
     const initApp = async () => {
       const minDuration = new Promise((resolve) => setTimeout(resolve, 1400));
       try {
+        // Check and apply any pending OTA update
+        const updateApplied = await checkAndApplyOtaUpdate();
+        if (updateApplied) {
+          // App will reload via Updates.reloadAsync()
+          return;
+        }
+
         await Promise.all([hydrate(), minDuration]);
       } catch {
         await minDuration;
@@ -164,12 +210,12 @@ export default function LoadingScreen() {
             style={[
               styles.loadingText,
               {
-                color: theme.textSecondary,
+                color: isUpdating ? theme.primary : theme.textSecondary,
                 opacity: textOpacity,
               },
             ]}
           >
-            Driver Portal
+            {statusMessage}
           </Animated.Text>
         </View>
       </Animated.View>
