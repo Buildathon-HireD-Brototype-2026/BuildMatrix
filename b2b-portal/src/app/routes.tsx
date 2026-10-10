@@ -6,7 +6,8 @@ import { LoginPage } from '../features/auth/pages/LoginPage';
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { CompanyHomePage } from '../features/dashboard/pages/DashboardPage';
-import { ProfilePage } from '../features/profile/pages/ProfilePage';
+import { CompanyProfilePage } from '../pages/CompanyProfilePage';
+import { CompanyDocumentsPage } from '../pages/CompanyDocumentsPage';
 import { NavigationPlaceholderPage } from '../pages/NavigationPlaceholderPage';
 import { companyNavigation } from '../components/layout/navigation';
 import { ROUTES } from './config';
@@ -84,7 +85,8 @@ export const AppRoutes: React.FC = () => {
       >
         <Route path={ROUTES.COMPANY.ROOT} element={<CompanyHomePage />} />
         <Route path={ROUTES.COMPANY.DASHBOARD_ALIAS} element={<Navigate to="/" replace />} />
-        <Route path={ROUTES.COMPANY.PROFILE} element={<ProfilePage />} />
+        <Route path={ROUTES.COMPANY.PROFILE} element={<CompanyProfilePage />} />
+        <Route path="/documents" element={<CompanyDocumentsPage />} />
         {companyNavigation
           .slice(1)
           .flatMap((group) => group.items)
