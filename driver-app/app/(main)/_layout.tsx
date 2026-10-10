@@ -5,6 +5,7 @@ import { useTheme } from "../../src/hooks/useTheme";
 import {
   HomeIcon,
   TripsIcon,
+  CalendarTabIcon,
   WalletIcon,
   ProfileIcon,
 } from "../../src/components/navigation/TabIcons";
@@ -46,6 +47,14 @@ export default function MainLayout() {
         options={{
           title: "Trips",
           tabBarIcon: ({ color }) => <TripsIcon color={String(color)} size={22} />,
+        }}
+      />
+
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: "Calendar",
+          tabBarIcon: ({ color }) => <CalendarTabIcon color={String(color)} size={22} />,
         }}
       />
 

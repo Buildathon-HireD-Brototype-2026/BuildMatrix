@@ -51,3 +51,14 @@ export const ProfileIcon: React.FC<IconProps> = ({ color, size = 22 }) => (
     />
   </Svg>
 );
+
+export const CalendarTabIcon: React.FC<IconProps> = ({ color, size = 22 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="3" y="4" width="18" height="18" rx="3" stroke={color} strokeWidth="2" />
+    <Path d="M16 2v4M8 2v4M3 10h18" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    <Circle cx="8" cy="14.5" r="1.2" fill={color} />
+    <Circle cx="12" cy="14.5" r="1.2" fill={color} />
+    <Circle cx="16" cy="14.5" r="1.2" fill={color} />
+  </Svg>
+);
+
