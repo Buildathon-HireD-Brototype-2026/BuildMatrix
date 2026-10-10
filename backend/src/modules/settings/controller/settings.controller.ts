@@ -14,11 +14,7 @@ import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { ResponseUtil } from '../../../shared/utils/response.util';
 import { MESSAGES } from '../../../shared/constants/messages';
-
-export class UpdateAuthSettingsDto {
-  otpVerificationEnabled!: boolean;
-  demoOtp?: string;
-}
+import { UpdateAuthSettingsDto } from '../validation/settings.dto';
 
 @ApiTags('Settings')
 @Controller()
@@ -50,7 +46,15 @@ export class SettingsController {
   async getAdminSettings() {
     const driverAuth = await this.settingsService.getDriverAuthSettings();
     const all = await this.settingsService.getAllSettings();
-    return ResponseUtil.success({ driverAuth, all }, MESSAGES.SUCCESS.DATA_RETRIEVED);
+    return ResponseUtil.success(
+      {
+        driver_signup_otp_verification_enabled: driverAuth.otpVerificationEnabled,
+        driver_signup_demo_otp: driverAuth.demoOtp,
+        driverAuth,
+        all,
+      },
+      MESSAGES.SUCCESS.DATA_RETRIEVED,
+    );
   }
 
   /**
@@ -64,10 +68,18 @@ export class SettingsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin update driver signup OTP settings (PATCH /api/v1/admin/settings/driver-auth)' })
   async updateDriverAuthSettings(@Body() dto: UpdateAuthSettingsDto) {
+    const isEnabled = dto.otpVerificationEnabled !== undefined ? dto.otpVerificationEnabled : true;
     const updated = await this.settingsService.updateDriverAuthSettings(
-      dto.otpVerificationEnabled,
+      isEnabled,
       dto.demoOtp,
     );
-    return ResponseUtil.success(updated, 'Driver authentication settings updated successfully');
+    return ResponseUtil.success(
+      {
+        driver_signup_otp_verification_enabled: updated.otpVerificationEnabled,
+        driver_signup_demo_otp: updated.demoOtp,
+        ...updated,
+      },
+      'Driver authentication settings updated successfully',
+    );
   }
 }

@@ -33,9 +33,21 @@ export const SettingsPage: React.FC = () => {
       setNotification(null);
       const res = await settingsService.getSettings();
       if (res && res.data) {
-        setOtpVerificationEnabled(res.data.driver_signup_otp_verification_enabled);
-        setDemoOtp(res.data.driver_signup_demo_otp || '123456');
-        setLastUpdated(res.data.updated_at || null);
+        const d = res.data;
+        const isEnabled =
+          d.driver_signup_otp_verification_enabled !== undefined
+            ? d.driver_signup_otp_verification_enabled
+            : d.driverAuth?.otpVerificationEnabled !== undefined
+            ? d.driverAuth.otpVerificationEnabled
+            : true;
+        const code =
+          d.driver_signup_demo_otp ||
+          d.driverAuth?.demoOtp ||
+          '123456';
+
+        setOtpVerificationEnabled(Boolean(isEnabled));
+        setDemoOtp(String(code));
+        setLastUpdated(d.updated_at || null);
       }
     } catch (err: any) {
       setNotification({
@@ -69,9 +81,21 @@ export const SettingsPage: React.FC = () => {
       });
 
       if (res && res.data) {
-        setOtpVerificationEnabled(res.data.driver_signup_otp_verification_enabled);
-        setDemoOtp(res.data.driver_signup_demo_otp);
-        setLastUpdated(res.data.updated_at || new Date().toISOString());
+        const d = res.data;
+        const isEnabled =
+          d.driver_signup_otp_verification_enabled !== undefined
+            ? d.driver_signup_otp_verification_enabled
+            : d.otpVerificationEnabled !== undefined
+            ? d.otpVerificationEnabled
+            : otpVerificationEnabled;
+        const code =
+          d.driver_signup_demo_otp ||
+          d.demoOtp ||
+          demoOtp.trim();
+
+        setOtpVerificationEnabled(Boolean(isEnabled));
+        setDemoOtp(String(code));
+        setLastUpdated(d.updated_at || new Date().toISOString());
         setNotification({
           type: 'success',
           message:
