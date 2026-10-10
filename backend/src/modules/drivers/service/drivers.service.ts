@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, Optional, NotFoundException, BadRequestException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
 import * as fs from 'fs';
 import { DriversRepository, DriverFullProfile } from '../repository/drivers.repository';
 import { Driver, DriverDocument } from '../model/drivers.model';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
+import { GeoService } from '../../geo/geo.service';
 import {
   CreateDriverProfileDto,
   UpdateDriverProfileDto,
@@ -31,6 +32,7 @@ export class DriversService {
     private readonly driversRepository: DriversRepository,
     private readonly storageService: StorageService,
     private readonly r2StorageService: R2StorageService,
+    @Optional() private readonly geoService?: GeoService,
   ) {}
 
   async getAllDrivers(): Promise<Driver[]> {
@@ -562,6 +564,16 @@ export class DriversService {
       dto.rejection_reason,
       dto.rejected_fields,
     );
+  }
+
+  /**
+   * Driver KYC: Lookup postal PIN code using cached GeoService
+   */
+  async lookupPincode(pincode: string) {
+    if (!this.geoService) {
+      throw new BadRequestException('Geo postal service is not available');
+    }
+    return this.geoService.lookupPincode(pincode);
   }
 }
 

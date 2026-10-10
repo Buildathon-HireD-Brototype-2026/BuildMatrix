@@ -14,6 +14,7 @@ export const DRIVERS_ROUTES = {
   KYC_STEP_DOCUMENT: 'kyc/step/document/:type',
   KYC_STEP_NOMINEE: 'kyc/step/nominee',
   KYC_SUBMIT: 'kyc/submit',
+  KYC_PINCODE: 'kyc/pincode/:pincode',
 
   // Admin KYC Review
   ADMIN_KYC_QUEUE: 'kyc/queue',

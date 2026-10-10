@@ -1,8 +1,11 @@
+import { api } from "./api";
+import { ENDPOINTS } from "../constants/endpoints";
+
 /**
  * Hybrid Indian PIN Code Lookup Service
  * Resolves 6-digit PIN code to State & District using:
- * 1. Primary: India Post Public API (https://api.postalpincode.in) with fast timeout
- * 2. Secondary: Offline PIN Prefix Hierarchy Mapping (works 100% offline)
+ * 1. Primary: Backend Caching Proxy (/api/v1/drivers/kyc/pincode/:pincode) - never calls third-party APIs directly
+ * 2. Secondary: Offline PIN Prefix Hierarchy Mapping (works 100% offline without network)
  */
 
 export interface PincodeLookupResult {
@@ -10,7 +13,7 @@ export interface PincodeLookupResult {
   state: string;
   district: string;
   localities?: string[];
-  source: "api" | "offline_prefix";
+  source: "backend_cache" | "offline_prefix";
 }
 
 /**
@@ -303,8 +306,10 @@ export function lookupOfflinePincode(pincode: string): PincodeLookupResult | nul
 
 /**
  * Hybrid Lookup:
- * Tries Government of India Post Office API first (with 3.5s timeout).
- * If offline, fails, or times out, immediately falls back to offline prefix map.
+ * 1. Primary: Calls backend NestJS proxy caching endpoint (/api/v1/drivers/kyc/pincode/:pincode)
+ *    - The backend checks In-Memory Cache -> PostgreSQL Table Cache -> India Post API
+ *    - Never calls external 3rd-party APIs directly from mobile app
+ * 2. Secondary: If network is offline or backend is unreachable, immediately falls back to local offline prefix map
  */
 export async function lookupPincodeHybrid(pincode: string): Promise<PincodeLookupResult | null> {
   const clean = pincode.trim();
@@ -312,40 +317,35 @@ export async function lookupPincodeHybrid(pincode: string): Promise<PincodeLooku
     return null;
   }
 
-  // 1. Try India Post Public API with fast timeout
+  // 1. Call Backend Caching Proxy Endpoint
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-    const res = await fetch(`https://api.postalpincode.in/pincode/${clean}`, {
-      signal: controller.signal,
+    const res = await api.get<{
+      message: string;
+      data: {
+        pincode: string;
+        state: string;
+        district: string;
+        localities?: string[];
+        source?: string;
+      };
+    }>(ENDPOINTS.KYC.PINCODE(clean), {
+      timeout: 4500,
     });
-    clearTimeout(timeoutId);
 
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data[0]?.Status === "Success" && data[0]?.PostOffice?.length > 0) {
-        const postOffices = data[0].PostOffice;
-        const firstPo = postOffices[0];
-        const state = (firstPo.State || "").trim();
-        const district = (firstPo.District || "").trim();
-        const localities = postOffices.map((po: any) => po.Name).filter(Boolean);
-
-        if (state) {
-          return {
-            pincode: clean,
-            state,
-            district,
-            localities,
-            source: "api",
-          };
-        }
-      }
+    if (res?.data?.data?.state) {
+      const { state, district, localities } = res.data.data;
+      return {
+        pincode: clean,
+        state,
+        district: district || state,
+        localities: localities || [],
+        source: "backend_cache",
+      };
     }
   } catch {
-    // Silently fall through to offline fallback on network error or timeout
+    // If backend proxy is unreachable or device is offline, gracefully fall back to local offline map
   }
 
-  // 2. Fallback to Offline Prefix Map
+  // 2. Client-side Offline Fallback (zero network needed)
   return lookupOfflinePincode(clean);
 }

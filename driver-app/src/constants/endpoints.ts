@@ -38,5 +38,9 @@ export const ENDPOINTS = {
     STEP_DOCUMENT: (type: string) => `/drivers/kyc/step/document/${type}`,
     STEP_NOMINEE: "/drivers/kyc/step/nominee",
     SUBMIT: "/drivers/kyc/submit",
+    PINCODE: (pincode: string) => `/drivers/kyc/pincode/${pincode}`,
+  },
+  GEO: {
+    PINCODE: (pincode: string) => `/geo/pincode/${pincode}`,
   },
 } as const;

@@ -324,6 +324,16 @@ export class DriversController {
     };
   }
 
+  @Get(DRIVERS_ROUTES.KYC_PINCODE)
+  @ApiOperation({ summary: 'Lookup Indian postal PIN code location with backend proxy & caching' })
+  async lookupPincode(@Param('pincode') pincode: string) {
+    const data = await this.driversService.lookupPincode(pincode);
+    return {
+      message: 'Postal PIN code resolved successfully',
+      data,
+    };
+  }
+
   // ==========================================
   // ADMIN PORTAL: KYC VERIFICATION ENDPOINTS
   // ==========================================
