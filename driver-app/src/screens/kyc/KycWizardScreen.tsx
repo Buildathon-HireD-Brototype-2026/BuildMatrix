@@ -648,7 +648,20 @@ export default function KycWizardScreen() {
           <View style={styles.stepsList}>
             {/* Step 1 */}
             <Pressable
-              onPress={() => setCurrentMode("step1")}
+              onPress={() => {
+                if (isUnderReview) {
+                  Alert.alert(
+                    "Dossier Under Review",
+                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+                    ]
+                  );
+                } else {
+                  setCurrentMode("step1");
+                }
+              }}
               style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
             >
               <View style={[styles.stepNumCircle, { backgroundColor: s1Complete ? theme.success : theme.primary }]}>
@@ -667,7 +680,20 @@ export default function KycWizardScreen() {
 
             {/* Step 2 */}
             <Pressable
-              onPress={() => setCurrentMode("step2")}
+              onPress={() => {
+                if (isUnderReview) {
+                  Alert.alert(
+                    "Dossier Under Review",
+                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+                    ]
+                  );
+                } else {
+                  setCurrentMode("step2");
+                }
+              }}
               style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
             >
               <View style={[styles.stepNumCircle, { backgroundColor: s2Complete ? theme.success : theme.primary }]}>
@@ -686,7 +712,21 @@ export default function KycWizardScreen() {
 
             {/* Step 3 */}
             <Pressable
-              onPress={() => { setCurrentMode("step3"); setStep3Sub(1); }}
+              onPress={() => {
+                if (isUnderReview) {
+                  Alert.alert(
+                    "Dossier Under Review",
+                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+                    ]
+                  );
+                } else {
+                  setCurrentMode("step3");
+                  setStep3Sub(1);
+                }
+              }}
               style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
             >
               <View style={[styles.stepNumCircle, { backgroundColor: s3Complete ? theme.success : theme.primary }]}>
@@ -705,7 +745,20 @@ export default function KycWizardScreen() {
 
             {/* Step 4 */}
             <Pressable
-              onPress={() => setCurrentMode("step4")}
+              onPress={() => {
+                if (isUnderReview) {
+                  Alert.alert(
+                    "Dossier Under Review",
+                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+                    ]
+                  );
+                } else {
+                  setCurrentMode("step4");
+                }
+              }}
               style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
             >
               <View style={[styles.stepNumCircle, { backgroundColor: s4Complete ? theme.success : theme.primary }]}>
@@ -1938,7 +1991,9 @@ export default function KycWizardScreen() {
   const isRejected = kycData?.status === "rejected";
   const isUnderReview = kycData?.status === "under_review";
   const isActive = kycData?.status === "active";
-  const isLocked = isUnderReview || isActive;
+  // Under review drivers are strictly locked (read-only view of submitted dossier).
+  // Active drivers can view all documents and tap Edit to update their records.
+  const isLocked = isUnderReview;
 
   return (
     <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
@@ -1959,7 +2014,7 @@ export default function KycWizardScreen() {
             {isUnderReview
               ? "Status: ⏳ Under Admin Review"
               : isActive
-              ? "Status: ✓ Fully Approved"
+              ? "Status: ✓ Verified & Active"
               : "Step 5 of 5 • 100% Completed"}
           </Text>
         </View>
@@ -2015,7 +2070,7 @@ export default function KycWizardScreen() {
               </Text>
             </View>
             <Text style={[styles.reviewBannerSub, { color: theme.textPrimary }]}>
-              Your driver onboarding documentation is fully compliant and approved. You are ready for active trip assignments.
+              Your KYC records are approved. You may view and edit your personal details or documents anytime. If you modify documents and resubmit, your dossier will re-enter the under review stage for fleet verification.
             </Text>
           </View>
         ) : (
@@ -2430,31 +2485,26 @@ export default function KycWizardScreen() {
               <Text style={styles.primaryCtaText}>Return to Home Dashboard →</Text>
             </Pressable>
           </View>
-        ) : isActive ? (
-          <View style={{ marginTop: 12, gap: 12 }}>
-            <View
-              style={[
-                styles.declarationBox,
-                {
-                  backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#D1FAE5",
-                  borderColor: theme.success,
-                },
-              ]}
-            >
-              <CheckCircleIcon color={theme.success} size={20} />
-              <Text style={[styles.declarationText, { color: theme.textPrimary }]}>
-                All 5 verification requirements are verified. Your driver profile is active and eligible for online passenger trip dispatches.
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => router.replace("/(main)/home")}
-              style={[styles.primaryCtaBtn, { backgroundColor: theme.success }]}
-            >
-              <Text style={styles.primaryCtaText}>Return to Home Dashboard →</Text>
-            </Pressable>
-          </View>
         ) : (
           <>
+            {isActive && (
+              <View
+                style={[
+                  styles.declarationBox,
+                  {
+                    backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#D1FAE5",
+                    borderColor: theme.success,
+                    marginBottom: 8,
+                  },
+                ]}
+              >
+                <CheckCircleIcon color={theme.success} size={20} />
+                <Text style={[styles.declarationText, { color: theme.textPrimary }]}>
+                  Your profile is currently Active. If you edit and submit updated documents below, your profile will transition to the "Under Review" stage until admin dispatch verifies the changes.
+                </Text>
+              </View>
+            )}
+
             {/* Truthfulness Declaration Checkbox */}
             <Pressable
               onPress={() => setDeclarationAgreed(!declarationAgreed)}
@@ -2492,9 +2542,22 @@ export default function KycWizardScreen() {
               {isSubmitting ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.primaryCtaText}>Submit KYC Dossier for Verification</Text>
+                <Text style={styles.primaryCtaText}>
+                  {isActive ? "Submit Updated Documents for Review →" : "Submit KYC Dossier for Verification"}
+                </Text>
               )}
             </Pressable>
+
+            {isActive && (
+              <Pressable
+                onPress={() => router.replace("/(main)/home")}
+                style={[styles.secondaryCtaBtn, { borderColor: theme.border, marginTop: 8 }]}
+              >
+                <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
+                  Return to Home Dashboard
+                </Text>
+              </Pressable>
+            )}
           </>
         )}
       </ScrollView>
