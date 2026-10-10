@@ -1,164 +1,199 @@
-# 🚚 HireD TMS - Backend API
+# 🚚 HireD TMS — Backend API Server
 
-Modular monolith REST API built with **NestJS 10**, **TypeScript**, and **PostgreSQL (Neon Postgres)** for the HireD Transportation Management System.
+Enterprise-grade Modular Monolith REST API built with **NestJS 10**, **TypeScript**, and **PostgreSQL** for the HireD Transportation Management System.
 
 ---
 
 ## ⚡ Quick Start
 
+### 1. Install Dependencies
 ```bash
-# 1. Install dependencies
 npm install
+```
 
-# 2. Configure environment (.env)
+### 2. Choose Your Environment Mode
+
+#### Mode A: Normal Run (Local `.env` file)
+Create a `.env` file in `backend/`:
+```env
 PORT=5000
-DATABASE_URL=postgresql://postgres:password@localhost:5432/hired_db
+NODE_ENV=development
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/hired_db
 JWT_SECRET=super_secret_jwt_key_hired_2026
+JWT_EXPIRES_IN=24h
+CORS_ORIGIN=http://localhost:5173,http://localhost:5174,http://localhost:8081
+```
 
-# 3. Run development server (Auto-migrates DB schema on startup)
+Run the development server:
+```bash
 npm run start:dev
 ```
 
-👉 Interactive API Docs (Swagger): **[http://localhost:5000/api/docs](http://localhost:5000/api/docs)**
+#### Mode B: Infisical Run (Centralized Secrets)
+You can run using Infisical Secret Manager without maintaining local credentials:
+
+- **Method 1: Direct Runtime Injection**
+  ```bash
+  npm run dev:infisical
+  # Executes: infisical run -- npm run start:dev
+  ```
+
+- **Method 2: Pull Secrets from Infisical to `.env`**
+  ```bash
+  npm run env:pull
+  npm run start:dev
+  ```
 
 ---
 
-## 📂 Project & Folder Structure
+## 📚 Interactive API Documentation (Swagger)
 
-The backend follows a domain-driven **Modular Monolith** pattern. Each domain module encapsulates its own controller, service, repository, model, validation DTOs, routes, and types.
+The backend exposes an interactive OpenAPI 3.0 Swagger interface:
+👉 **[http://localhost:5000/api/docs](http://localhost:5000/api/docs)**
+
+---
+
+## 📂 Modular Monolith Architecture
+
+The backend follows domain-driven modular boundaries. Each module encapsulates its own Controller, Service, Repository, DTOs, and Models.
 
 ```text
-backend/
-├── src/
-│   ├── app.module.ts              # Root NestJS application module registry
-│   ├── main.ts                    # App bootstrap, Swagger configuration, global pipes
-│   │
-│   ├── modules/                   # Domain Feature Modules
-│   │   ├── auth/                  # Authentication, JWT login/register, token refresh
-│   │   │   ├── controller/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── service/
-│   │   │   ├── types/
-│   │   │   └── validation/
-│   │   ├── companies/             # B2B Enterprise Client management & revenue splits
-│   │   │   ├── controller/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── service/
-│   │   │   ├── types/
-│   │   │   └── validation/
-│   │   ├── drivers/               # Driver onboarding compliance, documents & availability
-│   │   │   ├── controller/
-│   │   │   ├── model/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── service/
-│   │   │   ├── types/
-│   │   │   └── validation/
-│   │   ├── expenses/              # Operational & company expense tracking
-│   │   ├── invoices/              # Monthly statements & dual-admin invoice verification
-│   │   ├── orders/                # B2B transport order intake, estimations & lifecycle
-│   │   ├── otps/                  # 6-digit numeric OTP generation, verification & throttling
-│   │   ├── payroll/               # Automated driver vs company revenue share calculations
-│   │   ├── reports/               # Operational reporting & export logs
-│   │   ├── trips/                 # Dynamic driver assignment, selfies & OTP execution
-│   │   ├── users/                 # System actors, RBAC roles & company associations
-│   │   └── wallet/                # Driver digital wallet balances & ledger transactions
-│   │
-│   └── shared/                    # Shared Infrastructure & Utilities
-│       ├── config/                # Environment configuration schemas
-│       ├── constants/             # Centralized message variables & error codes
-│       ├── database/              # PostgreSQL client pool & schema migrations
-│       │   ├── migrations/        # SQL migration scripts (001 - 006)
-│       │   ├── seeders/           # Initial demo seed scripts
-│       │   └── pool.ts            # pg connection pooling with SSL support
-│       ├── filters/               # Global HTTP exception filters
-│       ├── guards/                # JwtAuthGuard, RolesGuard (RBAC)
-│       ├── interceptors/          # Response transformation & performance timing
-│       ├── mail/                  # Mailer client configuration
-│       ├── middleware/            # HTTP logging middleware
-│       ├── storage/               # File uploads & secure local/cloud storage service
-│       └── utils/                 # Cryptography, formatting, date helpers
+backend/src/
+├── app.module.ts              # Root NestJS module registering all domain features
+├── main.ts                    # Bootstrap with global pipes, filters, Swagger & CORS
+├── config/                    # App, Database, JWT, Environment configurations
 │
-├── test/                          # End-to-End integration test suites
-├── neon.ts                        # Neon Postgres connection config
-├── nest-cli.json                  # NestJS CLI configuration
-├── package.json                   # Dependencies, scripts & metadata
-└── tsconfig.json                  # TypeScript compiler settings
+├── modules/                   # Domain Feature Modules
+│   ├── auth/                  # Authentication, JWT login/register, token refresh
+│   ├── companies/             # B2B enterprise partners & revenue split management
+│   ├── drivers/               # Driver profile, compliance documents & KYC reviews
+│   ├── expenses/              # Trip & vehicle operational expense management
+│   ├── invoices/              # Monthly billing statements & dual-admin verification
+│   ├── orders/                # B2B transport order intake, estimations & lifecycle
+│   ├── otps/                  # 6-digit numeric OTP generation, verification & throttling
+│   ├── payroll/               # Automated driver vs company revenue share calculations
+│   ├── reports/               # Operational reporting & export logs
+│   ├── settings/              # System settings & Driver OTP bypass controls
+│   ├── trips/                 # Driver assignment, selfie validation & OTP closure
+│   ├── users/                 # System users, staff accounts & RBAC roles
+│   └── wallet/                # Driver digital wallet balances & ledger transactions
+│
+└── shared/                    # Shared Infrastructure
+    ├── database/              # PostgreSQL client pool & schema migrations (001 - 010)
+    │   ├── migrations/        # SQL migration scripts
+    │   ├── seeders/           # Initial demo seed data
+    │   └── pool.ts            # pg connection pool with auto in-memory SQL fallback
+    ├── filters/               # Global HttpExceptionFilter
+    ├── guards/                # JwtAuthGuard, RolesGuard (RBAC)
+    ├── interceptors/          # TransformInterceptor (standard JSON response envelope)
+    └── utils/                 # Response formatting and cryptography utilities
 ```
-
----
-
-## 🛡️ 3-Layer Validation Architecture
-
-```text
-HTTP Request ──► [ Layer 1: DTO Validation ] ──► [ Layer 2: Service Rules ] ──► [ Layer 3: DB Constraints ]
-```
-
-1. **Layer 1: DTO Validation (`class-validator` & NestJS `ValidationPipe`)**
-   - Enforces format, length, and regex rules (for example `@Matches` for names and 10–15 digit phone numbers).
-   - **Driver Registration**: `phone` is strictly required (`@Matches(/^\+?[1-9]\d{9,14}$/)`), while `email` is optional (`@IsOptional()`, `@IsEmail()`).
-   - **Company Creation**: `email` is strictly required (`@IsNotEmpty()`, `@IsEmail()`).
-   - Automatically strips unrecognized or malicious properties (`whitelist: true`).
-
-2. **Layer 2: Service-Level Validation (`AuthService` & `CompaniesService`)**
-   - **Driver Unique Key**: Strictly `phone`. Pre-flight duplicate check against normalized 10-digit mobile numbers; throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`). Driver email does not block registration.
-   - **Admin/Partner Unique Key**: Strictly `email`. Pre-flight case-insensitive conflict check for web portal accounts.
-   - **Company Creation Unique Key**: Strictly `email`. Duplicate company email throws `409 ConflictException` (`COMPANY_EMAIL_EXISTS`).
-   - Input normalization (trims strings, lowercases emails) and Argon2 password hashing.
-
-3. **Layer 3: Database Schema Constraints (`PostgreSQL`)**
-   - `UNIQUE`, `NOT NULL`, foreign keys, and `CHECK` constraints across schema migrations.
-   - Partial unique index `idx_users_driver_phone_unique` on normalized 10-digit mobile numbers for `role = 'driver'`.
-   - Partial unique index `idx_users_admin_partner_email` on `email` for `role IN ('admin', 'partner')`.
-   - Unique index `idx_companies_email_unique` and `NOT NULL` constraint on `companies(email)`.
-   - Foreign key constraints with explicit `ON DELETE CASCADE` or `RESTRICT` actions.
 
 ---
 
 ## 🗄️ Database Migrations
 
-Database migrations are located in `src/shared/database/migrations/`:
-- `001_initial_schema.sql`: Core tables (`users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll`).
-- `002_driver_documents.sql`: Compliance documents upload and verification table.
-- `003_two_person_verification.sql`: Dual-admin invoice verification audit trail.
-- `004_review_feedback_schema_enhancements.sql`: ETA & distance estimations, rejection audit fields, driver availability calendar, report generation logs, and dynamic unassigned trip lifecycle with selfies.
-- `005_company_documents.sql`: Company compliance documents table, storage references, and metadata.
-- `006_company_documents_constraints.sql`: Unique index `idx_unique_company_doc_type` on `(company_id, document_type)`.
-
----
-
-## 🧪 Database Commands & Migrations
-
-- **Run Migrations**: `npm run db:migrate` *(Automatic on server start)*
-- **Seed Demo Data**: `npm run db:seed`
-
-### Run Specific Module Tests
+Database migrations execute automatically on server startup. You can also run them manually:
 ```bash
-npx jest src/modules/orders src/modules/trips
+npm run db:migrate
 ```
+
+| Migration | File | Description |
+|---|---|---|
+| `001` | `001_initial_schema.sql` | Core schema (`users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll`) |
+| `002` | `002_driver_documents_upload_metadata.sql` | Driver compliance document upload tracking |
+| `003` | `003_be004_financial_schema.sql` | Financial ledger and settlement transaction definitions |
+| `004` | `004_auth_strict_uniqueness_validation.sql` | Strict phone uniqueness for drivers and email uniqueness for admin/partners |
+| `005` | `004_review_feedback_schema_enhancements.sql` | Trip selfie verification, rejection feedback, and driver availability calendar |
+| `006` | `005_company_documents.sql` | Company registration certificates and tax document storage |
+| `007` | `006_company_documents_constraints.sql` | Unique document type constraints per company |
+| `008` | `007_driver_kyc_onboarding_schema.sql` | Driver multi-step KYC dossier state tracking & verification reviews |
+| `009` | `008_postal_pincode_cache.sql` | Pincode cache table for instant postal validation & district resolution |
+| `010` | `009_company_lifecycle_status.sql` | Company lifecycle status tracking (`under_review`, `active`, etc.) |
+| `011` | `010_system_settings.sql` | Platform settings (`driver_signup_otp_verification_enabled`, `driver_signup_demo_otp`) |
 
 ---
 
-## 🔐 Auth Portals & Response Format
+## 🌐 API Endpoints Reference
 
-| Portal | Base Route | Auth Method |
-| :--- | :--- | :--- |
-| **Admin** | `/api/v1/admin` | Email + Password (JWT) |
-| **Company Partner** | `/api/v1/company` | Email + Password (JWT) |
-| **Driver** | `/api/v1/driver` | Phone + OTP / Password (JWT) |
+### 1. Authentication (`/api/v1/auth`, `/api/v1/driver`)
 
-### Unified Response Format
-```json
-{
-  "success": true,
-  "message": "Operation completed successfully",
-  "data": { ... }
-}
-```
+- `POST /api/v1/auth/admin/login` — Admin login with email & password.
+- `POST /api/v1/auth/company/login` — B2B partner client login.
+- `POST /api/v1/auth/driver/login` — Driver password login.
+- `POST /api/v1/driver/send-otp` — Request 6-digit SMS OTP for driver mobile signup.
+  - *Dynamic Bypass:* If OTP verification is disabled in system settings, returns `{ bypass: true, demoOtp: "123456", otpVerificationEnabled: false }`.
+- `POST /api/v1/driver/verify-otp` — Verify 6-digit OTP code (accepts configured demo OTP when bypass mode is active).
+- `POST /api/v1/driver/register` — Final profile creation for driver.
+- `GET /api/v1/driver/auth-settings` — Public endpoint returning `{ otpVerificationEnabled, demoOtp }` for mobile UI adaptation.
+- `POST /api/v1/auth/refresh-token` — Generate new access token using valid refresh token.
+- `POST /api/v1/auth/logout` — Invalidate user token and session.
+
+---
+
+### 2. Platform Settings (`/api/v1/admin/settings`)
+
+- `GET /api/v1/admin/settings` `[Bearer Admin]` — Retrieve all system settings including driver signup verification mode.
+- `PATCH /api/v1/admin/settings/driver-auth` `[Bearer Admin]` — Update driver signup verification mode and demo OTP:
+  ```json
+  {
+    "otpVerificationEnabled": false,
+    "demoOtp": "123456"
+  }
+  ```
+
+---
+
+### 3. Drivers & KYC Verification (`/api/v1/drivers`, `/api/v1/admin/drivers`)
+
+- `GET /api/v1/drivers/me` `[Bearer Driver]` — Fetch profile, vehicle status, and document verification state.
+- `POST /api/v1/drivers/documents/upload` `[Bearer Driver]` — Upload license, Aadhaar, or PAN file.
+- `GET /api/v1/admin/drivers/kyc/queue` `[Bearer Admin]` — Paginated queue of drivers pending compliance verification.
+- `GET /api/v1/admin/drivers/kyc/:id` `[Bearer Admin]` — Complete dossier inspection with presigned document URLs.
+- `POST /api/v1/admin/drivers/kyc/:id/approve` `[Bearer Admin]` — Approve driver KYC dossier and activate driver.
+- `POST /api/v1/admin/drivers/kyc/:id/reject` `[Bearer Admin]` — Reject KYC submission with rejection reasons.
+
+---
+
+### 4. Companies & Revenue Splits (`/api/v1/companies`)
+
+- `GET /api/v1/companies` `[Bearer Admin/Partner]` — List all B2B corporate partner companies.
+- `POST /api/v1/companies` `[Bearer Admin]` — Create new corporate partner company.
+- `PATCH /api/v1/companies/:id/split` `[Bearer Admin]` — Update revenue split ratio (`driver_share_percent` / `company_share_percent`).
+
+---
+
+### 5. Orders & Dispatch Lifecycle (`/api/v1/orders`)
+
+- `POST /api/v1/orders` `[Bearer Admin/Partner]` — Submit transport service order.
+- `GET /api/v1/orders` `[Bearer Admin/Partner]` — Filter and list orders (`pending`, `assigned`, `completed`).
+- `PATCH /api/v1/orders/:id/assign` `[Bearer Admin]` — Dispatch driver to pending order.
+- `POST /api/v1/orders/:id/cancel` `[Bearer Admin/Partner]` — Cancel order with cancellation reason.
+
+---
+
+### 6. Trips Execution & Verification (`/api/v1/trips`)
+
+- `GET /api/v1/trips/active` `[Bearer Driver]` — Active assigned trip for the authenticated driver.
+- `POST /api/v1/trips/:id/selfie` `[Bearer Driver]` — Mandatory driver pre-trip identity selfie upload.
+- `POST /api/v1/trips/:id/start` `[Bearer Driver]` — Start trip after selfie verification.
+- `POST /api/v1/trips/:id/complete` `[Bearer Driver]` — Complete trip with 6-digit closing OTP provided by client.
+- `POST /api/v1/trips/:id/expenses` `[Bearer Driver]` — Log trip tolls, fuel, or parking receipts.
+
+---
+
+### 7. Invoices & Two-Person Verification (`/api/v1/invoices`)
+
+- `GET /api/v1/invoices` `[Bearer Admin/Partner]` — List monthly corporate billing statements.
+- `GET /api/v1/invoices/:id` `[Bearer Admin/Partner]` — View detailed invoice line items.
+- `POST /api/v1/invoices/:id/verify` `[Bearer Admin]` — Dual-admin sign-off verification (requires approval by two distinct admins).
+
+---
+
+### 8. Driver Wallet & Payout Settlement (`/api/v1/wallet`)
+
+- `GET /api/v1/wallet/balance` `[Bearer Driver]` — View current digital wallet balance.
+- `GET /api/v1/wallet/transactions` `[Bearer Driver]` — Ledger statement of all trip credits, adjustments, and payouts.
 
 ---
 
@@ -168,9 +203,9 @@ npx jest src/modules/orders src/modules/trips
 # Run all unit and integration tests
 npm test
 
-# Run tests with coverage
-npm run test:cov
+# Run tests in watch mode
+npm run test:watch
 
-# Run specific module tests
-npx jest src/modules/companies
+# Run test coverage report
+npm run test:cov
 ```
