@@ -125,6 +125,16 @@ class InMemoryDatabase {
       } else if (tableName === 'otps') {
         record.status = record.status || 'pending';
         record.attempts = record.attempts || 0;
+      } else if (tableName === 'postal_pincode_cache') {
+        const existingIdx = this.tables[tableName].findIndex((r) => r.pincode === record.pincode);
+        if (existingIdx >= 0) {
+          this.tables[tableName][existingIdx] = {
+            ...this.tables[tableName][existingIdx],
+            ...record,
+            updated_at: new Date(),
+          };
+          return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
+        }
       }
 
       this.tables[tableName].push(record);
@@ -174,6 +184,8 @@ class InMemoryDatabase {
           filtered = records.filter((r) => r.trip_id === Number(params[0]));
         } else if (upperText.includes('USER_ID = $1')) {
           filtered = records.filter((r) => r.user_id === Number(params[0]));
+        } else if (upperText.includes('PINCODE = $1')) {
+          filtered = records.filter((r) => r.pincode === params[0]);
         }
       }
 

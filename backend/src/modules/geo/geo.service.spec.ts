@@ -52,5 +52,37 @@ describe('GeoService - Indian Postal PIN Code Lookup & Caching', () => {
       expect(fallback?.state).toBe('Kerala');
       expect(fallback?.source).toBe('offline_fallback');
     });
+
+    it('should store successful pincode in database cache', async () => {
+      const res = await service.lookupPincode('682017');
+      expect(res).toBeDefined();
+      expect(res.state).toBe('Kerala');
+
+      // Check DB table directly
+      const { pool } = require('../../shared/database/pool');
+      const dbCheck = await pool.query(
+        'SELECT pincode, state, district FROM postal_pincode_cache WHERE pincode = $1 LIMIT 1',
+        ['682017'],
+      );
+      expect(dbCheck.rows.length).toBeGreaterThan(0);
+      expect(dbCheck.rows[0].pincode).toBe('682017');
+      expect(dbCheck.rows[0].state).toBe('Kerala');
+    });
+
+    it('should NOT store invalid or unresolvable pincode in database cache', async () => {
+      // 000000 or non-existent prefix
+      try {
+        await service.lookupPincode('000000');
+      } catch (e) {
+        // Expected BadRequest
+      }
+
+      const { pool } = require('../../shared/database/pool');
+      const dbCheck = await pool.query(
+        'SELECT pincode FROM postal_pincode_cache WHERE pincode = $1 LIMIT 1',
+        ['000000'],
+      );
+      expect(dbCheck.rows.length).toBe(0);
+    });
   });
 });

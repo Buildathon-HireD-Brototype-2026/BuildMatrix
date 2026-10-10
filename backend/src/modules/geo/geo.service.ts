@@ -347,10 +347,8 @@ export class GeoService implements OnModuleInit {
     try {
       const externalResult = await this.fetchExternalPostalApi(cleanPin);
       if (externalResult) {
-        // Save to Layer 2: Database Cache (non-blocking)
-        this.saveToDatabase(externalResult).catch((err) => {
-          this.logger.warn(`Failed to persist PIN ${cleanPin} to DB cache: ${err.message}`);
-        });
+        // Save to Layer 2: Database Cache (persisted on success)
+        await this.saveToDatabase(externalResult);
 
         // Save to Layer 1: In-Memory Cache
         this.setMemoryCache(cleanPin, externalResult);
