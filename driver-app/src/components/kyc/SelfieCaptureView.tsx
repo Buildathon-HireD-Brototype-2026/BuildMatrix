@@ -10,13 +10,14 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTheme } from "../../hooks/useTheme";
-import { CameraIcon, CheckCircleIcon, AlertTriangleIcon } from "./KycIcons";
+import { CameraIcon, CheckCircleIcon, AlertTriangleIcon, EyeIcon } from "./KycIcons";
+import { FullScreenImageModal } from "./FullScreenImageModal";
 import { getKycUploadUrl, uploadFileToR2, saveKycSelfie } from "../../services/kyc.service";
 
 interface SelfieCaptureViewProps {
   existingUrl?: string | null;
   previewUrl?: string | null;
-  onSaved: (selfieUrl: string) => void;
+  onSaved: (selfieUrl: string, localUri?: string) => void;
   isRejected?: boolean;
   rejectionNote?: string;
   disabled?: boolean;
@@ -33,6 +34,7 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
   const { theme, isDark } = useTheme();
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [isPreviewModalVisible, setIsPreviewModalVisible] = useState<boolean>(false);
   const [showInstructions, setShowInstructions] = useState<boolean>(
     !existingUrl && !previewUrl
   );
@@ -88,7 +90,7 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
       // 3. Save to backend
       await saveKycSelfie({ selfie_url: key, selfieUrl: key });
 
-      onSaved(key);
+      onSaved(key, photoUri);
       Alert.alert("Success", "Live selfie uploaded and saved successfully!");
     } catch (err: any) {
       const msg =
@@ -244,7 +246,17 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
             ]}
           >
             {displayUri ? (
-              <Image source={{ uri: displayUri }} style={styles.ovalImage} />
+              <Pressable
+                onPress={() => setIsPreviewModalVisible(true)}
+                style={styles.ovalImagePressable}
+                accessibilityLabel="View selfie full screen"
+              >
+                <Image source={{ uri: displayUri }} style={styles.ovalImage} />
+                <View style={styles.selfieZoomBadge}>
+                  <EyeIcon color="#FFFFFF" size={12} />
+                  <Text style={styles.selfieZoomText}>Tap to Enlarge</Text>
+                </View>
+              </Pressable>
             ) : (
               <View style={styles.emptyOval}>
                 <CameraIcon color={theme.textMuted} size={40} />
@@ -265,22 +277,25 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
           <Text
             style={[styles.previewInstruction, { color: theme.textSecondary }]}
           >
-            Ensure your full face is visible, eyes open, and well-lit.
+            Ensure your full face is visible, eyes open, and well-lit. Tap photo to view full screen.
           </Text>
 
           {!disabled && !isUploading && (
             <View style={styles.actionRow}>
-              <Pressable
-                onPress={() => setShowInstructions(true)}
-                style={[
-                  styles.instructionsLinkBtn,
-                  { borderColor: theme.border },
-                ]}
-              >
-                <Text style={[styles.linkBtnText, { color: theme.textSecondary }]}>
-                  View Guidelines
-                </Text>
-              </Pressable>
+              {displayUri && (
+                <Pressable
+                  onPress={() => setIsPreviewModalVisible(true)}
+                  style={[
+                    styles.instructionsLinkBtn,
+                    { borderColor: theme.border },
+                  ]}
+                >
+                  <EyeIcon color={theme.textPrimary} size={14} />
+                  <Text style={[styles.linkBtnText, { color: theme.textPrimary }]}>
+                    Full Screen
+                  </Text>
+                </Pressable>
+              )}
 
               <Pressable
                 onPress={handleLaunchCamera}
@@ -309,6 +324,14 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
               )}
             </View>
           )}
+
+          {/* Full Screen High-Res Modal */}
+          <FullScreenImageModal
+            visible={isPreviewModalVisible}
+            imageUrl={displayUri}
+            title="Profile Live Selfie Photo"
+            onClose={() => setIsPreviewModalVisible(false)}
+          />
         </View>
       )}
     </View>
@@ -405,10 +428,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 14,
   },
+  ovalImagePressable: {
+    width: "100%",
+    height: "100%",
+    position: "relative",
+  },
   ovalImage: {
     width: "100%",
     height: "100%",
     resizeMode: "cover",
+  },
+  selfieZoomBadge: {
+    position: "absolute",
+    bottom: 8,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  selfieZoomText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "600",
   },
   emptyOval: {
     alignItems: "center",

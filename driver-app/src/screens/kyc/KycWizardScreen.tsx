@@ -38,6 +38,7 @@ import {
   SearchIcon,
   MapPinIcon,
   XCloseIcon,
+  EyeIcon,
 } from "../../components/kyc/KycIcons";
 import {
   UserIcon,
@@ -49,6 +50,7 @@ import {
 import { CalendarIcon } from "../../components/profile/ProfileIcons";
 import { DocumentUploadSlot } from "../../components/kyc/DocumentUploadSlot";
 import { SelfieCaptureView } from "../../components/kyc/SelfieCaptureView";
+import { FullScreenImageModal } from "../../components/kyc/FullScreenImageModal";
 import {
   INDIA_STATES_DATA,
   POPULAR_INDIAN_STATES,
@@ -170,6 +172,19 @@ export default function KycWizardScreen() {
   const [nomineeRelationship, setNomineeRelationship] = useState<string>("Spouse");
   const [nomineeDob, setNomineeDob] = useState<string>("");
   const [nomineeIdUrl, setNomineeIdUrl] = useState<string | null>(null);
+
+  // Local preview URIs for instant visual review in Step 5
+  const [selfieLocalUri, setSelfieLocalUri] = useState<string | null>(null);
+  const [dlFrontLocalUri, setDlFrontLocalUri] = useState<string | null>(null);
+  const [dlBackLocalUri, setDlBackLocalUri] = useState<string | null>(null);
+  const [idFrontLocalUri, setIdFrontLocalUri] = useState<string | null>(null);
+  const [idBackLocalUri, setIdBackLocalUri] = useState<string | null>(null);
+  const [panFrontLocalUri, setPanFrontLocalUri] = useState<string | null>(null);
+  const [pccFrontLocalUri, setPccFrontLocalUri] = useState<string | null>(null);
+  const [nomineeIdLocalUri, setNomineeIdLocalUri] = useState<string | null>(null);
+
+  // Full Screen Preview Modal State
+  const [fullscreenImage, setFullscreenImage] = useState<{ uri: string; title: string } | null>(null);
 
   // Step 5 State
   const [declarationAgreed, setDeclarationAgreed] = useState<boolean>(false);
@@ -1355,8 +1370,9 @@ export default function KycWizardScreen() {
           <SelfieCaptureView
             existingUrl={kycData?.selfie_url}
             previewUrl={kycData?.selfie_view_url}
-            onSaved={(savedKey) => {
+            onSaved={(savedKey, localUri) => {
               setSelfieUrl(savedKey);
+              if (localUri) setSelfieLocalUri(localUri);
             }}
           />
 
@@ -1490,7 +1506,10 @@ export default function KycWizardScreen() {
                 existingUrl={dlFrontUrl}
                 previewUrl={getDoc("driving_licence")?.front_view_url}
                 required
-                onUploaded={(key) => setDlFrontUrl(key)}
+                onUploaded={(key, uri) => {
+                  setDlFrontUrl(key);
+                  setDlFrontLocalUri(uri);
+                }}
               />
 
               <DocumentUploadSlot
@@ -1498,7 +1517,10 @@ export default function KycWizardScreen() {
                 slotName="dl_back"
                 existingUrl={dlBackUrl}
                 previewUrl={getDoc("driving_licence")?.back_view_url}
-                onUploaded={(key) => setDlBackUrl(key)}
+                onUploaded={(key, uri) => {
+                  setDlBackUrl(key);
+                  setDlBackLocalUri(uri);
+                }}
               />
 
               <View style={styles.wizardNavRow}>
@@ -1579,7 +1601,10 @@ export default function KycWizardScreen() {
                 existingUrl={idFrontUrl}
                 previewUrl={getDoc("identity_card")?.front_view_url}
                 required
-                onUploaded={(key) => setIdFrontUrl(key)}
+                onUploaded={(key, uri) => {
+                  setIdFrontUrl(key);
+                  setIdFrontLocalUri(uri);
+                }}
               />
 
               <DocumentUploadSlot
@@ -1587,7 +1612,10 @@ export default function KycWizardScreen() {
                 slotName="id_back"
                 existingUrl={idBackUrl}
                 previewUrl={getDoc("identity_card")?.back_view_url}
-                onUploaded={(key) => setIdBackUrl(key)}
+                onUploaded={(key, uri) => {
+                  setIdBackUrl(key);
+                  setIdBackLocalUri(uri);
+                }}
               />
 
               <View style={styles.wizardNavRow}>
@@ -1638,7 +1666,10 @@ export default function KycWizardScreen() {
                 existingUrl={panFrontUrl}
                 previewUrl={getDoc("pan_card")?.front_view_url}
                 required
-                onUploaded={(key) => setPanFrontUrl(key)}
+                onUploaded={(key, uri) => {
+                  setPanFrontUrl(key);
+                  setPanFrontLocalUri(uri);
+                }}
               />
 
               <View style={styles.wizardNavRow}>
@@ -1708,7 +1739,10 @@ export default function KycWizardScreen() {
                 existingUrl={pccFrontUrl}
                 previewUrl={getDoc("police_clearance")?.front_view_url}
                 required
-                onUploaded={(key) => setPccFrontUrl(key)}
+                onUploaded={(key, uri) => {
+                  setPccFrontUrl(key);
+                  setPccFrontLocalUri(uri);
+                }}
               />
 
               <View style={styles.wizardNavRow}>
@@ -1836,7 +1870,10 @@ export default function KycWizardScreen() {
               slotName="nominee_id"
               existingUrl={nomineeIdUrl}
               previewUrl={kycData?.nominee_id_view_url}
-              onUploaded={(key) => setNomineeIdUrl(key)}
+              onUploaded={(key, uri) => {
+                setNomineeIdUrl(key);
+                setNomineeIdLocalUri(uri);
+              }}
             />
           </View>
 
@@ -1898,11 +1935,11 @@ export default function KycWizardScreen() {
             Verify Entered Information
           </Text>
           <Text style={[styles.reviewBannerSub, { color: theme.textSecondary }]}>
-            Please verify all details before submitting for manual admin compliance approval. You can tap "Edit" on any section if corrections are needed.
+            Please verify all details and uploaded document photos before final compliance submission. Tap any photo thumbnail to inspect in full screen or tap "Edit" to make corrections.
           </Text>
         </View>
 
-        {/* Section 1 Review */}
+        {/* Section 1 Review: Personal Details */}
         <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.reviewCardHeader}>
             <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
@@ -1913,102 +1950,370 @@ export default function KycWizardScreen() {
             </Pressable>
           </View>
           <View style={styles.reviewGrid}>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Name:</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Full Legal Name:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{name || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Phone:</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Mobile Phone:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{phone || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Email:</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Email Address:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{email || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>DOB (DD/MM/YYYY):</Text>
-            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{dobIndian || "—"}</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Date of Birth:</Text>
+            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
+              {dobIndian || "—"} {dobIndian && validateDateAndAge(dobIndian).age ? `(${validateDateAndAge(dobIndian).age} yrs)` : ""}
+            </Text>
             <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Gender:</Text>
-            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{gender || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Location:</Text>
+            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
+              {gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : "—"}
+            </Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Location / Address:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
               {[selectedDistrict, selectedState].filter(Boolean).join(", ") + (pincode ? ` - ${pincode}` : "") || "—"}
             </Text>
           </View>
         </View>
 
-        {/* Section 2 Review: Selfie */}
-        <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.reviewCardHeader}>
-            <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
-              2. Profile Selfie
-            </Text>
-            <Pressable onPress={() => setCurrentMode("step2")} style={styles.editBtn}>
-              <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-            </Pressable>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={[styles.miniSelfieCircle, { borderColor: theme.primary }]}>
-              <CameraIcon color={theme.primary} size={20} />
+        {/* Section 2 Review: Profile Selfie */}
+        {(() => {
+          const resolvedSelfie = selfieLocalUri || kycData?.selfie_view_url || (selfieUrl && selfieUrl.startsWith("http") ? selfieUrl : null);
+          return (
+            <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.reviewCardHeader}>
+                <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
+                  2. Profile Selfie
+                </Text>
+                <Pressable onPress={() => setCurrentMode("step2")} style={styles.editBtn}>
+                  <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+                </Pressable>
+              </View>
+              {resolvedSelfie ? (
+                <View style={styles.reviewSelfieCard}>
+                  <Pressable
+                    onPress={() => setFullscreenImage({ uri: resolvedSelfie, title: "Driver Profile Selfie" })}
+                    style={({ pressed }) => [
+                      styles.reviewSelfiePressable,
+                      { borderColor: theme.border },
+                      pressed && { opacity: 0.88 },
+                    ]}
+                  >
+                    <Image source={{ uri: resolvedSelfie }} style={styles.reviewSelfieImg} resizeMode="cover" />
+                    <View style={styles.reviewThumbnailBadge}>
+                      <EyeIcon color="#FFFFFF" size={12} />
+                      <Text style={styles.reviewThumbnailBadgeText}>Enlarge</Text>
+                    </View>
+                  </Pressable>
+                  <View style={styles.reviewSelfieDetails}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <CheckCircleIcon color={theme.success} size={16} />
+                      <Text style={[styles.reviewVal, { color: theme.success, fontWeight: "700" }]}>
+                        Live Selfie Uploaded
+                      </Text>
+                    </View>
+                    <Text style={[styles.reviewKey, { color: theme.textMuted, fontSize: 12 }]}>
+                      Biometric driver face photo captured via front camera.
+                    </Text>
+                    <Pressable
+                      onPress={() => setFullscreenImage({ uri: resolvedSelfie, title: "Driver Profile Selfie" })}
+                      style={[styles.inspectSmallBtn, { borderColor: theme.primary }]}
+                    >
+                      <EyeIcon color={theme.primary} size={14} />
+                      <Text style={[styles.inspectSmallBtnText, { color: theme.primary }]}>View Full Screen</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={[styles.miniSelfieCircle, { borderColor: theme.danger }]}>
+                    <CameraIcon color={theme.danger} size={20} />
+                  </View>
+                  <Text style={[styles.reviewVal, { color: theme.danger, fontWeight: "600" }]}>
+                    ⚠️ Live Selfie Not Uploaded
+                  </Text>
+                </View>
+              )}
             </View>
-            <Text style={[styles.reviewVal, { color: theme.success, fontWeight: "600" }]}>
-              ✓ Live Selfie Uploaded
-            </Text>
-          </View>
-        </View>
+          );
+        })()}
 
-        {/* Section 3 Review: 4 Documents */}
-        <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.reviewCardHeader}>
-            <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
-              3. Verification Documents
-            </Text>
-            <Pressable onPress={() => { setCurrentMode("step3"); setStep3Sub(1); }} style={styles.editBtn}>
-              <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-            </Pressable>
-          </View>
-          <View style={styles.docReviewList}>
-            <View style={styles.docReviewItem}>
-              <Text style={[styles.docItemTitle, { color: theme.textPrimary }]}>• Driving Licence</Text>
-              <Text style={[styles.docItemNum, { color: theme.textSecondary }]}>
-                {dlNumber ? `No: ${dlNumber}` : "Not uploaded"}
-              </Text>
-            </View>
-            <View style={styles.docReviewItem}>
-              <Text style={[styles.docItemTitle, { color: theme.textPrimary }]}>
-                • {idSubType === "aadhaar" ? "Aadhaar Card" : "Voter ID"}
-              </Text>
-              <Text style={[styles.docItemNum, { color: theme.textSecondary }]}>
-                {idNumber ? `No: ${idNumber}` : "Not uploaded"}
-              </Text>
-            </View>
-            <View style={styles.docReviewItem}>
-              <Text style={[styles.docItemTitle, { color: theme.textPrimary }]}>• PAN Card</Text>
-              <Text style={[styles.docItemNum, { color: theme.textSecondary }]}>
-                {panNumber ? `No: ${panNumber}` : "Not uploaded"}
-              </Text>
-            </View>
-            <View style={styles.docReviewItem}>
-              <Text style={[styles.docItemTitle, { color: theme.textPrimary }]}>
-                • Police Clearance Certificate (PCC) *
-              </Text>
-              <Text style={[styles.docItemNum, { color: pccFrontUrl ? theme.success : theme.danger, fontWeight: "600" }]}>
-                {pccFrontUrl ? "✓ Verified Upload" : "⚠️ MISSING (Required)"}
-              </Text>
-            </View>
-          </View>
-        </View>
+        {/* Section 3 Review: Verification Documents */}
+        {(() => {
+          const resolvedDlFront = dlFrontLocalUri || getDoc("driving_licence")?.front_view_url || (dlFrontUrl && dlFrontUrl.startsWith("http") ? dlFrontUrl : null);
+          const resolvedDlBack = dlBackLocalUri || getDoc("driving_licence")?.back_view_url || (dlBackUrl && dlBackUrl.startsWith("http") ? dlBackUrl : null);
+          const resolvedIdFront = idFrontLocalUri || getDoc("identity_card")?.front_view_url || (idFrontUrl && idFrontUrl.startsWith("http") ? idFrontUrl : null);
+          const resolvedIdBack = idBackLocalUri || getDoc("identity_card")?.back_view_url || (idBackUrl && idBackUrl.startsWith("http") ? idBackUrl : null);
+          const resolvedPanFront = panFrontLocalUri || getDoc("pan_card")?.front_view_url || (panFrontUrl && panFrontUrl.startsWith("http") ? panFrontUrl : null);
+          const resolvedPccFront = pccFrontLocalUri || getDoc("police_clearance")?.front_view_url || (pccFrontUrl && pccFrontUrl.startsWith("http") ? pccFrontUrl : null);
 
-        {/* Section 4 Review: Nominee */}
-        <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <View style={styles.reviewCardHeader}>
-            <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
-              4. Nominee Details
-            </Text>
-            <Pressable onPress={() => setCurrentMode("step4")} style={styles.editBtn}>
-              <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-            </Pressable>
-          </View>
-          <View style={styles.reviewGrid}>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Name:</Text>
-            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeName || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Relationship:</Text>
-            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeRelationship || "—"}</Text>
-          </View>
-        </View>
+          return (
+            <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.reviewCardHeader}>
+                <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
+                  3. Verification Documents
+                </Text>
+                <Pressable onPress={() => { setCurrentMode("step3"); setStep3Sub(1); }} style={styles.editBtn}>
+                  <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+                </Pressable>
+              </View>
+
+              {/* 3.1 Driving Licence */}
+              <View style={styles.reviewDocSection}>
+                <View style={styles.reviewDocBadgeRow}>
+                  <Text style={[styles.reviewDocTitle, { color: theme.textPrimary }]}>• Driving Licence (DL)</Text>
+                  <Text style={[styles.docItemNum, { color: theme.textSecondary }]}>
+                    {dlNumber ? `No: ${dlNumber}` : "Not entered"}
+                  </Text>
+                </View>
+                <View style={styles.reviewGrid}>
+                  <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Expiry Date:</Text>
+                  <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{dlExpiry || "—"}</Text>
+                  <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Categories:</Text>
+                  <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
+                    {dlCategories && dlCategories.length > 0 ? dlCategories.map(c => c.toUpperCase()).join(", ") : "CAR"}
+                  </Text>
+                </View>
+
+                {/* DL Photo Thumbnails */}
+                <View style={styles.reviewPhotoRow}>
+                  <View style={styles.reviewPhotoCol}>
+                    <Pressable
+                      onPress={() => resolvedDlFront && setFullscreenImage({ uri: resolvedDlFront, title: "Driving Licence (Front Photo)" })}
+                      style={[styles.reviewDocThumb, { borderColor: theme.border }]}
+                      disabled={!resolvedDlFront}
+                    >
+                      {resolvedDlFront ? (
+                        <>
+                          <Image source={{ uri: resolvedDlFront }} style={styles.reviewThumbImg} resizeMode="cover" />
+                          <View style={styles.reviewThumbZoomBadge}>
+                            <EyeIcon color="#FFFFFF" size={11} />
+                            <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                          </View>
+                          <View style={styles.reviewThumbLabelBar}>
+                            <Text style={styles.reviewThumbLabelText}>DL Front</Text>
+                          </View>
+                        </>
+                      ) : (
+                        <View style={styles.reviewThumbEmpty}>
+                          <Text style={[styles.reviewThumbEmptyText, { color: theme.textMuted }]}>No front photo</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.reviewPhotoCol}>
+                    <Pressable
+                      onPress={() => resolvedDlBack && setFullscreenImage({ uri: resolvedDlBack, title: "Driving Licence (Back Photo)" })}
+                      style={[styles.reviewDocThumb, { borderColor: theme.border }]}
+                      disabled={!resolvedDlBack}
+                    >
+                      {resolvedDlBack ? (
+                        <>
+                          <Image source={{ uri: resolvedDlBack }} style={styles.reviewThumbImg} resizeMode="cover" />
+                          <View style={styles.reviewThumbZoomBadge}>
+                            <EyeIcon color="#FFFFFF" size={11} />
+                            <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                          </View>
+                          <View style={styles.reviewThumbLabelBar}>
+                            <Text style={styles.reviewThumbLabelText}>DL Back</Text>
+                          </View>
+                        </>
+                      ) : (
+                        <View style={styles.reviewThumbEmpty}>
+                          <Text style={[styles.reviewThumbEmptyText, { color: theme.textMuted }]}>No back photo</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+
+              {/* 3.2 Government Identity Proof */}
+              <View style={styles.reviewDocSection}>
+                <View style={styles.reviewDocBadgeRow}>
+                  <Text style={[styles.reviewDocTitle, { color: theme.textPrimary }]}>
+                    • {idSubType === "aadhaar" ? "Aadhaar Card" : "Voter ID Card"}
+                  </Text>
+                  <Text style={[styles.docItemNum, { color: theme.textSecondary }]}>
+                    {idNumber ? `No: ${idNumber}` : "Not entered"}
+                  </Text>
+                </View>
+
+                {/* ID Photo Thumbnails */}
+                <View style={styles.reviewPhotoRow}>
+                  <View style={styles.reviewPhotoCol}>
+                    <Pressable
+                      onPress={() => resolvedIdFront && setFullscreenImage({ uri: resolvedIdFront, title: `${idSubType === "aadhaar" ? "Aadhaar" : "Voter ID"} (Front Photo)` })}
+                      style={[styles.reviewDocThumb, { borderColor: theme.border }]}
+                      disabled={!resolvedIdFront}
+                    >
+                      {resolvedIdFront ? (
+                        <>
+                          <Image source={{ uri: resolvedIdFront }} style={styles.reviewThumbImg} resizeMode="cover" />
+                          <View style={styles.reviewThumbZoomBadge}>
+                            <EyeIcon color="#FFFFFF" size={11} />
+                            <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                          </View>
+                          <View style={styles.reviewThumbLabelBar}>
+                            <Text style={styles.reviewThumbLabelText}>ID Front</Text>
+                          </View>
+                        </>
+                      ) : (
+                        <View style={styles.reviewThumbEmpty}>
+                          <Text style={[styles.reviewThumbEmptyText, { color: theme.textMuted }]}>No front photo</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.reviewPhotoCol}>
+                    <Pressable
+                      onPress={() => resolvedIdBack && setFullscreenImage({ uri: resolvedIdBack, title: `${idSubType === "aadhaar" ? "Aadhaar" : "Voter ID"} (Back Photo)` })}
+                      style={[styles.reviewDocThumb, { borderColor: theme.border }]}
+                      disabled={!resolvedIdBack}
+                    >
+                      {resolvedIdBack ? (
+                        <>
+                          <Image source={{ uri: resolvedIdBack }} style={styles.reviewThumbImg} resizeMode="cover" />
+                          <View style={styles.reviewThumbZoomBadge}>
+                            <EyeIcon color="#FFFFFF" size={11} />
+                            <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                          </View>
+                          <View style={styles.reviewThumbLabelBar}>
+                            <Text style={styles.reviewThumbLabelText}>ID Back</Text>
+                          </View>
+                        </>
+                      ) : (
+                        <View style={styles.reviewThumbEmpty}>
+                          <Text style={[styles.reviewThumbEmptyText, { color: theme.textMuted }]}>No back photo</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+
+              {/* 3.3 PAN Card */}
+              <View style={styles.reviewDocSection}>
+                <View style={styles.reviewDocBadgeRow}>
+                  <Text style={[styles.reviewDocTitle, { color: theme.textPrimary }]}>• PAN Card</Text>
+                  <Text style={[styles.docItemNum, { color: theme.textSecondary }]}>
+                    {panNumber ? `No: ${panNumber}` : "Not entered"}
+                  </Text>
+                </View>
+
+                {/* PAN Photo Thumbnail */}
+                <Pressable
+                  onPress={() => resolvedPanFront && setFullscreenImage({ uri: resolvedPanFront, title: "PAN Card (Front Photo)" })}
+                  style={[styles.reviewDocThumbSingle, { borderColor: theme.border }]}
+                  disabled={!resolvedPanFront}
+                >
+                  {resolvedPanFront ? (
+                    <>
+                      <Image source={{ uri: resolvedPanFront }} style={styles.reviewThumbImg} resizeMode="cover" />
+                      <View style={styles.reviewThumbZoomBadge}>
+                        <EyeIcon color="#FFFFFF" size={11} />
+                        <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                      </View>
+                      <View style={styles.reviewThumbLabelBar}>
+                        <Text style={styles.reviewThumbLabelText}>PAN Front Photo</Text>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.reviewThumbEmpty}>
+                      <Text style={[styles.reviewThumbEmptyText, { color: theme.textMuted }]}>No PAN photo uploaded</Text>
+                    </View>
+                  )}
+                </Pressable>
+              </View>
+
+              {/* 3.4 Police Clearance Certificate (PCC) */}
+              <View style={styles.reviewDocSection}>
+                <View style={styles.reviewDocBadgeRow}>
+                  <Text style={[styles.reviewDocTitle, { color: theme.textPrimary }]}>
+                    • Police Clearance Certificate (PCC) *
+                  </Text>
+                  <Text style={[styles.docItemNum, { color: resolvedPccFront ? theme.success : theme.danger, fontWeight: "600" }]}>
+                    {resolvedPccFront ? "✓ Verified Upload" : "⚠️ MISSING (Required)"}
+                  </Text>
+                </View>
+                <View style={styles.reviewGrid}>
+                  <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Certificate No:</Text>
+                  <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{pccNumber || "—"}</Text>
+                  <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Issue Date:</Text>
+                  <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{pccIssueDate || "—"}</Text>
+                </View>
+
+                {/* PCC Document Thumbnail */}
+                <Pressable
+                  onPress={() => resolvedPccFront && setFullscreenImage({ uri: resolvedPccFront, title: "Police Clearance Certificate (PCC)" })}
+                  style={[styles.reviewDocThumbSingle, { borderColor: theme.border }]}
+                  disabled={!resolvedPccFront}
+                >
+                  {resolvedPccFront ? (
+                    <>
+                      <Image source={{ uri: resolvedPccFront }} style={styles.reviewThumbImg} resizeMode="cover" />
+                      <View style={styles.reviewThumbZoomBadge}>
+                        <EyeIcon color="#FFFFFF" size={11} />
+                        <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                      </View>
+                      <View style={styles.reviewThumbLabelBar}>
+                        <Text style={styles.reviewThumbLabelText}>PCC Official Document</Text>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.reviewThumbEmpty}>
+                      <Text style={[styles.reviewThumbEmptyText, { color: theme.danger }]}>⚠️ PCC document missing</Text>
+                    </View>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* Section 4 Review: Nominee Details */}
+        {(() => {
+          const resolvedNomineeId = nomineeIdLocalUri || kycData?.nominee_id_view_url || (nomineeIdUrl && nomineeIdUrl.startsWith("http") ? nomineeIdUrl : null);
+          return (
+            <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.reviewCardHeader}>
+                <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
+                  4. Nominee Details
+                </Text>
+                <Pressable onPress={() => setCurrentMode("step4")} style={styles.editBtn}>
+                  <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+                </Pressable>
+              </View>
+              <View style={styles.reviewGrid}>
+                <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Full Legal Name:</Text>
+                <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeName || "—"}</Text>
+                <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Relationship:</Text>
+                <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeRelationship || "—"}</Text>
+                <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Date of Birth:</Text>
+                <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeDob || "—"}</Text>
+              </View>
+
+              {/* Nominee ID Thumbnail */}
+              {resolvedNomineeId && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={[styles.fieldSubLabel, { color: theme.textSecondary, marginBottom: 6 }]}>
+                    Nominee Identity Proof Document:
+                  </Text>
+                  <Pressable
+                    onPress={() => setFullscreenImage({ uri: resolvedNomineeId, title: "Nominee Government ID Proof" })}
+                    style={[styles.reviewDocThumbSingle, { borderColor: theme.border }]}
+                  >
+                    <Image source={{ uri: resolvedNomineeId }} style={styles.reviewThumbImg} resizeMode="cover" />
+                    <View style={styles.reviewThumbZoomBadge}>
+                      <EyeIcon color="#FFFFFF" size={11} />
+                      <Text style={styles.reviewThumbZoomText}>Enlarge</Text>
+                    </View>
+                    <View style={styles.reviewThumbLabelBar}>
+                      <Text style={styles.reviewThumbLabelText}>Nominee ID Proof</Text>
+                    </View>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          );
+        })()}
 
         {/* Truthfulness Declaration Checkbox */}
         <Pressable
@@ -2051,6 +2356,14 @@ export default function KycWizardScreen() {
           )}
         </Pressable>
       </ScrollView>
+
+      {/* Full Screen Image Inspection Modal */}
+      <FullScreenImageModal
+        visible={!!fullscreenImage}
+        imageUrl={fullscreenImage?.uri || null}
+        title={fullscreenImage?.title}
+        onClose={() => setFullscreenImage(null)}
+      />
     </View>
   );
 }
@@ -2677,5 +2990,148 @@ const styles = StyleSheet.create({
   },
   modalListItemText: {
     fontSize: 14,
+  },
+  reviewSelfieCard: {
+    flexDirection: "row",
+    gap: 14,
+    alignItems: "center",
+    marginTop: 4,
+  },
+  reviewSelfiePressable: {
+    width: 104,
+    height: 126,
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    position: "relative",
+  },
+  reviewSelfieImg: {
+    width: "100%",
+    height: "100%",
+  },
+  reviewThumbnailBadge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  reviewThumbnailBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  reviewSelfieDetails: {
+    flex: 1,
+    gap: 6,
+  },
+  inspectSmallBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+    marginTop: 4,
+  },
+  inspectSmallBtnText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  reviewDocSection: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(150, 150, 150, 0.12)",
+    gap: 6,
+  },
+  reviewDocBadgeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  reviewDocTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  reviewPhotoRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 6,
+  },
+  reviewPhotoCol: {
+    flex: 1,
+  },
+  reviewDocThumb: {
+    height: 104,
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 1,
+    position: "relative",
+  },
+  reviewDocThumbSingle: {
+    height: 116,
+    width: "65%",
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 1,
+    position: "relative",
+    marginTop: 6,
+  },
+  reviewThumbImg: {
+    width: "100%",
+    height: "100%",
+  },
+  reviewThumbZoomBadge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  reviewThumbZoomText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  reviewThumbLabelBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  reviewThumbLabelText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
+  reviewThumbEmpty: {
+    height: 104,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(150, 150, 150, 0.05)",
+  },
+  reviewThumbEmptyText: {
+    fontSize: 11,
+    fontWeight: "500",
   },
 });

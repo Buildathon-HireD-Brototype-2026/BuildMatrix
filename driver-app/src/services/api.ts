@@ -87,6 +87,9 @@ api.interceptors.response.use(
         await storage.getItem(REFRESH_TOKEN_KEY);
 
       if (!refreshToken) {
+        if (onAuthFailed) {
+          await onAuthFailed();
+        }
         return Promise.reject(error);
       }
 

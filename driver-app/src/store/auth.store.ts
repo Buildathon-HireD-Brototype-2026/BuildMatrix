@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { router } from "expo-router";
 
 import { loginDriver } from "../services/auth.service";
 import {
@@ -12,6 +13,7 @@ import type {
   LoginRequest,
 } from "../types/auth";
 
+const ACCESS_TOKEN_KEY = "hired_access_token";
 const REFRESH_TOKEN_KEY = "hired_refresh_token";
 const USER_KEY = "hired_driver_user";
 
@@ -46,7 +48,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         user,
       } = response.data;
 
-      // Short-lived token → memory/state
+      // Update state
       set({
         accessToken,
         user,
@@ -54,17 +56,10 @@ export const useAuthStore = create<AuthState>((set) => ({
         isLoading: false,
       });
 
-      // Long-lived token → secure storage
-      await storage.setItem(
-        REFRESH_TOKEN_KEY,
-        refreshToken,
-      );
-
-      // User can persist for hydration
-      await storage.setItem(
-        USER_KEY,
-        JSON.stringify(user),
-      );
+      // Persist access token, refresh token & user
+      await storage.setItem(ACCESS_TOKEN_KEY, accessToken);
+      await storage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+      await storage.setItem(USER_KEY, JSON.stringify(user));
     } catch (error) {
       set({ isLoading: false });
       throw error;
@@ -72,6 +67,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: async () => {
+    await storage.removeItem(ACCESS_TOKEN_KEY);
     await storage.removeItem(REFRESH_TOKEN_KEY);
     await storage.removeItem(USER_KEY);
 
@@ -86,6 +82,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isLoading: true });
 
     try {
+      const accessToken =
+        await storage.getItem(ACCESS_TOKEN_KEY);
+
       const refreshToken =
         await storage.getItem(REFRESH_TOKEN_KEY);
 
@@ -98,7 +97,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
       if (refreshToken && user) {
         set({
-          accessToken: null,
+          accessToken: accessToken || null,
           user,
           isAuthenticated: true,
           isLoading: false,
@@ -126,6 +125,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       accessToken,
       isAuthenticated: true,
     });
+    storage.setItem(ACCESS_TOKEN_KEY, accessToken).catch(() => {});
   },
 
   updateUser: async (updatedFields) => {
@@ -143,4 +143,9 @@ setAuthTokenGetter(() => useAuthStore.getState().accessToken);
 setTokenRefreshHandler((token) => useAuthStore.getState().setAccessToken(token));
 setAuthFailedHandler(async () => {
   await useAuthStore.getState().logout();
+  try {
+    router.replace("/login");
+  } catch (err) {
+    console.warn("Auto-redirect to /login failed:", err);
+  }
 });

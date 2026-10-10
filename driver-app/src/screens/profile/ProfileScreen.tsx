@@ -63,11 +63,22 @@ export default function ProfileScreen() {
         setErrorMessage("Unable to retrieve profile data.");
       }
     } catch (err: any) {
+      const status = err?.response?.status || err?.response?.data?.statusCode;
       const apiMsg =
         err?.response?.data?.message ||
         err?.response?.data?.error?.message ||
         "Could not load driver profile. Please check network connection.";
-      setErrorMessage(typeof apiMsg === "string" ? apiMsg : "Failed to load profile.");
+      const msgStr = typeof apiMsg === "string" ? apiMsg : "Failed to load profile.";
+      const isAuthError =
+        status === 401 ||
+        msgStr.toLowerCase().includes("unauthorized") ||
+        msgStr.toLowerCase().includes("token");
+
+      if (isAuthError) {
+        setErrorMessage("Your session has expired. Please sign in again to continue.");
+      } else {
+        setErrorMessage(msgStr);
+      }
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -137,6 +148,8 @@ export default function ProfileScreen() {
   const displayStatus = (profile?.driver_status || profile?.user_status || user?.status || "active").toUpperCase();
   const avatarLetter = displayName ? displayName.charAt(0).toUpperCase() : "D";
 
+  const isSessionExpired = errorMessage?.toLowerCase().includes("session") || errorMessage?.toLowerCase().includes("unauthorized");
+
   return (
     <View
       style={[
@@ -199,9 +212,15 @@ export default function ProfileScreen() {
             <Text style={[styles.bannerText, { color: theme.error }]}>
               {errorMessage}
             </Text>
-            <Pressable onPress={() => fetchProfile(true)} hitSlop={8}>
-              <RefreshIcon color={theme.error} size={16} />
-            </Pressable>
+            {isSessionExpired ? (
+              <Pressable onPress={handleLogout} hitSlop={8} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                <Text style={{ color: theme.error, fontWeight: "700", fontSize: 12 }}>Sign In</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => fetchProfile(true)} hitSlop={8}>
+                <RefreshIcon color={theme.error} size={16} />
+              </Pressable>
+            )}
           </View>
         ) : null}
 
@@ -236,20 +255,33 @@ export default function ProfileScreen() {
           >
             <AlertCircleIcon color={theme.error} size={36} />
             <Text style={[styles.errorTitle, { color: theme.textPrimary }]}>
-              Unable to Load Profile
+              {isSessionExpired ? "Session Expired" : "Unable to Load Profile"}
             </Text>
             <Text style={[styles.errorSubtitle, { color: theme.textSecondary }]}>
               {errorMessage}
             </Text>
-            <Pressable
-              onPress={() => fetchProfile()}
-              style={[styles.retryBtn, { backgroundColor: theme.primary }]}
-            >
-              <RefreshIcon color={theme.onPrimary} size={16} />
-              <Text style={[styles.retryBtnText, { color: theme.onPrimary }]}>
-                Retry Loading
-              </Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+              {isSessionExpired ? (
+                <Pressable
+                  onPress={handleLogout}
+                  style={[styles.retryBtn, { backgroundColor: theme.primary, minWidth: 150 }]}
+                >
+                  <Text style={[styles.retryBtnText, { color: theme.onPrimary }]}>
+                    Sign In Again
+                  </Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => fetchProfile()}
+                  style={[styles.retryBtn, { backgroundColor: theme.primary }]}
+                >
+                  <RefreshIcon color={theme.onPrimary} size={16} />
+                  <Text style={[styles.retryBtnText, { color: theme.onPrimary }]}>
+                    Retry Loading
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           </View>
         ) : (
           /* Profile Content */

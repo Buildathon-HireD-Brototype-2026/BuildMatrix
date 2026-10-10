@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTheme } from "../../hooks/useTheme";
-import { CameraIcon, UploadCloudIcon, CheckCircleIcon } from "./KycIcons";
+import { CameraIcon, UploadCloudIcon, CheckCircleIcon, EyeIcon } from "./KycIcons";
+import { FullScreenImageModal } from "./FullScreenImageModal";
 import { getKycUploadUrl, uploadFileToR2 } from "../../services/kyc.service";
 
 interface DocumentUploadSlotProps {
@@ -40,6 +41,7 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
   const { theme, isDark } = useTheme();
   const [isUploading, setIsUploading] = useState(false);
   const [localUri, setLocalUri] = useState<string | null>(null);
+  const [isPreviewModalVisible, setIsPreviewModalVisible] = useState(false);
 
   const displayUri = localUri || previewUrl || existingUrl;
 
@@ -181,7 +183,18 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
             },
           ]}
         >
-          <Image source={{ uri: displayUri }} style={styles.previewImage} />
+          {/* Tap image to inspect in full screen */}
+          <Pressable
+            onPress={() => setIsPreviewModalVisible(true)}
+            style={styles.imagePressable}
+            accessibilityLabel={`View ${label} full screen`}
+          >
+            <Image source={{ uri: displayUri }} style={styles.previewImage} />
+            <View style={styles.zoomBadge}>
+              <EyeIcon color="#FFFFFF" size={14} />
+              <Text style={styles.zoomBadgeText}>Tap to Enlarge Full Screen</Text>
+            </View>
+          </Pressable>
 
           {isUploading && (
             <View style={styles.uploadingOverlay}>
@@ -192,6 +205,15 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
 
           {!disabled && !isUploading && (
             <View style={styles.previewActions}>
+              <Pressable
+                onPress={() => setIsPreviewModalVisible(true)}
+                style={[styles.inspectBtn, { borderColor: theme.border }]}
+              >
+                <EyeIcon color={theme.textPrimary} size={14} />
+                <Text style={[styles.inspectBtnText, { color: theme.textPrimary }]}>
+                  View Full Screen
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={showChooser}
                 style={[
@@ -204,6 +226,14 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
               </Pressable>
             </View>
           )}
+
+          {/* Full Screen High-Res Modal */}
+          <FullScreenImageModal
+            visible={isPreviewModalVisible}
+            imageUrl={displayUri}
+            title={label}
+            onClose={() => setIsPreviewModalVisible(false)}
+          />
         </View>
       ) : (
         <Pressable
@@ -346,7 +376,43 @@ const styles = StyleSheet.create({
   previewActions: {
     padding: 8,
     flexDirection: "row",
-    justifyContent: "flex-end",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  imagePressable: {
+    position: "relative",
+    width: "100%",
+  },
+  zoomBadge: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(15, 23, 42, 0.75)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  zoomBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  inspectBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  inspectBtnText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   changeBtn: {
     flexDirection: "row",

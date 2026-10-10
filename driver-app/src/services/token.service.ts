@@ -5,6 +5,7 @@ import { ENDPOINTS } from "../constants/endpoints";
 import { storage } from "../utils/storage";
 import type { RefreshResponse } from "../types/auth";
 
+const ACCESS_TOKEN_KEY = "hired_access_token";
 const REFRESH_TOKEN_KEY = "hired_refresh_token";
 
 export const refreshAccessToken = async (
@@ -18,6 +19,11 @@ export const refreshAccessToken = async (
   );
 
   const { accessToken, refreshToken: newRefreshToken } = response.data.data;
+
+  // Persist new access token
+  if (accessToken) {
+    await storage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  }
 
   // Persist rotated refresh token so subsequent refreshes never fail with reuse errors
   if (newRefreshToken) {
