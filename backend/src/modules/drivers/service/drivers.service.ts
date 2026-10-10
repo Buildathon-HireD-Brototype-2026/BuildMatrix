@@ -352,8 +352,15 @@ export class DriversService {
    * Driver: Save Step 1 (Personal details: DOB, gender, address)
    */
   async saveKycPersonal(userId: number, dto: KycStepPersonalDto) {
+    // Normalize date_of_birth if in DD/MM/YYYY or DD-MM-YYYY format
+    let normalizedDob = dto.date_of_birth;
+    if (/^\d{2}[/-]\d{2}[/-]\d{4}$/.test(normalizedDob)) {
+      const parts = normalizedDob.split(/[/-]/);
+      normalizedDob = `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+
     // Validate age (minimum 18 years old)
-    const birthDate = new Date(dto.date_of_birth);
+    const birthDate = new Date(normalizedDob);
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
@@ -367,11 +374,19 @@ export class DriversService {
       });
     }
 
+    // Process address: serialize if object, else string
+    let finalAddress: string;
+    if (typeof dto.address === 'object' && dto.address !== null) {
+      finalAddress = JSON.stringify(dto.address);
+    } else {
+      finalAddress = String(dto.address || '').trim();
+    }
+
     return this.driversRepository.saveKycPersonal(
       userId,
-      dto.date_of_birth,
+      normalizedDob,
       dto.gender,
-      dto.address,
+      finalAddress,
       dto.name,
     );
   }

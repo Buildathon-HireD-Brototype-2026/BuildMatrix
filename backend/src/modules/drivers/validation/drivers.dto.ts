@@ -93,8 +93,8 @@ export class KycPresignedUrlDto {
 
 export class KycStepPersonalDto {
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'Date of birth must be in YYYY-MM-DD format',
+  @Matches(/^(\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{4})$/, {
+    message: 'Date of birth must be in YYYY-MM-DD or DD/MM/YYYY format',
   })
   date_of_birth: string;
 
@@ -102,9 +102,8 @@ export class KycStepPersonalDto {
   @IsNotEmpty({ message: 'Gender is required' })
   gender: string;
 
-  @IsString()
   @IsNotEmpty({ message: 'Residential address is required' })
-  address: string;
+  address: any;
 
   @IsOptional()
   @IsString()

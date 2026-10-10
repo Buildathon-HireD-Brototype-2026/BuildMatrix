@@ -10,6 +10,7 @@ import {
   Alert,
   Platform,
   Image,
+  Modal,
   StatusBar as RNStatusBar,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +34,10 @@ import {
   AlertTriangleIcon,
   ChevronRightIcon,
   InfoCircleIcon,
+  ChevronDownIcon,
+  SearchIcon,
+  MapPinIcon,
+  XCloseIcon,
 } from "../../components/kyc/KycIcons";
 import {
   UserIcon,
@@ -44,6 +49,19 @@ import {
 import { CalendarIcon } from "../../components/profile/ProfileIcons";
 import { DocumentUploadSlot } from "../../components/kyc/DocumentUploadSlot";
 import { SelfieCaptureView } from "../../components/kyc/SelfieCaptureView";
+import {
+  INDIA_STATES_DATA,
+  POPULAR_INDIAN_STATES,
+  getDistrictsForState,
+  isValidIndianPincode,
+} from "../../constants/indiaLocations";
+import {
+  formatToIndianDate,
+  parseIndianDateToIso,
+  maskIndianDateInput,
+  validateDateAndAge,
+  parseStoredAddress,
+} from "../../utils/indianFormatters";
 
 type WizardScreenMode = "overview" | "step1" | "step2" | "step3" | "step4" | "step5" | "success";
 type Step3SubStep = 1 | 2 | 3 | 4; // 1: DL, 2: Aadhaar/Voter, 3: PAN, 4: PCC
@@ -67,9 +85,22 @@ export default function KycWizardScreen() {
   const [name, setName] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [phone, setPhone] = useState<string>("");
-  const [dob, setDob] = useState<string>("");
+  const [dobIndian, setDobIndian] = useState<string>("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
-  const [address, setAddress] = useState<string>("");
+
+  // Granular Indian address fields
+  const [house, setHouse] = useState<string>("");
+  const [street, setStreet] = useState<string>("");
+  const [selectedState, setSelectedState] = useState<string>("Kerala");
+  const [selectedDistrict, setSelectedDistrict] = useState<string>("");
+  const [pincode, setPincode] = useState<string>("");
+
+  // Modals for State & District selection
+  const [isStateModalVisible, setIsStateModalVisible] = useState<boolean>(false);
+  const [isDistrictModalVisible, setIsDistrictModalVisible] = useState<boolean>(false);
+  const [stateSearch, setStateSearch] = useState<string>("");
+  const [districtSearch, setDistrictSearch] = useState<string>("");
+
   const [isSavingPersonal, setIsSavingPersonal] = useState<boolean>(false);
 
   // Step 2 State: Selfie
@@ -125,9 +156,20 @@ export default function KycWizardScreen() {
         setName(d.name || authUser?.name || "");
         setEmail(d.email || authUser?.email || "");
         setPhone(d.phone || authUser?.phone || "");
-        setDob(d.date_of_birth ? d.date_of_birth.substring(0, 10) : "");
         setGender((d.gender as any) || "male");
-        setAddress(d.address || "");
+
+        if (d.date_of_birth) {
+          setDobIndian(formatToIndianDate(d.date_of_birth));
+        }
+
+        if (d.address) {
+          const parsed = parseStoredAddress(d.address);
+          setHouse(parsed.house);
+          setStreet(parsed.street);
+          if (parsed.state) setSelectedState(parsed.state);
+          if (parsed.district) setSelectedDistrict(parsed.district);
+          setPincode(parsed.pincode);
+        }
 
         // Selfie
         setSelfieUrl(d.selfie_url || null);
@@ -138,7 +180,7 @@ export default function KycWizardScreen() {
           setDlFrontUrl(dl.document_url || null);
           setDlBackUrl(dl.back_document_url || null);
           setDlNumber(dl.document_number || "");
-          setDlExpiry(dl.expiry_date ? dl.expiry_date.substring(0, 10) : "");
+          setDlExpiry(dl.expiry_date ? formatToIndianDate(dl.expiry_date) : "");
         }
 
         const idDoc = d.documents?.find((doc) => doc.document_type === "identity_card");
@@ -158,13 +200,13 @@ export default function KycWizardScreen() {
         if (pcc) {
           setPccFrontUrl(pcc.document_url || null);
           setPccNumber(pcc.document_number || "");
-          setPccIssueDate(pcc.issue_date ? pcc.issue_date.substring(0, 10) : "");
+          setPccIssueDate(pcc.issue_date ? formatToIndianDate(pcc.issue_date) : "");
         }
 
         // Nominee
         setNomineeName(d.nominee_name || "");
         setNomineeRelationship(d.nominee_relationship || "Spouse");
-        setNomineeDob(d.nominee_dob ? d.nominee_dob.substring(0, 10) : "");
+        setNomineeDob(d.nominee_dob ? formatToIndianDate(d.nominee_dob) : "");
         setNomineeIdUrl(d.nominee_id_url || null);
       }
     } catch (err: any) {
@@ -179,7 +221,7 @@ export default function KycWizardScreen() {
     loadKyc();
   }, [loadKyc]);
 
-  // Handle Save Step 1: Personal (All fields required)
+  // Handle Save Step 1: Personal (All fields required, Indian standard)
   const handleSavePersonal = async () => {
     if (!name.trim()) {
       Alert.alert("Full Name Required", "Please enter your full legal name as per government records.");
@@ -193,39 +235,62 @@ export default function KycWizardScreen() {
       Alert.alert("Phone Number Required", "Mobile phone number is required.");
       return;
     }
-    if (!dob.trim()) {
-      Alert.alert("Date of Birth Required", "Please enter your date of birth in YYYY-MM-DD format.");
+    if (!dobIndian.trim()) {
+      Alert.alert("Date of Birth Required", "Please enter your date of birth in Indian standard DD/MM/YYYY format.");
       return;
     }
-    // Age check
-    const birthDate = new Date(dob.trim());
-    if (isNaN(birthDate.getTime())) {
-      Alert.alert("Invalid Date", "Please enter a valid date in YYYY-MM-DD format (e.g. 1998-05-15).");
+
+    // Age validation using Indian standard
+    const ageResult = validateDateAndAge(dobIndian);
+    if (!ageResult.isValid) {
+      Alert.alert("Invalid Date of Birth", ageResult.error || "Please enter date in DD/MM/YYYY format (e.g. 15/05/1998).");
       return;
     }
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const m = today.getMonth() - birthDate.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-      age--;
-    }
-    if (age < 18) {
+    if ((ageResult.age ?? 0) < 18) {
       Alert.alert("Age Restriction", "You must be at least 18 years old to register as a fleet driver.");
       return;
     }
-    if (!address.trim() || address.trim().length < 5) {
-      Alert.alert("Residential Address Required", "Please enter your complete residential address (House/Flat No, Street, City, State, PIN).");
+
+    if (!house.trim()) {
+      Alert.alert("House / Building Required", "Please enter your Flat, House No, or Building Name (e.g. TC 14/820, Rose Villa).");
       return;
     }
+    if (!street.trim()) {
+      Alert.alert("Street / Area Required", "Please enter your Street, Road, or Locality (e.g. MG Road, Kaloor).");
+      return;
+    }
+    if (!selectedState.trim()) {
+      Alert.alert("State Required", "Please select your State or Union Territory.");
+      return;
+    }
+    if (!selectedDistrict.trim()) {
+      Alert.alert("District Required", "Please select your District or City.");
+      return;
+    }
+    if (!pincode.trim() || !isValidIndianPincode(pincode)) {
+      Alert.alert("Valid PIN Code Required", "Please enter a valid 6-digit Indian Postal PIN code (e.g. 682017).");
+      return;
+    }
+
+    const isoDob = parseIndianDateToIso(dobIndian);
+    const addressObj = {
+      house: house.trim(),
+      street: street.trim(),
+      district: selectedDistrict.trim(),
+      city: selectedDistrict.trim(),
+      state: selectedState.trim(),
+      pincode: pincode.trim(),
+      formatted: `${house.trim()}, ${street.trim()}, ${selectedDistrict.trim()}, ${selectedState.trim()} - ${pincode.trim()}`,
+    };
 
     setIsSavingPersonal(true);
     try {
       await saveKycPersonal({
         name: name.trim(),
         email: email.trim(),
-        date_of_birth: dob.trim(),
+        date_of_birth: isoDob,
         gender,
-        address: address.trim(),
+        address: addressObj,
       });
       setCurrentMode("step2");
     } catch (err: any) {
@@ -255,7 +320,7 @@ export default function KycWizardScreen() {
         front_image_url: dlFrontUrl,
         back_image_url: dlBackUrl || undefined,
         document_number: dlNumber.trim().toUpperCase(),
-        expiry_date: dlExpiry || undefined,
+        expiry_date: dlExpiry ? parseIndianDateToIso(dlExpiry) : undefined,
         license_types: dlCategories,
       });
       setStep3Sub(2);
@@ -318,7 +383,7 @@ export default function KycWizardScreen() {
       await saveKycDocument("police_clearance", {
         front_image_url: pccFrontUrl,
         document_number: pccNumber.trim() || undefined,
-        issue_date: pccIssueDate || undefined,
+        issue_date: pccIssueDate ? parseIndianDateToIso(pccIssueDate) : undefined,
       });
       setCurrentMode("step4");
     } catch (err: any) {
@@ -338,7 +403,7 @@ export default function KycWizardScreen() {
         nominee_name: nomineeName.trim(),
         nominee_relationship: nomineeRelationship,
         nominee_relation: nomineeRelationship,
-        nominee_dob: nomineeDob || undefined,
+        nominee_dob: nomineeDob ? parseIndianDateToIso(nomineeDob) : undefined,
         nominee_id_url: nomineeIdUrl || undefined,
       });
       setCurrentMode("step5");
@@ -772,20 +837,87 @@ export default function KycWizardScreen() {
               </Text>
             </View>
 
-            {/* DOB */}
+            {/* DOB - Indian Standard DD/MM/YYYY */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
-                Date of Birth (YYYY-MM-DD) <Text style={{ color: theme.danger }}>*</Text>
-              </Text>
-              <TextInput
-                value={dob}
-                onChangeText={setDob}
-                placeholder="YYYY-MM-DD (e.g. 1998-05-15)"
-                placeholderTextColor={theme.textMuted}
-                style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
-              />
+              <View style={styles.labelWithBadge}>
+                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                  Date of Birth (DD/MM/YYYY) <Text style={{ color: theme.danger }}>*</Text>
+                </Text>
+                <View style={[styles.standardBadge, { backgroundColor: isDark ? "rgba(79, 70, 229, 0.15)" : "#EEF2FF" }]}>
+                  <Text style={[styles.standardBadgeText, { color: theme.primary }]}>🇮🇳 Indian Standard</Text>
+                </View>
+              </View>
+
+              <View style={[styles.inputBoxWithIcon, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <CalendarIcon color={theme.textMuted} size={18} />
+                <TextInput
+                  value={dobIndian}
+                  onChangeText={(text) => {
+                    const masked = maskIndianDateInput(text);
+                    setDobIndian(masked);
+                  }}
+                  keyboardType="numeric"
+                  maxLength={10}
+                  placeholder="DD/MM/YYYY (e.g. 15/05/1998)"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.inputBoxInner, { color: theme.textPrimary }]}
+                />
+                {dobIndian.length === 10 && (
+                  <View style={{ marginRight: 6 }}>
+                    {(() => {
+                      const res = validateDateAndAge(dobIndian);
+                      return res.isValid && (res.age ?? 0) >= 18 ? (
+                        <CheckCircleIcon color={theme.success} size={18} />
+                      ) : (
+                        <AlertTriangleIcon color={theme.danger} size={18} />
+                      );
+                    })()}
+                  </View>
+                )}
+              </View>
+
+              {/* Live age / validation feedback pill */}
+              {dobIndian.length > 0 && (
+                <View style={[
+                  styles.ageFeedbackPill,
+                  {
+                    backgroundColor: (() => {
+                      const res = validateDateAndAge(dobIndian);
+                      return res.isValid && (res.age ?? 0) >= 18
+                        ? (isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5")
+                        : (isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2");
+                    })(),
+                    borderColor: (() => {
+                      const res = validateDateAndAge(dobIndian);
+                      return res.isValid && (res.age ?? 0) >= 18 ? "#10B981" : "#EF4444";
+                    })(),
+                  }
+                ]}>
+                  {(() => {
+                    const res = validateDateAndAge(dobIndian);
+                    if (res.isValid && (res.age ?? 0) >= 18) {
+                      return (
+                        <>
+                          <CheckCircleIcon color="#10B981" size={14} />
+                          <Text style={[styles.ageFeedbackText, { color: "#10B981" }]}>
+                            Age: {res.age} years • Eligible to drive
+                          </Text>
+                        </>
+                      );
+                    }
+                    return (
+                      <>
+                        <AlertTriangleIcon color="#EF4444" size={14} />
+                        <Text style={[styles.ageFeedbackText, { color: "#EF4444" }]}>
+                          {res.error || (res.age !== null ? `Age: ${res.age} years • Must be at least 18 years old` : "Enter complete DD/MM/YYYY")}
+                        </Text>
+                      </>
+                    );
+                  })()}
+                </View>
+              )}
               <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
-                Driver must be at least 18 years old to drive.
+                Enter day, month, and 4-digit year as per your official Government records.
               </Text>
             </View>
 
@@ -819,26 +951,153 @@ export default function KycWizardScreen() {
               </View>
             </View>
 
-            {/* Address */}
-            <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
-                Residential Address <Text style={{ color: theme.danger }}>*</Text>
-              </Text>
-              <TextInput
-                value={address}
-                onChangeText={setAddress}
-                placeholder="House/Flat No, Street Name, City, State, PIN"
-                placeholderTextColor={theme.textMuted}
-                multiline
-                numberOfLines={3}
-                style={[
-                  styles.inputBoxMultiline,
-                  { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary },
-                ]}
-              />
-              <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
-                Must match the address on your uploaded Identity Card.
-              </Text>
+            {/* Granular Indian Address Section */}
+            <View style={styles.addressSectionBox}>
+              <View style={styles.addressSectionHeader}>
+                <MapPinIcon color={theme.primary} size={20} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.addressSectionTitle, { color: theme.textPrimary }]}>
+                    Permanent Residential Address <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
+                    Must match the address on your Aadhaar / Identity document.
+                  </Text>
+                </View>
+                <View style={styles.inFlagPill}>
+                  <Text style={styles.inFlagText}>🇮🇳 Indian Format</Text>
+                </View>
+              </View>
+
+              {/* Flat / House No / House Name */}
+              <View style={styles.subFieldGroup}>
+                <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
+                  Flat / House No. / Building / House Name <Text style={{ color: theme.danger }}>*</Text>
+                </Text>
+                <TextInput
+                  value={house}
+                  onChangeText={setHouse}
+                  placeholder="e.g. TC 14/820, Rose Villa or Flat 402, Skyline Apts"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
+                />
+              </View>
+
+              {/* Street / Road / Locality */}
+              <View style={styles.subFieldGroup}>
+                <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
+                  Street / Road / Locality / Area <Text style={{ color: theme.danger }}>*</Text>
+                </Text>
+                <TextInput
+                  value={street}
+                  onChangeText={setStreet}
+                  placeholder="e.g. MG Road, Kaloor or Sector 14, Ring Road"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
+                />
+              </View>
+
+              {/* State Dropdown & District Dropdown Grid */}
+              <View style={styles.twoColRow}>
+                {/* State Dropdown */}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
+                    State / UT <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setStateSearch("");
+                      setIsStateModalVisible(true);
+                    }}
+                    style={[styles.dropdownSelector, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.dropdownSelectorText, { color: selectedState ? theme.textPrimary : theme.textMuted }]}
+                    >
+                      {selectedState || "Select State"}
+                    </Text>
+                    <ChevronDownIcon color={theme.textMuted} size={16} />
+                  </Pressable>
+                </View>
+
+                {/* District Dropdown */}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
+                    District / City <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      if (!selectedState) {
+                        Alert.alert("Select State First", "Please select your state before choosing a district.");
+                        return;
+                      }
+                      setDistrictSearch("");
+                      setIsDistrictModalVisible(true);
+                    }}
+                    style={[styles.dropdownSelector, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.dropdownSelectorText, { color: selectedDistrict ? theme.textPrimary : theme.textMuted }]}
+                    >
+                      {selectedDistrict || "Select District"}
+                    </Text>
+                    <ChevronDownIcon color={theme.textMuted} size={16} />
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* Postal PIN Code */}
+              <View style={styles.subFieldGroup}>
+                <View style={styles.labelWithBadge}>
+                  <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
+                    Postal PIN Code (6 Digits) <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  {pincode.length === 6 && (
+                    <View style={[
+                      styles.pincodeValidPill,
+                      {
+                        backgroundColor: isValidIndianPincode(pincode)
+                          ? (isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5")
+                          : (isDark ? "rgba(239, 68, 68, 0.15)" : "#FEF2F2")
+                      }
+                    ]}>
+                      <Text style={{ fontSize: 11, fontWeight: "600", color: isValidIndianPincode(pincode) ? "#10B981" : "#EF4444" }}>
+                        {isValidIndianPincode(pincode) ? "✓ Valid PIN" : "Invalid PIN"}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <TextInput
+                  value={pincode}
+                  onChangeText={(val) => setPincode(val.replace(/\D/g, "").slice(0, 6))}
+                  keyboardType="numeric"
+                  maxLength={6}
+                  placeholder="6-digit PIN code (e.g. 682017)"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary, letterSpacing: 2 }]}
+                />
+              </View>
+
+              {/* Real-time Composite Address Preview Card */}
+              {(house.trim() || street.trim() || selectedDistrict || selectedState || pincode) && (
+                <View style={[styles.addressPreviewCard, { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC", borderColor: theme.border }]}>
+                  <View style={styles.previewHeaderRow}>
+                    <Text style={[styles.previewHeading, { color: theme.textMuted }]}>
+                      OFFICIAL ADDRESS PREVIEW
+                    </Text>
+                    <Text style={styles.previewPinBadge}>
+                      PIN: {pincode || "------"}
+                    </Text>
+                  </View>
+                  <Text style={[styles.previewContentText, { color: theme.textPrimary }]}>
+                    {[house.trim(), street.trim()].filter(Boolean).join(", ") || "House & Street"}
+                  </Text>
+                  <Text style={[styles.previewSubText, { color: theme.textSecondary }]}>
+                    {[selectedDistrict, selectedState].filter(Boolean).join(", ")} {pincode ? `- ${pincode}` : ""}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
 
@@ -871,6 +1130,165 @@ export default function KycWizardScreen() {
             </Pressable>
           </View>
         </ScrollView>
+
+        {/* State Selection Modal */}
+        <Modal
+          visible={isStateModalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setIsStateModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContainer, { backgroundColor: theme.surface }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Select State / Union Territory
+                </Text>
+                <Pressable onPress={() => setIsStateModalVisible(false)} hitSlop={12}>
+                  <XCloseIcon color={theme.textMuted} size={20} />
+                </Pressable>
+              </View>
+
+              {/* Search Bar */}
+              <View style={[styles.modalSearchBox, { backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F1F5F9", borderColor: theme.border }]}>
+                <SearchIcon color={theme.textMuted} size={16} />
+                <TextInput
+                  value={stateSearch}
+                  onChangeText={setStateSearch}
+                  placeholder="Search state..."
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.modalSearchInput, { color: theme.textPrimary }]}
+                />
+              </View>
+
+              {/* Popular States Horizontal Scroll */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
+                {POPULAR_INDIAN_STATES.map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => {
+                      setSelectedState(s);
+                      setSelectedDistrict("");
+                      setIsStateModalVisible(false);
+                    }}
+                    style={[
+                      styles.popularChip,
+                      selectedState === s
+                        ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                        : { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                  >
+                    <Text style={[styles.popularChipText, { color: selectedState === s ? "#FFFFFF" : theme.textPrimary }]}>
+                      {s}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              {/* All States List */}
+              <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+                {INDIA_STATES_DATA.filter((item) =>
+                  item.state.toLowerCase().includes(stateSearch.toLowerCase())
+                ).map((item) => (
+                  <Pressable
+                    key={item.state}
+                    onPress={() => {
+                      setSelectedState(item.state);
+                      setSelectedDistrict("");
+                      setIsStateModalVisible(false);
+                    }}
+                    style={[styles.modalListItem, { borderBottomColor: theme.border }]}
+                  >
+                    <Text style={[
+                      styles.modalListItemText,
+                      { color: selectedState === item.state ? theme.primary : theme.textPrimary, fontWeight: selectedState === item.state ? "700" : "500" }
+                    ]}>
+                      {item.state} {item.isUnionTerritory ? "(UT)" : ""}
+                    </Text>
+                    {selectedState === item.state && (
+                      <CheckCircleIcon color={theme.primary} size={18} />
+                    )}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* District Selection Modal */}
+        <Modal
+          visible={isDistrictModalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setIsDistrictModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContainer, { backgroundColor: theme.surface }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Select District in {selectedState || "State"}
+                </Text>
+                <Pressable onPress={() => setIsDistrictModalVisible(false)} hitSlop={12}>
+                  <XCloseIcon color={theme.textMuted} size={20} />
+                </Pressable>
+              </View>
+
+              {/* Search Bar */}
+              <View style={[styles.modalSearchBox, { backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F1F5F9", borderColor: theme.border }]}>
+                <SearchIcon color={theme.textMuted} size={16} />
+                <TextInput
+                  value={districtSearch}
+                  onChangeText={setDistrictSearch}
+                  placeholder="Search district..."
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.modalSearchInput, { color: theme.textPrimary }]}
+                />
+              </View>
+
+              {/* Districts List */}
+              <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+                {getDistrictsForState(selectedState)
+                  .filter((dist) => dist.toLowerCase().includes(districtSearch.toLowerCase()))
+                  .map((dist) => (
+                    <Pressable
+                      key={dist}
+                      onPress={() => {
+                        setSelectedDistrict(dist);
+                        setIsDistrictModalVisible(false);
+                      }}
+                      style={[styles.modalListItem, { borderBottomColor: theme.border }]}
+                    >
+                      <Text style={[
+                        styles.modalListItemText,
+                        { color: selectedDistrict === dist ? theme.primary : theme.textPrimary, fontWeight: selectedDistrict === dist ? "700" : "500" }
+                      ]}>
+                        {dist}
+                      </Text>
+                      {selectedDistrict === dist && (
+                        <CheckCircleIcon color={theme.primary} size={18} />
+                      )}
+                    </Pressable>
+                  ))}
+
+                {/* Custom district option */}
+                {districtSearch.trim().length > 0 && (
+                  <Pressable
+                    onPress={() => {
+                      setSelectedDistrict(districtSearch.trim());
+                      setIsDistrictModalVisible(false);
+                    }}
+                    style={[styles.modalListItem, { borderBottomColor: theme.border, backgroundColor: isDark ? "rgba(79, 70, 229, 0.1)" : "#EEF2FF" }]}
+                  >
+                    <Text style={[styles.modalListItemText, { color: theme.primary, fontWeight: "600" }]}>
+                      Use "{districtSearch.trim()}" as custom city/district
+                    </Text>
+                    <CheckCircleIcon color={theme.primary} size={16} />
+                  </Pressable>
+                )}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
       </View>
     );
   }
@@ -1028,11 +1446,13 @@ export default function KycWizardScreen() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Expiry Date (YYYY-MM-DD)</Text>
+                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Expiry Date (DD/MM/YYYY)</Text>
                 <TextInput
                   value={dlExpiry}
-                  onChangeText={setDlExpiry}
-                  placeholder="2030-12-31"
+                  onChangeText={(val) => setDlExpiry(maskIndianDateInput(val))}
+                  keyboardType="numeric"
+                  maxLength={10}
+                  placeholder="DD/MM/YYYY (e.g. 31/12/2030)"
                   placeholderTextColor={theme.textMuted}
                   style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
                 />
@@ -1244,11 +1664,13 @@ export default function KycWizardScreen() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Issue Date (YYYY-MM-DD)</Text>
+                <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Issue Date (DD/MM/YYYY)</Text>
                 <TextInput
                   value={pccIssueDate}
-                  onChangeText={setPccIssueDate}
-                  placeholder="2025-01-15"
+                  onChangeText={(val) => setPccIssueDate(maskIndianDateInput(val))}
+                  keyboardType="numeric"
+                  maxLength={10}
+                  placeholder="DD/MM/YYYY (e.g. 15/01/2025)"
                   placeholderTextColor={theme.textMuted}
                   style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
                 />
@@ -1371,11 +1793,13 @@ export default function KycWizardScreen() {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Nominee DOB (YYYY-MM-DD)</Text>
+              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Nominee DOB (DD/MM/YYYY)</Text>
               <TextInput
                 value={nomineeDob}
-                onChangeText={setNomineeDob}
-                placeholder="1998-04-12"
+                onChangeText={(val) => setNomineeDob(maskIndianDateInput(val))}
+                keyboardType="numeric"
+                maxLength={10}
+                placeholder="DD/MM/YYYY (e.g. 12/04/1998)"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.inputBox, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.textPrimary }]}
               />
@@ -1469,10 +1893,14 @@ export default function KycWizardScreen() {
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{phone || "—"}</Text>
             <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Email:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{email || "—"}</Text>
-            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>DOB:</Text>
-            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{dob || "—"}</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>DOB (DD/MM/YYYY):</Text>
+            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{dobIndian || "—"}</Text>
             <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Gender:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{gender || "—"}</Text>
+            <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Address:</Text>
+            <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
+              {[house, street, selectedDistrict, selectedState].filter(Boolean).join(", ") + (pincode ? ` - ${pincode}` : "") || "—"}
+            </Text>
           </View>
         </View>
 
@@ -2006,5 +2434,199 @@ const styles = StyleSheet.create({
   reviewStatusDesc: {
     fontSize: 12,
     lineHeight: 16,
+  },
+  standardBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  standardBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  inputBoxWithIcon: {
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  inputBoxInner: {
+    flex: 1,
+    fontSize: 14,
+    marginLeft: 8,
+  },
+  ageFeedbackPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignSelf: "flex-start",
+  },
+  ageFeedbackText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  addressSectionBox: {
+    gap: 12,
+    marginTop: 8,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(150, 150, 150, 0.15)",
+  },
+  addressSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  addressSectionTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  inFlagPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: "rgba(234, 88, 12, 0.12)",
+  },
+  inFlagText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#EA580C",
+  },
+  subFieldGroup: {
+    gap: 6,
+  },
+  fieldSubLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  twoColRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  dropdownSelector: {
+    height: 46,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  dropdownSelectorText: {
+    fontSize: 13,
+    fontWeight: "500",
+    flex: 1,
+    marginRight: 4,
+  },
+  pincodeValidPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  addressPreviewCard: {
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 4,
+    marginTop: 4,
+  },
+  previewHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  previewHeading: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+  },
+  previewPinBadge: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#4F46E5",
+  },
+  previewContentText: {
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 18,
+  },
+  previewSubText: {
+    fontSize: 12,
+    fontWeight: "500",
+    lineHeight: 16,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    justifyContent: "flex-end",
+  },
+  modalContainer: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: "82%",
+    paddingBottom: 24,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  modalSearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 16,
+    marginVertical: 12,
+    paddingHorizontal: 12,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  modalSearchInput: {
+    flex: 1,
+    fontSize: 14,
+  },
+  chipsScroll: {
+    maxHeight: 40,
+    marginHorizontal: 16,
+    marginBottom: 8,
+  },
+  popularChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginRight: 8,
+  },
+  popularChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  modalList: {
+    paddingHorizontal: 16,
+    maxHeight: 340,
+  },
+  modalListItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modalListItemText: {
+    fontSize: 14,
   },
 });

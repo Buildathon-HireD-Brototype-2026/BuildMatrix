@@ -55,10 +55,20 @@ export interface KycUploadUrlResponse {
   };
 }
 
+export interface IndianAddressPayload {
+  house: string;
+  street: string;
+  district: string;
+  state: string;
+  pincode: string;
+  formatted?: string;
+  city?: string;
+}
+
 export interface KycPersonalPayload {
   date_of_birth: string;
   gender: 'male' | 'female' | 'other';
-  address: string;
+  address: string | IndianAddressPayload;
   name?: string;
   email?: string;
 }

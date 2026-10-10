@@ -18,6 +18,7 @@ export const ROUTES = {
     COMPANIES: '/admin/companies',
     COMPANY_DETAILS: (id: string | number) => `/admin/companies/${id}`,
     DRIVERS: '/admin/drivers',
+    KYC: '/admin/drivers',
     ORDERS: '/admin/orders',
     TRIPS: '/admin/trips',
     EXPENSES: '/admin/expenses',
@@ -70,9 +71,11 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     title: 'Management',
     items: [
       {
-        title: 'Drivers',
+        title: 'Driver KYC',
         path: ROUTES.ADMIN.DRIVERS,
-        icon: 'badge',
+        icon: 'verified_user',
+        badge: 'KYC',
+        badgeVariant: 'warning',
       },
       {
         title: 'Companies',

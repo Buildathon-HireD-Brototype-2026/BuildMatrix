@@ -115,6 +115,10 @@ export const router = createBrowserRouter([
             element: <DriversPage />,
           },
           {
+            path: 'kyc',
+            element: <DriversPage />,
+          },
+          {
             path: 'orders',
             element: <OrdersPage />,
           },

@@ -199,8 +199,21 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   <span className="font-semibold text-on-surface text-sm">{dossier.email || '—'}</span>
                 </div>
                 <div>
-                  <span className="text-on-surface-variant block mb-1">Date of Birth</span>
-                  <span className="font-semibold text-on-surface">{dossier.date_of_birth ? dossier.date_of_birth.substring(0, 10) : '—'}</span>
+                  <span className="text-on-surface-variant block mb-1">Date of Birth (Indian Standard)</span>
+                  <span className="font-semibold text-on-surface">
+                    {(() => {
+                      if (!dossier.date_of_birth) return '—';
+                      const raw = dossier.date_of_birth.substring(0, 10);
+                      const parts = raw.split('-');
+                      if (parts.length === 3) {
+                        const formatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
+                        const birthYear = parseInt(parts[0], 10);
+                        const age = new Date().getFullYear() - birthYear;
+                        return `${formatted} (${age} yrs)`;
+                      }
+                      return raw;
+                    })()}
+                  </span>
                 </div>
                 <div>
                   <span className="text-on-surface-variant block mb-1">Gender</span>
@@ -212,7 +225,50 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 </div>
                 <div className="sm:col-span-2 md:col-span-3">
                   <span className="text-on-surface-variant block mb-1">Residential Address</span>
-                  <span className="font-semibold text-on-surface">{dossier.address || '—'}</span>
+                  {(() => {
+                    if (!dossier.address) return <span className="font-semibold text-on-surface">—</span>;
+                    try {
+                      const parsed = JSON.parse(dossier.address);
+                      if (typeof parsed === 'object' && parsed !== null) {
+                        return (
+                          <div className="bg-surface p-3.5 rounded-xl border border-border/80 text-xs space-y-1.5 shadow-sm">
+                            <div className="flex items-center gap-1.5 pb-1 mb-1 border-b border-border/40 text-primary font-bold text-[11px]">
+                              <span>🇮🇳</span>
+                              <span>Indian Postal Address Details</span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              <div>
+                                <span className="text-on-surface-variant text-[11px] block">House / Building / Flat:</span>
+                                <span className="font-medium text-on-surface">{parsed.house || '—'}</span>
+                              </div>
+                              <div>
+                                <span className="text-on-surface-variant text-[11px] block">Street / Road / Locality:</span>
+                                <span className="font-medium text-on-surface">{parsed.street || '—'}</span>
+                              </div>
+                              <div>
+                                <span className="text-on-surface-variant text-[11px] block">District / City:</span>
+                                <span className="font-medium text-on-surface">{parsed.district || parsed.city || '—'}</span>
+                              </div>
+                              <div>
+                                <span className="text-on-surface-variant text-[11px] block">State / UT:</span>
+                                <span className="font-medium text-on-surface">{parsed.state || '—'}</span>
+                              </div>
+                              <div>
+                                <span className="text-on-surface-variant text-[11px] block">PIN Code:</span>
+                                <span className="font-mono font-bold text-primary text-sm">{parsed.pincode || '—'}</span>
+                              </div>
+                            </div>
+                            {parsed.formatted && (
+                              <div className="text-[11px] text-on-surface-variant pt-2 border-t border-border/40">
+                                <span className="font-medium text-on-surface">Full Composite Address:</span> {parsed.formatted}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+                    } catch {}
+                    return <span className="font-semibold text-on-surface">{dossier.address}</span>;
+                  })()}
                 </div>
               </div>
             </div>

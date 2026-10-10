@@ -42,9 +42,11 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
     title: 'Management',
     items: [
       {
-        title: 'Drivers',
+        title: 'Driver KYC',
         path: ADMIN_ROUTES.DRIVERS,
-        icon: 'badge',
+        icon: 'verified_user',
+        badge: 'KYC',
+        badgeVariant: 'warning',
       },
       {
         title: 'Companies',
