@@ -1,15 +1,15 @@
 import axios from 'axios';
 import { Building2, CheckCircle2, CircleAlert, LoaderCircle, Mail, MapPin, Pencil, Phone, RefreshCw, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Field } from '../components/ui/Field';
-import { profileSchema } from '../features/profile/profile.schema';
-import { useAuth } from '../hooks/useAuth';
-import { useZodForm } from '../hooks/useZodForm';
-import { canAccessCompanyProfile, companyProfileService } from '../services/companyProfile';
-import type { CompanyUser } from '../types/auth';
-import type { CompanyProfile, ProfileValues } from '../types/companyProfile';
-import { errorMessage } from '../utils/errors';
-import '../assets/profile.css';
+import { Field } from '../../../components/ui/Field';
+import { profileSchema } from '../profile.schema';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { useZodForm } from '../../../hooks/useZodForm';
+import { canAccessCompanyProfile, companyProfileService } from '../services/companyProfile.service';
+import type { CompanyUser } from '../../auth/types';
+import type { CompanyProfile, ProfileValues } from '../types';
+import { errorMessage } from '../../../utils/errors';
+import '../../../assets/profile.css';
 
 type ProfileState =
   | { status: 'loading' }

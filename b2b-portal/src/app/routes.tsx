@@ -6,9 +6,8 @@ import { LoginPage } from '../features/auth/pages/LoginPage';
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
 import { CompanyHomePage } from '../features/dashboard/pages/DashboardPage';
-import { CompanyProfilePage } from '../pages/CompanyProfilePage';
-import { CompanyDocumentsPage } from '../pages/CompanyDocumentsPage';
-import { NavigationPlaceholderPage } from '../pages/NavigationPlaceholderPage';
+import { CompanyProfilePage, CompanyDocumentsPage } from '../features/profile';
+import { NavigationPlaceholderPage } from '../components/common/NavigationPlaceholderPage';
 import { companyNavigation } from '../components/layout/navigation';
 import { ROUTES } from './config';
 
