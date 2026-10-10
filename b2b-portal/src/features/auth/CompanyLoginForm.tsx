@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Mail } from 'lucide-react';
 import { Field } from '../../components/ui/Field';
 import { Button } from '../../components/common/Button';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth } from './hooks/useAuth';
 import { errorMessage } from '../../utils/errors';
 import { PasswordField } from '../../components/common/PasswordField';
 import { useZodForm } from '../../hooks/useZodForm';

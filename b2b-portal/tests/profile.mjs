@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
 try {
   const { api, setAccessToken } = await server.ssrLoadModule('/src/services/api.ts');
-  const { companyProfileService, canAccessCompanyProfile } = await server.ssrLoadModule('/src/services/companyProfile.ts');
+  const { companyProfileService, canAccessCompanyProfile } = await server.ssrLoadModule('/src/features/profile/services/companyProfile.service.ts');
   const { profileSchema } = await server.ssrLoadModule('/src/features/profile/profile.schema.ts');
   const { errorMessage } = await server.ssrLoadModule('/src/utils/errors.ts');
   const user = { id: 12, name: 'Company user', email: 'user@example.com', role: 'partner', company_id: 7 };

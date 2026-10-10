@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { CompanyProfile } from '../../types/companyProfile';
+import type { CompanyProfile } from './types';
 
-export type { ProfileValues } from '../../types/companyProfile';
+export type { ProfileValues } from './types';
 
 export function profileSchema(current: CompanyProfile) {
   return z.object({

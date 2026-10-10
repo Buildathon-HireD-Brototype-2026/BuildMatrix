@@ -1,7 +1,7 @@
 import { Building2, ChevronDown, ChevronRight, Files, LoaderCircle, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth } from '../../features/auth/hooks/useAuth';
 import { getNavigationEntry } from './navigation';
 
 type Theme = 'light' | 'dark';

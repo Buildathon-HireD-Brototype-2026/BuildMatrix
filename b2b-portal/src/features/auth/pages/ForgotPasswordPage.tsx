@@ -4,7 +4,7 @@ import { ArrowLeft, Mail } from 'lucide-react';
 import { AuthLayout } from '../../../components/layout/AuthLayout';
 import { Button } from '../../../components/common/Button';
 import { Field } from '../../../components/ui/Field';
-import { authService } from '../../../services/auth';
+import { authService } from '../services/authApi';
 import { errorMessage } from '../../../utils/errors';
 import { useZodForm } from '../../../hooks/useZodForm';
 import { forgotPasswordSchema } from '../auth.schema';
