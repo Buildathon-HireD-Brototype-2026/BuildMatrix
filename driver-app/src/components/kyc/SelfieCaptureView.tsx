@@ -282,21 +282,6 @@ export const SelfieCaptureView: React.FC<SelfieCaptureViewProps> = ({
 
           {!disabled && !isUploading && (
             <View style={styles.actionRow}>
-              {displayUri && (
-                <Pressable
-                  onPress={() => setIsPreviewModalVisible(true)}
-                  style={[
-                    styles.instructionsLinkBtn,
-                    { borderColor: theme.border },
-                  ]}
-                >
-                  <EyeIcon color={theme.textPrimary} size={14} />
-                  <Text style={[styles.linkBtnText, { color: theme.textPrimary }]}>
-                    Full Screen
-                  </Text>
-                </Pressable>
-              )}
-
               <Pressable
                 onPress={handleLaunchCamera}
                 style={[

@@ -2008,15 +2008,8 @@ export default function KycWizardScreen() {
                       </Text>
                     </View>
                     <Text style={[styles.reviewKey, { color: theme.textMuted, fontSize: 12 }]}>
-                      Biometric driver face photo captured via front camera.
+                      Biometric driver face photo captured via front camera. Tap photo to enlarge.
                     </Text>
-                    <Pressable
-                      onPress={() => setFullscreenImage({ uri: resolvedSelfie, title: "Driver Profile Selfie" })}
-                      style={[styles.inspectSmallBtn, { borderColor: theme.primary }]}
-                    >
-                      <EyeIcon color={theme.primary} size={14} />
-                      <Text style={[styles.inspectSmallBtnText, { color: theme.primary }]}>View Full Screen</Text>
-                    </Pressable>
                   </View>
                 </View>
               ) : (

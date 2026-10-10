@@ -206,15 +206,6 @@ export const DocumentUploadSlot: React.FC<DocumentUploadSlotProps> = ({
           {!disabled && !isUploading && (
             <View style={styles.previewActions}>
               <Pressable
-                onPress={() => setIsPreviewModalVisible(true)}
-                style={[styles.inspectBtn, { borderColor: theme.border }]}
-              >
-                <EyeIcon color={theme.textPrimary} size={14} />
-                <Text style={[styles.inspectBtnText, { color: theme.textPrimary }]}>
-                  View Full Screen
-                </Text>
-              </Pressable>
-              <Pressable
                 onPress={showChooser}
                 style={[
                   styles.changeBtn,
@@ -376,9 +367,8 @@ const styles = StyleSheet.create({
   previewActions: {
     padding: 8,
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
-    gap: 8,
   },
   imagePressable: {
     position: "relative",
@@ -401,25 +391,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "600",
   },
-  inspectBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  inspectBtnText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
   changeBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 8,
   },
   changeBtnText: {
