@@ -570,6 +570,7 @@ export default function KycWizardScreen() {
       Boolean(getDoc("pan_card")?.document_url) &&
       Boolean(getDoc("police_clearance")?.document_url);
     const s4Complete = Boolean(kycData?.nominee_name);
+    const s5Complete = isUnderReview || isActive;
 
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
@@ -624,7 +625,7 @@ export default function KycWizardScreen() {
                 </Text>
               </View>
               <Text style={[styles.bannerMessage, { color: theme.textPrimary }]}>
-                Your verification documents are currently being reviewed by admin dispatch.
+                All 5 verification steps and photos have been transmitted to admin dispatch. Your documents are undergoing compliance checks.
               </Text>
             </View>
           )}
@@ -635,7 +636,11 @@ export default function KycWizardScreen() {
               5-Step Fleet Onboarding
             </Text>
             <Text style={[styles.introDesc, { color: theme.textSecondary }]}>
-              To ensure compliance and passenger safety, complete all 5 steps to verify your identity and unlock active trip assignments.
+              {isUnderReview
+                ? "Your 5 onboarding verification steps are complete and undergoing review. You can inspect all submitted photos and records below."
+                : isActive
+                ? "Your KYC documents have been fully approved. You have active driver status."
+                : "To ensure compliance and passenger safety, complete all 5 steps to verify your identity and unlock active trip assignments."}
             </Text>
           </View>
 
@@ -722,15 +727,24 @@ export default function KycWizardScreen() {
               onPress={() => setCurrentMode("step5")}
               style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
             >
-              <View style={[styles.stepNumCircle, { backgroundColor: theme.primary }]}>
-                <Text style={styles.stepNumText}>5</Text>
+              <View
+                style={[
+                  styles.stepNumCircle,
+                  { backgroundColor: s5Complete ? theme.success : theme.primary },
+                ]}
+              >
+                {s5Complete ? <CheckCircleIcon color="#FFFFFF" size={16} /> : <Text style={styles.stepNumText}>5</Text>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
                   Review & Final Submission
                 </Text>
                 <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  Verify all entered details and transmit dossier
+                  {isUnderReview
+                    ? "✓ Submitted • Under review by admin dispatch"
+                    : isActive
+                    ? "✓ Verified & Approved"
+                    : "Verify all entered details and transmit dossier"}
                 </Text>
               </View>
               <ChevronRightIcon color={theme.textMuted} size={18} />
@@ -741,16 +755,36 @@ export default function KycWizardScreen() {
           <View style={styles.gatewayActions}>
             <Pressable
               onPress={() => {
-                if (!s1Complete) setCurrentMode("step1");
-                else if (!s2Complete) setCurrentMode("step2");
-                else if (!s3Complete) { setCurrentMode("step3"); setStep3Sub(1); }
-                else if (!s4Complete) setCurrentMode("step4");
-                else setCurrentMode("step5");
+                if (isUnderReview || isActive) {
+                  setCurrentMode("step5");
+                } else if (!s1Complete) {
+                  setCurrentMode("step1");
+                } else if (!s2Complete) {
+                  setCurrentMode("step2");
+                } else if (!s3Complete) {
+                  setCurrentMode("step3");
+                  setStep3Sub(1);
+                } else if (!s4Complete) {
+                  setCurrentMode("step4");
+                } else {
+                  setCurrentMode("step5");
+                }
               }}
-              style={[styles.primaryCtaBtn, { backgroundColor: theme.primary }]}
+              style={[
+                styles.primaryCtaBtn,
+                { backgroundColor: isUnderReview ? "#D97706" : theme.primary },
+              ]}
             >
               <Text style={styles.primaryCtaText}>
-                {isRejected ? "Fix & Resubmit Dossier →" : s1Complete ? "Continue Verification →" : "Start KYC Process →"}
+                {isRejected
+                  ? "Fix & Resubmit Dossier →"
+                  : isUnderReview
+                  ? "View Submitted KYC Dossier →"
+                  : isActive
+                  ? "View Approved KYC Records →"
+                  : s1Complete
+                  ? "Continue Verification →"
+                  : "Start KYC Process →"}
               </Text>
             </Pressable>
 
@@ -759,7 +793,7 @@ export default function KycWizardScreen() {
               style={[styles.secondaryCtaBtn, { borderColor: theme.border }]}
             >
               <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
-                Do Later (Save Draft & Exit)
+                {isUnderReview || isActive ? "Return to Dashboard" : "Do Later (Save Draft & Exit)"}
               </Text>
             </Pressable>
           </View>
@@ -1901,6 +1935,11 @@ export default function KycWizardScreen() {
   // ==========================================
   // RENDER: STEP 5: REVIEW & FINAL SUBMISSION
   // ==========================================
+  const isRejected = kycData?.status === "rejected";
+  const isUnderReview = kycData?.status === "under_review";
+  const isActive = kycData?.status === "active";
+  const isLocked = isUnderReview || isActive;
+
   return (
     <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
       <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
@@ -1910,34 +1949,85 @@ export default function KycWizardScreen() {
         </Pressable>
         <View style={styles.headerCenterCol}>
           <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-            Step 5: Review & Submit
+            {isUnderReview
+              ? "Submitted KYC Dossier"
+              : isActive
+              ? "Approved KYC Dossier"
+              : "Step 5: Review & Submit"}
           </Text>
           <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
-            Step 5 of 5 • 100% Completed
+            {isUnderReview
+              ? "Status: ⏳ Under Admin Review"
+              : isActive
+              ? "Status: ✓ Fully Approved"
+              : "Step 5 of 5 • 100% Completed"}
           </Text>
         </View>
         <Pressable onPress={handleDoLater} style={styles.doLaterBtn}>
-          <Text style={[styles.headerLaterText, { color: theme.primary }]}>Do Later</Text>
+          <Text style={[styles.headerLaterText, { color: theme.primary }]}>
+            {isLocked ? "Close" : "Do Later"}
+          </Text>
         </Pressable>
       </View>
 
       {/* Progress Bar Track */}
       <View style={[styles.stepProgressBarTrack, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
-        <View style={[styles.stepProgressBarFill, { width: "100%", backgroundColor: theme.primary }]} />
+        <View
+          style={[
+            styles.stepProgressBarFill,
+            { width: "100%", backgroundColor: isUnderReview ? "#D97706" : theme.success },
+          ]}
+        />
       </View>
 
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { backgroundColor: theme.background }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.reviewBanner}>
-          <Text style={[styles.reviewBannerTitle, { color: theme.textPrimary }]}>
-            Verify Entered Information
-          </Text>
-          <Text style={[styles.reviewBannerSub, { color: theme.textSecondary }]}>
-            Please verify all details and uploaded document photos before final compliance submission. Tap any photo thumbnail to inspect in full screen or tap "Edit" to make corrections.
-          </Text>
-        </View>
+        {isUnderReview ? (
+          <View
+            style={[
+              styles.reviewBanner,
+              { backgroundColor: isDark ? "rgba(245, 158, 11, 0.15)" : "#FEF3C7", borderColor: "#F59E0B", borderWidth: 1 },
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <InfoCircleIcon color="#D97706" size={20} />
+              <Text style={[styles.reviewBannerTitle, { color: "#D97706" }]}>
+                Dossier Submitted & Under Review
+              </Text>
+            </View>
+            <Text style={[styles.reviewBannerSub, { color: theme.textPrimary }]}>
+              All 5 onboarding verification steps and official documents have been received by fleet operations. Your file is undergoing verification. You can inspect all submitted photos below in full screen.
+            </Text>
+          </View>
+        ) : isActive ? (
+          <View
+            style={[
+              styles.reviewBanner,
+              { backgroundColor: isDark ? "rgba(16, 185, 129, 0.15)" : "#D1FAE5", borderColor: theme.success, borderWidth: 1 },
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <CheckCircleIcon color={theme.success} size={20} />
+              <Text style={[styles.reviewBannerTitle, { color: theme.success }]}>
+                KYC Dossier Verified & Approved
+              </Text>
+            </View>
+            <Text style={[styles.reviewBannerSub, { color: theme.textPrimary }]}>
+              Your driver onboarding documentation is fully compliant and approved. You are ready for active trip assignments.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.reviewBanner}>
+            <Text style={[styles.reviewBannerTitle, { color: theme.textPrimary }]}>
+              Verify Entered Information
+            </Text>
+            <Text style={[styles.reviewBannerSub, { color: theme.textSecondary }]}>
+              Please verify all details and uploaded document photos before final compliance submission. Tap any photo thumbnail to inspect in full screen or tap "Edit" to make corrections.
+            </Text>
+          </View>
+        )}
 
         {/* Section 1 Review: Personal Details */}
         <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -1945,9 +2035,11 @@ export default function KycWizardScreen() {
             <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
               1. Personal Details
             </Text>
-            <Pressable onPress={() => setCurrentMode("step1")} style={styles.editBtn}>
-              <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-            </Pressable>
+            {!isLocked && (
+              <Pressable onPress={() => setCurrentMode("step1")} style={styles.editBtn}>
+                <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+              </Pressable>
+            )}
           </View>
           <View style={styles.reviewGrid}>
             <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Full Legal Name:</Text>
@@ -1980,9 +2072,11 @@ export default function KycWizardScreen() {
                 <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
                   2. Profile Selfie
                 </Text>
-                <Pressable onPress={() => setCurrentMode("step2")} style={styles.editBtn}>
-                  <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-                </Pressable>
+                {!isLocked && (
+                  <Pressable onPress={() => setCurrentMode("step2")} style={styles.editBtn}>
+                    <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+                  </Pressable>
+                )}
               </View>
               {resolvedSelfie ? (
                 <View style={styles.reviewSelfieCard}>
@@ -2041,9 +2135,11 @@ export default function KycWizardScreen() {
                 <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
                   3. Verification Documents
                 </Text>
-                <Pressable onPress={() => { setCurrentMode("step3"); setStep3Sub(1); }} style={styles.editBtn}>
-                  <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-                </Pressable>
+                {!isLocked && (
+                  <Pressable onPress={() => { setCurrentMode("step3"); setStep3Sub(1); }} style={styles.editBtn}>
+                    <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+                  </Pressable>
+                )}
               </View>
 
               {/* 3.1 Driving Licence */}
@@ -2270,9 +2366,11 @@ export default function KycWizardScreen() {
                 <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
                   4. Nominee Details
                 </Text>
-                <Pressable onPress={() => setCurrentMode("step4")} style={styles.editBtn}>
-                  <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
-                </Pressable>
+                {!isLocked && (
+                  <Pressable onPress={() => setCurrentMode("step4")} style={styles.editBtn}>
+                    <Text style={[styles.editBtnText, { color: theme.primary }]}>Edit</Text>
+                  </Pressable>
+                )}
               </View>
               <View style={styles.reviewGrid}>
                 <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Full Legal Name:</Text>
@@ -2308,46 +2406,97 @@ export default function KycWizardScreen() {
           );
         })()}
 
-        {/* Truthfulness Declaration Checkbox */}
-        <Pressable
-          onPress={() => setDeclarationAgreed(!declarationAgreed)}
-          style={[styles.declarationBox, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        >
-          <View
-            style={[
-              styles.checkboxBox,
-              {
-                borderColor: declarationAgreed ? theme.primary : theme.border,
-                backgroundColor: declarationAgreed ? theme.primary : "transparent",
-              },
-            ]}
-          >
-            {declarationAgreed && <CheckCircleIcon color="#FFFFFF" size={14} />}
+        {/* Bottom Submission vs Status Card */}
+        {isUnderReview ? (
+          <View style={{ marginTop: 12, gap: 12 }}>
+            <View
+              style={[
+                styles.declarationBox,
+                {
+                  backgroundColor: isDark ? "rgba(245, 158, 11, 0.12)" : "#FEF3C7",
+                  borderColor: "#F59E0B",
+                },
+              ]}
+            >
+              <InfoCircleIcon color="#D97706" size={20} />
+              <Text style={[styles.declarationText, { color: theme.textPrimary }]}>
+                Dossier submission is complete and locked under review. Fleet operations typically completes verification within 24 hours. You will receive an SMS and push notification once your profile is approved.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.replace("/(main)/home")}
+              style={[styles.primaryCtaBtn, { backgroundColor: "#D97706" }]}
+            >
+              <Text style={styles.primaryCtaText}>Return to Home Dashboard →</Text>
+            </Pressable>
           </View>
-          <Text style={[styles.declarationText, { color: theme.textPrimary }]}>
-            I hereby declare that all uploaded documents and submitted details are authentic and belong to me.
-            I understand that providing false documents will result in permanent suspension and legal reporting.
-          </Text>
-        </Pressable>
+        ) : isActive ? (
+          <View style={{ marginTop: 12, gap: 12 }}>
+            <View
+              style={[
+                styles.declarationBox,
+                {
+                  backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#D1FAE5",
+                  borderColor: theme.success,
+                },
+              ]}
+            >
+              <CheckCircleIcon color={theme.success} size={20} />
+              <Text style={[styles.declarationText, { color: theme.textPrimary }]}>
+                All 5 verification requirements are verified. Your driver profile is active and eligible for online passenger trip dispatches.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.replace("/(main)/home")}
+              style={[styles.primaryCtaBtn, { backgroundColor: theme.success }]}
+            >
+              <Text style={styles.primaryCtaText}>Return to Home Dashboard →</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {/* Truthfulness Declaration Checkbox */}
+            <Pressable
+              onPress={() => setDeclarationAgreed(!declarationAgreed)}
+              style={[styles.declarationBox, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <View
+                style={[
+                  styles.checkboxBox,
+                  {
+                    borderColor: declarationAgreed ? theme.primary : theme.border,
+                    backgroundColor: declarationAgreed ? theme.primary : "transparent",
+                  },
+                ]}
+              >
+                {declarationAgreed && <CheckCircleIcon color="#FFFFFF" size={14} />}
+              </View>
+              <Text style={[styles.declarationText, { color: theme.textPrimary }]}>
+                I hereby declare that all uploaded documents and submitted details are authentic and belong to me.
+                I understand that providing false documents will result in permanent suspension and legal reporting.
+              </Text>
+            </Pressable>
 
-        {/* Final Submit Button */}
-        <Pressable
-          onPress={handleFinalSubmit}
-          disabled={isSubmitting || !declarationAgreed}
-          style={[
-            styles.primaryCtaBtn,
-            {
-              backgroundColor: declarationAgreed ? theme.primary : theme.border,
-              opacity: isSubmitting ? 0.7 : 1,
-            },
-          ]}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Text style={styles.primaryCtaText}>Submit KYC Dossier for Verification</Text>
-          )}
-        </Pressable>
+            {/* Final Submit Button */}
+            <Pressable
+              onPress={handleFinalSubmit}
+              disabled={isSubmitting || !declarationAgreed}
+              style={[
+                styles.primaryCtaBtn,
+                {
+                  backgroundColor: declarationAgreed ? theme.primary : theme.border,
+                  opacity: isSubmitting ? 0.7 : 1,
+                },
+              ]}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.primaryCtaText}>Submit KYC Dossier for Verification</Text>
+              )}
+            </Pressable>
+          </>
+        )}
       </ScrollView>
 
       {/* Full Screen Image Inspection Modal */}

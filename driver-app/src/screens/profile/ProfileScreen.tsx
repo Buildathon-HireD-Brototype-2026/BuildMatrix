@@ -442,6 +442,8 @@ export default function ProfileScreen() {
                   borderColor:
                     displayStatus === "ACTIVE"
                       ? theme.tertiary
+                      : displayStatus === "UNDER_REVIEW"
+                      ? theme.warning
                       : displayStatus === "REJECTED"
                       ? theme.error
                       : theme.primary,
@@ -462,6 +464,10 @@ export default function ProfileScreen() {
                     backgroundColor:
                       displayStatus === "ACTIVE"
                         ? isDark ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5"
+                        : displayStatus === "UNDER_REVIEW"
+                        ? isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7"
+                        : displayStatus === "REJECTED"
+                        ? isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2"
                         : isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF",
                   }}
                 >
@@ -469,20 +475,55 @@ export default function ProfileScreen() {
                     style={{
                       fontSize: 11,
                       fontWeight: "700",
-                      color: displayStatus === "ACTIVE" ? theme.tertiary : theme.primary,
+                      color:
+                        displayStatus === "ACTIVE"
+                          ? theme.tertiary
+                          : displayStatus === "UNDER_REVIEW"
+                          ? theme.warning
+                          : displayStatus === "REJECTED"
+                          ? theme.danger
+                          : theme.primary,
                     }}
                   >
-                    {displayStatus === "ACTIVE" ? "✓ VERIFIED" : "VERIFICATION REQUIRED"}
+                    {displayStatus === "ACTIVE"
+                      ? "✓ VERIFIED"
+                      : displayStatus === "UNDER_REVIEW"
+                      ? "⏳ UNDER REVIEW"
+                      : displayStatus === "REJECTED"
+                      ? "⚠️ ACTION REQUIRED"
+                      : "VERIFICATION REQUIRED"}
                   </Text>
                 </View>
               </View>
               <Text style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 16 }}>
                 {displayStatus === "ACTIVE"
                   ? "Your driver identity, Driving Licence, PAN, PCC, and Nominee details are verified."
+                  : displayStatus === "UNDER_REVIEW"
+                  ? "Your 5-step KYC verification documents have been submitted and are under review by dispatch."
+                  : displayStatus === "REJECTED"
+                  ? "Some submitted documents were rejected by dispatch. Tap here to inspect reasons and submit corrections."
                   : "Complete personal details, live selfie, 4 core documents, and nominee records to unlock active trips."}
               </Text>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: theme.primary, marginTop: 4 }}>
-                {displayStatus === "ACTIVE" ? "View KYC Records →" : "Continue KYC Verification →"}
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: "700",
+                  color:
+                    displayStatus === "UNDER_REVIEW"
+                      ? theme.warning
+                      : displayStatus === "REJECTED"
+                      ? theme.danger
+                      : theme.primary,
+                  marginTop: 4,
+                }}
+              >
+                {displayStatus === "ACTIVE"
+                  ? "View KYC Records →"
+                  : displayStatus === "UNDER_REVIEW"
+                  ? "View Submitted KYC Dossier →"
+                  : displayStatus === "REJECTED"
+                  ? "Fix & Resubmit Documents →"
+                  : "Continue KYC Verification →"}
               </Text>
             </Pressable>
 
