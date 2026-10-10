@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, Logger, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthRepository } from '../repository/auth.repository';
 import { OtpsService } from '../../otps/service/otps.service';
@@ -99,6 +99,22 @@ export class AuthService {
       });
     }
 
+    if (user.status === 'suspended' || user.status === 'blocked') {
+      this.logger.warn(`[Authentication Failure] Admin account suspended/blocked: ${dto.email}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your administrator account has been suspended.',
+      });
+    }
+
+    if (user.status === 'inactive') {
+      this.logger.warn(`[Authentication Failure] Admin account inactive: ${dto.email}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your administrator account is currently inactive.',
+      });
+    }
+
     const tokens = await this.generateTokens(user, ipAddress, userAgent);
     this.logger.log(`[Authentication Success] Admin ${user.email} (ID: ${user.id}) logged in`);
 
@@ -125,6 +141,22 @@ export class AuthService {
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_CREDENTIALS,
+      });
+    }
+
+    if (user.status === 'suspended' || user.status === 'blocked') {
+      this.logger.warn(`[Authentication Failure] Company partner account suspended/blocked: ${dto.email}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your company partner account has been suspended.',
+      });
+    }
+
+    if (user.status === 'inactive') {
+      this.logger.warn(`[Authentication Failure] Company partner account inactive: ${dto.email}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your company partner account is currently inactive.',
       });
     }
 
@@ -155,6 +187,41 @@ export class AuthService {
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
         message: MESSAGES.AUTH.INVALID_PHONE_CREDENTIALS,
+      });
+    }
+
+    // Verify driver user account status
+    if (user.status === 'suspended' || user.status === 'blocked') {
+      this.logger.warn(`[Authentication Failure] Driver user account suspended/blocked: ${normalizedPhone}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your driver account has been suspended. Please contact fleet management.',
+      });
+    }
+
+    if (user.status === 'inactive') {
+      this.logger.warn(`[Authentication Failure] Driver user account inactive: ${normalizedPhone}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your driver account is currently inactive. Please contact fleet management.',
+      });
+    }
+
+    // Verify driver fleet profile status in drivers table
+    const driverStatus = await this.authRepository.findDriverStatusByUserId(user.id);
+    if (driverStatus === 'suspended') {
+      this.logger.warn(`[Authentication Failure] Driver fleet profile suspended: ${normalizedPhone}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your driver account has been suspended. Please contact fleet management.',
+      });
+    }
+
+    if (driverStatus === 'inactive') {
+      this.logger.warn(`[Authentication Failure] Driver fleet profile inactive: ${normalizedPhone}`);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Your driver account is currently inactive. Please contact fleet management.',
       });
     }
 

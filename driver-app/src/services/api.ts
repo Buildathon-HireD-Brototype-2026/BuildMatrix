@@ -74,13 +74,16 @@ api.interceptors.response.use(
 
     const requestUrl = originalRequest?.url || "";
     const isAuthEndpoint =
+      requestUrl.includes("/driver/login") ||
       requestUrl.includes("/auth/driver/login") ||
       requestUrl.includes("/auth/login") ||
+      requestUrl.includes("/driver/refresh") ||
       requestUrl.includes("/auth/refresh-token") ||
       requestUrl.includes("/driver/send-otp") ||
       requestUrl.includes("/driver/verify-otp") ||
       requestUrl.includes("/driver/register") ||
-      requestUrl.includes("/driver/auth-settings");
+      requestUrl.includes("/driver/auth-settings") ||
+      requestUrl.includes("/driver/check-phone");
 
     // Only handle 401 for authenticated session requests (not login/register/auth endpoints)
     if (

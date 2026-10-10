@@ -6,7 +6,7 @@ export interface UserEntity {
   phone?: string;
   password_hash: string;
   role: 'admin' | 'partner' | 'driver';
-  status: 'active' | 'blocked' | 'pending';
+  status: 'active' | 'blocked' | 'pending' | 'inactive' | 'suspended' | string;
   created_at: Date | string;
   updated_at: Date | string;
 }

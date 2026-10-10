@@ -107,10 +107,14 @@ export default function LoginScreen() {
     } catch (error: any) {
       console.error("❌ [LoginScreen] Login error:", error);
       const resData = error?.response?.data;
-      const rawMsg =
+      let rawMsg =
         resData?.message ||
         resData?.error?.message ||
         (typeof resData?.error === "string" ? resData.error : null);
+
+      if (Array.isArray(rawMsg)) {
+        rawMsg = rawMsg.join(". ");
+      }
 
       if (rawMsg && typeof rawMsg === "string") {
         setServerError(rawMsg);
@@ -423,12 +427,13 @@ export default function LoginScreen() {
                     styles.errorContainer,
                     {
                       backgroundColor: isDark
-                        ? "rgba(255, 180, 171, 0.12)"
-                        : theme.errorLight,
+                        ? "rgba(239, 68, 68, 0.12)"
+                        : "#FEF2F2",
                       borderColor: theme.error,
                     },
                   ]}
                 >
+                  <XCircleIcon color={theme.error} size={16} />
                   <Text style={[styles.errorText, { color: theme.error }]}>
                     {serverError}
                   </Text>
@@ -586,14 +591,18 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   errorContainer: {
-    padding: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   errorText: {
     fontSize: 13,
     fontWeight: "600",
-    textAlign: "center",
+    flex: 1,
   },
   loginButton: {
     minHeight: 50,

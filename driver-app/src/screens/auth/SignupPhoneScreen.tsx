@@ -182,7 +182,7 @@ export default function SignupPhoneScreen() {
                     style={[
                       styles.inputContainer,
                       {
-                        backgroundColor: errorMessage
+                        backgroundColor: (errorMessage || isAlreadyRegistered)
                           ? isDark
                             ? "rgba(239, 68, 68, 0.08)"
                             : "rgba(239, 68, 68, 0.04)"
@@ -193,12 +193,12 @@ export default function SignupPhoneScreen() {
                           : isDark
                           ? theme.surfaceElevated
                           : theme.surfaceContainer,
-                        borderColor: errorMessage
+                        borderColor: (errorMessage || isAlreadyRegistered)
                           ? theme.error
                           : isPhoneFocused
                           ? theme.primary
                           : theme.border,
-                        borderWidth: isPhoneFocused || errorMessage ? 1.8 : 1.2,
+                        borderWidth: isPhoneFocused || errorMessage || isAlreadyRegistered ? 1.8 : 1.2,
                       },
                     ]}
                   >
@@ -305,25 +305,27 @@ export default function SignupPhoneScreen() {
                   ) : null}
                 </View>
 
-                {/* Submit Button */}
-                <Pressable
-                  onPress={handleSendOtp}
-                  disabled={isLoading || !isPhoneValid}
-                  style={({ pressed }) => [
-                    styles.submitButton,
-                    { backgroundColor: theme.primary },
-                    pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
-                    (!isPhoneValid || isLoading) && styles.submitButtonDisabled,
-                  ]}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.submitButtonText}>
-                      Continue →
-                    </Text>
-                  )}
-                </Pressable>
+                {/* Submit Button - Hidden when driver already exists */}
+                {!isAlreadyRegistered ? (
+                  <Pressable
+                    onPress={handleSendOtp}
+                    disabled={isLoading || !isPhoneValid}
+                    style={({ pressed }) => [
+                      styles.submitButton,
+                      { backgroundColor: theme.primary },
+                      pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+                      (!isPhoneValid || isLoading) && styles.submitButtonDisabled,
+                    ]}
+                  >
+                    {isLoading ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.submitButtonText}>
+                        Continue →
+                      </Text>
+                    )}
+                  </Pressable>
+                ) : null}
 
                 {/* Sign In Link */}
                 <View style={styles.signinRow}>

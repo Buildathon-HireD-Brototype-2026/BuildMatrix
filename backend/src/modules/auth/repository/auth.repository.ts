@@ -38,6 +38,12 @@ export class AuthRepository {
     return result.rows[0] || null;
   }
 
+  async findDriverStatusByUserId(userId: number): Promise<string | null> {
+    const query = 'SELECT status FROM drivers WHERE user_id = $1 LIMIT 1';
+    const result = await pool.query<{ status: string }>(query, [userId]);
+    return result.rows[0]?.status || null;
+  }
+
   async createUser(data: Partial<UserEntity>): Promise<UserEntity> {
     const query = `
       INSERT INTO users (company_id, name, email, phone, password_hash, role, status)
