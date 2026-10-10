@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "driver-app",
+    "name": "HireD Driver",
     "slug": "driver-app",
     "scheme": "hired",
     "version": "1.0.0",
@@ -13,7 +13,7 @@
     "android": {
       "package": "com.hired.driverapp",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#4C47DF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,

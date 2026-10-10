@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsArray, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { LicenseTypeOption } from '../model/drivers.model';
 
 export class CreateDriverProfileDto {
@@ -252,3 +252,48 @@ export class AdminRejectKycDto {
   @IsNotEmpty({ message: 'At least one rejected field/document must be specified' })
   rejected_fields: string[];
 }
+
+export class CreateAvailabilitySlotDto {
+  @IsNotEmpty({ message: 'Date is required (YYYY-MM-DD)' })
+  @IsString()
+  date: string;
+
+  @IsNotEmpty({ message: 'Start time is required (HH:mm)' })
+  @IsString()
+  start_time: string;
+
+  @IsNotEmpty({ message: 'End time is required (HH:mm)' })
+  @IsString()
+  end_time: string;
+
+  @IsOptional()
+  @IsIn(['available', 'booked', 'unavailable', 'leave'])
+  status?: 'available' | 'booked' | 'unavailable' | 'leave';
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class UpdateAvailabilitySlotDto {
+  @IsOptional()
+  @IsString()
+  date?: string;
+
+  @IsOptional()
+  @IsString()
+  start_time?: string;
+
+  @IsOptional()
+  @IsString()
+  end_time?: string;
+
+  @IsOptional()
+  @IsIn(['available', 'booked', 'unavailable', 'leave'])
+  status?: 'available' | 'booked' | 'unavailable' | 'leave';
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+

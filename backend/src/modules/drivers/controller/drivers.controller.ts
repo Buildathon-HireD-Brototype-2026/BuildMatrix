@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Query,
   Param,
   Body,
@@ -30,6 +31,8 @@ import {
   KycStepDocumentDto,
   KycStepNomineeDto,
   AdminRejectKycDto,
+  CreateAvailabilitySlotDto,
+  UpdateAvailabilitySlotDto,
 } from '../validation/drivers.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
@@ -331,6 +334,68 @@ export class DriversController {
     return {
       message: 'Postal PIN code resolved successfully',
       data,
+    };
+  }
+
+  // ==========================================
+  // DRIVER APP: AVAILABILITY & SHIFT CALENDAR
+  // ==========================================
+
+  @Get(DRIVERS_ROUTES.AVAILABILITY)
+  @ApiOperation({ summary: 'Get driver availability calendar slots' })
+  async getAvailability(
+    @Req() req: Request,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.getAvailability(user.id, startDate, endDate);
+    return {
+      message: 'Driver availability slots retrieved',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.AVAILABILITY)
+  @ApiOperation({ summary: 'Create driver availability shift slot' })
+  async createAvailability(
+    @Req() req: Request,
+    @Body() dto: CreateAvailabilitySlotDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.createAvailability(user.id, dto);
+    return {
+      message: 'Driver availability slot created successfully',
+      data,
+    };
+  }
+
+  @Put(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
+  @ApiOperation({ summary: 'Update driver availability shift slot' })
+  async updateAvailability(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAvailabilitySlotDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.updateAvailability(user.id, id, dto);
+    return {
+      message: 'Driver availability slot updated successfully',
+      data,
+    };
+  }
+
+  @Delete(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
+  @ApiOperation({ summary: 'Delete driver availability shift slot' })
+  async deleteAvailability(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const user = req.user as any;
+    await this.driversService.deleteAvailability(user.id, id);
+    return {
+      message: 'Driver availability slot deleted successfully',
+      data: { id },
     };
   }
 

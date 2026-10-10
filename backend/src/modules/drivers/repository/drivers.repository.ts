@@ -586,5 +586,128 @@ export class DriversRepository {
       client.release();
     }
   }
+
+  /**
+   * Driver Availability Calendar CRUD
+   */
+  async findAvailabilitySlots(
+    driverId: number,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<any[]> {
+    let query = `
+      SELECT id, driver_id, date::text as date, start_time::text as start_time, end_time::text as end_time,
+             status, notes, created_at, updated_at
+      FROM driver_availability
+      WHERE driver_id = $1
+    `;
+    const params: any[] = [driverId];
+
+    if (startDate) {
+      params.push(startDate);
+      query += ` AND date >= $${params.length}`;
+    }
+    if (endDate) {
+      params.push(endDate);
+      query += ` AND date <= $${params.length}`;
+    }
+
+    query += ` ORDER BY date ASC, start_time ASC`;
+
+    const res = await pool.query(query, params);
+    return res.rows;
+  }
+
+  async findAvailabilitySlotById(id: number): Promise<any | null> {
+    const res = await pool.query(
+      `SELECT id, driver_id, date::text as date, start_time::text as start_time, end_time::text as end_time,
+              status, notes, created_at, updated_at
+       FROM driver_availability
+       WHERE id = $1`,
+      [id],
+    );
+    return res.rows[0] || null;
+  }
+
+  async createAvailabilitySlot(
+    driverId: number,
+    date: string,
+    startTime: string,
+    endTime: string,
+    status: string = 'available',
+    notes?: string,
+  ): Promise<any> {
+    const res = await pool.query(
+      `INSERT INTO driver_availability (driver_id, date, start_time, end_time, status, notes)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, driver_id, date::text as date, start_time::text as start_time, end_time::text as end_time,
+                 status, notes, created_at, updated_at`,
+      [driverId, date, startTime, endTime, status, notes || null],
+    );
+    return res.rows[0];
+  }
+
+  async updateAvailabilitySlot(
+    id: number,
+    driverId: number,
+    fields: {
+      date?: string;
+      start_time?: string;
+      end_time?: string;
+      status?: string;
+      notes?: string;
+    },
+  ): Promise<any | null> {
+    const updates: string[] = [];
+    const values: any[] = [id, driverId];
+
+    if (fields.date !== undefined) {
+      values.push(fields.date);
+      updates.push(`date = $${values.length}`);
+    }
+    if (fields.start_time !== undefined) {
+      values.push(fields.start_time);
+      updates.push(`start_time = $${values.length}`);
+    }
+    if (fields.end_time !== undefined) {
+      values.push(fields.end_time);
+      updates.push(`end_time = $${values.length}`);
+    }
+    if (fields.status !== undefined) {
+      values.push(fields.status);
+      updates.push(`status = $${values.length}`);
+    }
+    if (fields.notes !== undefined) {
+      values.push(fields.notes);
+      updates.push(`notes = $${values.length}`);
+    }
+
+    if (updates.length === 0) {
+      return this.findAvailabilitySlotById(id);
+    }
+
+    updates.push(`updated_at = NOW()`);
+
+    const query = `
+      UPDATE driver_availability
+      SET ${updates.join(', ')}
+      WHERE id = $1 AND driver_id = $2
+      RETURNING id, driver_id, date::text as date, start_time::text as start_time, end_time::text as end_time,
+                status, notes, created_at, updated_at
+    `;
+    const res = await pool.query(query, values);
+    return res.rows[0] || null;
+  }
+
+  async deleteAvailabilitySlot(id: number, driverId: number): Promise<boolean> {
+    const res = await pool.query(
+      `DELETE FROM driver_availability
+       WHERE id = $1 AND driver_id = $2
+       RETURNING id`,
+      [id, driverId],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
 }
+
 

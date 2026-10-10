@@ -43,4 +43,10 @@ export const ENDPOINTS = {
   GEO: {
     PINCODE: (pincode: string) => `/geo/pincode/${pincode}`,
   },
+  AVAILABILITY: {
+    LIST: "/drivers/availability",
+    CREATE: "/drivers/availability",
+    UPDATE: (id: number) => `/drivers/availability/${id}`,
+    DELETE: (id: number) => `/drivers/availability/${id}`,
+  },
 } as const;

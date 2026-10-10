@@ -13,6 +13,8 @@ import {
   KycStepDocumentDto,
   KycStepNomineeDto,
   AdminRejectKycDto,
+  CreateAvailabilitySlotDto,
+  UpdateAvailabilitySlotDto,
 } from '../validation/drivers.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { StorageService } from '../../../shared/storage/storage.service';
@@ -575,5 +577,134 @@ export class DriversService {
     }
     return this.geoService.lookupPincode(pincode);
   }
+
+  /**
+   * Driver: Retrieve calendar availability slots
+   */
+  async getAvailability(userId: number, startDate?: string, endDate?: string) {
+    const driver = await this.driversRepository.findByUserId(userId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.findAvailabilitySlots(driver.id, startDate, endDate);
+  }
+
+  /**
+   * Driver: Add or create a shift availability slot
+   */
+  async createAvailability(userId: number, dto: CreateAvailabilitySlotDto) {
+    const driver = await this.driversRepository.findByUserId(userId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+
+    // Validate times: end_time > start_time
+    if (dto.start_time >= dto.end_time) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'End time must be after start time',
+      });
+    }
+
+    const status = dto.status || 'available';
+    return this.driversRepository.createAvailabilitySlot(
+      driver.id,
+      dto.date,
+      dto.start_time,
+      dto.end_time,
+      status,
+      dto.notes,
+    );
+  }
+
+  /**
+   * Driver: Update availability slot
+   */
+  async updateAvailability(userId: number, slotId: number, dto: UpdateAvailabilitySlotDto) {
+    const driver = await this.driversRepository.findByUserId(userId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+
+    const slot = await this.driversRepository.findAvailabilitySlotById(slotId);
+    if (!slot) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Availability slot not found',
+      });
+    }
+
+    if (slot.driver_id !== driver.id) {
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Unauthorized access to availability slot',
+      });
+    }
+
+    if (slot.status === 'booked' && dto.status && dto.status !== 'booked') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Cannot alter a booked dispatch shift slot',
+      });
+    }
+
+    const startTime = dto.start_time || slot.start_time;
+    const endTime = dto.end_time || slot.end_time;
+    if (startTime >= endTime) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'End time must be after start time',
+      });
+    }
+
+    return this.driversRepository.updateAvailabilitySlot(slotId, driver.id, dto);
+  }
+
+  /**
+   * Driver: Delete availability slot
+   */
+  async deleteAvailability(userId: number, slotId: number) {
+    const driver = await this.driversRepository.findByUserId(userId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+
+    const slot = await this.driversRepository.findAvailabilitySlotById(slotId);
+    if (!slot) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Availability slot not found',
+      });
+    }
+
+    if (slot.driver_id !== driver.id) {
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Unauthorized access to availability slot',
+      });
+    }
+
+    if (slot.status === 'booked') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Cannot delete a booked dispatch shift slot',
+      });
+    }
+
+    return this.driversRepository.deleteAvailabilitySlot(slotId, driver.id);
+  }
 }
+
 

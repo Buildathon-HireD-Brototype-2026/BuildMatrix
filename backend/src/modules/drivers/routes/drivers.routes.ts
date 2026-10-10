@@ -16,6 +16,10 @@ export const DRIVERS_ROUTES = {
   KYC_SUBMIT: 'kyc/submit',
   KYC_PINCODE: 'kyc/pincode/:pincode',
 
+  // Driver Availability & Shift Calendar
+  AVAILABILITY: 'availability',
+  AVAILABILITY_BY_ID: 'availability/:id',
+
   // Admin KYC Review
   ADMIN_KYC_QUEUE: 'kyc/queue',
   ADMIN_KYC_DOSSIER: 'kyc/:id',
