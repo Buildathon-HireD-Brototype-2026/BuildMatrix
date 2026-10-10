@@ -8,6 +8,7 @@ import type {
   VerifyOtpResponse,
   RegisterDriverRequest,
   RegisterDriverResponse,
+  DriverAuthSettingsResponse,
 } from "../types/signup";
 
 export const sendDriverOtp = async (
@@ -42,5 +43,12 @@ export const registerDriver = async (
       data,
     );
 
+  return response.data;
+};
+
+export const getDriverAuthSettings = async (): Promise<DriverAuthSettingsResponse> => {
+  const response = await api.get<DriverAuthSettingsResponse>(
+    ENDPOINTS.AUTH.AUTH_SETTINGS,
+  );
   return response.data;
 };

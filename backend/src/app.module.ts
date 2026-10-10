@@ -17,6 +17,7 @@ import { HealthModule } from './modules/health/health.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { GeoModule } from './modules/geo/geo.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware';
 
 @Module({
@@ -44,6 +45,7 @@ import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware
     WalletModule,
     InvoicesModule,
     ReportsModule,
+    SettingsModule,
   ],
   providers: [
     {

@@ -7,6 +7,9 @@ export interface SendOtpResponse {
   message: string;
   data?: {
     expiresIn?: number;
+    bypass?: boolean;
+    demoOtp?: string;
+    otpVerificationEnabled?: boolean;
   };
 }
 
@@ -20,6 +23,16 @@ export interface VerifyOtpResponse {
   message: string;
   data?: {
     verified: boolean;
+    bypass?: boolean;
+  };
+}
+
+export interface DriverAuthSettingsResponse {
+  success: boolean;
+  message: string;
+  data: {
+    otpVerificationEnabled: boolean;
+    demoOtp: string;
   };
 }
 

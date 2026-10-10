@@ -32,7 +32,6 @@ import {
   CheckCircleFilledIcon,
   CheckIcon,
   ShieldCheckIcon,
-  SparklesIcon,
 } from "../../components/forms/AuthIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloseIcon } from "../../components/profile/ProfileIcons";
@@ -217,14 +216,6 @@ export default function SignupDetailsScreen() {
     }
   };
 
-  const handleQuickDemoFill = () => {
-    setValue("name", "Rafi Ahmed", { shouldValidate: true });
-    setValue("email", "rafi.driver@hired.com", { shouldValidate: true });
-    setValue("password", "Password@123", { shouldValidate: true });
-    setValue("confirmPassword", "Password@123", { shouldValidate: true });
-    if (serverError) setServerError("");
-  };
-
   const toggleShowPassword = useCallback(() => {
     setShowPassword((prev) => !prev);
   }, []);
@@ -272,31 +263,7 @@ export default function SignupDetailsScreen() {
             hideTopActions
           />
 
-            {/* Quick Demo Fill Bar - auto-hidden when keyboard is open to preserve vertical space */}
-            {!keyboardHeight ? (
-              <View style={styles.topUtilityRow}>
-                <Pressable
-                  onPress={handleQuickDemoFill}
-                  style={({ pressed }) => [
-                    styles.demoFillBtn,
-                    {
-                      backgroundColor: isDark
-                        ? "rgba(80, 85, 247, 0.15)"
-                        : theme.primaryContainer,
-                      borderColor: theme.primary,
-                    },
-                    pressed && { opacity: 0.75, transform: [{ scale: 0.98 }] },
-                  ]}
-                >
-                  <SparklesIcon color={theme.primary} size={13} />
-                  <Text style={[styles.demoFillText, { color: theme.primary }]}>
-                    Demo Auto-Fill
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {/* Verified Phone Card */}
+          {/* Verified Phone Card */}
             {formattedPhone ? (
               <View
                 style={[
@@ -1131,24 +1098,6 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 440,
     alignSelf: "center",
-  },
-  topUtilityRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  demoFillBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  demoFillText: {
-    fontSize: 12,
-    fontWeight: "700",
   },
   verifiedPhoneCard: {
     flexDirection: "row",

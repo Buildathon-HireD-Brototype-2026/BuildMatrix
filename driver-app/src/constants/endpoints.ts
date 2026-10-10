@@ -6,6 +6,7 @@ export const ENDPOINTS = {
     SEND_OTP: "/driver/send-otp",
     VERIFY_OTP: "/driver/verify-otp",
     REGISTER: "/driver/register",
+    AUTH_SETTINGS: "/driver/auth-settings",
   },
 
   DRIVER: {

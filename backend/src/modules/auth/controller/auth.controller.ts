@@ -28,6 +28,7 @@ import { OrdersService } from '../../orders/service/orders.service';
 import { ReportsService } from '../../reports/service/reports.service';
 import { OtpsService } from '../../otps/service/otps.service';
 import { DriversService } from '../../drivers/service/drivers.service';
+import { SettingsService } from '../../settings/service/settings.service';
 import {
   AdminLoginDto,
   CompanyLoginDto,
@@ -298,6 +299,7 @@ export class DriverAuthController {
     private readonly authService: AuthService,
     private readonly otpsService: OtpsService,
     private readonly driversService: DriversService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   @Get('check-phone')
@@ -318,15 +320,49 @@ export class DriverAuthController {
     // 1. Strictly verify phone number does not already exist as a driver before sending OTP
     await this.authService.validateDriverPhoneAvailable(dto.phone);
 
-    // 2. Generate and dispatch verification OTP
+    // 2. Check if admin has disabled signup verification (strict mode disabled)
+    const settings = await this.settingsService.getDriverAuthSettings();
+    if (!settings.otpVerificationEnabled) {
+      return ResponseUtil.success(
+        {
+          message: 'OTP verification is bypassed by admin.',
+          bypass: true,
+          demoOtp: settings.demoOtp,
+          otpVerificationEnabled: false,
+        },
+        'Verification is disabled by admin. Use demo OTP to continue.',
+      );
+    }
+
+    // 3. Generate and dispatch verification OTP in strict mode
     const data = await this.otpsService.sendPhoneOtp(dto.phone, 'driver_registration');
-    return ResponseUtil.success(data, MESSAGES.OTP.GENERATED);
+    return ResponseUtil.success(
+      {
+        ...data,
+        otpVerificationEnabled: true,
+      },
+      MESSAGES.OTP.GENERATED,
+    );
   }
 
   @Post('verify-otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify driver OTP code (POST /api/v1/driver/verify-otp)' })
   async verifyOtp(@Body() dto: DriverVerifyOtpDto) {
+    const settings = await this.settingsService.getDriverAuthSettings();
+
+    // If admin disabled OTP verification, accept the admin configured demo OTP (or '123456') directly
+    if (!settings.otpVerificationEnabled) {
+      const allowedCode = (settings.demoOtp || '123456').trim();
+      if (dto.otp_code === allowedCode || dto.otp_code === '123456') {
+        return ResponseUtil.success({ verified: true, bypass: true }, 'OTP verified successfully (Admin bypass mode)');
+      }
+      throw new BadRequestException({
+        code: 'INVALID_OTP',
+        message: `Invalid code. Admin verification bypass is active; enter code: ${allowedCode}`,
+      });
+    }
+
     await this.otpsService.verifyPhoneOtp(dto.phone, dto.otp_code, 'driver_registration');
     return ResponseUtil.success({ verified: true }, MESSAGES.OTP.VERIFIED);
   }

@@ -14,7 +14,11 @@ import {
 import { router } from "expo-router";
 
 import { useTheme } from "../../context/ThemeContext";
-import { verifyDriverOtp, sendDriverOtp } from "../../services/signup.service";
+import {
+  verifyDriverOtp,
+  sendDriverOtp,
+  getDriverAuthSettings,
+} from "../../services/signup.service";
 import { useSignupStore } from "../../store/signup.store";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SparklesIcon } from "../../components/forms/AuthIcons";
@@ -27,6 +31,11 @@ export default function SignupOtpScreen() {
   const insets = useSafeAreaInsets();
   const phone = useSignupStore((state) => state.phone);
   const setPhoneVerified = useSignupStore((state) => state.setPhoneVerified);
+  const otpVerificationEnabled = useSignupStore(
+    (state) => state.otpVerificationEnabled
+  );
+  const demoOtp = useSignupStore((state) => state.demoOtp);
+  const setAuthSettings = useSignupStore((state) => state.setAuthSettings);
 
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const [activeBoxIndex, setActiveBoxIndex] = useState<number>(0);
@@ -85,6 +94,22 @@ export default function SignupOtpScreen() {
     }, 250);
     return () => clearTimeout(timer);
   }, []);
+
+  // Fetch latest driver auth settings from server
+  useEffect(() => {
+    getDriverAuthSettings()
+      .then((res) => {
+        if (res && res.data) {
+          setAuthSettings({
+            otpVerificationEnabled: res.data.otpVerificationEnabled,
+            demoOtp: res.data.demoOtp || "123456",
+          });
+        }
+      })
+      .catch(() => {
+        // Fallback to store
+      });
+  }, [setAuthSettings]);
 
   const handleOtpChange = (value: string, index: number) => {
     if (errorMessage) setErrorMessage("");
@@ -183,9 +208,13 @@ export default function SignupOtpScreen() {
   };
 
   const handleQuickFillDemo = () => {
-    const demoDigits = ["1", "2", "3", "4", "5", "6"];
+    const code = (demoOtp || "123456").trim().slice(0, OTP_LENGTH);
+    const demoDigits = code.split("");
+    while (demoDigits.length < OTP_LENGTH) {
+      demoDigits.push("0");
+    }
     setOtp(demoDigits);
-    submitOtp("123456");
+    submitOtp(code);
   };
 
   const formattedPhone = phone
@@ -228,8 +257,48 @@ export default function SignupOtpScreen() {
             hideTopActions
           />
 
-            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
-            {!keyboardHeight ? (
+          {/* Admin Bypass Notification & One-tap Fill Button (Strict Mode: hidden) */}
+          {!keyboardHeight && !otpVerificationEnabled ? (
+            <View style={styles.bypassContainer}>
+              <View
+                style={[
+                  styles.bypassBanner,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(234, 179, 8, 0.12)"
+                      : "rgba(254, 240, 138, 0.45)",
+                    borderColor: isDark
+                      ? "rgba(234, 179, 8, 0.35)"
+                      : "#FACC15",
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.bypassBadgeTitle,
+                    { color: isDark ? "#FACC15" : "#A16207" },
+                  ]}
+                >
+                  ⚡ Verification Bypass Enabled by Admin
+                </Text>
+                <Text
+                  style={[
+                    styles.bypassBadgeSubtitle,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Admin Setup OTP:{" "}
+                  <Text
+                    style={[
+                      styles.bypassOtpCode,
+                      { color: isDark ? "#FEF08A" : "#854D0E" },
+                    ]}
+                  >
+                    {demoOtp || "123456"}
+                  </Text>
+                </Text>
+              </View>
+
               <Pressable
                 onPress={handleQuickFillDemo}
                 style={({ pressed }) => [
@@ -245,10 +314,11 @@ export default function SignupOtpScreen() {
               >
                 <SparklesIcon color={theme.primary} size={14} />
                 <Text style={[styles.demoFillText, { color: theme.primary }]}>
-                  Demo Fill (123456)
+                  Fill Admin OTP ({demoOtp || "123456"})
                 </Text>
               </Pressable>
-            ) : null}
+            </View>
+          ) : null}
 
           {/* Clean Card */}
           <View
@@ -403,6 +473,35 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     alignSelf: "center",
   },
+  bypassContainer: {
+    marginBottom: 14,
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+  },
+  bypassBanner: {
+    width: "100%",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    gap: 2,
+  },
+  bypassBadgeTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  bypassBadgeSubtitle: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  bypassOtpCode: {
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
   demoFillBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -412,7 +511,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 20,
     borderWidth: 1,
-    marginBottom: 14,
     alignSelf: "center",
   },
   demoFillText: {

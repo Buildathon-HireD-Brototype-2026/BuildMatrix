@@ -68,6 +68,10 @@ class InMemoryDatabase {
     invoices: [],
     invoice_items: [],
     refresh_tokens: [],
+    system_settings: [
+      { key: 'driver_signup_otp_verification_enabled', value: 'true', description: 'Require OTP verification for driver mobile signup', updated_at: new Date() },
+      { key: 'driver_signup_demo_otp', value: '123456', description: 'Configured demonstration/bypass OTP code', updated_at: new Date() },
+    ],
   };
 
   private ids: Record<string, number> = {};
@@ -135,6 +139,16 @@ class InMemoryDatabase {
           };
           return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
         }
+      } else if (tableName === 'system_settings') {
+        const existingIdx = this.tables[tableName].findIndex((r) => r.key === record.key);
+        if (existingIdx >= 0) {
+          this.tables[tableName][existingIdx] = {
+            ...this.tables[tableName][existingIdx],
+            ...record,
+            updated_at: new Date(),
+          };
+          return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
+        }
       }
 
       this.tables[tableName].push(record);
@@ -168,7 +182,9 @@ class InMemoryDatabase {
       // WHERE filtering by $1 / $2
       let filtered = records;
       if (params.length > 0 && tableName) {
-        if (upperText.includes('EMAIL = $1')) {
+        if (upperText.includes('KEY = $1')) {
+          filtered = records.filter((r) => r.key === params[0]);
+        } else if (upperText.includes('EMAIL = $1')) {
           filtered = records.filter((r) => r.email === params[0]);
         } else if (upperText.includes('PHONE = $1')) {
           filtered = records.filter((r) => r.phone === params[0]);

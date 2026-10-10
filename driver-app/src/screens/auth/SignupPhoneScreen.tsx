@@ -20,7 +20,6 @@ import {
   PhoneIcon,
   CheckCircleFilledIcon,
   XCircleIcon,
-  SparklesIcon,
 } from "../../components/forms/AuthIcons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthHeader, AuthTopBar } from "../../components/forms/AuthHeader";
@@ -63,6 +62,7 @@ export default function SignupPhoneScreen() {
 
   const setSignupPhone = useSignupStore((state) => state.setPhone);
   const setPhoneVerified = useSignupStore((state) => state.setPhoneVerified);
+  const setAuthSettings = useSignupStore((state) => state.setAuthSettings);
 
   const isPhoneValid = /^\d{10}$/.test(phone.trim());
 
@@ -79,10 +79,18 @@ export default function SignupPhoneScreen() {
 
     try {
       setIsLoading(true);
-      await sendDriverOtp({ phone: trimmedPhone });
+      const res = await sendDriverOtp({ phone: trimmedPhone });
 
       setSignupPhone(trimmedPhone);
       setPhoneVerified(false);
+
+      if (res && res.data) {
+        setAuthSettings({
+          otpVerificationEnabled: res.data.otpVerificationEnabled !== false && !res.data.bypass,
+          demoOtp: res.data.demoOtp || "123456",
+        });
+      }
+
       router.push("/signup-otp");
     } catch (error: any) {
       const serverCode =
@@ -109,12 +117,6 @@ export default function SignupPhoneScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleQuickDemo = () => {
-    setPhone("9888877777");
-    if (errorMessage) setErrorMessage("");
-    if (isAlreadyRegistered) setIsAlreadyRegistered(false);
   };
 
   return (
@@ -153,29 +155,7 @@ export default function SignupPhoneScreen() {
             hideTopActions
           />
 
-            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
-            {!keyboardHeight ? (
-              <Pressable
-                onPress={handleQuickDemo}
-                style={({ pressed }) => [
-                  styles.demoFillBtn,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(80, 85, 247, 0.15)"
-                      : theme.primaryContainer,
-                    borderColor: theme.primary,
-                  },
-                  pressed && { opacity: 0.75 },
-                ]}
-              >
-                <SparklesIcon color={theme.primary} size={14} />
-                <Text style={[styles.demoFillText, { color: theme.primary }]}>
-                  Demo Fill (9888877777)
-                </Text>
-              </Pressable>
-            ) : null}
-
-            {/* Clean Card */}
+          {/* Clean Card */}
             <View
               style={[
                 styles.cardContainer,
@@ -381,22 +361,6 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 420,
     alignSelf: "center",
-  },
-  demoFillBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 14,
-    alignSelf: "center",
-  },
-  demoFillText: {
-    fontSize: 12,
-    fontWeight: "700",
   },
   cardContainer: {
     borderRadius: 20,

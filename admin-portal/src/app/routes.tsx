@@ -14,6 +14,7 @@ import { WalletPage } from '../features/wallet/pages/WalletPage';
 import { InvoicesPage } from '../features/invoices/pages/InvoicesPage';
 import { ReportsPage } from '../features/reports/pages/ReportsPage';
 import { UsersPage } from '../features/users/pages/UsersPage';
+import { SettingsPage } from '../features/settings/pages/SettingsPage';
 import { ROUTES } from './config';
 
 export interface PublicRouteProps {
@@ -156,7 +157,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'settings',
-            element: <UsersPage />,
+            element: <SettingsPage />,
           },
           {
             path: 'help',
