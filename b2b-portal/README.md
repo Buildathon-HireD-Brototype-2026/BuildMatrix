@@ -1,46 +1,43 @@
-# HireD Company Portal
+# Company portal
 
-Standalone React / TypeScript portal. The admin portal is unchanged. `src/assets/theme.css` copies its exact dark and light color tokens, typography, and Tailwind mappings. The company login, forgot-password, reset-password, and welcome screens automatically follow the device's system theme using `prefers-color-scheme`, including live changes. Signed-in users can override the system theme from the profile menu; that choice is saved in the browser and takes precedence over the device setting. Primary buttons use the admin portal's indigo `inverse-primary` background and white text in both modes.
+Run `npm ci` and `npm run dev` to open the company portal on port 5174. API requests default to `/api/v1`; Vite proxies `/api` to `http://localhost:5000`. Set `VITE_API_BASE_URL` to override the API base URL.
 
-## Run
+After company login, open the account menu and choose **Company Profile** (`/profile`). The page reads the authenticated company's profile with `GET /api/v1/company/profile`. Company name, contact person, phone, and address can be edited with `PATCH` to the same endpoint. Email and status remain read-only because the existing update repository does not persist them. Previously populated contact fields cannot be cleared because the backend preserves their old values for empty input.
 
-```sh
-cd b2b-portal
-npm install
-npm run dev
-```
+The page includes loading, empty and error states, retry, validated editing, cancel, save feedback, and responsive light/dark layouts. Requests use the existing in-memory bearer session; no company ID is accepted from the URL or sent in the update payload. The page requires a partner account with a valid company ID and rejects responses for any other company.
 
-Open http://localhost:5174. Start the existing backend on port 5000 with its database configured. Vite proxies `/api` to that backend. For deployment set `VITE_API_BASE_URL` to the backend URL including `/api/v1`, or configure a same-origin `/api` reverse proxy. Configure SPA fallback to `index.html` for page refreshes. Environment values are compiled into the frontend and must not contain secrets.
+## Company documents (COM-007)
 
-```sh
-npm run build
-npm run lint
-npm test
-```
+The account menu also provides **Company Documents** (`/documents`). This authenticated page currently explains that document access and uploads are unavailable. It does not claim that the company has no submitted documents, display illustrative documents as real data, or offer an upload/download action without a supported API.
 
-## Responsive layout checks
+The existing backend only implements driver-owned documents at `GET/POST /api/v1/drivers/:id/documents`. These use a driver ID and accept document URL metadata with `license` or `identity` types. They are not a company-document API and are not called by this page. No company-owned document model, file upload limits, or authorized private download endpoint exists in this repository.
 
-The authentication screens use fluid card spacing, safe-area padding, scrollable document height, 16px input text, and touch targets of at least 44px for links and password visibility controls. The layout supports narrow screens and short landscape/keyboard viewports without hiding form content.
+Before the document workflow can be connected, the team must confirm:
 
-```sh
-npx playwright install chromium
-npm run test:responsive
-```
+- The company-document endpoints and authenticated ownership rules for listing, upload, viewing/downloading, and any resubmission workflow.
+- Supported company document types, file MIME types/extensions, maximum sizes, and how files are transferred.
+- The response fields and actual verification statuses, including rejection reasons and expiry dates when supported.
+- How private file access is authorized, such as authenticated downloads or short-lived signed URLs.
 
-Alternatively, set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google Chrome. The suite starts an isolated Vite server on port 5184 and mocks authentication requests; it does not contact the backend or send password recovery emails. It checks 10 viewport sizes (320px through 2560px wide) in both system themes, long content, loading/success states, live theme changes, and enlarged text. These are browser simulations; native mobile keyboards, device safe areas, and Safari/Firefox still need device/browser testing. Screenshots and failure traces are saved under the ignored `test-results/` folder.
+| Requirement | Current status |
+| --- | --- |
+| COM-006: profile navigation, API display/editing, UI states, responsive layout | Implemented using the existing API client and authentication context |
+| COM-006: backend ownership enforcement | Existing backend limitation described below; frontend checks alone cannot satisfy this criterion |
+| COM-007: accessible Company Documents page | Implemented with an accurate unavailable state |
+| COM-007: list, upload, verification status, private view/download, ownership | Pending a confirmed company-document API and document requirements |
 
-## Authentication
+## Existing API security limitation
 
-- `/login`: registered email (including Gmail) and password, not Google OAuth.
-- Axios sends `POST /api/v1/company/login` with `{ "email": "company@gmail.com", "password": "..." }`.
-- Expects the existing backend envelope `{ success: true, message, data: { accessToken, refreshToken, user } }`.
-- Authenticated requests use `Authorization: Bearer <accessToken>`. Tokens stay in memory and are cleared on successful logout. Reloading requires signing in again; persistent sessions and automatic refresh are not included.
-- `/` is the protected Company Dashboard, with a navbar and responsive sidebar containing only Dashboard, Orders, Trips, and Billing. Sidebar groups expand to show their links, and the current page's group opens automatically. The dashboard links to the requested sections. Other navigation destinations currently show titled placeholders; domain forms, tables, reports, billing workflows, and their API calls are not implemented.
-- Sign out calls the existing `POST /api/v1/company/logout` route, which revokes all refresh sessions for that user.
+No backend files were changed. The existing profile controller uses `req.user?.company_id || 1` and only a JWT guard. The frontend blocks missing company IDs and non-partner accounts, but it cannot enforce server-side authorization against direct API callers. Fully enforcing tenant isolation requires a separate backend change to remove that fallback and require a company role and company ID.
+
+## Verification
+
+- `npm run build` — TypeScript and production build.
+- `npm run lint` — frontend lint.
+- `npm test` — auth and company profile validation/service contracts using mocked Axios adapters.
+- `npm run test:responsive` — browser integration and responsive checks with mocked APIs. Install the Playwright Chromium browser first if unavailable (`npx playwright install chromium`), or set `PLAYWRIGHT_CHANNEL` to an installed browser channel.
 
 ## Frontend validation and password recovery
-
-Zod schemas live in `src/features/auth/auth.schema.ts`. The forms show accessible field errors, focus the first invalid input, and block invalid submissions. Services validate again before calling Axios. Emails and verification codes are trimmed; passwords are preserved exactly.
 
 - Login keeps the existing backend minimum of six password characters.
 - `/forgot-password` accepts a valid registered email and calls the recovery endpoint. Only a successful backend response shows the generic check-inbox message and a link to the reset form. Users can request another email.
