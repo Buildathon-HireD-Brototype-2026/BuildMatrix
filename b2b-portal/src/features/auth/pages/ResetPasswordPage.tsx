@@ -7,7 +7,7 @@ import { PasswordField } from '../../../components/common/PasswordField';
 import { Field } from '../../../components/ui/Field';
 import { useZodForm } from '../../../hooks/useZodForm';
 import { resetPasswordSchema, type ResetPasswordValues } from '../auth.schema';
-import { authService } from '../../../services/auth';
+import { authService } from '../services/authApi';
 import { errorMessage } from '../../../utils/errors';
 
 export function ResetPasswordPage() {

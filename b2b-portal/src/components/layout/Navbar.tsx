@@ -1,22 +1,20 @@
-import { ChevronDown, ChevronRight, LoaderCircle, LogOut, Menu, Moon, Sun, User } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, Files, LoaderCircle, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth } from '../../features/auth/hooks/useAuth';
+import { useTheme } from '../../hooks/useTheme';
 import { getNavigationEntry } from './navigation';
-
-type Theme = 'light' | 'dark';
 
 interface NavbarProps {
   onOpenMenu: () => void;
   menuOpen: boolean;
   onSignOut: () => void;
   signingOut: boolean;
-  theme: Theme;
-  onToggleTheme: () => void;
 }
 
-export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut, theme, onToggleTheme }: NavbarProps) {
+export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarProps) {
   const { session } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -24,6 +22,8 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut, theme, onT
   const { group, item } = getNavigationEntry(pathname);
   const name = session?.user.name || 'Company account';
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+
+  useEffect(() => { setProfileOpen(false); }, [pathname]);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -65,14 +65,18 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut, theme, onT
           <span className="portal-avatar" aria-hidden="true">{initials}</span>
           <span className="portal-account-label"><strong title={name}>{name}</strong><span>Company account</span></span>
         </div>
-        <Link to="/profile" className="portal-profile-link-btn" onClick={() => setProfileOpen(false)}>
-          <User size={16} aria-hidden="true" />
-          <span>Profile Settings</span>
+        <Link to="/profile" className="portal-profile-link" aria-current={pathname === '/profile' ? 'page' : undefined} onClick={() => setProfileOpen(false)}>
+          <Building2 size={18} aria-hidden="true" />
+          <span>Company Profile</span>
+        </Link>
+        <Link to="/documents" className="portal-profile-link" aria-current={pathname === '/documents' ? 'page' : undefined} onClick={() => setProfileOpen(false)}>
+          <Files size={18} aria-hidden="true" />
+          <span>Company Documents</span>
         </Link>
         <div className="portal-profile-theme">
           <span className="portal-profile-theme-icon" aria-hidden="true">{theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}</span>
           <span className="portal-profile-theme-label"><strong>Appearance</strong><span>{theme === 'dark' ? 'Dark theme' : 'Light theme'}</span></span>
-          <button type="button" className="portal-theme-switch" role="switch" aria-label="Dark theme" aria-checked={theme === 'dark'} onClick={onToggleTheme}>
+          <button type="button" className="portal-theme-switch" role="switch" aria-label="Dark theme" aria-checked={theme === 'dark'} onClick={toggleTheme}>
             <span className="portal-theme-switch-thumb" />
           </button>
         </div>

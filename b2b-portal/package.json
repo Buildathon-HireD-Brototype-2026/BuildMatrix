@@ -9,7 +9,7 @@
     "pull:env": "infisical export --env=front --format=dotenv > .env",
     "build": "tsc --noEmit && vite build",
     "lint": "oxlint",
-    "test": "node tests/auth.mjs",
+    "test": "node tests/auth.mjs && node tests/profile.mjs",
     "test:responsive": "playwright test",
     "preview": "vite preview --port 4174"
   },

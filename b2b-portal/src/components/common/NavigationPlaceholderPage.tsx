@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { getNavigationEntry } from '../components/layout/navigation';
+import { getNavigationEntry } from '../layout/navigation';
 
 // Route destinations only. Domain forms, tables, reports, and APIs are future work.
 export function NavigationPlaceholderPage() {

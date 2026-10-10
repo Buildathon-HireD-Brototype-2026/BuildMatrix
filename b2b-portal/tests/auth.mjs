@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
 try {
   const { api, setAccessToken } = await server.ssrLoadModule('/src/services/api.ts');
-  const { authService } = await server.ssrLoadModule('/src/services/auth.ts');
+  const { authService } = await server.ssrLoadModule('/src/features/auth/services/authApi.ts');
   const { loginSchema, forgotPasswordSchema, resetPasswordSchema } = await server.ssrLoadModule('/src/features/auth/auth.schema.ts');
   const { errorMessage } = await server.ssrLoadModule('/src/utils/errors.ts');
   const session = { accessToken: 'test-access', refreshToken: 'test-refresh', user: { id: 1, name: 'Test company', email: 'company@example.com', role: 'partner' } };
