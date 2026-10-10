@@ -61,6 +61,7 @@ describe('AuthService - Strict Uniqueness Validation', () => {
         return Promise.resolve({ id: 99, ...data });
       }),
       createRefreshToken: jest.fn().mockResolvedValue({ id: 1 }),
+      findDriverStatusByUserId: jest.fn().mockResolvedValue('active'),
     };
 
     mockJwtService = {
@@ -124,6 +125,19 @@ describe('AuthService - Strict Uniqueness Validation', () => {
           phone: '9777766666',
         }),
       );
+    });
+
+    it('should trim password before hashing when registering driver', async () => {
+      const hashSpy = jest.spyOn(PasswordUtil, 'hash');
+
+      const dto = {
+        name: 'Trimmed Driver',
+        phone: '9444433333',
+        password: '   Password@123   ',
+      };
+
+      await authService.registerDriver(dto as any);
+      expect(hashSpy).toHaveBeenCalledWith('Password@123');
     });
 
     it('should throw ConflictException if driver phone number is already registered', async () => {
@@ -198,6 +212,18 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       const result = await authService.loginDriver(dto);
       expect(result.user.phone).toBe('9888877777');
       expect(result.accessToken).toBe('mock_jwt_token');
+    });
+
+    it('should trim password before comparing during driver login', async () => {
+      const compareSpy = jest.spyOn(PasswordUtil, 'compare').mockResolvedValueOnce(true);
+
+      const dto = {
+        phone: '9888877777',
+        password: '   password123   ',
+      };
+
+      await authService.loginDriver(dto);
+      expect(compareSpy).toHaveBeenCalledWith('password123', mockDriver.password_hash);
     });
   });
 

@@ -96,8 +96,11 @@ export default function SignupDetailsScreen() {
     [],
   );
 
+  const isSubmittedRef = useRef(false);
+
   // Require phone verification before accessing this step
   useEffect(() => {
+    if (isSubmittedRef.current) return;
     if (!phone || !isPhoneVerified) {
       router.replace("/signup-phone");
     }
@@ -129,14 +132,16 @@ export default function SignupDetailsScreen() {
   // Real-time validity states
   const isNameValid = (nameValue || "").trim().length >= 2;
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((emailValue || "").trim());
+  const trimmedPasswordValue = (passwordValue || "").trim();
+  const trimmedConfirmPasswordValue = (confirmPasswordValue || "").trim();
   const isPasswordMatch =
-    passwordValue &&
-    confirmPasswordValue &&
-    passwordValue === confirmPasswordValue;
+    trimmedPasswordValue.length > 0 &&
+    trimmedConfirmPasswordValue.length > 0 &&
+    trimmedPasswordValue === trimmedConfirmPasswordValue;
 
   // Password criteria verification
   const passwordCriteria = useMemo(() => {
-    const pwd = passwordValue || "";
+    const pwd = (passwordValue || "").trim();
     return [
       {
         id: "len",
@@ -151,20 +156,20 @@ export default function SignupDetailsScreen() {
       {
         id: "num",
         label: "At least one number or symbol",
-        met: /[\d\W]/.test(pwd),
+        met: /[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(pwd),
       },
     ];
   }, [passwordValue]);
 
   // Password strength calculation
   const pwdStrength = useMemo(() => {
-    const pwd = passwordValue || "";
+    const pwd = (passwordValue || "").trim();
     if (!pwd) return { score: 0, label: "", color: theme.border };
     let score = 0;
     if (pwd.length >= 8) score += 1;
     if (pwd.length >= 10) score += 1;
     if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score += 1;
-    if (/[\d\W]/.test(pwd)) score += 1;
+    if (/[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(pwd)) score += 1;
 
     switch (score) {
       case 1:
@@ -189,18 +194,47 @@ export default function SignupDetailsScreen() {
       return;
     }
 
+    const trimmedPassword = data.password.trim();
+    const trimmedConfirmPassword = data.confirmPassword.trim();
+
+    if (trimmedPassword !== trimmedConfirmPassword) {
+      setServerError("Passwords do not match.");
+      return;
+    }
+
+    if (
+      trimmedPassword.length < 8 ||
+      !/[A-Z]/.test(trimmedPassword) ||
+      !/[a-z]/.test(trimmedPassword) ||
+      !/[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(trimmedPassword)
+    ) {
+      setServerError(
+        "Password must be at least 8 characters and include uppercase, lowercase, and a number or symbol.",
+      );
+      return;
+    }
+
     try {
       setIsLoading(true);
+
+      const registeredPhone = phone.trim();
 
       await registerDriver({
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
-        phone,
-        password: data.password,
+        phone: registeredPhone,
+        password: trimmedPassword,
       });
 
+      // Prevent phone guard effect from redirecting to /signup-phone
+      isSubmittedRef.current = true;
       reset();
-      router.replace("/login");
+
+      // Redirect cleanly to Login screen with registered phone
+      router.replace({
+        pathname: "/login",
+        params: { registered: "true", phone: registeredPhone },
+      });
     } catch (error: any) {
       if (axios.isAxiosError(error)) {
         const message =
@@ -740,7 +774,7 @@ export default function SignupDetailsScreen() {
                             ref={passwordInputRef}
                             value={value}
                             onChangeText={(text) => {
-                              onChange(text);
+                              onChange(text.trim());
                               if (serverError) setServerError("");
                               if (errors.password) clearErrors("password");
                             }}
@@ -748,7 +782,10 @@ export default function SignupDetailsScreen() {
                               setFocusedField("password");
                               scrollToTarget("password");
                             }}
-                            onBlur={() => setFocusedField(null)}
+                            onBlur={() => {
+                              setFocusedField(null);
+                              onChange(value?.trim() ?? "");
+                            }}
                             placeholder="At least 8 characters"
                             placeholderTextColor={theme.textMuted}
                             secureTextEntry={!showPassword}
@@ -947,7 +984,7 @@ export default function SignupDetailsScreen() {
                             ref={confirmPasswordInputRef}
                             value={value}
                             onChangeText={(text) => {
-                              onChange(text);
+                              onChange(text.trim());
                               if (serverError) setServerError("");
                               if (errors.confirmPassword)
                                 clearErrors("confirmPassword");
@@ -956,7 +993,10 @@ export default function SignupDetailsScreen() {
                               setFocusedField("confirmPassword");
                               scrollToTarget("confirmPassword");
                             }}
-                            onBlur={() => setFocusedField(null)}
+                            onBlur={() => {
+                              setFocusedField(null);
+                              onChange(value?.trim() ?? "");
+                            }}
                             placeholder="Re-type your password"
                             placeholderTextColor={theme.textMuted}
                             secureTextEntry={!showConfirmPassword}

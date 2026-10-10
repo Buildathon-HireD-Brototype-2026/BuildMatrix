@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import axios from "axios";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,12 +40,18 @@ export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
+  const { registered, phone: registeredPhone } = useLocalSearchParams<{
+    registered?: string;
+    phone?: string;
+  }>();
+
   const phoneInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
   const scrollViewRef = useRef<ScrollView>(null);
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -92,15 +98,27 @@ export default function LoginScreen() {
   const phoneValue = watch("phone");
   const isPhoneValid = /^\d{10}$/.test(phoneValue || "");
 
+  useEffect(() => {
+    if (registered === "true") {
+      setSuccessMessage("Account created successfully! Please sign in with your password.");
+      if (registeredPhone) {
+        setValue("phone", String(registeredPhone).replace(/\D/g, "").slice(0, 10), {
+          shouldValidate: true,
+        });
+      }
+    }
+  }, [registered, registeredPhone, setValue]);
+
   const handleLogin = async (data: LoginFormData) => {
     Keyboard.dismiss();
     if (serverError) setServerError("");
+    if (successMessage) setSuccessMessage("");
 
     try {
       console.log(`📱 [LoginScreen] Submitting login request for phone: "${data.phone.trim()}"`);
       await login({
         phone: data.phone.trim(),
-        password: data.password,
+        password: data.password.trim(),
       });
 
       router.replace("/(main)/home");
@@ -132,6 +150,7 @@ export default function LoginScreen() {
     setValue("phone", "9888877777", { shouldValidate: true });
     setValue("password", "password123", { shouldValidate: true });
     if (serverError) setServerError("");
+    if (successMessage) setSuccessMessage("");
   };
 
   const toggleShowPassword = useCallback(() => {
@@ -272,6 +291,7 @@ export default function LoginScreen() {
                             const digitsOnly = text.replace(/\D/g, "");
                             onChange(digitsOnly.slice(0, 10));
                             if (serverError) setServerError("");
+                            if (successMessage) setSuccessMessage("");
                             if (errors.phone) clearErrors("phone");
                           }}
                           onFocus={() => {
@@ -367,15 +387,19 @@ export default function LoginScreen() {
                           ref={passwordInputRef}
                           value={value}
                           onChangeText={(text) => {
-                            onChange(text);
+                            onChange(text.trim());
                             if (serverError) setServerError("");
+                            if (successMessage) setSuccessMessage("");
                             if (errors.password) clearErrors("password");
                           }}
                           onFocus={() => {
                             setIsPasswordFocused(true);
                             scrollToField(160);
                           }}
-                          onBlur={() => setIsPasswordFocused(false)}
+                          onBlur={() => {
+                            setIsPasswordFocused(false);
+                            onChange(value?.trim() ?? "");
+                          }}
                           placeholder="Enter password"
                           placeholderTextColor={theme.textMuted}
                           secureTextEntry={!showPassword}
@@ -419,6 +443,26 @@ export default function LoginScreen() {
                   </Text>
                 ) : null}
               </View>
+
+              {/* Success Banner */}
+              {successMessage ? (
+                <View
+                  style={[
+                    styles.successContainer,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(16, 185, 129, 0.12)"
+                        : "rgba(16, 185, 129, 0.08)",
+                      borderColor: theme.tertiary,
+                    },
+                  ]}
+                >
+                  <CheckCircleFilledIcon color={theme.tertiary} size={16} />
+                  <Text style={[styles.successText, { color: theme.tertiary }]}>
+                    {successMessage}
+                  </Text>
+                </View>
+              ) : null}
 
               {/* Error Banner */}
               {serverError ? (
@@ -589,6 +633,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "500",
     marginTop: 2,
+  },
+  successContainer: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  successText: {
+    fontSize: 13,
+    fontWeight: "600",
+    flex: 1,
   },
   errorContainer: {
     paddingVertical: 10,

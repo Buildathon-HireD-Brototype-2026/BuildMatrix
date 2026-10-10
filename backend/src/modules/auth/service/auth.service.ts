@@ -181,7 +181,8 @@ export class AuthService {
       });
     }
 
-    const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
+    const normalizedPassword = dto.password.trim();
+    const isValid = await PasswordUtil.compare(normalizedPassword, user.password_hash);
     if (!isValid) {
       this.logger.warn(`[Authentication Failure] Driver invalid password for phone: ${normalizedPhone}`);
       throw new UnauthorizedException({
@@ -259,7 +260,8 @@ export class AuthService {
     // Strict Mode: For drivers, the unique key is strictly the phone number, not email
     await this.validateDriverPhoneAvailable(normalizedPhone);
 
-    const hashedPassword = await PasswordUtil.hash(dto.password);
+    const normalizedPassword = dto.password.trim();
+    const hashedPassword = await PasswordUtil.hash(normalizedPassword);
     const user = await this.authRepository.createUser({
       name: normalizedName,
       email: normalizedEmail,

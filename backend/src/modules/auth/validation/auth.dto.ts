@@ -1,4 +1,5 @@
 import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength, Matches, IsEnum, IsOptional, IsInt } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Must be a valid email address' })
@@ -36,10 +37,12 @@ export class DriverLoginDto {
   @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
     message: 'Must be a valid phone number (10-15 digits)',
   })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   phone: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   password: string;
 }
 
@@ -75,10 +78,12 @@ export class DriverRegisterDto {
   @Matches(/^[a-zA-Z\s.'-]+$/, {
     message: 'Full name can only contain letters, spaces, hyphens, and apostrophes',
   })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   name: string;
 
   @IsOptional()
   @IsEmail({}, { message: 'Please provide a valid email address' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   email?: string;
 
   @IsString()
@@ -88,12 +93,14 @@ export class DriverRegisterDto {
   @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
     message: 'Must be a valid phone number format',
   })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   phone: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters' })
+  @MinLength(8, { message: 'Password must be at least 8 characters' })
   @MaxLength(100, { message: 'Password cannot exceed 100 characters' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   password: string;
 }
 

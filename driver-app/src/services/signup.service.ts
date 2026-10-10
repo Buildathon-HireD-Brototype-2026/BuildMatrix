@@ -40,7 +40,13 @@ export const registerDriver = async (
   const response =
     await api.post<RegisterDriverResponse>(
       ENDPOINTS.AUTH.REGISTER,
-      data,
+      {
+        ...data,
+        name: data.name.trim(),
+        email: data.email?.trim().toLowerCase(),
+        phone: data.phone.trim(),
+        password: data.password.trim(),
+      },
     );
 
   return response.data;

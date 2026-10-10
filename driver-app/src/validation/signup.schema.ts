@@ -15,11 +15,19 @@ export const signupSchema = z
 
     password: z
       .string()
+      .trim()
       .min(8, "Password must be at least 8 characters.")
-      .max(72, "Password is too long."),
+      .max(72, "Password is too long.")
+      .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
+      .regex(/[a-z]/, "Password must contain at least one lowercase letter.")
+      .regex(
+        /[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/,
+        "Password must contain at least one number or symbol.",
+      ),
 
     confirmPassword: z
       .string()
+      .trim()
       .min(1, "Please confirm your password."),
   })
   .refine(

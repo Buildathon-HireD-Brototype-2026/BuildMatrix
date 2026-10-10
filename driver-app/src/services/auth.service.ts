@@ -11,7 +11,10 @@ export const loginDriver = async (
 ): Promise<LoginResponse> => {
   const response = await api.post<LoginResponse>(
     ENDPOINTS.AUTH.LOGIN,
-    credentials,
+    {
+      phone: credentials.phone.trim(),
+      password: credentials.password.trim(),
+    },
   );
 
   return response.data;
