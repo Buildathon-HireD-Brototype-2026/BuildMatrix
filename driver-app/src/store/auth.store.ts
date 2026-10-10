@@ -144,7 +144,15 @@ setTokenRefreshHandler((token) => useAuthStore.getState().setAccessToken(token))
 setAuthFailedHandler(async () => {
   await useAuthStore.getState().logout();
   try {
-    router.replace("/login");
+    const isAlreadyOnAuthScreen =
+      typeof window !== "undefined" &&
+      window.location &&
+      (window.location.pathname.includes("login") ||
+        window.location.pathname.includes("signup"));
+
+    if (!isAlreadyOnAuthScreen) {
+      router.replace("/login");
+    }
   } catch (err) {
     console.warn("Auto-redirect to /login failed:", err);
   }

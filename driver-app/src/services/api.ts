@@ -72,10 +72,21 @@ api.interceptors.response.use(
         _retry?: boolean;
       };
 
-    // Only handle 401 once for each request
+    const requestUrl = originalRequest?.url || "";
+    const isAuthEndpoint =
+      requestUrl.includes("/auth/driver/login") ||
+      requestUrl.includes("/auth/login") ||
+      requestUrl.includes("/auth/refresh-token") ||
+      requestUrl.includes("/driver/send-otp") ||
+      requestUrl.includes("/driver/verify-otp") ||
+      requestUrl.includes("/driver/register") ||
+      requestUrl.includes("/driver/auth-settings");
+
+    // Only handle 401 for authenticated session requests (not login/register/auth endpoints)
     if (
       error.response?.status !== 401 ||
-      originalRequest?._retry
+      originalRequest?._retry ||
+      isAuthEndpoint
     ) {
       return Promise.reject(error);
     }

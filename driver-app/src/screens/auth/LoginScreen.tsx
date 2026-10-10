@@ -106,22 +106,20 @@ export default function LoginScreen() {
       router.replace("/(main)/home");
     } catch (error: any) {
       console.error("❌ [LoginScreen] Login error:", error);
-      if (axios.isAxiosError(error)) {
-        const serverMsg =
-          error.response?.data?.message ||
-          error.response?.data?.error?.message;
+      const resData = error?.response?.data;
+      const rawMsg =
+        resData?.message ||
+        resData?.error?.message ||
+        (typeof resData?.error === "string" ? resData.error : null);
 
-        if (serverMsg) {
-          setServerError(serverMsg);
-        } else if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
-          setServerError("Request timed out. Please verify server is running.");
-        } else if (error.code === "ERR_NETWORK" || !error.response) {
-          setServerError("Unable to connect to server. Please check your network.");
-        } else {
-          setServerError("Invalid phone number or password.");
-        }
+      if (rawMsg && typeof rawMsg === "string") {
+        setServerError(rawMsg);
+      } else if (error?.code === "ECONNABORTED" || error?.message?.includes("timeout")) {
+        setServerError("Request timed out. Please verify server is running.");
+      } else if (error?.code === "ERR_NETWORK" || !error?.response) {
+        setServerError("Unable to connect to server. Please check your network.");
       } else {
-        setServerError("Something went wrong. Please try again.");
+        setServerError("Invalid phone number or password. Please try again.");
       }
     }
   };
@@ -378,7 +376,10 @@ export default function LoginScreen() {
                           placeholderTextColor={theme.textMuted}
                           secureTextEntry={!showPassword}
                           returnKeyType="done"
-                          onSubmitEditing={handleSubmit(handleLogin)}
+                          onSubmitEditing={(e: any) => {
+                            e?.preventDefault?.();
+                            handleSubmit(handleLogin)(e);
+                          }}
                           autoComplete="password"
                           textContentType="password"
                           autoCapitalize="none"
@@ -436,7 +437,10 @@ export default function LoginScreen() {
 
               {/* Submit Button */}
               <Pressable
-                onPress={handleSubmit(handleLogin)}
+                onPress={(e: any) => {
+                  e?.preventDefault?.();
+                  handleSubmit(handleLogin)(e);
+                }}
                 disabled={isLoading}
                 style={({ pressed }) => [
                   styles.loginButton,
