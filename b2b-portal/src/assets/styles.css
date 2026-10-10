@@ -442,3 +442,55 @@ footer {
         animation: none;
     }
 }
+
+/* Quick Demo Credentials Autofill like Admin Portal */
+.demo-credentials-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--primary) 35%, transparent);
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.demo-credentials-btn:hover {
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
+
+.demo-credentials-btn:active {
+    transform: scale(0.99);
+}
+
+.demo-credentials-alt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    margin-top: 2px;
+}
+
+.demo-credentials-alt button {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--primary);
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    font-size: 11px;
+}
+
+.demo-credentials-alt button:hover {
+    opacity: 0.85;
+}
