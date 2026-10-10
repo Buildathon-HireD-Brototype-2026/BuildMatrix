@@ -9,8 +9,7 @@ on:
         default: 'Manual test build from GitHub Actions'
   push:
     branches:
-      - main
-      - dev
+      - mains
     paths:
       - 'driver-app/**'
       - '.github/workflows/driver-app-firebase.yml'
