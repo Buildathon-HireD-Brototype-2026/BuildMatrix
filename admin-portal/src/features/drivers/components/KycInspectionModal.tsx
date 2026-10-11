@@ -47,13 +47,35 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
   };
 
   const [rejectError, setRejectError] = useState<string | null>(null);
+  const [isManualReason, setIsManualReason] = useState<boolean>(false);
+
+  const labelsMap: Record<string, string> = {
+    driving_licence: 'Driving Licence',
+    identity_card: 'Identity Card (Aadhaar/Voter)',
+    pan_card: 'PAN Card',
+    police_clearance: 'Police Clearance Certificate (PCC)',
+    selfie: 'Profile Live Selfie',
+    personal_details: 'Personal Information',
+    nominee_details: 'Nominee & Emergency Contact',
+  };
+
+  const generateAutoReason = (fields: string[]): string => {
+    if (fields.length === 0) return '';
+    const failedNames = fields.map((f) => labelsMap[f] || f).join(', ');
+    return `The following item(s) did not pass verification: ${failedNames}. Please review the guidelines, upload clear and valid documentation, and re-submit your dossier.`;
+  };
 
   const toggleRejectedField = (field: string) => {
     setRejectError(null);
-    if (rejectedFields.includes(field)) {
-      setRejectedFields(rejectedFields.filter((f) => f !== field));
-    } else {
-      setRejectedFields([...rejectedFields, field]);
+    const updated = rejectedFields.includes(field)
+      ? rejectedFields.filter((f) => f !== field)
+      : [...rejectedFields, field];
+
+    setRejectedFields(updated);
+
+    // Real-time auto-fill into textarea when checkboxes are clicked!
+    if (!isManualReason) {
+      setRejectionReason(generateAutoReason(updated));
     }
   };
 
@@ -70,17 +92,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
 
     // Auto-generate clear explanation if admin selected documents without typing text
     if (!finalReason && finalFields.length > 0) {
-      const labelsMap: Record<string, string> = {
-        driving_licence: 'Driving Licence',
-        identity_card: 'Identity Card (Aadhaar/Voter)',
-        pan_card: 'PAN Card',
-        police_clearance: 'Police Clearance Certificate (PCC)',
-        selfie: 'Profile Live Selfie',
-        personal_details: 'Personal Information',
-        nominee_details: 'Nominee & Emergency Contact',
-      };
-      const failedNames = finalFields.map((f) => labelsMap[f] || f).join(', ');
-      finalReason = `The following item(s) did not pass verification: ${failedNames}. Please review the guidelines, upload clear and valid documentation, and re-submit your dossier.`;
+      finalReason = generateAutoReason(finalFields);
     }
 
     // Default to personal_details if reason provided but no specific checkbox checked
@@ -609,7 +621,13 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setShowRejectForm(true)}
+              onClick={() => {
+                setRejectError(null);
+                setRejectionReason('');
+                setRejectedFields([]);
+                setIsManualReason(false);
+                setShowRejectForm(true);
+              }}
               className="border-error/40 text-error hover:bg-error/10"
             >
               Reject Dossier
@@ -661,8 +679,16 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                     key={chip}
                     type="button"
                     onClick={() => {
-                      setRejectionReason((prev) => (prev ? `${prev}. ${chip}` : chip));
+                      setIsManualReason(true);
                       setRejectError(null);
+                      setRejectionReason((prev) => {
+                        const trimmed = prev.trim();
+                        if (!trimmed) {
+                          const base = rejectedFields.length > 0 ? `${generateAutoReason(rejectedFields)}\nSpecific Reason: ` : '';
+                          return `${base}${chip}.`;
+                        }
+                        return `${trimmed}. ${chip}.`;
+                      });
                     }}
                     className="text-[11px] px-2.5 py-1 rounded-full bg-surface-container border border-border text-on-surface-variant hover:text-on-surface hover:border-primary/50 transition-colors"
                   >
@@ -674,23 +700,49 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
 
             {/* Explanation Field */}
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-on-surface block">
-                  Rejection Explanation Note
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold text-on-surface flex items-center gap-2">
+                  <span>Rejection Explanation Note</span>
+                  {rejectedFields.length > 0 && !isManualReason && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold border border-emerald-500/20 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[12px]">auto_awesome</span>
+                      Auto-Filled
+                    </span>
+                  )}
                 </label>
-                <span className="text-[10px] text-on-surface-variant">
-                  Auto-generated if failed items are checked below
-                </span>
+                {isManualReason && rejectedFields.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsManualReason(false);
+                      setRejectionReason(generateAutoReason(rejectedFields));
+                      setRejectError(null);
+                    }}
+                    className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-[12px]">refresh</span>
+                    Reset to Auto-filled
+                  </button>
+                )}
               </div>
               <textarea
                 value={rejectionReason}
                 onChange={(e) => {
-                  setRejectionReason(e.target.value);
+                  const val = e.target.value;
+                  setRejectionReason(val);
                   setRejectError(null);
+                  if (!val.trim()) {
+                    setIsManualReason(false);
+                    if (rejectedFields.length > 0) {
+                      setRejectionReason(generateAutoReason(rejectedFields));
+                    }
+                  } else {
+                    setIsManualReason(true);
+                  }
                 }}
-                placeholder="Optional custom note. If left blank, a standard notice will be automatically created from the selected failed items below."
+                placeholder="Check any failed document(s) below to automatically generate this note, or type your own custom explanation."
                 rows={3}
-                className="w-full text-xs p-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-error resize-none"
+                className="w-full text-xs p-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-primary resize-none transition-colors"
               />
             </div>
 
