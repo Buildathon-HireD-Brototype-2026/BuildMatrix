@@ -71,12 +71,13 @@ export default function SignupOtpScreen() {
     }, 120);
   }, []);
 
-  // Redirect back if user lands here without a phone number
+  // Redirect back if user lands here without a phone number (mount check only)
   useEffect(() => {
-    if (!phone) {
+    const currentPhone = useSignupStore.getState().phone;
+    if (!currentPhone) {
       router.replace("/signup-phone");
     }
-  }, [phone]);
+  }, []);
 
   // Resend countdown timer
   useEffect(() => {
@@ -174,7 +175,7 @@ export default function SignupOtpScreen() {
       });
 
       setPhoneVerified(true);
-      router.push("/signup-details");
+      router.replace("/signup-details");
     } catch (error: any) {
       const msg =
         error?.response?.data?.message ||

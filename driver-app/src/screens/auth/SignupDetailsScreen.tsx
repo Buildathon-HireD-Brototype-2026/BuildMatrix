@@ -98,13 +98,14 @@ export default function SignupDetailsScreen() {
 
   const isSubmittedRef = useRef(false);
 
-  // Require phone verification before accessing this step
+  // Require phone verification before accessing this step (mount check only)
   useEffect(() => {
-    if (isSubmittedRef.current) return;
-    if (!phone || !isPhoneVerified) {
+    const currentPhone = useSignupStore.getState().phone;
+    const currentVerified = useSignupStore.getState().isPhoneVerified;
+    if (!currentPhone || !currentVerified) {
       router.replace("/signup-phone");
     }
-  }, [phone, isPhoneVerified]);
+  }, []);
 
   const {
     control,
@@ -130,8 +131,12 @@ export default function SignupDetailsScreen() {
   const confirmPasswordValue = watch("confirmPassword");
 
   // Real-time validity states
-  const isNameValid = (nameValue || "").trim().length >= 2;
-  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((emailValue || "").trim());
+  const isNameValid =
+    (nameValue || "").trim().length >= 3 &&
+    /^[a-zA-Z\s.'-]+$/.test((nameValue || "").trim()) &&
+    ((nameValue || "").trim().match(/[a-zA-Z]/g) || []).length >= 2;
+  const isEmailValid =
+    /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test((emailValue || "").trim());
   const trimmedPasswordValue = (passwordValue || "").trim();
   const trimmedConfirmPasswordValue = (confirmPasswordValue || "").trim();
   const isPasswordMatch =
@@ -199,8 +204,24 @@ export default function SignupDetailsScreen() {
       return;
     }
 
+    const trimmedName = data.name.trim();
+    const trimmedEmail = data.email.trim();
     const trimmedPassword = data.password.trim();
     const trimmedConfirmPassword = data.confirmPassword.trim();
+
+    if (
+      trimmedName.length < 3 ||
+      !/^[a-zA-Z\s.'-]+$/.test(trimmedName) ||
+      (trimmedName.match(/[a-zA-Z]/g) || []).length < 2
+    ) {
+      setServerError("Name must be at least 3 characters and contain valid letters.");
+      return;
+    }
+
+    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedEmail)) {
+      setServerError("Please enter a valid email address with a valid domain.");
+      return;
+    }
 
     if (trimmedPassword !== trimmedConfirmPassword) {
       setServerError("Passwords do not match.");
@@ -231,15 +252,14 @@ export default function SignupDetailsScreen() {
         password: trimmedPassword,
       });
 
-      // Prevent phone guard effect from redirecting to /signup-phone
-      isSubmittedRef.current = true;
-      reset();
-
       // Redirect cleanly to Login screen with registered phone
       router.replace({
         pathname: "/login",
         params: { registered: "true", phone: registeredPhone },
       });
+
+      // Clear signup store after navigating
+      reset();
     } catch (error: any) {
       if (axios.isAxiosError(error)) {
         const message =
