@@ -27,7 +27,14 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
     return dossier.documents?.find((d) => d.document_type === type);
   };
 
+  const driverId = Number(dossier.driver_id || (dossier as any).id);
+
   const handleApprove = async () => {
+    if (!driverId || isNaN(driverId)) {
+      alert('Error: Invalid or missing driver ID on this dossier.');
+      return;
+    }
+
     const confirmApprove = window.confirm(
       `Are you sure you want to approve driver ${dossier.name}? This will activate their account and immediately unlock live trip assignments on their mobile app.`
     );
@@ -35,7 +42,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
 
     setIsApproving(true);
     try {
-      await driverKycService.approveDriverKyc(dossier.driver_id);
+      await driverKycService.approveDriverKyc(driverId);
       alert(`Driver ${dossier.name} successfully approved and activated!`);
       onActionComplete();
       onClose();
@@ -100,9 +107,14 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
       finalFields = ['personal_details'];
     }
 
+    if (!driverId || isNaN(driverId)) {
+      setRejectError('Error: Invalid or missing driver ID on this dossier.');
+      return;
+    }
+
     setIsSubmittingReject(true);
     try {
-      await driverKycService.rejectDriverKyc(dossier.driver_id, {
+      await driverKycService.rejectDriverKyc(driverId, {
         rejection_reason: finalReason,
         reason: finalReason,
         rejected_fields: finalFields,
@@ -149,7 +161,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 </Badge>
               </div>
               <p className="text-xs text-on-surface-variant">
-                Driver ID #{dossier.driver_id} • User #{dossier.user_id} • Phone: {dossier.phone}
+                Driver ID #{driverId || '—'} • User #{dossier.user_id} • Phone: {dossier.phone}
               </p>
             </div>
           </div>

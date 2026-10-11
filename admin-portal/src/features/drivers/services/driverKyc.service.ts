@@ -46,7 +46,11 @@ export const driverKycService = {
    * Admin approves driver KYC dossier -> status becomes 'active'
    */
   async approveDriverKyc(driverId: number): Promise<ActionResponse> {
-    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${driverId}/approve`);
+    const id = Number(driverId);
+    if (!id || isNaN(id)) {
+      throw new Error(`Invalid driver ID: ${driverId}`);
+    }
+    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${id}/approve`);
   },
 
   /**
@@ -56,8 +60,12 @@ export const driverKycService = {
     driverId: number,
     payload: { reason?: string; rejection_reason?: string; rejected_fields?: string[] }
   ): Promise<ActionResponse> {
+    const id = Number(driverId);
+    if (!id || isNaN(id)) {
+      throw new Error(`Invalid driver ID: ${driverId}`);
+    }
     const finalReason = payload.rejection_reason || payload.reason || '';
-    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${driverId}/reject`, {
+    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${id}/reject`, {
       rejection_reason: finalReason,
       reason: finalReason,
       rejected_fields: payload.rejected_fields || [],

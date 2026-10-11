@@ -502,6 +502,8 @@ export class DriversRepository {
     const row = res.rows[0];
     return {
       ...row,
+      id: Number(row.id),
+      driver_id: Number(row.id),
       nominee_relation: row.nominee_relation || row.nominee_relationship || null,
       nominee_relationship: row.nominee_relation || row.nominee_relationship || null,
       nominee_phone: row.nominee_phone || null,
