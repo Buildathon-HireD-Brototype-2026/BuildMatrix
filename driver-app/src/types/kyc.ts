@@ -34,6 +34,7 @@ export interface KycState {
   nominee_relationship: string | null;
   nominee_relation?: string | null;
   nominee_dob: string | null;
+  nominee_phone?: string | null;
   nominee_id_url: string | null;
   nominee_id_view_url?: string | null;
   documents: KycDocumentItem[];
@@ -94,5 +95,6 @@ export interface KycNomineePayload {
   nominee_relationship: string;
   nominee_relation?: string;
   nominee_dob?: string;
+  nominee_phone?: string;
   nominee_id_url?: string;
 }

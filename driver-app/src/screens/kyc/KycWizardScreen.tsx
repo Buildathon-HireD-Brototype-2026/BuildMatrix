@@ -167,10 +167,11 @@ export default function KycWizardScreen() {
   const [pccNumber, setPccNumber] = useState<string>("");
   const [pccIssueDate, setPccIssueDate] = useState<string>("");
 
-  // Step 4 State: Nominee
+  // Step 4 State: Nominee & Emergency Contact
   const [nomineeName, setNomineeName] = useState<string>("");
   const [nomineeRelationship, setNomineeRelationship] = useState<string>("Spouse");
   const [nomineeDob, setNomineeDob] = useState<string>("");
+  const [nomineePhone, setNomineePhone] = useState<string>("");
   const [nomineeIdUrl, setNomineeIdUrl] = useState<string | null>(null);
 
   // Local preview URIs for instant visual review in Step 5
@@ -259,6 +260,7 @@ export default function KycWizardScreen() {
         setNomineeName(d.nominee_name || "");
         setNomineeRelationship(d.nominee_relationship || (d as any).nominee_relation || "Spouse");
         setNomineeDob(d.nominee_dob ? formatToIndianDate(d.nominee_dob) : "");
+        setNomineePhone(d.nominee_phone || (d as any).nomineePhone || "");
         setNomineeIdUrl(d.nominee_id_url || null);
       }
     } catch (err: any) {
@@ -440,11 +442,21 @@ export default function KycWizardScreen() {
       Alert.alert("Nominee Name Required", "Please enter the full legal name of your nominee.");
       return;
     }
+    const cleanPhone = nomineePhone.trim().replace(/\D/g, "");
+    if (!cleanPhone) {
+      Alert.alert("Emergency Contact Number Required", "Please enter a valid mobile number for your nominee / emergency contact.");
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      Alert.alert("Invalid Phone Number", "Please enter a valid 10-digit mobile number for your nominee / emergency contact.");
+      return;
+    }
     try {
       await saveKycNominee({
         nominee_name: nomineeName.trim(),
         nominee_relationship: nomineeRelationship,
         nominee_relation: nomineeRelationship,
+        nominee_phone: cleanPhone,
         nominee_dob: nomineeDob ? parseIndianDateToIso(nomineeDob) : undefined,
         nominee_id_url: nomineeIdUrl || undefined,
       });
@@ -572,6 +584,17 @@ export default function KycWizardScreen() {
     const s4Complete = Boolean(kycData?.nominee_name);
     const s5Complete = isUnderReview || isActive;
 
+    const rf = kycData?.rejected_fields || [];
+    const isS1Rejected = isRejected && rf.includes("personal_details");
+    const isS2Rejected = isRejected && rf.includes("selfie");
+    const isS3Rejected =
+      isRejected &&
+      (rf.includes("driving_licence") ||
+        rf.includes("identity_card") ||
+        rf.includes("pan_card") ||
+        rf.includes("police_clearance"));
+    const isS4Rejected = isRejected && rf.includes("nominee_details");
+
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
@@ -662,15 +685,56 @@ export default function KycWizardScreen() {
                   setCurrentMode("step1");
                 }
               }}
-              style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[
+                styles.stepCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: isS1Rejected ? theme.danger : theme.border,
+                },
+              ]}
             >
-              <View style={[styles.stepNumCircle, { backgroundColor: s1Complete ? theme.success : theme.primary }]}>
-                {s1Complete ? <CheckCircleIcon color="#FFFFFF" size={16} /> : <Text style={styles.stepNumText}>1</Text>}
+              <View
+                style={[
+                  styles.stepNumCircle,
+                  {
+                    backgroundColor: isS1Rejected
+                      ? theme.danger
+                      : s1Complete
+                      ? theme.success
+                      : theme.primary,
+                  },
+                ]}
+              >
+                {isS1Rejected ? (
+                  <AlertTriangleIcon color="#FFFFFF" size={14} />
+                ) : s1Complete ? (
+                  <CheckCircleIcon color="#FFFFFF" size={16} />
+                ) : (
+                  <Text style={styles.stepNumText}>1</Text>
+                )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                  Personal Information
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
+                    Personal Information
+                  </Text>
+                  {isS1Rejected && (
+                    <View
+                      style={{
+                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
+                        paddingHorizontal: 6,
+                        paddingVertical: 1.5,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: theme.danger,
+                      }}
+                    >
+                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
+                        NEEDS FIX
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
                   Name, Locked Phone, Email, DOB & Address
                 </Text>
@@ -694,15 +758,56 @@ export default function KycWizardScreen() {
                   setCurrentMode("step2");
                 }
               }}
-              style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[
+                styles.stepCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: isS2Rejected ? theme.danger : theme.border,
+                },
+              ]}
             >
-              <View style={[styles.stepNumCircle, { backgroundColor: s2Complete ? theme.success : theme.primary }]}>
-                {s2Complete ? <CheckCircleIcon color="#FFFFFF" size={16} /> : <Text style={styles.stepNumText}>2</Text>}
+              <View
+                style={[
+                  styles.stepNumCircle,
+                  {
+                    backgroundColor: isS2Rejected
+                      ? theme.danger
+                      : s2Complete
+                      ? theme.success
+                      : theme.primary,
+                  },
+                ]}
+              >
+                {isS2Rejected ? (
+                  <AlertTriangleIcon color="#FFFFFF" size={14} />
+                ) : s2Complete ? (
+                  <CheckCircleIcon color="#FFFFFF" size={16} />
+                ) : (
+                  <Text style={styles.stepNumText}>2</Text>
+                )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                  Profile Live Selfie
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
+                    Profile Live Selfie
+                  </Text>
+                  {isS2Rejected && (
+                    <View
+                      style={{
+                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
+                        paddingHorizontal: 6,
+                        paddingVertical: 1.5,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: theme.danger,
+                      }}
+                    >
+                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
+                        NEEDS FIX
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
                   Clear frontal photo with lighting guidelines
                 </Text>
@@ -727,15 +832,56 @@ export default function KycWizardScreen() {
                   setStep3Sub(1);
                 }
               }}
-              style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[
+                styles.stepCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: isS3Rejected ? theme.danger : theme.border,
+                },
+              ]}
             >
-              <View style={[styles.stepNumCircle, { backgroundColor: s3Complete ? theme.success : theme.primary }]}>
-                {s3Complete ? <CheckCircleIcon color="#FFFFFF" size={16} /> : <Text style={styles.stepNumText}>3</Text>}
+              <View
+                style={[
+                  styles.stepNumCircle,
+                  {
+                    backgroundColor: isS3Rejected
+                      ? theme.danger
+                      : s3Complete
+                      ? theme.success
+                      : theme.primary,
+                  },
+                ]}
+              >
+                {isS3Rejected ? (
+                  <AlertTriangleIcon color="#FFFFFF" size={14} />
+                ) : s3Complete ? (
+                  <CheckCircleIcon color="#FFFFFF" size={16} />
+                ) : (
+                  <Text style={styles.stepNumText}>3</Text>
+                )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                  Core Documents (4 Steps)
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
+                    Core Documents (4 Steps)
+                  </Text>
+                  {isS3Rejected && (
+                    <View
+                      style={{
+                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
+                        paddingHorizontal: 6,
+                        paddingVertical: 1.5,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: theme.danger,
+                      }}
+                    >
+                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
+                        NEEDS FIX
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
                   Driving Licence, Aadhaar/Voter, PAN & PCC (Mandatory)
                 </Text>
@@ -759,17 +905,58 @@ export default function KycWizardScreen() {
                   setCurrentMode("step4");
                 }
               }}
-              style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+              style={[
+                styles.stepCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: isS4Rejected ? theme.danger : theme.border,
+                },
+              ]}
             >
-              <View style={[styles.stepNumCircle, { backgroundColor: s4Complete ? theme.success : theme.primary }]}>
-                {s4Complete ? <CheckCircleIcon color="#FFFFFF" size={16} /> : <Text style={styles.stepNumText}>4</Text>}
+              <View
+                style={[
+                  styles.stepNumCircle,
+                  {
+                    backgroundColor: isS4Rejected
+                      ? theme.danger
+                      : s4Complete
+                      ? theme.success
+                      : theme.primary,
+                  },
+                ]}
+              >
+                {isS4Rejected ? (
+                  <AlertTriangleIcon color="#FFFFFF" size={14} />
+                ) : s4Complete ? (
+                  <CheckCircleIcon color="#FFFFFF" size={16} />
+                ) : (
+                  <Text style={styles.stepNumText}>4</Text>
+                )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                  Nominee Details
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
+                    Nominee & Emergency Contact
+                  </Text>
+                  {isS4Rejected && (
+                    <View
+                      style={{
+                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
+                        paddingHorizontal: 6,
+                        paddingVertical: 1.5,
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: theme.danger,
+                      }}
+                    >
+                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
+                        NEEDS FIX
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  Emergency contact, relationship & ID proof
+                  Emergency mobile number, relationship & ID proof
                 </Text>
               </View>
               <ChevronRightIcon color={theme.textMuted} size={18} />
@@ -1868,7 +2055,7 @@ export default function KycWizardScreen() {
           </Pressable>
           <View style={styles.headerCenterCol}>
             <Text style={[styles.topHeaderTitle, { color: theme.textPrimary }]}>
-              Step 4: Nominee Details
+              Step 4: Nominee & Emergency Contact
             </Text>
             <Text style={[styles.headerStepCounter, { color: theme.textMuted }]}>
               Step 4 of 5 • 80% Completed
@@ -1896,7 +2083,7 @@ export default function KycWizardScreen() {
                   Emergency & Nominee Record
                 </Text>
                 <Text style={[styles.cardSubheading, { color: theme.textSecondary }]}>
-                  Required for accidental driver insurance and fleet welfare coverage.
+                  Required for accidental driver insurance and 24/7 emergency dispatch coverage.
                 </Text>
               </View>
             </View>
@@ -1937,6 +2124,32 @@ export default function KycWizardScreen() {
                   </Pressable>
                 ))}
               </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+                Nominee Contact Number / Mobile *
+              </Text>
+              <View style={[styles.phoneInputRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={[styles.countryCodeBadge, { backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9" }]}>
+                  <Text style={[styles.countryCodeText, { color: theme.textPrimary }]}>🇮🇳 +91</Text>
+                </View>
+                <TextInput
+                  value={nomineePhone}
+                  onChangeText={(val) => {
+                    const cleaned = val.replace(/\D/g, "").slice(0, 10);
+                    setNomineePhone(cleaned);
+                  }}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  placeholder="10-digit mobile number"
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.phoneInputField, { color: theme.textPrimary }]}
+                />
+              </View>
+              <Text style={[styles.fieldHelper, { color: theme.textMuted }]}>
+                Designated emergency contact for fleet operations & insurance records
+              </Text>
             </View>
 
             <View style={styles.fieldGroup}>
@@ -2419,7 +2632,7 @@ export default function KycWizardScreen() {
             <View style={[styles.reviewCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.reviewCardHeader}>
                 <Text style={[styles.reviewSectionTitle, { color: theme.textPrimary }]}>
-                  4. Nominee Details
+                  4. Nominee & Emergency Contact
                 </Text>
                 {!isLocked && (
                   <Pressable onPress={() => setCurrentMode("step4")} style={styles.editBtn}>
@@ -2432,6 +2645,8 @@ export default function KycWizardScreen() {
                 <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeName || "—"}</Text>
                 <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Relationship:</Text>
                 <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeRelationship || "—"}</Text>
+                <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Emergency Mobile:</Text>
+                <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineePhone ? `+91 ${nomineePhone}` : "—"}</Text>
                 <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Date of Birth:</Text>
                 <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>{nomineeDob || "—"}</Text>
               </View>
@@ -3337,6 +3552,32 @@ const styles = StyleSheet.create({
   },
   reviewThumbEmptyText: {
     fontSize: 11,
+    fontWeight: "500",
+  },
+  phoneInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  countryCodeBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRightWidth: 1,
+    borderColor: "rgba(150, 150, 150, 0.2)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  countryCodeText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  phoneInputField: {
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
     fontWeight: "500",
   },
 });

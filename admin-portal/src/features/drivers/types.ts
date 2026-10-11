@@ -62,6 +62,7 @@ export interface AdminKycDossier {
   nominee_relationship?: string | null;
   nominee_relation?: string | null;
   nominee_dob?: string | null;
+  nominee_phone?: string | null;
   nominee_id_url?: string | null;
   nominee_id_view_url?: string | null;
   documents: AdminKycDocument[];

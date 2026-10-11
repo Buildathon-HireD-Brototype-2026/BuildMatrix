@@ -476,6 +476,7 @@ export class DriversService {
       nominee_id_type: dto.nominee_id_type || dto.nomineeIdType,
       nominee_id_url: dto.nominee_id_url || dto.nomineeIdUrl,
       nominee_id_number: dto.nominee_id_number || dto.nomineeIdNumber,
+      nominee_phone: dto.nominee_phone || dto.nomineePhone,
     };
 
     return this.driversRepository.saveKycNominee(userId, normalizedDto);

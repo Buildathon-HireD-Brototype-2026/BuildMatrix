@@ -230,6 +230,7 @@ export class DriversRepository {
       nominee_id_type: (driver as any).nominee_id_type || null,
       nominee_id_url: (driver as any).nominee_id_url || null,
       nominee_id_number: (driver as any).nominee_id_number || null,
+      nominee_phone: (driver as any).nominee_phone || null,
       submitted_at: (driver as any).submitted_at || null,
       reviewed_at: (driver as any).reviewed_at || null,
       documents: docsRes.rows,
@@ -367,6 +368,7 @@ export class DriversRepository {
       nominee_id_type?: string;
       nominee_id_url?: string;
       nominee_id_number?: string;
+      nominee_phone?: string;
     },
   ): Promise<any> {
     const res = await pool.query(
@@ -377,9 +379,10 @@ export class DriversRepository {
            nominee_id_type = $4,
            nominee_id_url = $5,
            nominee_id_number = $6,
+           nominee_phone = $7,
            kyc_current_step = GREATEST(kyc_current_step, 5),
            updated_at = NOW()
-       WHERE user_id = $7
+       WHERE user_id = $8
        RETURNING *`,
       [
         data.nominee_name || (data as any).nomineeName,
@@ -388,6 +391,7 @@ export class DriversRepository {
         data.nominee_id_type || (data as any).nomineeIdType || null,
         data.nominee_id_url || (data as any).nomineeIdUrl || null,
         data.nominee_id_number || (data as any).nomineeIdNumber || null,
+        data.nominee_phone || (data as any).nomineePhone || null,
         userId,
       ],
     );
@@ -436,13 +440,13 @@ export class DriversRepository {
   }
 
   /**
-   * Admin: Get queue of pending KYC drivers
+   * Admin: Get queue of pending KYC drivers (under_review status only)
    */
   async getAdminKycQueue(page: number = 1, limit: number = 20): Promise<{ drivers: any[]; total: number }> {
     const offset = (page - 1) * limit;
 
     const totalRes = await pool.query(
-      `SELECT COUNT(*)::int AS total FROM drivers WHERE status IN ('under_review', 'rejected', 'onboarding')`,
+      `SELECT COUNT(*)::int AS total FROM drivers WHERE status = 'under_review'`,
     );
     const total = totalRes.rows[0]?.total || 0;
 
@@ -461,10 +465,10 @@ export class DriversRepository {
          d.created_at
        FROM drivers d
        INNER JOIN users u ON u.id = d.user_id
-       WHERE d.status IN ('under_review', 'rejected', 'onboarding')
+       WHERE d.status = 'under_review'
        ORDER BY
-         CASE WHEN d.status = 'under_review' THEN 1 WHEN d.status = 'rejected' THEN 2 ELSE 3 END,
-         d.submitted_at DESC NULLS LAST
+         d.submitted_at DESC NULLS LAST,
+         d.created_at DESC
        LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
@@ -500,6 +504,7 @@ export class DriversRepository {
       ...row,
       nominee_relation: row.nominee_relation || row.nominee_relationship || null,
       nominee_relationship: row.nominee_relation || row.nominee_relationship || null,
+      nominee_phone: row.nominee_phone || null,
       documents: docsRes.rows,
     };
   }

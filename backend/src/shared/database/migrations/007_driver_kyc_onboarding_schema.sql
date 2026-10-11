@@ -16,6 +16,7 @@ ALTER TABLE drivers ADD COLUMN IF NOT EXISTS nominee_dob DATE;
 ALTER TABLE drivers ADD COLUMN IF NOT EXISTS nominee_id_type VARCHAR(50);
 ALTER TABLE drivers ADD COLUMN IF NOT EXISTS nominee_id_url VARCHAR(500);
 ALTER TABLE drivers ADD COLUMN IF NOT EXISTS nominee_id_number VARCHAR(100);
+ALTER TABLE drivers ADD COLUMN IF NOT EXISTS nominee_phone VARCHAR(50);
 
 -- Review audit timestamps
 ALTER TABLE drivers ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMP;

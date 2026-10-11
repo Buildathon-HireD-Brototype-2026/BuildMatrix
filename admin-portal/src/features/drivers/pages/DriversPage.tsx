@@ -10,10 +10,10 @@ import { KycInspectionModal } from '../components/KycInspectionModal';
 export const DriversPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'queue' | 'active'>('queue');
   const [queueItems, setQueueItems] = useState<KycQueueItem[]>([]);
+  const [allDrivers, setAllDrivers] = useState<Driver[]>([]);
   const [activeDrivers, setActiveDrivers] = useState<Driver[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   // Inspection modal state
   const [selectedDossier, setSelectedDossier] = useState<AdminKycDossier | null>(null);
@@ -29,6 +29,7 @@ export const DriversPage: React.FC = () => {
 
       const driversRes = await driverKycService.getAllDrivers();
       if (driversRes && driversRes.data) {
+        setAllDrivers(driversRes.data || []);
         setActiveDrivers(driversRes.data.filter((d: Driver) => d.status === 'active') || []);
       }
     } catch (err) {
@@ -56,17 +57,17 @@ export const DriversPage: React.FC = () => {
     }
   };
 
-  // Filtered Queue
+  // Filtered Queue: strictly list drivers under review
   const filteredQueue = queueItems.filter((item) => {
+    const isUnderReview = item.status === 'under_review';
+    if (!isUnderReview) return false;
+
     const matchesSearch =
       (item.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.phone || '').includes(searchQuery) ||
       (item.email || '').toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesStatus =
-      statusFilter === 'all' ? true : item.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
+    return matchesSearch;
   });
 
   // Filtered Active Drivers
@@ -80,8 +81,8 @@ export const DriversPage: React.FC = () => {
 
   // Counters
   const countUnderReview = queueItems.filter((i) => i.status === 'under_review').length;
-  const countOnboarding = queueItems.filter((i) => i.status === 'onboarding').length;
-  const countRejected = queueItems.filter((i) => i.status === 'rejected').length;
+  const countOnboarding = allDrivers.filter((i) => i.status === 'onboarding').length;
+  const countRejected = allDrivers.filter((i) => i.status === 'rejected').length;
   const countActive = activeDrivers.length;
 
   const queueColumns: Column<KycQueueItem>[] = [
@@ -341,16 +342,10 @@ export const DriversPage: React.FC = () => {
           </div>
 
           {activeTab === 'queue' && (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-xs py-2 px-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-primary"
-            >
-              <option value="all">All Verification Statuses</option>
-              <option value="under_review">Under Review Only</option>
-              <option value="onboarding">In Onboarding</option>
-              <option value="rejected">Rejected</option>
-            </select>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-warning/40 bg-warning/10 text-warning text-xs font-semibold whitespace-nowrap">
+              <span className="material-symbols-outlined text-[15px]">pending_actions</span>
+              <span>Under Review Only</span>
+            </div>
           )}
         </div>
       </div>
@@ -364,9 +359,9 @@ export const DriversPage: React.FC = () => {
             keyExtractor={(item) => String(item.driver_id || item.id)}
             isLoading={isLoading}
             emptyMessage={
-              searchQuery || statusFilter !== 'all'
-                ? 'No drivers match the current filter criteria'
-                : 'No pending driver KYC submissions in queue'
+              searchQuery
+                ? 'No under-review drivers match your search'
+                : 'No pending driver KYC submissions awaiting review'
             }
           />
         ) : (

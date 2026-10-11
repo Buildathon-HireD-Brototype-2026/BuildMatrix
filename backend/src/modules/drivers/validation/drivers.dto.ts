@@ -240,6 +240,14 @@ export class KycStepNomineeDto {
   @IsOptional()
   @IsString()
   nomineeIdNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  nominee_phone?: string;
+
+  @IsOptional()
+  @IsString()
+  nomineePhone?: string;
 }
 
 export class AdminRejectKycDto {

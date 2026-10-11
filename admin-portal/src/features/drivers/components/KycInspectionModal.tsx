@@ -256,18 +256,6 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                                 <span className="text-on-surface-variant text-[11px] block">PIN Code:</span>
                                 <span className="font-mono font-bold text-primary text-sm">{parsed.pincode || '—'}</span>
                               </div>
-                              {parsed.house && parsed.house.trim() && (
-                                <div>
-                                  <span className="text-on-surface-variant text-[11px] block">Building / Flat:</span>
-                                  <span className="font-medium text-on-surface">{parsed.house}</span>
-                                </div>
-                              )}
-                              {parsed.street && parsed.street.trim() && (
-                                <div>
-                                  <span className="text-on-surface-variant text-[11px] block">Street / Locality:</span>
-                                  <span className="font-medium text-on-surface">{parsed.street}</span>
-                                </div>
-                              )}
                             </div>
                             {parsed.formatted && (
                               <div className="text-[11px] text-on-surface-variant pt-2 border-t border-border/40 flex items-center gap-1.5">
@@ -516,7 +504,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   '';
 
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
                     <div>
                       <span className="text-on-surface-variant block mb-1">Nominee Full Name</span>
                       <span className="font-semibold text-on-surface text-sm">{dossier.nominee_name || '—'}</span>
@@ -530,6 +518,12 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                       ) : (
                         <span className="font-semibold text-on-surface text-sm">—</span>
                       )}
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block mb-1">Nominee Contact / Emergency Phone</span>
+                      <span className="font-mono font-bold text-primary text-sm">
+                        {dossier.nominee_phone || (dossier as any).nomineePhone || '—'}
+                      </span>
                     </div>
                     <div>
                       <span className="text-on-surface-variant block mb-1">Date of Birth</span>
@@ -650,6 +644,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   { id: 'police_clearance', label: 'Police Clearance (PCC)' },
                   { id: 'selfie', label: 'Profile Live Selfie' },
                   { id: 'personal_details', label: 'Personal Information' },
+                  { id: 'nominee_details', label: 'Nominee & Emergency Contact' },
                 ].map((item) => (
                   <label
                     key={item.id}
