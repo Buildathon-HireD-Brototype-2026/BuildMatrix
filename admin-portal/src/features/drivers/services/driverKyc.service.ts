@@ -54,9 +54,14 @@ export const driverKycService = {
    */
   async rejectDriverKyc(
     driverId: number,
-    payload: { reason: string; rejected_fields?: string[] }
+    payload: { reason?: string; rejection_reason?: string; rejected_fields?: string[] }
   ): Promise<ActionResponse> {
-    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${driverId}/reject`, payload);
+    const finalReason = payload.rejection_reason || payload.reason || '';
+    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${driverId}/reject`, {
+      rejection_reason: finalReason,
+      reason: finalReason,
+      rejected_fields: payload.rejected_fields || [],
+    });
   },
 
   /**

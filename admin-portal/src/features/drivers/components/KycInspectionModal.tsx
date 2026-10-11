@@ -103,6 +103,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
     setIsSubmittingReject(true);
     try {
       await driverKycService.rejectDriverKyc(dossier.driver_id, {
+        rejection_reason: finalReason,
         reason: finalReason,
         rejected_fields: finalFields,
       });
@@ -647,151 +648,164 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
 
       {/* REJECTION FORM SUB-MODAL */}
       {showRejectForm && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
-          <div className="bg-surface border border-border rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-error text-[24px]">cancel</span>
-                <h3 className="text-lg font-bold text-on-surface">Reject Driver Dossier</h3>
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-5 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+          <div className="bg-surface border border-border rounded-2xl w-full max-w-xl max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl overflow-hidden my-auto animate-scale-in">
+            {/* Modal Header (Sticky) */}
+            <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between shrink-0 bg-surface-container/40">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-error/10 text-error flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[20px]">cancel</span>
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-on-surface">Reject Driver Dossier</h3>
+                  <p className="text-[11px] text-on-surface-variant hidden sm:block">Notify driver with structured compliance feedback</p>
+                </div>
               </div>
-              <button onClick={() => setShowRejectForm(false)} className="text-on-surface-variant hover:text-on-surface">
-                <span className="material-symbols-outlined">close</span>
+              <button
+                onClick={() => setShowRejectForm(false)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <p className="text-xs text-on-surface-variant">
-              Provide a clear, detailed reason for rejecting this driver's application. The explanation and marked documents will be displayed directly on the driver's mobile app so they can make corrections and re-submit.
-            </p>
+            {/* Modal Body (Scrollable) */}
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                Provide a clear reason for rejecting this driver's application. The explanation and marked documents will be displayed directly on the driver's mobile app so they can make corrections and re-submit.
+              </p>
 
-            {/* Quick Reason Suggestions */}
-            <div>
-              <span className="text-[11px] text-on-surface-variant font-medium block mb-1.5">
-                Quick Reason Suggestions:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  'Document scan is blurry or unreadable',
-                  'Document has expired',
-                  'Details mismatch with submitted info',
-                  'Incomplete document / missing back side',
-                ].map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => {
-                      setIsManualReason(true);
-                      setRejectError(null);
-                      setRejectionReason((prev) => {
-                        const trimmed = prev.trim();
-                        if (!trimmed) {
-                          const base = rejectedFields.length > 0 ? `${generateAutoReason(rejectedFields)}\nSpecific Reason: ` : '';
-                          return `${base}${chip}.`;
-                        }
-                        return `${trimmed}. ${chip}.`;
-                      });
-                    }}
-                    className="text-[11px] px-2.5 py-1 rounded-full bg-surface-container border border-border text-on-surface-variant hover:text-on-surface hover:border-primary/50 transition-colors"
-                  >
-                    + {chip}
-                  </button>
-                ))}
+              {/* Quick Reason Suggestions */}
+              <div>
+                <span className="text-[11px] text-on-surface-variant font-semibold block mb-1.5">
+                  Quick Reason Suggestions:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Document scan is blurry or unreadable',
+                    'Document has expired',
+                    'Details mismatch with submitted info',
+                    'Incomplete document / missing back side',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => {
+                        setIsManualReason(true);
+                        setRejectError(null);
+                        setRejectionReason((prev) => {
+                          const trimmed = prev.trim();
+                          if (!trimmed) {
+                            const base = rejectedFields.length > 0 ? `${generateAutoReason(rejectedFields)}\nSpecific Reason: ` : '';
+                            return `${base}${chip}.`;
+                          }
+                          return `${trimmed}. ${chip}.`;
+                        });
+                      }}
+                      className="text-[11px] px-2.5 py-1 rounded-full bg-surface-container border border-border text-on-surface-variant hover:text-on-surface hover:border-primary/50 active:scale-95 transition-all"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {/* Explanation Field */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-on-surface flex items-center gap-2">
-                  <span>Rejection Explanation Note</span>
-                  {rejectedFields.length > 0 && !isManualReason && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold border border-emerald-500/20 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[12px]">auto_awesome</span>
-                      Auto-Filled
-                    </span>
-                  )}
-                </label>
-                {isManualReason && rejectedFields.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsManualReason(false);
-                      setRejectionReason(generateAutoReason(rejectedFields));
-                      setRejectError(null);
-                    }}
-                    className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-1"
-                  >
-                    <span className="material-symbols-outlined text-[12px]">refresh</span>
-                    Reset to Auto-filled
-                  </button>
-                )}
-              </div>
-              <textarea
-                value={rejectionReason}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setRejectionReason(val);
-                  setRejectError(null);
-                  if (!val.trim()) {
-                    setIsManualReason(false);
-                    if (rejectedFields.length > 0) {
-                      setRejectionReason(generateAutoReason(rejectedFields));
-                    }
-                  } else {
-                    setIsManualReason(true);
-                  }
-                }}
-                placeholder="Check any failed document(s) below to automatically generate this note, or type your own custom explanation."
-                rows={3}
-                className="w-full text-xs p-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-primary resize-none transition-colors"
-              />
-            </div>
-
-            {/* Failed Document Checkboxes */}
-            <div>
-              <label className="text-xs font-bold text-on-surface block mb-2">
-                Select Failed Document(s) to Flag for Resubmission:
-              </label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {[
-                  { id: 'driving_licence', label: 'Driving Licence' },
-                  { id: 'identity_card', label: 'Identity Card (Aadhaar/Voter)' },
-                  { id: 'pan_card', label: 'PAN Card' },
-                  { id: 'police_clearance', label: 'Police Clearance (PCC)' },
-                  { id: 'selfie', label: 'Profile Live Selfie' },
-                  { id: 'personal_details', label: 'Personal Information' },
-                  { id: 'nominee_details', label: 'Nominee & Emergency Contact' },
-                ].map((item) => (
-                  <label
-                    key={item.id}
-                    onClick={() => toggleRejectedField(item.id)}
-                    className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors ${
-                      rejectedFields.includes(item.id)
-                        ? 'border-error bg-error/10 text-error font-semibold'
-                        : 'border-border text-on-surface hover:bg-surface-variant'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={rejectedFields.includes(item.id)}
-                      onChange={() => {}}
-                      className="accent-error"
-                    />
-                    <span>{item.label}</span>
+              {/* Explanation Field */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-on-surface flex items-center gap-2">
+                    <span>Rejection Explanation Note</span>
+                    {rejectedFields.length > 0 && !isManualReason && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold border border-emerald-500/20 flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[12px]">auto_awesome</span>
+                        Auto-Filled
+                      </span>
+                    )}
                   </label>
-                ))}
+                  {isManualReason && rejectedFields.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsManualReason(false);
+                        setRejectionReason(generateAutoReason(rejectedFields));
+                        setRejectError(null);
+                      }}
+                      className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-1"
+                    >
+                      <span className="material-symbols-outlined text-[12px]">refresh</span>
+                      Reset to Auto-filled
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  value={rejectionReason}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRejectionReason(val);
+                    setRejectError(null);
+                    if (!val.trim()) {
+                      setIsManualReason(false);
+                      if (rejectedFields.length > 0) {
+                        setRejectionReason(generateAutoReason(rejectedFields));
+                      }
+                    } else {
+                      setIsManualReason(true);
+                    }
+                  }}
+                  placeholder="Check any failed document(s) below to automatically generate this note, or type your own custom explanation."
+                  rows={3}
+                  className="w-full text-xs p-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-primary resize-none transition-colors"
+                />
               </div>
+
+              {/* Failed Document Checkboxes */}
+              <div>
+                <label className="text-xs font-bold text-on-surface block mb-2">
+                  Select Failed Document(s) to Flag for Resubmission:
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {[
+                    { id: 'driving_licence', label: 'Driving Licence' },
+                    { id: 'identity_card', label: 'Identity Card (Aadhaar/Voter)' },
+                    { id: 'pan_card', label: 'PAN Card' },
+                    { id: 'police_clearance', label: 'Police Clearance (PCC)' },
+                    { id: 'selfie', label: 'Profile Live Selfie' },
+                    { id: 'personal_details', label: 'Personal Information' },
+                    { id: 'nominee_details', label: 'Nominee & Emergency Contact' },
+                  ].map((item) => (
+                    <label
+                      key={item.id}
+                      onClick={() => toggleRejectedField(item.id)}
+                      className={`flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl border cursor-pointer select-none transition-all active:scale-[0.99] ${
+                        rejectedFields.includes(item.id)
+                          ? 'border-error bg-error/10 text-error font-semibold shadow-sm'
+                          : 'border-border text-on-surface hover:bg-surface-variant'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={rejectedFields.includes(item.id)}
+                        onChange={() => {}}
+                        className="accent-error w-4 h-4 rounded"
+                      />
+                      <span className="text-xs">{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Inline Error Message */}
+              {rejectError && (
+                <div className="p-3 rounded-xl bg-error/10 border border-error/30 text-error text-xs flex items-center gap-2 animate-fade-in">
+                  <span className="material-symbols-outlined text-[18px]">error</span>
+                  <span className="flex-1 font-medium">{rejectError}</span>
+                </div>
+              )}
             </div>
 
-            {/* Inline Error Message */}
-            {rejectError && (
-              <div className="p-2.5 rounded-lg bg-error/10 border border-error/30 text-error text-xs flex items-center gap-2 animate-fade-in">
-                <span className="material-symbols-outlined text-[18px]">error</span>
-                <span>{rejectError}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-              <Button variant="ghost" size="sm" onClick={() => setShowRejectForm(false)}>
+            {/* Modal Footer (Sticky) */}
+            <div className="p-3.5 sm:p-4 border-t border-border flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-surface-container/20">
+              <Button variant="ghost" size="sm" onClick={() => setShowRejectForm(false)} className="w-full sm:w-auto">
                 Cancel
               </Button>
               <Button
@@ -799,7 +813,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 size="sm"
                 isLoading={isSubmittingReject}
                 onClick={handleConfirmReject}
-                className="bg-error hover:bg-error/90 text-white"
+                className="bg-error hover:bg-error/90 text-white w-full sm:w-auto shadow-sm"
               >
                 Confirm Rejection & Send to Driver
               </Button>

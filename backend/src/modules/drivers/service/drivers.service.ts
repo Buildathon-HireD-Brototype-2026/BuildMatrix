@@ -561,11 +561,12 @@ export class DriversService {
         message: 'Driver profile not found',
       });
     }
+    const finalReason = dto.rejection_reason || dto.reason || 'Dossier did not pass verification.';
     return this.driversRepository.adminRejectKyc(
       driverId,
       adminId,
-      dto.rejection_reason,
-      dto.rejected_fields,
+      finalReason,
+      dto.rejected_fields || [],
     );
   }
 

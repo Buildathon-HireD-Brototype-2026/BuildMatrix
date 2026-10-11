@@ -251,14 +251,18 @@ export class KycStepNomineeDto {
 }
 
 export class AdminRejectKycDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'A detailed rejection reason is required' })
-  rejection_reason: string;
+  rejection_reason?: string;
 
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  @IsNotEmpty({ message: 'At least one rejected field/document must be specified' })
-  rejected_fields: string[];
+  rejected_fields?: string[];
 }
 
 export class CreateAvailabilitySlotDto {
