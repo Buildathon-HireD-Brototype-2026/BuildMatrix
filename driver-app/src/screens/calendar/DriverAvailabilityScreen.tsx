@@ -31,6 +31,9 @@ import {
   updateAvailabilitySlot,
   deleteAvailabilitySlot,
 } from "../../services/availability.service";
+import { getKycState } from "../../services/kyc.service";
+import type { KycState } from "../../types/kyc";
+import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
 import type {
   DriverAvailabilitySlot,
   AvailabilityStatus,
@@ -79,6 +82,35 @@ export default function DriverAvailabilityScreen() {
   const [slotNotes, setSlotNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
+  const [kycState, setKycState] = useState<KycState | null>(null);
+  const [isLoadingKyc, setIsLoadingKyc] = useState<boolean>(true);
+  const [isRefreshingKyc, setIsRefreshingKyc] = useState<boolean>(false);
+
+  const fetchKyc = useCallback(async (refresh = false) => {
+    if (refresh) {
+      setIsRefreshingKyc(true);
+    } else {
+      setIsLoadingKyc(true);
+    }
+    try {
+      const res = await getKycState();
+      if (res && res.data) {
+        setKycState(res.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch KYC state on availability screen:", err);
+    } finally {
+      setIsLoadingKyc(false);
+      setIsRefreshingKyc(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchKyc();
+  }, [fetchKyc]);
+
+  const isVerifiedActive = kycState?.status === "active";
+
   // Compute month bounds
   const fetchMonthSlots = useCallback(async () => {
     try {
@@ -99,14 +131,19 @@ export default function DriverAvailabilityScreen() {
   }, [currentYear, currentMonth]);
 
   useEffect(() => {
-    setIsLoading(true);
-    fetchMonthSlots();
-  }, [fetchMonthSlots]);
+    if (isVerifiedActive) {
+      setIsLoading(true);
+      fetchMonthSlots();
+    }
+  }, [fetchMonthSlots, isVerifiedActive]);
 
   const onRefresh = useCallback(() => {
-    setIsRefreshing(true);
-    fetchMonthSlots();
-  }, [fetchMonthSlots]);
+    fetchKyc(true);
+    if (isVerifiedActive) {
+      setIsRefreshing(true);
+      fetchMonthSlots();
+    }
+  }, [fetchKyc, isVerifiedActive, fetchMonthSlots]);
 
   // Navigate Months
   const handlePrevMonth = () => {
@@ -362,28 +399,49 @@ export default function DriverAvailabilityScreen() {
             Availability Calendar
           </Text>
           <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-            Intelligent Dispatch & Shift Slots
+            {isVerifiedActive
+              ? "Intelligent Dispatch & Shift Slots"
+              : "Verification status and shift eligibility"}
           </Text>
         </View>
 
-        <Pressable
-          onPress={handleJumpToToday}
-          style={({ pressed }) => [
-            styles.todayBtn,
-            { backgroundColor: isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF" },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.todayBtnText, { color: theme.primary }]}>Today</Text>
-        </Pressable>
+        {isVerifiedActive && (
+          <Pressable
+            onPress={handleJumpToToday}
+            style={({ pressed }) => [
+              styles.todayBtn,
+              { backgroundColor: isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF" },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.todayBtnText, { color: theme.primary }]}>Today</Text>
+          </Pressable>
+        )}
       </View>
 
       <ScrollView
         contentContainerStyle={[styles.scrollBody, { backgroundColor: theme.background }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing || isRefreshingKyc}
+            onRefresh={onRefresh}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
       >
-        {/* 2. Dispatch Intelligence Banner */}
+        {!isVerifiedActive ? (
+          <VerificationStatusGate
+            pageType="calendar"
+            kycState={kycState}
+            isLoading={isLoadingKyc}
+            onRefresh={() => fetchKyc(true)}
+            isRefreshing={isRefreshingKyc}
+          />
+        ) : (
+          <>
+            {/* 2. Dispatch Intelligence Banner */}
         <View
           style={[
             styles.dispatchBanner,
@@ -661,15 +719,18 @@ export default function DriverAvailabilityScreen() {
             </View>
           )}
         </View>
+          </>
+        )}
       </ScrollView>
 
-      {/* 5. Add / Edit Shift Modal */}
-      <Modal
-        visible={isModalOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setIsModalOpen(false)}
-      >
+      {/* 5. Add / Edit Shift Modal (strictly for active, verified drivers) */}
+      {isVerifiedActive && (
+        <Modal
+          visible={isModalOpen}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setIsModalOpen(false)}
+        >
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
             <View style={styles.modalHeaderRow}>
@@ -833,6 +894,7 @@ export default function DriverAvailabilityScreen() {
           </View>
         </View>
       </Modal>
+      )}
     </SafeAreaView>
   );
 }

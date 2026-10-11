@@ -224,7 +224,8 @@ export class DriversRepository {
       address: (driver as any).address || null,
       selfie_url: (driver as any).selfie_url || null,
       nominee_name: (driver as any).nominee_name || null,
-      nominee_relation: (driver as any).nominee_relation || null,
+      nominee_relation: (driver as any).nominee_relation || (driver as any).nominee_relationship || null,
+      nominee_relationship: (driver as any).nominee_relation || (driver as any).nominee_relationship || null,
       nominee_dob: (driver as any).nominee_dob || null,
       nominee_id_type: (driver as any).nominee_id_type || null,
       nominee_id_url: (driver as any).nominee_id_url || null,
@@ -494,8 +495,11 @@ export class DriversRepository {
       [driverId],
     );
 
+    const row = res.rows[0];
     return {
-      ...res.rows[0],
+      ...row,
+      nominee_relation: row.nominee_relation || row.nominee_relationship || null,
+      nominee_relationship: row.nominee_relation || row.nominee_relationship || null,
       documents: docsRes.rows,
     };
   }

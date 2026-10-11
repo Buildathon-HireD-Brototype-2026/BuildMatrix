@@ -60,6 +60,7 @@ export interface AdminKycDossier {
   selfie_view_url?: string | null;
   nominee_name?: string | null;
   nominee_relationship?: string | null;
+  nominee_relation?: string | null;
   nominee_dob?: string | null;
   nominee_id_url?: string | null;
   nominee_id_view_url?: string | null;

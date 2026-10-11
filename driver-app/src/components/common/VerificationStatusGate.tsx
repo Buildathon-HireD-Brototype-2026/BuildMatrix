@@ -11,10 +11,10 @@ import { useTheme } from "../../hooks/useTheme";
 import type { KycState } from "../../types/kyc";
 import { LockIcon, ShieldCheckIcon, CheckIcon } from "../forms/AuthIcons";
 import { AlertCircleIcon, RefreshIcon } from "../profile/ProfileIcons";
-import { FileTextIcon } from "../kyc/KycIcons";
+import { CalendarIcon, ClockIcon } from "../calendar/CalendarIcons";
 
 interface VerificationStatusGateProps {
-  pageType: "trips" | "wallet";
+  pageType: "trips" | "wallet" | "calendar";
   kycState: KycState | null;
   isLoading: boolean;
   onRefresh: () => void;
@@ -34,9 +34,19 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
   if (isLoading && !kycState) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-          Checking driver verification status...
+        <View
+          style={[
+            styles.loadingIconHalo,
+            { backgroundColor: isDark ? "rgba(79, 70, 229, 0.15)" : "#EEF2FF" },
+          ]}
+        >
+          <ActivityIndicator size="small" color={theme.primary} />
+        </View>
+        <Text style={[styles.loadingTitle, { color: theme.textPrimary }]}>
+          Checking Verification Status
+        </Text>
+        <Text style={[styles.loadingText, { color: theme.textMuted }]}>
+          Synchronizing driver profile with fleet control...
         </Text>
       </View>
     );
@@ -48,6 +58,8 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
   const isOnboarding = !isUnderReview && !isRejected;
 
   const currentStep = kycState?.kyc_current_step || 1;
+  const completedCount = isUnderReview ? 5 : Math.max(0, currentStep - 1);
+  const progressPercent = Math.round((completedCount / 5) * 100);
 
   const steps = [
     { num: 1, label: "Personal Details" },
@@ -57,14 +69,60 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
     { num: 5, label: "Final Review & Submit" },
   ];
 
-  const pageTitle = pageType === "trips" ? "Trip Dispatches Locked" : "Driver Wallet Locked";
-  const pageFeature = pageType === "trips" ? "assigned dispatches, route navigation, and trip history" : "available balance, payout requests, and transaction history";
+  // Tailored page-specific copy
+  const pageMeta = {
+    trips: {
+      title: "Trip Dispatches Locked",
+      desc: isUnderReview
+        ? "Your onboarding dossier is under review by fleet dispatch. Once approved, assigned trips and route navigation will automatically activate."
+        : isRejected
+        ? `Documents require correction before trips can be assigned. Note: ${
+            kycState?.rejection_reason || "Please update your submitted details."
+          }`
+        : "You are currently in the onboarding stage. Complete your 5-step verification to activate your driver profile and unlock assigned dispatches.",
+      icon: "lock",
+    },
+    wallet: {
+      title: "Driver Wallet Locked",
+      desc: isUnderReview
+        ? "Your verification documents are currently being approved. Your earnings balance and payout requests will automatically unlock once verified."
+        : isRejected
+        ? `Verification was rejected. Reason: ${
+            kycState?.rejection_reason || "Please review and re-submit your documents."
+          }`
+        : "Complete your 5-step driver verification to activate your account and access earnings balance and instant payout requests.",
+      icon: "lock",
+    },
+    calendar: {
+      title: "Shift Scheduling Locked",
+      desc: isUnderReview
+        ? "Your verification dossier is under review. Availability calendar slots and automated shift matching will unlock as soon as dispatch grants approval."
+        : isRejected
+        ? `Driver verification rejected. Reason: ${
+            kycState?.rejection_reason || "Please resubmit documents to enable shift scheduling."
+          }`
+        : "Complete your 5-step verification dossier to enable shift scheduling, calendar slot management, and automated order matching.",
+      icon: "calendar",
+    },
+  }[pageType];
 
   const statusColor = isRejected
     ? theme.danger
     : isUnderReview
     ? theme.warning
     : theme.primary;
+
+  const haloBg = isRejected
+    ? isDark
+      ? "rgba(239, 68, 68, 0.15)"
+      : "#FEE2E2"
+    : isUnderReview
+    ? isDark
+      ? "rgba(245, 158, 11, 0.15)"
+      : "#FEF3C7"
+    : isDark
+    ? "rgba(79, 70, 229, 0.15)"
+    : "#EEF2FF";
 
   const badgeBg = isRejected
     ? isDark
@@ -75,114 +133,130 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
       ? "rgba(245, 158, 11, 0.2)"
       : "#FEF3C7"
     : isDark
-    ? "rgba(79, 70, 229, 0.2)"
+    ? "rgba(79, 70, 229, 0.16)"
     : "#EEF2FF";
 
-  const badgeText = isRejected
-    ? "VERIFICATION REJECTED"
+  const badgeLabel = isRejected
+    ? "ACTION REQUIRED: REJECTED"
     : isUnderReview
-    ? "KYC UNDER REVIEW"
+    ? "DOCUMENTS UNDER REVIEW"
     : "ONBOARDING IN PROGRESS";
 
   return (
     <View style={styles.container}>
-      {/* Verification Status Container Card */}
+      {/* Main Unified Status Card */}
       <View
         style={[
           styles.card,
           {
             backgroundColor: theme.surface,
-            borderColor: statusColor,
-            shadowColor: isDark ? "#000000" : statusColor,
+            borderColor: isDark ? "rgba(255, 255, 255, 0.08)" : theme.border,
+            shadowColor: isDark ? "#000000" : "#0F172A",
           },
         ]}
       >
-        {/* Status Badge */}
-        <View style={styles.badgeRow}>
-          <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+        {/* Hero Top: Icon Halo & Status Pill */}
+        <View style={styles.heroRow}>
+          <View style={[styles.iconHalo, { backgroundColor: haloBg }]}>
             {isRejected ? (
-              <AlertCircleIcon color={statusColor} size={15} />
+              <AlertCircleIcon color={statusColor} size={24} />
             ) : isUnderReview ? (
-              <ShieldCheckIcon color={statusColor} size={15} />
+              <ClockIcon color={statusColor} size={24} />
             ) : (
-              <LockIcon color={statusColor} size={15} />
+              <LockIcon color={statusColor} size={22} />
             )}
-            <Text style={[styles.badgeText, { color: statusColor }]}>
-              {badgeText}
+          </View>
+
+          <View style={styles.heroTextCol}>
+            <View style={[styles.statusBadge, { backgroundColor: badgeBg }]}>
+              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+              <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                {badgeLabel}
+              </Text>
+            </View>
+
+            <Text style={[styles.headline, { color: theme.textPrimary }]}>
+              {pageMeta.title}
             </Text>
           </View>
         </View>
 
-        {/* Feature Lock Title */}
-        <Text style={[styles.headline, { color: theme.textPrimary }]}>
-          {pageTitle}
-        </Text>
-
-        {/* Explanatory Description */}
+        {/* Descriptive Note */}
         <Text style={[styles.description, { color: theme.textSecondary }]}>
-          {isRejected
-            ? `Your verification documents require correction before you can access ${pageFeature}. Reason: ${
-                kycState?.rejection_reason || "Document details require re-verification."
-              }`
-            : isUnderReview
-            ? `Your verification dossier is currently under review by fleet operations. To maintain transport safety and regulatory compliance, ${pageFeature} will automatically unlock once your documents are approved.`
-            : `You are currently in the onboarding stage. Complete your 5-step verification dossier to activate your driver profile and unlock ${pageFeature}.`}
+          {pageMeta.desc}
         </Text>
 
-        {/* 5-Step Verification Checklist Indicator */}
-        <View
-          style={[
-            styles.stepsBox,
-            {
-              backgroundColor: isDark
-                ? "rgba(15, 23, 42, 0.6)"
-                : "rgba(248, 250, 252, 0.9)",
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <View style={styles.stepsHeader}>
-            <Text style={[styles.stepsTitle, { color: theme.textPrimary }]}>
+        {/* Sleek Progress Bar Section */}
+        <View style={styles.progressSection}>
+          <View style={styles.progressHeader}>
+            <Text style={[styles.progressTitle, { color: theme.textPrimary }]}>
               Verification Progress
             </Text>
-            <Text style={[styles.stepsSubtitle, { color: theme.textMuted }]}>
-              {isUnderReview
-                ? "All 5 steps submitted"
-                : `Step ${Math.min(currentStep, 5)} of 5`}
+            <Text style={[styles.progressScore, { color: theme.textSecondary }]}>
+              {isUnderReview ? "5 / 5 Submitted" : `Step ${currentStep} of 5`}
             </Text>
           </View>
 
-          <View style={styles.stepsList}>
-            {steps.map((step) => {
-              const isCompleted = isUnderReview || currentStep > step.num;
-              const isCurrent = !isUnderReview && currentStep === step.num;
+          {/* Continuous Smooth Progress Track */}
+          <View
+            style={[
+              styles.progressTrack,
+              { backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#E2E8F0" },
+            ]}
+          >
+            <View
+              style={[
+                styles.progressBarFill,
+                {
+                  width: `${progressPercent}%`,
+                  backgroundColor: isUnderReview ? theme.tertiary : theme.primary,
+                },
+              ]}
+            />
+          </View>
+        </View>
 
-              return (
-                <View key={step.num} style={styles.stepItem}>
+        {/* Clean Step Timeline (Simple, Minimalist, No Nested Box) */}
+        <View style={styles.timelineList}>
+          {steps.map((step, idx) => {
+            const isCompleted = isUnderReview || currentStep > step.num;
+            const isCurrent = !isUnderReview && currentStep === step.num;
+            const isLast = idx === steps.length - 1;
+
+            return (
+              <View key={step.num} style={styles.timelineItem}>
+                {/* Node column with connecting vertical line */}
+                <View style={styles.nodeCol}>
                   <View
                     style={[
-                      styles.stepIconDot,
-                      {
-                        backgroundColor: isCompleted
-                          ? theme.tertiary
-                          : isCurrent
-                          ? theme.primary
-                          : isDark
-                          ? "rgba(100, 116, 139, 0.25)"
-                          : "#E2E8F0",
+                      styles.stepNode,
+                      isCompleted && {
+                        backgroundColor: theme.tertiary,
+                        borderColor: theme.tertiary,
+                      },
+                      isCurrent && {
+                        backgroundColor: theme.primary,
+                        borderColor: isDark ? theme.primary : "#EEF2FF",
+                        shadowColor: theme.primary,
+                        shadowOpacity: 0.35,
+                        shadowRadius: 4,
+                        elevation: 2,
+                      },
+                      !isCompleted && !isCurrent && {
+                        backgroundColor: isDark ? "rgba(255, 255, 255, 0.05)" : "#F8FAFC",
+                        borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : "#CBD5E1",
                       },
                     ]}
                   >
                     {isCompleted ? (
-                      <CheckIcon color="#FFFFFF" size={10} />
+                      <CheckIcon color="#FFFFFF" size={11} />
                     ) : (
                       <Text
                         style={[
-                          styles.stepNumText,
+                          styles.stepNodeNum,
                           {
-                            color: isCurrent
-                              ? "#FFFFFF"
-                              : theme.textMuted,
+                            color: isCurrent ? "#FFFFFF" : theme.textMuted,
+                            fontWeight: isCurrent ? "700" : "500",
                           },
                         ]}
                       >
@@ -190,62 +264,104 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
                       </Text>
                     )}
                   </View>
+
+                  {!isLast && (
+                    <View
+                      style={[
+                        styles.connectorLine,
+                        {
+                          backgroundColor: isCompleted
+                            ? theme.tertiary
+                            : isDark
+                            ? "rgba(255, 255, 255, 0.08)"
+                            : "#E2E8F0",
+                        },
+                      ]}
+                    />
+                  )}
+                </View>
+
+                {/* Step Details Row */}
+                <View style={styles.stepInfoRow}>
                   <Text
                     style={[
-                      styles.stepLabel,
+                      styles.stepLabelText,
                       {
-                        color: isCompleted
-                          ? theme.textPrimary
-                          : isCurrent
-                          ? theme.primary
-                          : theme.textMuted,
-                        fontWeight: isCurrent ? "700" : isCompleted ? "600" : "500",
+                        color: isCompleted || isCurrent ? theme.textPrimary : theme.textMuted,
+                        fontWeight: isCurrent ? "700" : isCompleted ? "600" : "400",
                       },
                     ]}
                   >
                     {step.label}
                   </Text>
+
                   {isCompleted && (
-                    <Text style={[styles.stepStatusBadge, { color: theme.tertiary }]}>
-                      Done
-                    </Text>
+                    <View
+                      style={[
+                        styles.miniBadge,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(5, 150, 105, 0.16)"
+                            : "#ECFDF5",
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniBadgeText, { color: theme.tertiary }]}>
+                        Done
+                      </Text>
+                    </View>
                   )}
+
                   {isCurrent && (
-                    <Text style={[styles.stepStatusBadge, { color: theme.primary }]}>
-                      In Progress
-                    </Text>
+                    <View
+                      style={[
+                        styles.miniBadge,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(79, 70, 229, 0.18)"
+                            : "#EEF2FF",
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniBadgeText, { color: theme.primary }]}>
+                        In Progress
+                      </Text>
+                    </View>
                   )}
                 </View>
-              );
-            })}
-          </View>
+              </View>
+            );
+          })}
         </View>
 
-        {/* Primary Action Button */}
+        {/* Primary Call to Action */}
         <Pressable
           onPress={() => router.push("/kyc")}
           style={({ pressed }) => [
-            styles.ctaButton,
+            styles.primaryCta,
             { backgroundColor: isRejected ? theme.danger : theme.primary },
             pressed && styles.btnPressed,
           ]}
         >
-          <Text style={styles.ctaButtonText}>
+          <Text style={styles.primaryCtaText}>
             {isRejected
               ? "Review & Resubmit Documents →"
               : isUnderReview
               ? "View Submitted KYC Dossier →"
-              : "Complete Driver Verification →"}
+              : `Complete Step ${currentStep}: ${steps[currentStep - 1]?.label || "KYC"} →`}
           </Text>
         </Pressable>
 
-        {/* Refresh Status Action */}
+        {/* Secondary Refresh Status Button */}
         <Pressable
           onPress={onRefresh}
           disabled={isRefreshing}
           style={({ pressed }) => [
-            styles.refreshButton,
-            { borderColor: theme.border },
+            styles.refreshBtn,
+            {
+              backgroundColor: isDark ? "rgba(255, 255, 255, 0.04)" : "#F8FAFC",
+              borderColor: isDark ? "rgba(255, 255, 255, 0.08)" : theme.border,
+            },
             pressed && styles.btnPressed,
           ]}
         >
@@ -254,18 +370,18 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
           ) : (
             <RefreshIcon color={theme.textSecondary} size={15} />
           )}
-          <Text style={[styles.refreshButtonText, { color: theme.textSecondary }]}>
-            {isRefreshing ? "Checking verification status..." : "Check Verification Status"}
+          <Text style={[styles.refreshBtnText, { color: theme.textSecondary }]}>
+            {isRefreshing ? "Checking verification status..." : "Check Approval Status"}
           </Text>
         </Pressable>
+      </View>
 
-        {/* Compliance Footer Note */}
-        <View style={styles.complianceNote}>
-          <FileTextIcon color={theme.textMuted} size={14} />
-          <Text style={[styles.complianceText, { color: theme.textMuted }]}>
-            Transport Authority safety regulations require an active, verified driver identity before trip dispatch and payment distribution.
-          </Text>
-        </View>
+      {/* Trust & Regulatory Sub-Banner */}
+      <View style={styles.trustBanner}>
+        <ShieldCheckIcon color={theme.textMuted} size={14} />
+        <Text style={[styles.trustText, { color: theme.textMuted }]}>
+          Verified by HireD Compliance. Transport regulations require identity check before dispatch allocation.
+        </Text>
       </View>
     </View>
   );
@@ -273,151 +389,214 @@ export const VerificationStatusGate: React.FC<VerificationStatusGateProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 28,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 32,
   },
   loadingContainer: {
-    paddingVertical: 64,
+    paddingVertical: 56,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
   },
-  loadingText: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1.5,
-    padding: 20,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  badgeRow: {
-    flexDirection: "row",
+  loadingIconHalo: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 14,
   },
-  badge: {
+  loadingTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  loadingText: {
+    fontSize: 13,
+  },
+
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 22,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.04,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+
+  heroRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
+    gap: 14,
+    marginBottom: 12,
   },
-  badgeText: {
-    fontSize: 11,
+  iconHalo: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroTextCol: {
+    flex: 1,
+  },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 14,
+    marginBottom: 6,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusBadgeText: {
+    fontSize: 10.5,
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   headline: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "800",
     letterSpacing: -0.3,
-    marginBottom: 8,
   },
+
   description: {
-    fontSize: 14,
-    lineHeight: 21,
-    marginBottom: 20,
+    fontSize: 13.5,
+    lineHeight: 20,
+    marginBottom: 18,
   },
-  stepsBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 20,
+
+  /* Smooth Progress Bar */
+  progressSection: {
+    marginBottom: 18,
   },
-  stepsHeader: {
+  progressHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(148, 163, 184, 0.3)",
+    marginBottom: 8,
   },
-  stepsTitle: {
-    fontSize: 13,
+  progressTitle: {
+    fontSize: 12.5,
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-  stepsSubtitle: {
-    fontSize: 12,
+  progressScore: {
+    fontSize: 12.5,
     fontWeight: "600",
   },
-  stepsList: {
-    gap: 10,
+  progressTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
   },
-  stepItem: {
+  progressBarFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+
+  /* Sleek Timeline List */
+  timelineList: {
+    marginBottom: 20,
+    paddingLeft: 2,
+  },
+  timelineItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    minHeight: 38,
   },
-  stepIconDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+  nodeCol: {
+    width: 26,
+    alignItems: "center",
+  },
+  stepNode: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepNumText: {
+  stepNodeNum: {
     fontSize: 10,
-    fontWeight: "700",
   },
-  stepLabel: {
-    fontSize: 13,
+  connectorLine: {
+    width: 2,
+    height: 16,
+  },
+  stepInfoRow: {
     flex: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingLeft: 12,
   },
-  stepStatusBadge: {
-    fontSize: 11,
+  stepLabelText: {
+    fontSize: 13.5,
+  },
+  miniBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 10,
+  },
+  miniBadgeText: {
+    fontSize: 10.5,
     fontWeight: "700",
   },
-  ctaButton: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+
+  /* Action Buttons */
+  primaryCta: {
+    height: 48,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
   },
-  ctaButtonText: {
+  primaryCtaText: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: "700",
+    letterSpacing: 0.2,
   },
-  refreshButton: {
+  refreshBtn: {
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 16,
   },
-  refreshButtonText: {
+  refreshBtnText: {
     fontSize: 13,
     fontWeight: "600",
   },
-  complianceNote: {
+
+  /* Trust footer */
+  trustBanner: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(148, 163, 184, 0.3)",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 14,
+    paddingHorizontal: 8,
   },
-  complianceText: {
+  trustText: {
     fontSize: 11,
-    lineHeight: 16,
-    flex: 1,
+    lineHeight: 15,
+    textAlign: "center",
   },
+
   btnPressed: {
-    opacity: 0.8,
+    opacity: 0.85,
+    transform: [{ scale: 0.99 }],
   },
 });

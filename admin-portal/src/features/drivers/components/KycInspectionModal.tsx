@@ -231,36 +231,49 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                       const parsed = JSON.parse(dossier.address);
                       if (typeof parsed === 'object' && parsed !== null) {
                         return (
-                          <div className="bg-surface p-3.5 rounded-xl border border-border/80 text-xs space-y-1.5 shadow-sm">
-                            <div className="flex items-center gap-1.5 pb-1 mb-1 border-b border-border/40 text-primary font-bold text-[11px]">
-                              <span>🇮🇳</span>
-                              <span>Indian Postal Address Details</span>
+                          <div className="bg-surface p-3.5 rounded-xl border border-border/80 text-xs space-y-2 shadow-sm">
+                            <div className="flex items-center justify-between pb-1.5 mb-1 border-b border-border/40">
+                              <div className="flex items-center gap-1.5 text-primary font-bold text-[11px]">
+                                <span>🇮🇳</span>
+                                <span>Registered Service Region & Address</span>
+                              </div>
+                              {parsed.pincode && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-bold text-[11px] border border-primary/20">
+                                  PIN: {parsed.pincode}
+                                </span>
+                              )}
                             </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                              <div>
-                                <span className="text-on-surface-variant text-[11px] block">House / Building / Flat:</span>
-                                <span className="font-medium text-on-surface">{parsed.house || '—'}</span>
-                              </div>
-                              <div>
-                                <span className="text-on-surface-variant text-[11px] block">Street / Road / Locality:</span>
-                                <span className="font-medium text-on-surface">{parsed.street || '—'}</span>
-                              </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs pt-1">
                               <div>
                                 <span className="text-on-surface-variant text-[11px] block">District / City:</span>
-                                <span className="font-medium text-on-surface">{parsed.district || parsed.city || '—'}</span>
+                                <span className="font-semibold text-on-surface text-sm">{parsed.district || parsed.city || '—'}</span>
                               </div>
                               <div>
                                 <span className="text-on-surface-variant text-[11px] block">State / UT:</span>
-                                <span className="font-medium text-on-surface">{parsed.state || '—'}</span>
+                                <span className="font-semibold text-on-surface text-sm">{parsed.state || '—'}</span>
                               </div>
                               <div>
                                 <span className="text-on-surface-variant text-[11px] block">PIN Code:</span>
                                 <span className="font-mono font-bold text-primary text-sm">{parsed.pincode || '—'}</span>
                               </div>
+                              {parsed.house && parsed.house.trim() && (
+                                <div>
+                                  <span className="text-on-surface-variant text-[11px] block">Building / Flat:</span>
+                                  <span className="font-medium text-on-surface">{parsed.house}</span>
+                                </div>
+                              )}
+                              {parsed.street && parsed.street.trim() && (
+                                <div>
+                                  <span className="text-on-surface-variant text-[11px] block">Street / Locality:</span>
+                                  <span className="font-medium text-on-surface">{parsed.street}</span>
+                                </div>
+                              )}
                             </div>
                             {parsed.formatted && (
-                              <div className="text-[11px] text-on-surface-variant pt-2 border-t border-border/40">
-                                <span className="font-medium text-on-surface">Full Composite Address:</span> {parsed.formatted}
+                              <div className="text-[11px] text-on-surface-variant pt-2 border-t border-border/40 flex items-center gap-1.5">
+                                <span className="material-symbols-outlined text-primary text-[14px]">location_on</span>
+                                <span className="font-medium text-on-surface">Full Composite Address:</span>
+                                <span className="text-on-surface font-semibold">{parsed.formatted}</span>
                               </div>
                             )}
                           </div>
@@ -494,30 +507,69 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 4. Nominee & Emergency Contact
               </h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                <div>
-                  <span className="text-on-surface-variant block mb-1">Nominee Full Name</span>
-                  <span className="font-semibold text-on-surface text-sm">{dossier.nominee_name || '—'}</span>
-                </div>
-                <div>
-                  <span className="text-on-surface-variant block mb-1">Relationship</span>
-                  <span className="font-semibold text-on-surface text-sm">{dossier.nominee_relationship || '—'}</span>
-                </div>
-                <div>
-                  <span className="text-on-surface-variant block mb-1">Date of Birth</span>
-                  <span className="font-semibold text-on-surface">{dossier.nominee_dob ? dossier.nominee_dob.substring(0, 10) : '—'}</span>
-                </div>
-              </div>
+              {(() => {
+                const relationship =
+                  dossier.nominee_relationship ||
+                  (dossier as any).nominee_relation ||
+                  (dossier as any).nomineeRelationship ||
+                  (dossier as any).nomineeRelation ||
+                  '';
+
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <span className="text-on-surface-variant block mb-1">Nominee Full Name</span>
+                      <span className="font-semibold text-on-surface text-sm">{dossier.nominee_name || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block mb-1">Relationship</span>
+                      {relationship ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                          {relationship}
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-on-surface text-sm">—</span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-on-surface-variant block mb-1">Date of Birth</span>
+                      <span className="font-semibold text-on-surface text-sm">
+                        {(() => {
+                          if (!dossier.nominee_dob) return '—';
+                          const raw = dossier.nominee_dob.substring(0, 10);
+                          const parts = raw.split('-');
+                          if (parts.length === 3) {
+                            const formatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
+                            const birthYear = parseInt(parts[0], 10);
+                            const age = new Date().getFullYear() - birthYear;
+                            return `${formatted} (${age} yrs)`;
+                          }
+                          return raw;
+                        })()}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {dossier.nominee_id_view_url || dossier.nominee_id_url ? (
                 <div className="pt-2">
                   <span className="text-xs font-semibold text-on-surface block mb-2">Nominee ID Proof:</span>
                   <div
-                    className="border border-border rounded-lg overflow-hidden cursor-pointer group max-w-sm"
+                    className="border border-border rounded-xl overflow-hidden cursor-pointer group max-w-sm bg-surface shadow-sm hover:border-primary/50 transition-all"
                     onClick={() => setEnlargedImage({ url: dossier.nominee_id_view_url || dossier.nominee_id_url!, title: 'Nominee ID Proof' })}
                   >
-                    <img src={dossier.nominee_id_view_url || dossier.nominee_id_url!} alt="Nominee ID" className="w-full h-36 object-cover group-hover:scale-105 transition-transform" />
-                    <div className="p-2 bg-surface-container text-xs font-semibold text-center text-on-surface">Nominee Identity Photo</div>
+                    <img
+                      src={dossier.nominee_id_view_url || dossier.nominee_id_url!}
+                      alt="Nominee ID"
+                      className="w-full h-40 object-cover group-hover:scale-105 transition-transform"
+                    />
+                    <div className="p-2.5 bg-surface-container/60 border-t border-border flex items-center justify-between text-xs font-semibold text-on-surface">
+                      <span>Nominee Identity Document</span>
+                      <span className="text-primary text-[11px] font-bold group-hover:underline flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[14px]">zoom_in</span> Click to Enlarge
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : null}

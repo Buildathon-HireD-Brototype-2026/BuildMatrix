@@ -257,7 +257,7 @@ export default function KycWizardScreen() {
 
         // Nominee
         setNomineeName(d.nominee_name || "");
-        setNomineeRelationship(d.nominee_relationship || "Spouse");
+        setNomineeRelationship(d.nominee_relationship || (d as any).nominee_relation || "Spouse");
         setNomineeDob(d.nominee_dob ? formatToIndianDate(d.nominee_dob) : "");
         setNomineeIdUrl(d.nominee_id_url || null);
       }
