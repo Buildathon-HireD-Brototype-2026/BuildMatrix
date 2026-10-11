@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { AdminKycDossier } from '../types';
 import { driverKycService } from '../services/driverKyc.service';
 import { Button } from '../../../components/common/Button';
@@ -17,11 +17,25 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'personal' | 'selfie' | 'documents' | 'nominee'>('all');
   const [isApproving, setIsApproving] = useState<boolean>(false);
+  const [showApproveModal, setShowApproveModal] = useState<boolean>(false);
+  const [sendPhoneAlert, setSendPhoneAlert] = useState<boolean>(true);
+  const [customNotificationMessage, setCustomNotificationMessage] = useState<string>('');
+  const [isCustomizingAlert, setIsCustomizingAlert] = useState<boolean>(false);
+  const [approveError, setApproveError] = useState<string | null>(null);
+  const [toastNotification, setToastNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
   const [showRejectForm, setShowRejectForm] = useState<boolean>(false);
   const [rejectionReason, setRejectionReason] = useState<string>('');
   const [rejectedFields, setRejectedFields] = useState<string[]>([]);
   const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
   const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (toastNotification) {
+      const timer = setTimeout(() => setToastNotification(null), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [toastNotification]);
 
   const getDoc = (type: string) => {
     return dossier.documents?.find((d) => d.document_type === type);
@@ -29,25 +43,31 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
 
   const driverId = Number(dossier.driver_id || (dossier as any).id);
 
-  const handleApprove = async () => {
+  const handleConfirmApprove = async () => {
     if (!driverId || isNaN(driverId)) {
-      alert('Error: Invalid or missing driver ID on this dossier.');
+      setApproveError('Error: Invalid or missing driver ID on this dossier.');
       return;
     }
 
-    const confirmApprove = window.confirm(
-      `Are you sure you want to approve driver ${dossier.name}? This will activate their account and immediately unlock live trip assignments on their mobile app.`
-    );
-    if (!confirmApprove) return;
-
+    setApproveError(null);
     setIsApproving(true);
     try {
-      await driverKycService.approveDriverKyc(driverId);
-      alert(`Driver ${dossier.name} successfully approved and activated!`);
-      onActionComplete();
-      onClose();
+      await driverKycService.approveDriverKyc(driverId, {
+        send_notification: sendPhoneAlert,
+        custom_message: customNotificationMessage.trim() || undefined,
+        note: customNotificationMessage.trim() || 'Approved via Admin KYC Inspection',
+      });
+      setShowApproveModal(false);
+      setToastNotification({
+        message: `Driver ${dossier.name} successfully approved & activated! Phone alert dispatched.`,
+        type: 'success',
+      });
+      setTimeout(() => {
+        onActionComplete();
+        onClose();
+      }, 1400);
     } catch (err: any) {
-      alert(`Approval failed: ${err.message || 'Unknown error'}`);
+      setApproveError(`Approval failed: ${err.message || 'Unknown error'}`);
     } finally {
       setIsApproving(false);
     }
@@ -180,7 +200,10 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
               variant="primary"
               size="sm"
               isLoading={isApproving}
-              onClick={handleApprove}
+              onClick={() => {
+                setApproveError(null);
+                setShowApproveModal(true);
+              }}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
               leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
             >
@@ -649,7 +672,10 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
               variant="primary"
               size="sm"
               isLoading={isApproving}
-              onClick={handleApprove}
+              onClick={() => {
+                setApproveError(null);
+                setShowApproveModal(true);
+              }}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               Approve & Activate Driver
@@ -831,6 +857,216 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
               </Button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* APPROVAL & PHONE ALERT SUB-MODAL */}
+      {showApproveModal && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-2.5 sm:p-5 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto">
+          <div className="bg-surface border border-emerald-500/30 rounded-2xl w-full max-w-lg max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl overflow-hidden my-auto animate-scale-in">
+            {/* Modal Header (Sticky) */}
+            <div className="p-4 sm:p-5 border-b border-border flex items-center justify-between shrink-0 bg-surface-container/50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 shadow-sm">
+                  <span className="material-symbols-outlined text-[24px]">verified_user</span>
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-on-surface">Approve Driver Dossier</h3>
+                  <p className="text-xs text-on-surface-variant">Activate fleet status & dispatch mobile notification</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowApproveModal(false)}
+                className="w-8 h-8 rounded-lg hover:bg-surface-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Close"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {/* Modal Body (Scrollable) */}
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+              {/* Driver Identity Card */}
+              <div className="p-3.5 rounded-xl bg-surface-container border border-border flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-sm shrink-0">
+                    {dossier.name ? dossier.name.charAt(0).toUpperCase() : 'D'}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-on-surface flex items-center gap-2 flex-wrap">
+                      <span className="truncate">{dossier.name}</span>
+                      <Badge variant="success">READY FOR ACTIVATION</Badge>
+                    </div>
+                    <div className="text-xs text-on-surface-variant flex items-center gap-2 mt-0.5 flex-wrap">
+                      <span>ID #{driverId}</span>
+                      <span>•</span>
+                      <span className="font-mono">{dossier.phone}</span>
+                      <span>•</span>
+                      <span>Step 5/5 Dossier</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Verification & Access Unlocks Checklist */}
+              <div className="space-y-2 bg-surface-container-low/70 rounded-xl p-3.5 border border-border/60">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  Compliance & Access Impact:
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="flex items-start gap-2 p-2 rounded-lg bg-surface-container/60 border border-border/50">
+                    <span className="material-symbols-outlined text-emerald-400 text-[18px] shrink-0">bolt</span>
+                    <span className="text-on-surface">Account elevated to <strong className="text-emerald-400 font-semibold">ACTIVE</strong> fleet driver</span>
+                  </div>
+                  <div className="flex items-start gap-2 p-2 rounded-lg bg-surface-container/60 border border-border/50">
+                    <span className="material-symbols-outlined text-emerald-400 text-[18px] shrink-0">lock_open</span>
+                    <span className="text-on-surface">Immediately unlocks mobile Trips & Wallet</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Phone Alert / Notification Card (Customizable) */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-emerald-400 text-[20px]">smartphone</span>
+                    <span className="text-xs font-bold text-on-surface uppercase tracking-wide">
+                      Driver Phone Notification Alert
+                    </span>
+                  </div>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium">
+                    Push & SMS Alert
+                  </span>
+                </div>
+
+                {/* Simulated Phone Lockscreen / In-App Notification Preview */}
+                <div className="bg-surface-container-highest/90 border border-border/80 rounded-xl p-3.5 shadow-md flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow">
+                    <span className="material-symbols-outlined text-[18px]">directions_car</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between text-[11px] text-on-surface-variant mb-0.5">
+                      <span className="font-semibold text-on-surface">HIRED Driver App</span>
+                      <span>Just now</span>
+                    </div>
+                    <p className="text-xs font-bold text-emerald-400">
+                      KYC Application Approved! 🎉
+                    </p>
+                    <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed break-words">
+                      {customNotificationMessage.trim() || `Welcome aboard, ${dossier.name}! Your KYC documents have been verified. You can now go online to accept trips and receive payouts.`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Customization Controls */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={sendPhoneAlert}
+                        onChange={(e) => setSendPhoneAlert(e.target.checked)}
+                        className="rounded border-border text-emerald-500 focus:ring-emerald-500 w-4 h-4 cursor-pointer accent-emerald-500"
+                      />
+                      <span>Send Instant Push Alert & SMS to <strong className="font-mono">{dossier.phone}</strong></span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomizingAlert(!isCustomizingAlert)}
+                      className="text-xs text-emerald-400 hover:text-emerald-300 underline font-medium cursor-pointer"
+                    >
+                      {isCustomizingAlert ? 'Hide custom message' : 'Customise notification'}
+                    </button>
+                  </div>
+
+                  {isCustomizingAlert && (
+                    <div className="space-y-2 pt-2 animate-fade-in">
+                      <textarea
+                        value={customNotificationMessage}
+                        onChange={(e) => setCustomNotificationMessage(e.target.value)}
+                        placeholder={`Enter custom message to show on driver's phone notification...`}
+                        rows={2}
+                        className="w-full text-xs p-2.5 rounded-lg bg-surface border border-border text-on-surface focus:outline-none focus:border-emerald-500 placeholder:text-on-surface-variant/50"
+                      />
+                      <div className="flex flex-wrap gap-1.5 items-center">
+                        <span className="text-[10px] text-on-surface-variant self-center mr-1">Quick presets:</span>
+                        <button
+                          type="button"
+                          onClick={() => setCustomNotificationMessage(`Welcome aboard ${dossier.name}! Your KYC documents are verified. Open HIRED app to begin trips.`)}
+                          className="text-[10px] px-2 py-0.5 rounded-md bg-surface-container border border-border text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                        >
+                          Standard
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCustomNotificationMessage(`Hi ${dossier.name}, congratulations! You are approved for high-priority rides in your assigned fleet zone.`)}
+                          className="text-[10px] px-2 py-0.5 rounded-md bg-surface-container border border-border text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                        >
+                          Priority Fleet
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCustomNotificationMessage(`Approved! Please review the safety guidelines in the app and go online to start accepting bookings.`)}
+                          className="text-[10px] px-2 py-0.5 rounded-md bg-surface-container border border-border text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                        >
+                          Safety First
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Inline Error Message */}
+              {approveError && (
+                <div className="p-3 rounded-xl bg-error/10 border border-error/30 text-error text-xs flex items-center gap-2 animate-fade-in">
+                  <span className="material-symbols-outlined text-[18px]">error</span>
+                  <span className="flex-1 font-medium">{approveError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer (Sticky) */}
+            <div className="p-3.5 sm:p-4 border-t border-border flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-surface-container/30">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowApproveModal(false)}
+                disabled={isApproving}
+                className="w-full sm:w-auto"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={isApproving}
+                onClick={handleConfirmApprove}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white w-full sm:w-auto shadow-lg shadow-emerald-500/20 font-semibold"
+                leftIcon={<span className="material-symbols-outlined text-[18px]">check_circle</span>}
+              >
+                Confirm Approval & Send Alert
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING TOAST NOTIFICATION */}
+      {toastNotification && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto px-4 sm:px-5 py-3 rounded-2xl bg-surface-container/95 dark:bg-surface-container-high/95 backdrop-blur-md border border-emerald-500/40 text-on-surface shadow-2xl flex items-center gap-3.5 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+            toastNotification.type === 'success'
+              ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
+              : 'bg-error/15 border border-error/30 text-error'
+          }`}>
+            <span className="material-symbols-outlined text-[18px]">
+              {toastNotification.type === 'success' ? 'check' : 'error'}
+            </span>
+          </div>
+          <span className="text-xs sm:text-sm font-semibold text-on-surface">
+            {toastNotification.message}
+          </span>
         </div>
       )}
 

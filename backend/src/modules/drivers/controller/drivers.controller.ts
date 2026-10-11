@@ -30,6 +30,7 @@ import {
   KycStepSelfieDto,
   KycStepDocumentDto,
   KycStepNomineeDto,
+  AdminApproveKycDto,
   AdminRejectKycDto,
   CreateAvailabilitySlotDto,
   UpdateAvailabilitySlotDto,
@@ -433,9 +434,13 @@ export class DriversController {
   @Post(DRIVERS_ROUTES.ADMIN_KYC_APPROVE)
   @Roles('admin')
   @ApiOperation({ summary: 'Admin: Approve driver KYC and activate account' })
-  async adminApproveKyc(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+  async adminApproveKyc(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+    @Body() dto?: AdminApproveKycDto,
+  ) {
     const admin = req.user as any;
-    const data = await this.driversService.adminApproveKyc(id, admin.id);
+    const data = await this.driversService.adminApproveKyc(id, admin.id, dto);
     return {
       message: 'Driver KYC successfully approved and activated',
       data,

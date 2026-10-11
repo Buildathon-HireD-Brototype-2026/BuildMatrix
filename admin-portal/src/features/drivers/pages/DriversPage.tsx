@@ -18,6 +18,14 @@ export const DriversPage: React.FC = () => {
   // Inspection modal state
   const [selectedDossier, setSelectedDossier] = useState<AdminKycDossier | null>(null);
   const [isLoadingDossier, setIsLoadingDossier] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    if (toastMessage) {
+      const timer = setTimeout(() => setToastMessage(null), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMessage]);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -51,7 +59,10 @@ export const DriversPage: React.FC = () => {
         setSelectedDossier(res.data);
       }
     } catch (err: any) {
-      alert(`Could not load driver dossier: ${err.message || 'Network error'}`);
+      setToastMessage({
+        message: `Could not load driver dossier: ${err.message || 'Network error'}`,
+        type: 'error',
+      });
     } finally {
       setIsLoadingDossier(false);
     }
@@ -227,6 +238,24 @@ export const DriversPage: React.FC = () => {
 
   return (
     <PageContainer>
+      {/* Floating Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto px-4 sm:px-5 py-3 rounded-2xl bg-surface-container/95 dark:bg-surface-container-high/95 backdrop-blur-md border border-emerald-500/40 text-on-surface shadow-2xl flex items-center gap-3.5 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+            toastMessage.type === 'success'
+              ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-400'
+              : 'bg-error/15 border border-error/30 text-error'
+          }`}>
+            <span className="material-symbols-outlined text-[18px]">
+              {toastMessage.type === 'success' ? 'check' : 'error'}
+            </span>
+          </div>
+          <span className="text-xs sm:text-sm font-semibold text-on-surface">
+            {toastMessage.message}
+          </span>
+        </div>
+      )}
+
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-border">
         <div>

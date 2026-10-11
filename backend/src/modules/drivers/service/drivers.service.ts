@@ -12,6 +12,7 @@ import {
   KycStepSelfieDto,
   KycStepDocumentDto,
   KycStepNomineeDto,
+  AdminApproveKycDto,
   AdminRejectKycDto,
   CreateAvailabilitySlotDto,
   UpdateAvailabilitySlotDto,
@@ -539,7 +540,7 @@ export class DriversService {
   /**
    * Admin: Approve driver KYC
    */
-  async adminApproveKyc(driverId: number, adminId: number) {
+  async adminApproveKyc(driverId: number, adminId: number, _dto?: AdminApproveKycDto) {
     const dossier = await this.driversRepository.getAdminKycDossier(driverId);
     if (!dossier) {
       throw new NotFoundException({

@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { LicenseTypeOption } from '../model/drivers.model';
 
 export class CreateDriverProfileDto {
@@ -248,6 +248,20 @@ export class KycStepNomineeDto {
   @IsOptional()
   @IsString()
   nomineePhone?: string;
+}
+
+export class AdminApproveKycDto {
+  @IsOptional()
+  @IsString()
+  note?: string;
+
+  @IsOptional()
+  @IsString()
+  custom_message?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  send_notification?: boolean;
 }
 
 export class AdminRejectKycDto {

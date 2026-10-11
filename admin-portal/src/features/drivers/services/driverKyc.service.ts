@@ -45,12 +45,15 @@ export const driverKycService = {
   /**
    * Admin approves driver KYC dossier -> status becomes 'active'
    */
-  async approveDriverKyc(driverId: number): Promise<ActionResponse> {
+  async approveDriverKyc(
+    driverId: number,
+    payload?: { note?: string; custom_message?: string; send_notification?: boolean }
+  ): Promise<ActionResponse> {
     const id = Number(driverId);
     if (!id || isNaN(id)) {
       throw new Error(`Invalid driver ID: ${driverId}`);
     }
-    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${id}/approve`);
+    return apiClient.post<ActionResponse>(`/admin/drivers/kyc/${id}/approve`, payload || {});
   },
 
   /**
