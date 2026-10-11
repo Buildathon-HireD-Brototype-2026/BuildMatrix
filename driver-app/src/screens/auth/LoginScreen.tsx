@@ -148,7 +148,7 @@ export default function LoginScreen() {
 
   const handleQuickFillDemo = () => {
     setValue("phone", "9888877777", { shouldValidate: true });
-    setValue("password", "password123", { shouldValidate: true });
+    setValue("password", "Password123", { shouldValidate: true });
     if (serverError) setServerError("");
     if (successMessage) setSuccessMessage("");
   };

@@ -149,14 +149,19 @@ export default function SignupDetailsScreen() {
         met: pwd.length >= 8,
       },
       {
-        id: "case",
-        label: "Upper & lowercase letters",
-        met: /[A-Z]/.test(pwd) && /[a-z]/.test(pwd),
+        id: "upper",
+        label: "At least one uppercase letter (A-Z)",
+        met: /[A-Z]/.test(pwd),
       },
       {
         id: "num",
-        label: "At least one number or symbol",
-        met: /[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(pwd),
+        label: "At least one number (0-9)",
+        met: /\d/.test(pwd),
+      },
+      {
+        id: "sym",
+        label: "At least one symbol (!@#$%...)",
+        met: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(pwd),
       },
     ];
   }, [passwordValue]);
@@ -167,9 +172,9 @@ export default function SignupDetailsScreen() {
     if (!pwd) return { score: 0, label: "", color: theme.border };
     let score = 0;
     if (pwd.length >= 8) score += 1;
-    if (pwd.length >= 10) score += 1;
-    if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score += 1;
-    if (/[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(pwd)) score += 1;
+    if (/[A-Z]/.test(pwd)) score += 1;
+    if (/\d/.test(pwd)) score += 1;
+    if (/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(pwd)) score += 1;
 
     switch (score) {
       case 1:
@@ -205,11 +210,11 @@ export default function SignupDetailsScreen() {
     if (
       trimmedPassword.length < 8 ||
       !/[A-Z]/.test(trimmedPassword) ||
-      !/[a-z]/.test(trimmedPassword) ||
-      !/[\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(trimmedPassword)
+      !/\d/.test(trimmedPassword) ||
+      !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?`~]/.test(trimmedPassword)
     ) {
       setServerError(
-        "Password must be at least 8 characters and include uppercase, lowercase, and a number or symbol.",
+        "Password must be at least 8 characters and include at least one uppercase letter, one number, and one symbol.",
       );
       return;
     }

@@ -4,7 +4,7 @@ import { PasswordUtil } from '../../utils/password.util';
 
 async function seed() {
   console.log('Seeding initial demo data...');
-  const passwordHash = await PasswordUtil.hash('password123');
+  const passwordHash = await PasswordUtil.hash('Password123');
 
   try {
     // 1. Seed Company
