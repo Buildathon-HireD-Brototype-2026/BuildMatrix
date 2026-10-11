@@ -46,7 +46,10 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
     }
   };
 
+  const [rejectError, setRejectError] = useState<string | null>(null);
+
   const toggleRejectedField = (field: string) => {
+    setRejectError(null);
     if (rejectedFields.includes(field)) {
       setRejectedFields(rejectedFields.filter((f) => f !== field));
     } else {
@@ -55,22 +58,47 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
   };
 
   const handleConfirmReject = async () => {
-    if (!rejectionReason.trim()) {
-      alert('Please enter a clear explanation for the driver explaining why the dossier was rejected.');
+    setRejectError(null);
+    let finalReason = rejectionReason.trim();
+    let finalFields = [...rejectedFields];
+
+    // If neither document is checked nor reason typed
+    if (!finalReason && finalFields.length === 0) {
+      setRejectError('Please select at least one failed document or enter an explanation note.');
       return;
+    }
+
+    // Auto-generate clear explanation if admin selected documents without typing text
+    if (!finalReason && finalFields.length > 0) {
+      const labelsMap: Record<string, string> = {
+        driving_licence: 'Driving Licence',
+        identity_card: 'Identity Card (Aadhaar/Voter)',
+        pan_card: 'PAN Card',
+        police_clearance: 'Police Clearance Certificate (PCC)',
+        selfie: 'Profile Live Selfie',
+        personal_details: 'Personal Information',
+        nominee_details: 'Nominee & Emergency Contact',
+      };
+      const failedNames = finalFields.map((f) => labelsMap[f] || f).join(', ');
+      finalReason = `The following item(s) did not pass verification: ${failedNames}. Please review the guidelines, upload clear and valid documentation, and re-submit your dossier.`;
+    }
+
+    // Default to personal_details if reason provided but no specific checkbox checked
+    if (finalFields.length === 0) {
+      finalFields = ['personal_details'];
     }
 
     setIsSubmittingReject(true);
     try {
       await driverKycService.rejectDriverKyc(dossier.driver_id, {
-        reason: rejectionReason.trim(),
-        rejected_fields: rejectedFields,
+        reason: finalReason,
+        rejected_fields: finalFields,
       });
-      alert(`Driver ${dossier.name} dossier marked as rejected. Explanation sent to driver app.`);
+      setShowRejectForm(false);
       onActionComplete();
       onClose();
     } catch (err: any) {
-      alert(`Rejection submission failed: ${err.message || 'Unknown error'}`);
+      setRejectError(`Rejection submission failed: ${err.message || 'Unknown error'}`);
     } finally {
       setIsSubmittingReject(false);
     }
@@ -617,16 +645,51 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
               Provide a clear, detailed reason for rejecting this driver's application. The explanation and marked documents will be displayed directly on the driver's mobile app so they can make corrections and re-submit.
             </p>
 
+            {/* Quick Reason Suggestions */}
+            <div>
+              <span className="text-[11px] text-on-surface-variant font-medium block mb-1.5">
+                Quick Reason Suggestions:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Document scan is blurry or unreadable',
+                  'Document has expired',
+                  'Details mismatch with submitted info',
+                  'Incomplete document / missing back side',
+                ].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      setRejectionReason((prev) => (prev ? `${prev}. ${chip}` : chip));
+                      setRejectError(null);
+                    }}
+                    className="text-[11px] px-2.5 py-1 rounded-full bg-surface-container border border-border text-on-surface-variant hover:text-on-surface hover:border-primary/50 transition-colors"
+                  >
+                    + {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Explanation Field */}
             <div>
-              <label className="text-xs font-bold text-on-surface block mb-1">
-                Rejection Explanation Note <span className="text-error">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-bold text-on-surface block">
+                  Rejection Explanation Note
+                </label>
+                <span className="text-[10px] text-on-surface-variant">
+                  Auto-generated if failed items are checked below
+                </span>
+              </div>
               <textarea
                 value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Police Clearance Certificate scan is blurry and unreadable; please upload a high-resolution color scan. Driving Licence has expired."
-                rows={4}
+                onChange={(e) => {
+                  setRejectionReason(e.target.value);
+                  setRejectError(null);
+                }}
+                placeholder="Optional custom note. If left blank, a standard notice will be automatically created from the selected failed items below."
+                rows={3}
                 className="w-full text-xs p-3 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:border-error resize-none"
               />
             </div>
@@ -666,6 +729,14 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Inline Error Message */}
+            {rejectError && (
+              <div className="p-2.5 rounded-lg bg-error/10 border border-error/30 text-error text-xs flex items-center gap-2 animate-fade-in">
+                <span className="material-symbols-outlined text-[18px]">error</span>
+                <span>{rejectError}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
               <Button variant="ghost" size="sm" onClick={() => setShowRejectForm(false)}>
