@@ -14,7 +14,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<CompanyUser | null>(() => storage.get<CompanyUser>(STORAGE_KEYS.AUTH_USER));
   const [token, setToken] = useState<string | null>(() => storage.get<string>(STORAGE_KEYS.AUTH_TOKEN) || storage.cookies.get(STORAGE_KEYS.AUTH_TOKEN));
   const [refreshToken, setRefreshToken] = useState<string | null>(() => storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN));
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  // Fast path: if no stored refresh token exists, do not block initial render with loading screen
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    const hasStoredRefreshToken = Boolean(
+      storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) ||
+      storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN)
+    );
+    return hasStoredRefreshToken;
+  });
 
   const clearSession = useCallback(() => {
     setUser(null);
@@ -57,8 +65,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return;
       }
 
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Auth refresh timed out')), 3500)
+      );
+
       try {
-        const data = await authApi.refreshToken(storedRefreshToken);
+        const refreshPromise = authApi.refreshToken(storedRefreshToken);
+        const data = (await Promise.race([refreshPromise, timeoutPromise])) as Session;
+
         if (data && data.accessToken) {
           setSession(data);
         } else {

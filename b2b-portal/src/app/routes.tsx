@@ -1,16 +1,47 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { CompanyLayout } from '../components/layout/CompanyLayout';
-import { LoginPage } from '../features/auth/pages/LoginPage';
-import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage';
-import { CompanyHomePage } from '../features/dashboard/pages/DashboardPage';
-import { CompanyProfilePage, CompanyDocumentsPage } from '../features/profile';
-import { CreateOrderPage } from '../features/orders/pages/CreateOrderPage';
-import { NavigationPlaceholderPage } from '../components/common/NavigationPlaceholderPage';
 import { companyNavigation } from '../components/layout/navigation';
 import { ROUTES } from './config';
+
+// Route-level code splitting: pages load on-demand, optimizing initial landing load
+const LoginPage = React.lazy(() =>
+  import('../features/auth/pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const ForgotPasswordPage = React.lazy(() =>
+  import('../features/auth/pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = React.lazy(() =>
+  import('../features/auth/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const CompanyHomePage = React.lazy(() =>
+  import('../features/dashboard/pages/DashboardPage').then((m) => ({ default: m.CompanyHomePage }))
+);
+const CompanyProfilePage = React.lazy(() =>
+  import('../features/profile').then((m) => ({ default: m.CompanyProfilePage }))
+);
+const CompanyDocumentsPage = React.lazy(() =>
+  import('../features/profile').then((m) => ({ default: m.CompanyDocumentsPage }))
+);
+const CreateOrderPage = React.lazy(() =>
+  import('../features/orders/pages/CreateOrderPage').then((m) => ({ default: m.CreateOrderPage }))
+);
+const NavigationPlaceholderPage = React.lazy(() =>
+  import('../components/common/NavigationPlaceholderPage').then((m) => ({ default: m.NavigationPlaceholderPage }))
+);
+
+const PageLoader: React.FC = () => (
+  <div className="portal-loading-screen" role="status" aria-label="Loading page">
+    <span className="portal-spinner" />
+  </div>
+);
+
+const LazyRoute: React.FC<{ component: React.ComponentType }> = ({ component: Component }) => (
+  <Suspense fallback={<PageLoader />}>
+    <Component />
+  </Suspense>
+);
 
 export interface PublicRouteProps {
   children?: React.ReactNode;
@@ -71,9 +102,9 @@ export const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route element={<PublicRoute />}>
-        <Route path={ROUTES.AUTH.LOGIN} element={<LoginPage />} />
-        <Route path={ROUTES.AUTH.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
-        <Route path={ROUTES.AUTH.RESET_PASSWORD} element={<ResetPasswordPage />} />
+        <Route path={ROUTES.AUTH.LOGIN} element={<LazyRoute component={LoginPage} />} />
+        <Route path={ROUTES.AUTH.FORGOT_PASSWORD} element={<LazyRoute component={ForgotPasswordPage} />} />
+        <Route path={ROUTES.AUTH.RESET_PASSWORD} element={<LazyRoute component={ResetPasswordPage} />} />
       </Route>
 
       <Route
@@ -83,17 +114,21 @@ export const AppRoutes: React.FC = () => {
           </ProtectedRoute>
         }
       >
-        <Route path={ROUTES.COMPANY.ROOT} element={<CompanyHomePage />} />
+        <Route path={ROUTES.COMPANY.ROOT} element={<LazyRoute component={CompanyHomePage} />} />
         <Route path={ROUTES.COMPANY.DASHBOARD_ALIAS} element={<Navigate to="/" replace />} />
-        <Route path={ROUTES.COMPANY.PROFILE} element={<CompanyProfilePage />} />
-        <Route path="/documents" element={<CompanyDocumentsPage />} />
-        <Route path="/orders/create" element={<CreateOrderPage />} />
+        <Route path={ROUTES.COMPANY.PROFILE} element={<LazyRoute component={CompanyProfilePage} />} />
+        <Route path="/documents" element={<LazyRoute component={CompanyDocumentsPage} />} />
+        <Route path="/orders/create" element={<LazyRoute component={CreateOrderPage} />} />
         {companyNavigation
           .slice(1)
           .flatMap((group) => group.items)
           .filter((item) => item.path !== '/orders/create')
           .map((item) => (
-            <Route key={item.path} path={item.path} element={<NavigationPlaceholderPage />} />
+            <Route
+              key={item.path}
+              path={item.path}
+              element={<LazyRoute component={NavigationPlaceholderPage} />}
+            />
           ))}
       </Route>
 

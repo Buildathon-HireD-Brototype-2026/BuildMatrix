@@ -1,17 +1,49 @@
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   StyleSheet,
   Text,
   View,
   ScrollView,
-  SafeAreaView,
+  RefreshControl,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
 import { TripsTruckIcon } from "../../components/common/DashboardIcons";
+import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
+import { getKycState } from "../../services/kyc.service";
+import type { KycState } from "../../types/kyc";
 
 export default function TripsScreen() {
   const { theme, isDark } = useTheme();
+
+  const [kycState, setKycState] = useState<KycState | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+
+  const fetchKyc = useCallback(async (refresh = false) => {
+    if (refresh) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
+    try {
+      const res = await getKycState();
+      if (res && res.data) {
+        setKycState(res.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch KYC state on trips screen:", err);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchKyc();
+  }, [fetchKyc]);
+
+  const isVerifiedActive = kycState?.status === "active";
 
   const mockTrips = [
     {
@@ -57,6 +89,14 @@ export default function TripsScreen() {
           { backgroundColor: theme.background },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => fetchKyc(true)}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
       >
         {/* Page Title Section */}
         <View style={styles.headerRow}>
@@ -78,109 +118,123 @@ export default function TripsScreen() {
                 My Trips
               </Text>
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                Assigned dispatches and journey logs
+                {isVerifiedActive
+                  ? "Assigned dispatches and journey logs"
+                  : "Verification status and dispatch eligibility"}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Trips Cards List */}
-        {mockTrips.map((trip) => (
-          <View
-            key={trip.id}
-            style={[
-              styles.tripCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                shadowColor: isDark ? "#000000" : "#0F172A",
-              },
-            ]}
-          >
-            <View style={styles.cardTopRow}>
-              <View>
-                <Text style={[styles.tripId, { color: theme.primary }]}>
-                  {trip.id}
-                </Text>
-                <Text style={[styles.tripDate, { color: theme.textSecondary }]}>
-                  {trip.date}
-                </Text>
-              </View>
+        {/* Verification Lifecycle Gate:
+            Drivers in onboarding, under review, or unverified status ONLY see their current verification status */}
+        {!isVerifiedActive ? (
+          <VerificationStatusGate
+            pageType="trips"
+            kycState={kycState}
+            isLoading={isLoading}
+            onRefresh={() => fetchKyc(true)}
+            isRefreshing={isRefreshing}
+          />
+        ) : (
+          /* Trips Cards List (visible strictly after active verification approval) */
+          mockTrips.map((trip) => (
+            <View
+              key={trip.id}
+              style={[
+                styles.tripCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  shadowColor: isDark ? "#000000" : "#0F172A",
+                },
+              ]}
+            >
+              <View style={styles.cardTopRow}>
+                <View>
+                  <Text style={[styles.tripId, { color: theme.primary }]}>
+                    {trip.id}
+                  </Text>
+                  <Text style={[styles.tripDate, { color: theme.textSecondary }]}>
+                    {trip.date}
+                  </Text>
+                </View>
 
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor: trip.badgeBg,
-                  },
-                ]}
-              >
-                <Text style={[styles.statusText, { color: trip.statusColor }]}>
-                  {trip.status}
-                </Text>
-              </View>
-            </View>
-
-            {/* Route Timeline */}
-            <View style={styles.routeBox}>
-              <View style={styles.routeItem}>
                 <View
                   style={[
-                    styles.stopDot,
-                    { backgroundColor: theme.primary },
+                    styles.statusBadge,
+                    {
+                      backgroundColor: trip.badgeBg,
+                    },
                   ]}
                 >
-                  <View style={styles.stopInnerDot} />
-                </View>
-                <View style={styles.routeTextContainer}>
-                  <Text style={[styles.stopLabel, { color: theme.textMuted }]}>
-                    PICKUP
-                  </Text>
-                  <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
-                    {trip.from}
+                  <Text style={[styles.statusText, { color: trip.statusColor }]}>
+                    {trip.status}
                   </Text>
                 </View>
               </View>
 
-              <View
-                style={[
-                  styles.routeConnector,
-                  { backgroundColor: isDark ? theme.border : theme.borderLight },
-                ]}
-              />
+              {/* Route Timeline */}
+              <View style={styles.routeBox}>
+                <View style={styles.routeItem}>
+                  <View
+                    style={[
+                      styles.stopDot,
+                      { backgroundColor: theme.primary },
+                    ]}
+                  >
+                    <View style={styles.stopInnerDot} />
+                  </View>
+                  <View style={styles.routeTextContainer}>
+                    <Text style={[styles.stopLabel, { color: theme.textMuted }]}>
+                      PICKUP
+                    </Text>
+                    <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
+                      {trip.from}
+                    </Text>
+                  </View>
+                </View>
 
-              <View style={styles.routeItem}>
                 <View
                   style={[
-                    styles.stopDot,
-                    { backgroundColor: theme.tertiary },
+                    styles.routeConnector,
+                    { backgroundColor: isDark ? theme.border : theme.borderLight },
                   ]}
-                >
-                  <View style={styles.stopInnerDot} />
-                </View>
-                <View style={styles.routeTextContainer}>
-                  <Text style={[styles.stopLabel, { color: theme.textMuted }]}>
-                    DROPOFF
-                  </Text>
-                  <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
-                    {trip.to}
-                  </Text>
+                />
+
+                <View style={styles.routeItem}>
+                  <View
+                    style={[
+                      styles.stopDot,
+                      { backgroundColor: theme.tertiary },
+                    ]}
+                  >
+                    <View style={styles.stopInnerDot} />
+                  </View>
+                  <View style={styles.routeTextContainer}>
+                    <Text style={[styles.stopLabel, { color: theme.textMuted }]}>
+                      DROPOFF
+                    </Text>
+                    <Text style={[styles.routeAddress, { color: theme.textPrimary }]}>
+                      {trip.to}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <View style={[styles.cardDivider, { backgroundColor: theme.border }]} />
+              <View style={[styles.cardDivider, { backgroundColor: theme.border }]} />
 
-            <View style={styles.cardFooter}>
-              <Text style={[styles.fareLabel, { color: theme.textSecondary }]}>
-                Trip Payout
-              </Text>
-              <Text style={[styles.fareValue, { color: theme.textPrimary }]}>
-                {trip.fare}
-              </Text>
+              <View style={styles.cardFooter}>
+                <Text style={[styles.fareLabel, { color: theme.textSecondary }]}>
+                  Trip Payout
+                </Text>
+                <Text style={[styles.fareValue, { color: theme.textPrimary }]}>
+                  {trip.fare}
+                </Text>
+              </View>
             </View>
-          </View>
-        ))}
+          ))
+        )}
       </ScrollView>
     </View>
   );

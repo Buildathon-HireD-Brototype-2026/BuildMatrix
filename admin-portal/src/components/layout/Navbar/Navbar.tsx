@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../../../features/auth';
+import { useAuth } from '../../../features/auth/hooks/useAuth';
 import { useTheme } from '../../../hooks/useTheme';
 
 export interface NavbarProps {

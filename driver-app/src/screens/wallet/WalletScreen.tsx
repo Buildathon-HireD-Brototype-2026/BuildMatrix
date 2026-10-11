@@ -1,18 +1,50 @@
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   StyleSheet,
   Text,
   View,
   ScrollView,
-  SafeAreaView,
   Pressable,
+  RefreshControl,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
 import { EarningsIcon } from "../../components/common/DashboardIcons";
+import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
+import { getKycState } from "../../services/kyc.service";
+import type { KycState } from "../../types/kyc";
 
 export default function WalletScreen() {
   const { theme, isDark } = useTheme();
+
+  const [kycState, setKycState] = useState<KycState | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+
+  const fetchKyc = useCallback(async (refresh = false) => {
+    if (refresh) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
+    try {
+      const res = await getKycState();
+      if (res && res.data) {
+        setKycState(res.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch KYC state on wallet screen:", err);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchKyc();
+  }, [fetchKyc]);
+
+  const isVerifiedActive = kycState?.status === "active";
 
   const mockTransactions = [
     {
@@ -49,6 +81,14 @@ export default function WalletScreen() {
           { backgroundColor: theme.background },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => fetchKyc(true)}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
       >
         {/* Page Title Section */}
         <View style={styles.headerRow}>
@@ -70,124 +110,140 @@ export default function WalletScreen() {
                 Driver Wallet
               </Text>
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                Available earnings and payout transactions
+                {isVerifiedActive
+                  ? "Available earnings and payout transactions"
+                  : "Verification status and payout eligibility"}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* Balance Highlight Card */}
-        <View
-          style={[
-            styles.balanceCard,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              shadowColor: isDark ? "#000000" : "#0F172A",
-            },
-          ]}
-        >
-          <Text style={[styles.balanceCaption, { color: theme.textSecondary }]}>
-            AVAILABLE BALANCE
-          </Text>
-          <Text style={[styles.balanceAmount, { color: theme.textPrimary }]}>
-            ₹12,450
-          </Text>
-
-          <View style={styles.balanceActionRow}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.withdrawBtn,
-                { backgroundColor: theme.primary },
-                pressed && styles.btnPressed,
+        {/* Verification Lifecycle Gate:
+            Drivers in onboarding, under review, or unverified status ONLY see their current verification status */}
+        {!isVerifiedActive ? (
+          <VerificationStatusGate
+            pageType="wallet"
+            kycState={kycState}
+            isLoading={isLoading}
+            onRefresh={() => fetchKyc(true)}
+            isRefreshing={isRefreshing}
+          />
+        ) : (
+          <>
+            {/* Balance Highlight Card (strictly shown after verification approval) */}
+            <View
+              style={[
+                styles.balanceCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  shadowColor: isDark ? "#000000" : "#0F172A",
+                },
               ]}
             >
-              <Text style={[styles.withdrawBtnText, { color: theme.onPrimary }]}>
-                Request Payout
+              <Text style={[styles.balanceCaption, { color: theme.textSecondary }]}>
+                AVAILABLE BALANCE
               </Text>
-            </Pressable>
-          </View>
-        </View>
+              <Text style={[styles.balanceAmount, { color: theme.textPrimary }]}>
+                ₹12,450
+              </Text>
 
-        {/* Recent Transactions List */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            Recent Transactions
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.historyCard,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              shadowColor: isDark ? "#000000" : "#0F172A",
-            },
-          ]}
-        >
-          {mockTransactions.map((tx, index) => {
-            const isLast = index === mockTransactions.length - 1;
-            const isCredit = tx.type === "credit";
-
-            return (
-              <View
-                key={tx.id}
-                style={[
-                  styles.txRow,
-                  !isLast && {
-                    borderBottomWidth: 1,
-                    borderBottomColor: theme.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.txIconBox,
-                    {
-                      backgroundColor: isCredit
-                        ? isDark
-                          ? "rgba(5, 150, 105, 0.16)"
-                          : "#ECFDF5"
-                        : isDark
-                        ? "rgba(220, 38, 38, 0.16)"
-                        : theme.errorLight,
-                    },
+              <View style={styles.balanceActionRow}>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.withdrawBtn,
+                    { backgroundColor: theme.primary },
+                    pressed && styles.btnPressed,
                   ]}
                 >
-                  <Text
+                  <Text style={[styles.withdrawBtnText, { color: theme.onPrimary }]}>
+                    Request Payout
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Recent Transactions List (strictly shown after verification approval) */}
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                Recent Transactions
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.historyCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  shadowColor: isDark ? "#000000" : "#0F172A",
+                },
+              ]}
+            >
+              {mockTransactions.map((tx, index) => {
+                const isLast = index === mockTransactions.length - 1;
+                const isCredit = tx.type === "credit";
+
+                return (
+                  <View
+                    key={tx.id}
                     style={[
-                      styles.txIconSymbol,
-                      { color: isCredit ? theme.tertiary : theme.error },
+                      styles.txRow,
+                      !isLast && {
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                      },
                     ]}
                   >
-                    {isCredit ? "↓" : "↑"}
-                  </Text>
-                </View>
+                    <View
+                      style={[
+                        styles.txIconBox,
+                        {
+                          backgroundColor: isCredit
+                            ? isDark
+                              ? "rgba(5, 150, 105, 0.16)"
+                              : "#ECFDF5"
+                            : isDark
+                            ? "rgba(220, 38, 38, 0.16)"
+                            : theme.errorLight,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.txIconSymbol,
+                          { color: isCredit ? theme.tertiary : theme.error },
+                        ]}
+                      >
+                        {isCredit ? "↓" : "↑"}
+                      </Text>
+                    </View>
 
-                <View style={styles.txDetails}>
-                  <Text style={[styles.txTitle, { color: theme.textPrimary }]}>
-                    {tx.title}
-                  </Text>
-                  <Text style={[styles.txDate, { color: theme.textSecondary }]}>
-                    {tx.date}
-                  </Text>
-                </View>
+                    <View style={styles.txDetails}>
+                      <Text style={[styles.txTitle, { color: theme.textPrimary }]}>
+                        {tx.title}
+                      </Text>
+                      <Text style={[styles.txDate, { color: theme.textSecondary }]}>
+                        {tx.date}
+                      </Text>
+                    </View>
 
-                <Text
-                  style={[
-                    styles.txAmount,
-                    {
-                      color: isCredit ? theme.tertiary : theme.textPrimary,
-                    },
-                  ]}
-                >
-                  {tx.amount}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+                    <Text
+                      style={[
+                        styles.txAmount,
+                        {
+                          color: isCredit ? theme.tertiary : theme.textPrimary,
+                        },
+                      ]}
+                    >
+                      {tx.amount}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );
