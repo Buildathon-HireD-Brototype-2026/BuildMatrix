@@ -23,6 +23,9 @@ const DriversPage = React.lazy(() =>
 const OrdersPage = React.lazy(() =>
   import('../features/orders/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
 );
+const OrderDetailsPage = React.lazy(() =>
+  import('../features/orders/pages/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage }))
+);
 const TripsPage = React.lazy(() =>
   import('../features/trips/pages/TripsPage').then((m) => ({ default: m.TripsPage }))
 );
@@ -165,6 +168,10 @@ export const router = createBrowserRouter([
           {
             path: 'orders',
             element: <LazyRoute component={OrdersPage} />,
+          },
+          {
+            path: 'orders/:id',
+            element: <LazyRoute component={OrderDetailsPage} />,
           },
           {
             path: 'trips',

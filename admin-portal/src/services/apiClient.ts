@@ -8,7 +8,7 @@ export class ApiClient {
   private baseUrl: string;
   private inMemoryToken: string | null = null;
 
-  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL || '/api/v1') {
+  constructor(baseUrl: string = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/api/v1') {
     this.baseUrl = baseUrl;
   }
 
@@ -17,7 +17,11 @@ export class ApiClient {
   }
 
   getAuthToken(): string | null {
-    return this.inMemoryToken || localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    if (this.inMemoryToken) return this.inMemoryToken;
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    }
+    return null;
   }
 
   private buildUrl(endpoint: string, params?: Record<string, string | number | boolean | undefined>): string {
@@ -30,9 +34,10 @@ export class ApiClient {
       const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
       fullUrlString = `${normalizedBase}${normalizedEndpoint}`;
     } else {
+      const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'http://localhost';
       const normalizedBase = this.baseUrl.startsWith('/') ? this.baseUrl : `/${this.baseUrl}`;
       const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-      fullUrlString = `${window.location.origin}${normalizedBase.replace(/\/+$/, '')}${normalizedEndpoint}`;
+      fullUrlString = `${origin}${normalizedBase.replace(/\/+$/, '')}${normalizedEndpoint}`;
     }
 
     const url = new URL(fullUrlString);

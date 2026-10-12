@@ -21,7 +21,9 @@ export interface Order {
   rejected_at?: Date | string;
   cancelled_at?: Date | string | null;
   cancelled_by?: number | null;
-  cancellation_reason?: string | null;
+  company_name?: string;
+  company_email?: string;
+  company_phone?: string;
   created_at: Date | string;
   updated_at: Date | string;
 }
