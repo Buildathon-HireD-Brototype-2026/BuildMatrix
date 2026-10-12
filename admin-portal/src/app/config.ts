@@ -20,6 +20,7 @@ export const ROUTES = {
     DRIVERS: '/admin/drivers',
     KYC: '/admin/drivers',
     ORDERS: '/admin/orders',
+    ORDER_DETAILS: (id: string | number) => `/admin/orders/${id}`,
     TRIPS: '/admin/trips',
     EXPENSES: '/admin/expenses',
     PAYROLL: '/admin/payroll',

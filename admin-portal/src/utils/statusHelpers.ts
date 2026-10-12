@@ -58,12 +58,36 @@ export const getTripStatusBadgeConfig = (status: TripStatus): StatusBadgeConfig 
 
 export const getOrderStatusBadgeConfig = (status: OrderStatus): StatusBadgeConfig => {
   switch (status) {
+    case 'received':
     case 'PENDING':
       return {
-        label: 'Pending',
-        bgClass: 'bg-amber-500/10',
-        textClass: 'text-amber-400',
-        dotColorClass: 'bg-amber-400',
+        label: 'Received',
+        bgClass: 'bg-primary-container/30',
+        textClass: 'text-primary',
+        dotColorClass: 'bg-primary',
+      };
+    case 'accepted':
+    case 'COMPLETED':
+      return {
+        label: 'Accepted',
+        bgClass: 'bg-tertiary-container/20',
+        textClass: 'text-tertiary',
+        dotColorClass: 'bg-tertiary',
+      };
+    case 'rejected':
+      return {
+        label: 'Rejected',
+        bgClass: 'bg-error-container/30',
+        textClass: 'text-error',
+        dotColorClass: 'bg-error',
+      };
+    case 'cancelled':
+    case 'CANCELLED':
+      return {
+        label: 'Cancelled',
+        bgClass: 'bg-surface-variant',
+        textClass: 'text-on-surface-variant',
+        dotColorClass: 'bg-outline',
       };
     case 'SCHEDULED':
       return {

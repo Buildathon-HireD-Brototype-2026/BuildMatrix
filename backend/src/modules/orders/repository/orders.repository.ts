@@ -26,13 +26,22 @@ export class OrdersRepository {
 
   async findAll(): Promise<Order[]> {
     const res = await pool.query<Order>(
-      'SELECT * FROM orders ORDER BY created_at DESC',
+      `SELECT o.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone
+       FROM orders o
+       LEFT JOIN companies c ON o.company_id = c.id
+       ORDER BY o.created_at DESC`,
     );
     return res.rows;
   }
 
   async findById(id: number): Promise<Order | null> {
-    const res = await pool.query<Order>('SELECT * FROM orders WHERE id = $1', [id]);
+    const res = await pool.query<Order>(
+      `SELECT o.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone
+       FROM orders o
+       LEFT JOIN companies c ON o.company_id = c.id
+       WHERE o.id = $1`,
+      [id],
+    );
     return res.rows[0] || null;
   }
 
