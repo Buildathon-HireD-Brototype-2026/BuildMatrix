@@ -420,6 +420,43 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   <p><span className="font-semibold text-on-surface">Status:</span> {dl?.status || 'Pending'}</p>
                 </div>
 
+                {/* Licensed Vehicle Categories */}
+                {(() => {
+                  const cats: string[] = Array.isArray(dossier.license_types) && dossier.license_types.length > 0
+                    ? dossier.license_types
+                    : [];
+                  const META: Record<string, { label: string; code: string; emoji: string }> = {
+                    car:           { label: 'Car',           code: 'LMV',  emoji: '🚗' },
+                    bike:          { label: 'Bike',          code: 'MCWG', emoji: '🏍️' },
+                    heavy_vehicle: { label: 'Heavy Vehicle', code: 'HMV',  emoji: '🚛' },
+                    three_wheeler: { label: 'Three Wheeler', code: '3W',   emoji: '🛺' },
+                  };
+                  return (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-on-surface">Licensed Vehicle Categories</p>
+                      {cats.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {cats.map((c) => {
+                            const m = META[c] ?? { label: c.toUpperCase(), code: c.toUpperCase(), emoji: '🚙' };
+                            return (
+                              <span
+                                key={c}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/20"
+                              >
+                                <span>{m.emoji}</span>
+                                <span>{m.label}</span>
+                                <span className="ml-0.5 px-1 py-0.5 rounded text-[10px] font-bold bg-primary text-on-primary">{m.code}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-on-surface-variant italic">Not specified</p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   {dl?.front_view_url || dl?.document_url ? (
                     <div

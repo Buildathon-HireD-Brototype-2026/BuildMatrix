@@ -25,11 +25,9 @@ import {
 import {
   CalendarIcon,
   IdCardIcon,
-  EditPencilIcon,
   RefreshIcon,
   AlertCircleIcon,
 } from "../../components/profile/ProfileIcons";
-import { EditProfileModal } from "../../components/profile/EditProfileModal";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -41,7 +39,6 @@ export default function ProfileScreen() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
 
   const fetchProfile = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -96,17 +93,6 @@ export default function ProfileScreen() {
     } catch (err) {
       console.warn("Logout failed", err);
     }
-  };
-
-  const handleProfileUpdated = (updated: DriverProfile) => {
-    setProfile(updated);
-    if (updated.name) {
-      updateUser({ name: updated.name });
-    }
-    setSuccessMessage("Driver profile updated successfully!");
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 4000);
   };
 
   const formatDate = (dateStr?: string | null): string => {
@@ -298,16 +284,8 @@ export default function ProfileScreen() {
               ]}
             >
               <View style={styles.heroTopRow}>
-                {/* Avatar with dynamic initial & floating edit badge */}
-                <Pressable
-                  onPress={() => setIsEditModalOpen(true)}
-                  style={({ pressed }) => [
-                    styles.avatarWrapper,
-                    pressed && { opacity: 0.88, transform: [{ scale: 0.96 }] },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit profile details"
-                >
+                {/* Avatar with dynamic initial */}
+                <View style={styles.avatarWrapper}>
                   <View
                     style={[
                       styles.avatarCircle,
@@ -318,41 +296,7 @@ export default function ProfileScreen() {
                       {avatarLetter}
                     </Text>
                   </View>
-                  <View
-                    style={[
-                      styles.avatarEditBadge,
-                      {
-                        backgroundColor: theme.primary,
-                        borderColor: theme.surface,
-                      },
-                    ]}
-                  >
-                    <EditPencilIcon color={theme.onPrimary} size={11} />
-                  </View>
-                </Pressable>
-
-                {/* Edit Button */}
-                <Pressable
-                  onPress={() => setIsEditModalOpen(true)}
-                  style={({ pressed }) => [
-                    styles.editProfileBtn,
-                    {
-                      borderColor: theme.primary,
-                      backgroundColor: pressed
-                        ? isDark
-                          ? "rgba(80, 85, 247, 0.2)"
-                          : theme.primaryContainer
-                        : isDark
-                        ? theme.surfaceElevated
-                        : theme.surfaceContainer,
-                    },
-                  ]}
-                >
-                  <EditPencilIcon color={theme.primary} size={14} />
-                  <Text style={[styles.editProfileBtnText, { color: theme.primary }]}>
-                    Edit Profile
-                  </Text>
-                </Pressable>
+                </View>
               </View>
 
               {/* Name & Phone */}
@@ -782,13 +726,6 @@ export default function ProfileScreen() {
         </Pressable>
       </ScrollView>
 
-      {/* Edit Profile Modal */}
-      <EditProfileModal
-        visible={isEditModalOpen}
-        profile={profile}
-        onClose={() => setIsEditModalOpen(false)}
-        onSuccess={handleProfileUpdated}
-      />
     </View>
   );
 }
@@ -890,33 +827,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  avatarEditBadge: {
-    position: "absolute",
-    bottom: -2,
-    right: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   avatarInitial: {
     fontSize: 28,
     fontWeight: "800",
-  },
-  editProfileBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1.2,
-  },
-  editProfileBtnText: {
-    fontSize: 12,
-    fontWeight: "700",
   },
   heroDetails: {
     gap: 3,

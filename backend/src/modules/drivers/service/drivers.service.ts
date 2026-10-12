@@ -447,6 +447,7 @@ export class DriversService {
       expiry_date: dto.expiry_date || dto.expiryDate,
       issue_date: dto.issue_date || dto.issueDate,
       id_type: dto.id_type || dto.id_sub_type || dto.idSubType,
+      license_types: dto.license_types || dto.licenseTypes,
     };
 
     return this.driversRepository.saveKycDocument(userId, docType, normalizedDto);

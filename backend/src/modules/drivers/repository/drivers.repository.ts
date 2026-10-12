@@ -300,6 +300,7 @@ export class DriversRepository {
       document_number?: string;
       expiry_date?: string;
       issue_date?: string;
+      license_types?: string[];
     },
   ): Promise<any> {
     const driver = await this.findByUserId(userId);
@@ -332,9 +333,15 @@ export class DriversRepository {
         `UPDATE drivers
          SET license_number = $1,
              license_expiry = $2,
+             license_types = COALESCE($3, license_types),
              updated_at = NOW()
-         WHERE id = $3`,
-        [data.document_number || null, data.expiry_date || null, driver.id],
+         WHERE id = $4`,
+        [
+          data.document_number || null,
+          data.expiry_date || null,
+          data.license_types && data.license_types.length > 0 ? data.license_types : null,
+          driver.id,
+        ],
       );
     }
 

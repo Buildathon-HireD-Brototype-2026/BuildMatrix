@@ -76,9 +76,15 @@ jobs:
 
     steps:
       - name: 🏓 Ping backend health endpoint
+        env:
+          RENDER_BACKEND_URL: ${{ secrets.RENDER_BACKEND_URL }}
         run: |
           echo "Pinging backend at $(date -u '+%Y-%m-%d %H:%M UTC')"
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 ${{ secrets.RENDER_BACKEND_URL }}/api/v1/health)
+          if [ -z "$RENDER_BACKEND_URL" ]; then
+            echo "❌ RENDER_BACKEND_URL secret is not set — aborting"
+            exit 1
+          fi
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "${RENDER_BACKEND_URL}/api/v1/health")
           echo "Response status: $STATUS"
           if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
             echo "✅ Backend is awake and responding"

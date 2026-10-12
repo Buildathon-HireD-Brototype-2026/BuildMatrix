@@ -58,6 +58,7 @@ export interface AdminKycDossier {
   rejected_fields?: string[] | null;
   selfie_url?: string | null;
   selfie_view_url?: string | null;
+  license_types?: string[] | null;
   nominee_name?: string | null;
   nominee_relationship?: string | null;
   nominee_relation?: string | null;
