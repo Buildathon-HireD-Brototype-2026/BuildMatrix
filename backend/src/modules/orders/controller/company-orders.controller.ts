@@ -36,7 +36,7 @@ import { ORDERS_ROUTES } from '../routes/orders.routes';
 
 /**
  * BE-201 — Company Order APIs
- * All endpoints require a company JWT (role = 'company').
+ * All endpoints require a company portal JWT (role = 'partner').
  * The company_id is extracted from the JWT payload — never from the request body.
  *
  * Routes mounted at: /api/v1/company/orders
@@ -44,7 +44,7 @@ import { ORDERS_ROUTES } from '../routes/orders.routes';
 @ApiTags('Company Orders (BE-201)')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('company')
+@Roles('partner')
 @Controller(ORDERS_ROUTES.COMPANY_ROOT)
 export class CompanyOrdersController {
   constructor(private readonly ordersService: OrdersService) {}
