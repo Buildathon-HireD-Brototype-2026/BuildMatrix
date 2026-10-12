@@ -338,12 +338,14 @@ export default function KycWizardScreen() {
       });
       setCurrentMode("step2");
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
+      const rawMsg =
         err?.response?.data?.error?.message ||
-        err?.message ||
-        "Failed to save personal details.";
-      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+        err?.response?.data?.message ||
+        err?.message || "";
+      const friendly = (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code"))
+        ? rawMsg
+        : "We couldn't save your personal details. Please check your internet connection and try again.";
+      Alert.alert("Couldn't Save Details", friendly, [{ text: "Try Again" }]);
     } finally {
       setIsSavingPersonal(false);
     }
@@ -369,8 +371,11 @@ export default function KycWizardScreen() {
       });
       setStep3Sub(2);
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to save Driving Licence.";
-      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+      const rawMsg = err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "";
+      const friendly = (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code"))
+        ? rawMsg
+        : "We couldn't save your Driving Licence details. Please check your internet connection and try again.";
+      Alert.alert("Couldn't Save Driving Licence", friendly, [{ text: "Try Again" }]);
     }
   };
 
@@ -392,8 +397,11 @@ export default function KycWizardScreen() {
       });
       setStep3Sub(3);
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to save Identity Card.";
-      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+      const rawMsg = err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "";
+      const friendly = (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code"))
+        ? rawMsg
+        : "We couldn't save your Identity Card details. Please check your internet connection and try again.";
+      Alert.alert("Couldn't Save Identity Card", friendly, [{ text: "Try Again" }]);
     }
   };
 
@@ -413,8 +421,11 @@ export default function KycWizardScreen() {
       });
       setStep3Sub(4);
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to save PAN Card.";
-      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+      const rawMsg = err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "";
+      const friendly = (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code"))
+        ? rawMsg
+        : "We couldn't save your PAN Card details. Please check your internet connection and try again.";
+      Alert.alert("Couldn't Save PAN Card", friendly, [{ text: "Try Again" }]);
     }
   };
 
@@ -431,8 +442,11 @@ export default function KycWizardScreen() {
       });
       setCurrentMode("step4");
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to save Police Clearance Certificate.";
-      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+      const rawMsg = err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "";
+      const friendly = (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code"))
+        ? rawMsg
+        : "We couldn't save your Police Clearance Certificate. Please check your internet connection and try again.";
+      Alert.alert("Couldn't Save PCC", friendly, [{ text: "Try Again" }]);
     }
   };
 
@@ -462,24 +476,104 @@ export default function KycWizardScreen() {
       });
       setCurrentMode("step5");
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to save nominee details.";
-      Alert.alert("Save Error", typeof msg === "string" ? msg : JSON.stringify(msg));
+      const rawMsg = err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "";
+      const friendly = (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code"))
+        ? rawMsg
+        : "We couldn't save your nominee details. Please check your internet connection and try again.";
+      Alert.alert("Couldn't Save Nominee Details", friendly, [{ text: "Try Again" }]);
     }
   };
 
-  // Handle Final Submit
+  // Handle Final Submit - pre-validates locally before calling API
   const handleFinalSubmit = async () => {
     if (!declarationAgreed) {
-      Alert.alert("Declaration Required", "Please agree to the truthfulness declaration before submitting.");
+      Alert.alert(
+        "One More Step",
+        "Please tick the declaration checkbox below to confirm your documents are genuine before submitting.",
+        [{ text: "OK, Got it" }]
+      );
       return;
     }
+
+    // --- Local pre-flight checklist (mirrors backend strict checks) ---
+    const missingItems: string[] = [];
+
+    const hasDl = Boolean(
+      dlFrontUrl || dlFrontLocalUri || getDoc("driving_licence")?.document_url
+    );
+    const hasId = Boolean(
+      idFrontUrl || idFrontLocalUri || getDoc("identity_card")?.document_url
+    );
+    const hasPan = Boolean(
+      panFrontUrl || panFrontLocalUri || getDoc("pan_card")?.document_url
+    );
+    const hasPcc = Boolean(
+      pccFrontUrl || pccFrontLocalUri || getDoc("police_clearance")?.document_url
+    );
+    const hasSelfie = Boolean(
+      selfieUrl || selfieLocalUri || kycData?.selfie_url
+    );
+    const hasNominee = Boolean(
+      nomineeName.trim() || kycData?.nominee_name
+    );
+
+    if (!hasSelfie) missingItems.push("📸 Your live profile selfie (Step 2)");
+    if (!hasDl) missingItems.push("🪪 Driving Licence photo (Step 3)");
+    if (!hasId) missingItems.push("🪪 Identity Card / Aadhaar / Voter ID (Step 3)");
+    if (!hasPan) missingItems.push("🗂 PAN Card photo (Step 3)");
+    if (!hasPcc) missingItems.push("📜 Police Clearance Certificate / PCC (Step 3)");
+    if (!hasNominee) missingItems.push("👤 Nominee / Emergency contact details (Step 4)");
+
+    if (missingItems.length > 0) {
+      Alert.alert(
+        "Some Items Are Missing",
+        `Please complete the following before submitting:\n\n${missingItems.join("\n")}\n\nGo back to the relevant step and upload or fill in the missing information.`,
+        [{ text: "Go Back & Complete", style: "default" }]
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await submitKyc();
       setCurrentMode("success");
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Could not submit KYC dossier. Please ensure all mandatory documents are uploaded.";
-      Alert.alert("Submission Failed", typeof msg === "string" ? msg : JSON.stringify(msg));
+      // Parse the error message from the backend and display it human-friendly
+      const rawMsg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "";
+
+      // Map known backend messages to driver-friendly strings
+      let friendlyMsg = "Something went wrong while submitting. Please check your internet connection and try again.";
+
+      if (rawMsg.toLowerCase().includes("police clearance")) {
+        friendlyMsg = "Your Police Clearance Certificate (PCC) is missing. Please go to Step 3 and upload it before submitting.";
+      } else if (rawMsg.toLowerCase().includes("selfie")) {
+        friendlyMsg = "Your live profile selfie is missing. Please go to Step 2 and take your selfie before submitting.";
+      } else if (rawMsg.toLowerCase().includes("nominee")) {
+        friendlyMsg = "Your nominee / emergency contact details are missing. Please go to Step 4 and fill in the required information.";
+      } else if (rawMsg.toLowerCase().includes("driving licence") || rawMsg.toLowerCase().includes("driving license")) {
+        friendlyMsg = "Your Driving Licence document is missing. Please go to Step 3 and upload it.";
+      } else if (rawMsg.toLowerCase().includes("identity") || rawMsg.toLowerCase().includes("aadhaar") || rawMsg.toLowerCase().includes("voter")) {
+        friendlyMsg = "Your Identity Card (Aadhaar/Voter ID) is missing. Please go to Step 3 and upload it.";
+      } else if (rawMsg.toLowerCase().includes("pan")) {
+        friendlyMsg = "Your PAN Card document is missing. Please go to Step 3 and upload it.";
+      } else if (rawMsg.toLowerCase().includes("missing mandatory")) {
+        // Already nicely worded by the backend
+        friendlyMsg = rawMsg
+          .replace("Cannot submit KYC. Missing mandatory items: ", "The following required items are still missing:\n\n")
+          .replace(", ", "\n• ");
+      } else if (rawMsg && typeof rawMsg === "string" && !rawMsg.includes("status code") && !rawMsg.includes("request failed")) {
+        friendlyMsg = rawMsg;
+      }
+
+      Alert.alert(
+        "Cannot Submit Yet",
+        friendlyMsg,
+        [{ text: "OK, I'll Fix It" }]
+      );
     } finally {
       setIsSubmitting(false);
     }

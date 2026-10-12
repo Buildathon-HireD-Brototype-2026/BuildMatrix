@@ -375,9 +375,17 @@ export default function ProfileScreen() {
                             ? isDark
                               ? "rgba(5, 150, 105, 0.2)"
                               : theme.tertiaryContainer
+                            : displayStatus === "REJECTED"
+                            ? isDark
+                              ? "rgba(239, 68, 68, 0.2)"
+                              : "#FEE2E2"
+                            : displayStatus === "UNDER_REVIEW"
+                            ? isDark
+                              ? "rgba(251, 191, 36, 0.2)"
+                              : theme.warningContainer
                             : isDark
-                            ? "rgba(251, 191, 36, 0.2)"
-                            : theme.warningContainer,
+                            ? "rgba(79, 70, 229, 0.2)"
+                            : "#EEF2FF",
                       },
                     ]}
                   >
@@ -388,11 +396,21 @@ export default function ProfileScreen() {
                           color:
                             displayStatus === "ACTIVE"
                               ? theme.tertiary
-                              : theme.warning,
+                              : displayStatus === "REJECTED"
+                              ? theme.danger
+                              : displayStatus === "UNDER_REVIEW"
+                              ? theme.warning
+                              : theme.primary,
                         },
                       ]}
                     >
-                      ✓ {displayStatus} DRIVER
+                      {displayStatus === "ACTIVE"
+                        ? "✓ ACTIVE DRIVER"
+                        : displayStatus === "REJECTED"
+                        ? "⚠️ REJECTED"
+                        : displayStatus === "UNDER_REVIEW"
+                        ? "⏳ UNDER REVIEW"
+                        : "📝 ONBOARDING"}
                     </Text>
                   </View>
 
@@ -452,15 +470,31 @@ export default function ProfileScreen() {
                 },
               ]}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: theme.textPrimary }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: "700",
+                    color: theme.textPrimary,
+                    flexShrink: 1,
+                  }}
+                >
                   📋 5-Step KYC Verification
                 </Text>
                 <View
                   style={{
-                    paddingHorizontal: 10,
+                    paddingHorizontal: 8,
                     paddingVertical: 4,
-                    borderRadius: 12,
+                    borderRadius: 10,
+                    alignSelf: "flex-start",
                     backgroundColor:
                       displayStatus === "ACTIVE"
                         ? isDark ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5"
