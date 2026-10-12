@@ -24,7 +24,6 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from '../service/auth.service';
 import { CompaniesService } from '../../companies/service/companies.service';
-import { OrdersService } from '../../orders/service/orders.service';
 import { ReportsService } from '../../reports/service/reports.service';
 import { OtpsService } from '../../otps/service/otps.service';
 import { DriversService } from '../../drivers/service/drivers.service';
@@ -42,7 +41,6 @@ import {
 } from '../validation/auth.dto';
 import { UpdateDriverProfileDto } from '../../drivers/validation/drivers.dto';
 import { CreateCompanyDto, UpdateCompanyDto, UploadCompanyDocumentDto } from '../../companies/validation/companies.dto';
-import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { AUTH_ROUTES } from '../routes/auth.routes';
@@ -113,7 +111,6 @@ export class CompanyAuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly companiesService: CompaniesService,
-    private readonly ordersService: OrdersService,
     private readonly reportsService: ReportsService,
   ) {}
 
@@ -194,17 +191,6 @@ export class CompanyAuthController {
   async getDashboard() {
     const data = await this.reportsService.getDashboardMetrics();
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
-  }
-
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
-  @Post('orders')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Company create transport order (POST /api/v1/company/orders)' })
-  async createCompanyOrder(@Req() req: any, @Body() dto: CreateOrderDto) {
-    const companyId = req.user?.company_id || dto.company_id || 1;
-    const data = await this.ordersService.createOrder({ ...dto, company_id: companyId });
-    return ResponseUtil.success(data, MESSAGES.ORDERS.CREATED);
   }
 
   @ApiBearerAuth('JWT-auth')

@@ -1,5 +1,185 @@
-import { NavigationPlaceholderPage } from '../../../components/common/NavigationPlaceholderPage';
+import axios from 'axios';
+import { CalendarDays, CarFront, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, LoaderCircle, MapPin, Plus, RefreshCw, Users, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
+import { companyOrdersService } from '../services/companyOrders.service';
+import type { CompanyOrder, CompanyOrderList } from '../types';
+import { errorMessage } from '../../../utils/errors';
+import '../../../assets/orders-list.css';
+
+type OrdersState =
+  | { status: 'loading' }
+  | { status: 'ready'; result: CompanyOrderList }
+  | { status: 'error'; message: string };
+
+function Heading({ canCreate = false }: { canCreate?: boolean }) {
+  return <div className="portal-page-heading">
+    <div><p className="portal-eyebrow">Company orders</p><h1>My Orders</h1>
+      <p className="portal-page-description">Keep track of your transport requests and their latest status.</p>
+    </div>
+    {canCreate && <Link to="/orders/create" className="portal-create-order"><Plus size={17} aria-hidden="true" />Create Order</Link>}
+  </div>;
+}
 
 export function OrdersPage() {
-  return <NavigationPlaceholderPage />;
+  const { session } = useAuth();
+  if (!session || !canAccessCompanyProfile(session.user)) {
+    return <><Heading /><section className="company-orders-state" aria-labelledby="orders-unavailable">
+      <CircleAlert size={32} aria-hidden="true" /><h2 id="orders-unavailable">Company orders unavailable</h2>
+      <p>Sign in with a company account linked to a company to view your orders.</p>
+    </section></>;
+  }
+  // A different account or access token must never reuse another session's orders.
+  return <OrdersContent key={`${session.user.id}:${session.user.company_id}:${session.accessToken}`} companyId={session.user.company_id} />;
+}
+
+function OrdersContent({ companyId }: { companyId: number }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [state, setState] = useState<OrdersState>({ status: 'loading' });
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const createdOrderId = readCreatedOrderId(location.state, companyId);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ status: 'loading' });
+    companyOrdersService.list(page, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (result.orders.some(order => order.company_id !== companyId)) {
+        throw new Error('The server returned orders for a different company. Please sign in again.');
+      }
+      const lastPage = Math.max(1, result.totalPages);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setState({ status: 'ready', result });
+    }).catch(error => {
+      if (!controller.signal.aborted) setState({ status: 'error', message: ordersError(error) });
+    });
+    return () => controller.abort();
+  }, [page, attempt, companyId]);
+
+  function refresh() {
+    setState({ status: 'loading' });
+    setAttempt(value => value + 1);
+  }
+
+  function changePage(nextPage: number) {
+    setState({ status: 'loading' });
+    setPage(nextPage);
+  }
+
+  function dismissNotice() {
+    const nextState = { ...location.state };
+    delete nextState.createdOrderId;
+    delete nextState.createdCompanyId;
+    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: nextState });
+  }
+
+  const createdOrderVisible = state.status === 'ready' && state.result.orders.some(order => order.id === createdOrderId);
+
+  return <>
+    <Heading canCreate />
+    {createdOrderId !== null && <div className="alert success company-orders-notice">
+      <CheckCircle2 size={20} aria-hidden="true" />
+      <div role="status"><strong>Order #{createdOrderId} created successfully.</strong>
+        {createdOrderVisible && <p>Your new order is listed below.</p>}
+      </div>
+      <button type="button" className="company-orders-dismiss" aria-label="Dismiss order confirmation" onClick={dismissNotice}><X size={18} aria-hidden="true" /></button>
+    </div>}
+
+    {state.status === 'loading' && <section className="company-orders-state" aria-busy="true" aria-label="Company orders">
+      <LoaderCircle className="spinner" size={28} aria-hidden="true" /><p role="status">Loading orders...</p>
+      <div className="company-orders-skeleton" aria-hidden="true"><span /><span /><span /></div>
+    </section>}
+
+    {state.status === 'error' && <section className="company-orders-state" aria-labelledby="orders-error-heading">
+      <CircleAlert size={32} aria-hidden="true" /><h2 id="orders-error-heading">Couldn't load your orders</h2>
+      <p role="alert">{state.message}</p>
+      <button type="button" className="company-orders-button" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />Try again</button>
+    </section>}
+
+    {state.status === 'ready' && <>
+      {createdOrderId !== null && !createdOrderVisible && page === 1 && <div className="alert info company-orders-pending" role="status">
+        Your order was saved, but it is not in this page of results yet. Refresh the list to check again.
+      </div>}
+      <div className="company-orders-toolbar">
+        <p role="status">{state.result.total} {state.result.total === 1 ? 'order' : 'orders'}<span>Latest first</span></p>
+        <button type="button" className="company-orders-button" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />Refresh orders</button>
+      </div>
+      {state.result.orders.length === 0 ? <section className="company-orders-state" aria-labelledby="orders-empty-heading">
+        <ClipboardList size={36} aria-hidden="true" /><h2 id="orders-empty-heading">No orders yet</h2>
+        <p>Create your first transport order. Once submitted, it will appear here with its current status.</p>
+        <Link to="/orders/create" className="portal-create-order"><Plus size={17} aria-hidden="true" />Create Order</Link>
+      </section> : <ul className="company-orders-list" aria-label="Your company orders">
+        {state.result.orders.map(order => <li key={order.id}><OrderCard order={order} isNew={order.id === createdOrderId} /></li>)}
+      </ul>}
+      {state.result.totalPages > 1 && <nav className="company-orders-pagination" aria-label="Order list pagination">
+        <button type="button" className="company-orders-button" disabled={page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={16} aria-hidden="true" />Previous</button>
+        <p>Page {page} of {state.result.totalPages}</p>
+        <button type="button" className="company-orders-button" disabled={page >= state.result.totalPages} onClick={() => changePage(page + 1)}>Next<ChevronRight size={16} aria-hidden="true" /></button>
+      </nav>}
+    </>}
+  </>;
+}
+
+function OrderCard({ order, isNew }: { order: CompanyOrder; isNew: boolean }) {
+  const statusLabels: Record<CompanyOrder['status'], string> = { received: 'Received', accepted: 'Accepted', rejected: 'Rejected', cancelled: 'Cancelled' };
+  return <article className={`company-order-card${isNew ? ' is-new' : ''}`} aria-labelledby={`order-${order.id}-heading`}>
+    <div className="company-order-heading">
+      <div>
+        <h2 id={`order-${order.id}-heading`}>
+          <Link to={`/orders/${order.id}`} className="company-order-title-link">Order #{order.id}</Link>
+        </h2>
+        {isNew && <span className="company-order-new">Just created</span>}
+      </div>
+      <div className="company-order-heading-actions">
+        <span className={`company-order-status is-${order.status}`}><span aria-hidden="true" />{statusLabels[order.status]}</span>
+        <Link to={`/orders/${order.id}`} className="company-orders-button company-order-view-btn" aria-label={`View details for Order #${order.id}`}>
+          View Details
+        </Link>
+      </div>
+    </div>
+    <dl className="company-order-route">
+      <div><dt><MapPin size={16} aria-hidden="true" />Pickup address</dt><dd>{order.pickup_location}</dd></div>
+      <div><dt><MapPin size={16} aria-hidden="true" />Delivery address</dt><dd>{order.drop_location}</dd></div>
+    </dl>
+    <dl className="company-order-meta">
+      <div><dt><CalendarDays size={16} aria-hidden="true" />Requested pickup</dt><dd>{formatSchedule(order)}</dd></div>
+      <div><dt><Users size={16} aria-hidden="true" />Passengers</dt><dd>{order.passenger_count}</dd></div>
+      <div><dt><CarFront size={16} aria-hidden="true" />Vehicle type</dt><dd>{order.vehicle_type || 'No preference'}</dd></div>
+    </dl>
+    {order.notes && <details className="company-order-notes"><summary>Order notes</summary><p>{order.notes}</p></details>}
+  </article>;
+}
+
+function formatSchedule(order: CompanyOrder) {
+  if (order.scheduled_at) {
+    const scheduled = new Date(order.scheduled_at);
+    if (!Number.isNaN(scheduled.getTime())) {
+      return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(scheduled);
+    }
+  }
+  // Preserve the wall-clock date and time for orders entered as separate fields.
+  const date = new Date(`${order.requested_date.slice(0, 10)}T00:00:00`);
+  const dateLabel = Number.isNaN(date.getTime()) ? order.requested_date : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
+  return `${dateLabel}, ${order.requested_time.slice(0, 5)}`;
+}
+
+function readCreatedOrderId(state: unknown, companyId: number): number | null {
+  if (!state || typeof state !== 'object' || !('createdOrderId' in state)) return null;
+  if ('createdCompanyId' in state && state.createdCompanyId !== companyId) return null;
+  return typeof state.createdOrderId === 'number' && Number.isSafeInteger(state.createdOrderId) && state.createdOrderId > 0 ? state.createdOrderId : null;
+}
+
+function ordersError(error: unknown) {
+  if (axios.isAxiosError(error)) {
+    if (error.response?.status === 401) return 'Your session has expired. Sign out and sign in again to continue.';
+    if (error.response?.status === 403) return 'Your account does not have permission to view company orders.';
+  }
+  return errorMessage(error);
 }

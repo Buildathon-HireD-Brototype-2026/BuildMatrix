@@ -91,8 +91,10 @@ npm run dev
 ## 🔑 Key Capabilities & Workflows
 
 ### 1. 📦 Self-Service Transport Order Intake (`/orders`)
-- Corporate partners can submit transport requests with pickup/drop locations, scheduled timing, and vehicle requirements (small van, medium freight, heavy truck).
-- Instant route distance, estimated transit time (ETA), and upfront pricing calculations.
+- Active or verified corporate partners can create an order at `/orders/create` with required pickup/delivery addresses and a future pickup date and time.
+- Optional fields include vehicle preference, passenger count, pickup contact, receiver phone, and notes. Labels, inline validation, pending submission feedback, and Cancel are provided.
+- Pickup time uses the time zone shown beside the form and is sent as an ISO UTC `scheduled_at`. Empty optional fields are omitted; company ownership comes from the login token.
+- Successful creation navigates to `/orders`, confirms the order number, and reloads the company's paginated order list. Failed requests preserve the form; an uncertain network result directs users to check My Orders before retrying.
 
 ### 2. 🚖 Live Trip Tracking & 6-Digit Closing OTP (`/trips`)
 - Monitor live trip statuses from dispatch to arrival.
@@ -166,8 +168,8 @@ b2b-portal/
 | **Auth** | `POST` | `/api/v1/auth/company/login` | Corporate partner account login |
 | **Profile** | `GET` | `/api/v1/company/profile` | Retrieve authenticated company profile |
 | **Profile** | `PATCH` | `/api/v1/company/profile` | Update contact person, phone, and address |
-| **Orders** | `POST` | `/api/v1/orders` | Create new transport service order |
-| **Orders** | `GET` | `/api/v1/orders` | List partner's pending and historical orders |
+| **Orders** | `POST` | `/api/v1/company/orders` | Create transport order for the authenticated company |
+| **Orders** | `GET` | `/api/v1/company/orders?page=1&limit=20` | List authenticated company's orders, newest first |
 | **Trips** | `GET` | `/api/v1/trips` | Real-time status of ongoing dispatches |
 | **Trips** | `GET` | `/api/v1/trips/:id` | View specific trip details & 6-digit closing OTP |
 | **Billing** | `GET` | `/api/v1/invoices` | Access dual-verified monthly billing statements |
@@ -182,6 +184,9 @@ npm test
 
 # 2. Run Playwright responsive & browser checks
 npm run test:responsive
+
+# Focused COM-201 / COM-202 browser checks (mocked API)
+npm run test:orders
 
 # 3. Check code style with Oxlint
 npm run lint

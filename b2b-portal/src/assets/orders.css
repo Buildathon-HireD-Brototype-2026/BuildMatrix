@@ -1,0 +1,33 @@
+.order-form { max-width: 1040px; }
+.order-form-heading { display: flex; align-items: center; gap: 16px; }
+.order-form-heading .portal-section-icon { flex-shrink: 0; }
+.order-form-body { padding: 28px; }
+.order-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.order-fields + .order-fields { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--border); }
+.order-fields > * { min-width: 0; }
+.order-fields:disabled { opacity: .7; }
+.order-section-heading, .order-wide { grid-column: 1 / -1; }
+.order-section-heading h3 { margin: 0; font: 700 15px/1.5 var(--font-headline-sm); }
+.order-section-heading p { margin: 6px 0 0; color: var(--on-surface-variant); font-size: 12px; line-height: 1.7; }
+.order-fields textarea, .order-fields select { display: block; width: 100%; min-width: 0; min-height: 48px; padding: 13px 14px; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-container-lowest); color: var(--on-surface); font: 16px/1.6 var(--font-body-md); }
+.order-fields textarea { resize: vertical; }
+.order-fields textarea:focus, .order-fields select:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
+.order-fields [aria-invalid="true"] { border-color: var(--error); }
+.order-fields input[type="date"], .order-fields input[type="time"] { min-height: 48px; }
+.order-form-actions { align-items: center; }
+.order-form-actions > p { margin: 0 auto 0 0; max-width: 360px; color: var(--on-surface-variant); font-size: 12px; line-height: 1.7; }
+.order-submit-error { margin-bottom: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+.order-submit-error a { font-weight: 600; text-decoration: underline; }
+.order-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.order-verification-state { max-width: 720px; margin: 40px auto; }
+@media (max-width: 760px) {
+  .order-form-body { padding: 22px; }
+  .order-fields { grid-template-columns: minmax(0, 1fr); }
+  .order-form-actions { flex-wrap: wrap; }
+  .order-form-actions > p { flex-basis: 100%; max-width: none; }
+  .order-form-actions > button { flex: 1; }
+}
+@media (max-width: 380px) {
+  .order-form-actions { flex-direction: column; align-items: stretch; }
+  .order-form-heading { align-items: flex-start; }
+}
