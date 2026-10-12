@@ -323,3 +323,9 @@ export class UpdateAvailabilitySlotDto {
   notes?: string;
 }
 
+export class SavePushTokenDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Expo push token is required' })
+  expo_push_token: string;
+}
+

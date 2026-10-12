@@ -8,7 +8,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSUserNotificationsUsageDescription": "HireD uses notifications to alert you when your KYC documents are approved or need attention."
+      }
     },
     "android": {
       "package": "com.hired.driverapp",
@@ -39,7 +42,16 @@
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",
-      "expo-updates"
+      "expo-updates",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#5055F7",
+          "defaultChannel": "kyc-alerts",
+          "sounds": ["./assets/notification-sound.wav"]
+        }
+      ]
     ],
     "extra": {
       "router": {},

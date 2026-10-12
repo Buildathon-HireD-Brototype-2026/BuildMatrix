@@ -34,6 +34,7 @@ import {
   AdminRejectKycDto,
   CreateAvailabilitySlotDto,
   UpdateAvailabilitySlotDto,
+  SavePushTokenDto,
 } from '../validation/drivers.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
@@ -461,6 +462,20 @@ export class DriversController {
       message: 'Driver KYC rejected and feedback recorded',
       data,
     };
+  }
+
+  // ==========================================
+  // PUSH NOTIFICATIONS
+  // ==========================================
+
+  @Post(DRIVERS_ROUTES.PUSH_TOKEN)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Driver: Register Expo push notification token' })
+  async savePushToken(@Req() req: Request, @Body() dto: SavePushTokenDto) {
+    const user = req.user as any;
+    await this.driversService.savePushToken(user.id, dto.expo_push_token);
+    return { message: 'Push token registered successfully' };
   }
 }
 

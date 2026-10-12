@@ -28,6 +28,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
   const [rejectionReason, setRejectionReason] = useState<string>('');
   const [rejectedFields, setRejectedFields] = useState<string[]>([]);
   const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
+  const [sendRejectAlert, setSendRejectAlert] = useState<boolean>(true);
   const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
 
   useEffect(() => {
@@ -869,6 +870,53 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 </div>
               </div>
 
+              {/* Driver Notification Preview for Rejection */}
+              <div className="rounded-xl border border-error/30 bg-error/5 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-error text-[20px]">smartphone</span>
+                    <span className="text-xs font-bold text-on-surface uppercase tracking-wide">
+                      Driver Phone Notification Alert
+                    </span>
+                  </div>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-error/20 text-error font-medium">
+                    Push & SMS Alert
+                  </span>
+                </div>
+
+                {/* Notification Preview */}
+                <div className="bg-surface-container-highest/90 border border-border/80 rounded-xl p-3.5 shadow-md flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-error text-white flex items-center justify-center shrink-0 shadow">
+                    <span className="material-symbols-outlined text-[18px]">directions_car</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between text-[11px] text-on-surface-variant mb-0.5">
+                      <span className="font-semibold text-on-surface">HIRED Driver App</span>
+                      <span>Just now</span>
+                    </div>
+                    <p className="text-xs font-bold text-error">
+                      KYC Documents Need Attention ⚠️
+                    </p>
+                    <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed break-words">
+                      {rejectionReason.trim()
+                        ? `Hi ${dossier.name}, your KYC was not approved: ${rejectionReason.trim().slice(0, 100)}${rejectionReason.length > 100 ? '…' : ''} Please open the app to review and resubmit.`
+                        : `Hi ${dossier.name}, some of your KYC documents were not approved. Please open the app to review and resubmit.`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Send alert toggle */}
+                <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={sendRejectAlert}
+                    onChange={(e) => setSendRejectAlert(e.target.checked)}
+                    className="rounded border-border w-4 h-4 cursor-pointer accent-error"
+                  />
+                  <span>Send Instant Push Alert & SMS to <strong className="font-mono">{dossier.phone}</strong></span>
+                </label>
+              </div>
+
               {/* Inline Error Message */}
               {rejectError && (
                 <div className="p-3 rounded-xl bg-error/10 border border-error/30 text-error text-xs flex items-center gap-2 animate-fade-in">
@@ -889,8 +937,9 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 isLoading={isSubmittingReject}
                 onClick={handleConfirmReject}
                 className="bg-error hover:bg-error/90 text-white w-full sm:w-auto shadow-sm"
+                leftIcon={<span className="material-symbols-outlined text-[18px]">cancel</span>}
               >
-                Confirm Rejection & Send to Driver
+                Confirm Rejection & Send Alert
               </Button>
             </div>
           </div>

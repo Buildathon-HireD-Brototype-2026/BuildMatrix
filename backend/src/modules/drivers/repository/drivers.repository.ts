@@ -607,6 +607,16 @@ export class DriversRepository {
   }
 
   /**
+   * Save Expo push notification token for a driver (upsert by user_id)
+   */
+  async savePushToken(userId: number, token: string): Promise<void> {
+    await pool.query(
+      `UPDATE drivers SET expo_push_token = $1, updated_at = NOW() WHERE user_id = $2`,
+      [token, userId],
+    );
+  }
+
+  /**
    * Driver Availability Calendar CRUD
    */
   async findAvailabilitySlots(
