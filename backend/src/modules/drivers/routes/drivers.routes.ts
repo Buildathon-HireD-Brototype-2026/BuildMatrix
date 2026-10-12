@@ -25,5 +25,8 @@ export const DRIVERS_ROUTES = {
   ADMIN_KYC_DOSSIER: 'kyc/:id',
   ADMIN_KYC_APPROVE: 'kyc/:id/approve',
   ADMIN_KYC_REJECT: 'kyc/:id/reject',
+
+  // Push Notifications
+  PUSH_TOKEN: 'push-token',
 } as const;
 

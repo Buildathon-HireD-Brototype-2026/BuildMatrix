@@ -5,6 +5,7 @@ export interface Order {
   drop_location: string;
   requested_date: Date | string;
   requested_time: string;
+  scheduled_at?: Date | string | null;
   vehicle_type?: string;
   passenger_count: number;
   estimated_amount?: number;
@@ -13,10 +14,14 @@ export interface Order {
   contact_person?: string;
   contact_phone?: string;
   receiver_phone?: string;
+  notes?: string | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
   rejection_reason?: string;
   rejected_by?: number;
   rejected_at?: Date | string;
+  cancelled_at?: Date | string | null;
+  cancelled_by?: number | null;
+  cancellation_reason?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }

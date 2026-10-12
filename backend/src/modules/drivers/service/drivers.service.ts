@@ -28,6 +28,7 @@ import {
   sanitizeOriginalFilename,
 } from '../../../shared/utils/file-validation.util';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
+import { PushNotificationService } from '../../../shared/notifications/push.service';
 
 @Injectable()
 export class DriversService {
@@ -36,6 +37,7 @@ export class DriversService {
     private readonly storageService: StorageService,
     private readonly r2StorageService: R2StorageService,
     @Optional() private readonly geoService?: GeoService,
+    @Optional() private readonly pushService?: PushNotificationService,
   ) {}
 
   async getAllDrivers(): Promise<Driver[]> {
@@ -447,6 +449,7 @@ export class DriversService {
       expiry_date: dto.expiry_date || dto.expiryDate,
       issue_date: dto.issue_date || dto.issueDate,
       id_type: dto.id_type || dto.id_sub_type || dto.idSubType,
+      license_types: dto.license_types || dto.licenseTypes,
     };
 
     return this.driversRepository.saveKycDocument(userId, docType, normalizedDto);
@@ -548,7 +551,16 @@ export class DriversService {
         message: 'Driver profile not found',
       });
     }
-    return this.driversRepository.adminApproveKyc(driverId, adminId);
+    const result = await this.driversRepository.adminApproveKyc(driverId, adminId);
+
+    // Fire push notification (non-blocking)
+    if (this.pushService && dossier.expo_push_token) {
+      this.pushService
+        .sendKycApproved(dossier.expo_push_token, dossier.name || 'Driver')
+        .catch((err) => console.warn('Push notification failed (approve):', err));
+    }
+
+    return result;
   }
 
   /**
@@ -563,12 +575,31 @@ export class DriversService {
       });
     }
     const finalReason = dto.rejection_reason || dto.reason || 'Dossier did not pass verification.';
-    return this.driversRepository.adminRejectKyc(
+    const result = await this.driversRepository.adminRejectKyc(
       driverId,
       adminId,
       finalReason,
       dto.rejected_fields || [],
     );
+
+    // Fire push notification (non-blocking)
+    if (this.pushService && dossier.expo_push_token) {
+      this.pushService
+        .sendKycRejected(dossier.expo_push_token, dossier.name || 'Driver', finalReason)
+        .catch((err) => console.warn('Push notification failed (reject):', err));
+    }
+
+    return result;
+  }
+
+  /**
+   * Driver: Save Expo push notification token
+   */
+  async savePushToken(userId: number, token: string): Promise<void> {
+    if (!token || !token.startsWith('ExponentPushToken[')) {
+      throw new BadRequestException('Invalid Expo push token format');
+    }
+    await this.driversRepository.savePushToken(userId, token);
   }
 
   /**

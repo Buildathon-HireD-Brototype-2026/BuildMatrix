@@ -1,0 +1,93 @@
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import { Platform } from "react-native";
+import { api } from "./api";
+
+/**
+ * Configure how notifications appear when the app is in the foreground
+ */
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+/**
+ * Set up the Android notification channel for KYC alerts.
+ * Must be called before registering for push tokens.
+ */
+async function setupAndroidChannel(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await Notifications.setNotificationChannelAsync("kyc-alerts", {
+    name: "KYC Status Alerts",
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 250, 250, 250],
+    lightColor: "#5055F7",
+    sound: "default",
+    enableVibrate: true,
+    showBadge: true,
+    description: "Notifications for KYC approval and rejection status updates",
+  });
+}
+
+/**
+ * Request permission and get the Expo push token.
+ * Returns null if the device doesn't support push or permission is denied.
+ */
+export async function registerForPushNotifications(): Promise<string | null> {
+  // Expo Go / simulators don't support real push tokens
+  if (!Device.isDevice) {
+    console.log("[Push] Skipping — not a physical device");
+    return null;
+  }
+
+  await setupAndroidChannel();
+
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+
+  if (existingStatus !== "granted") {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+
+  if (finalStatus !== "granted") {
+    console.log("[Push] Permission not granted");
+    return null;
+  }
+
+  try {
+    const tokenData = await Notifications.getExpoPushTokenAsync();
+    return tokenData.data; // e.g. "ExponentPushToken[xxxxxxxxxxxxxxxxxxxx]"
+  } catch (err) {
+    console.warn("[Push] Failed to get push token:", err);
+    return null;
+  }
+}
+
+/**
+ * Save the push token to the backend.
+ * Silently swallows errors so it never blocks app startup.
+ */
+export async function savePushTokenToBackend(token: string): Promise<void> {
+  try {
+    await api.post("/driver/push-token", { expo_push_token: token });
+    console.log("[Push] Token saved to backend ✅");
+  } catch (err) {
+    console.warn("[Push] Failed to save token to backend:", err);
+  }
+}
+
+/**
+ * Full registration flow — call this once after the user logs in.
+ */
+export async function initPushNotifications(): Promise<void> {
+  const token = await registerForPushNotifications();
+  if (token) {
+    await savePushTokenToBackend(token);
+  }
+}
