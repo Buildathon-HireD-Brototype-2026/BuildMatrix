@@ -65,7 +65,6 @@ import {
   parseStoredAddress,
 } from "../../utils/indianFormatters";
 import { lookupPincodeHybrid } from "../../services/pincode.service";
-import { AppHeader } from "../../components/common/AppHeader";
 
 type WizardScreenMode = "overview" | "step1" | "step2" | "step3" | "step4" | "step5" | "success";
 type Step3SubStep = 1 | 2 | 3 | 4; // 1: DL, 2: Aadhaar/Voter, 3: PAN, 4: PCC
@@ -614,7 +613,6 @@ export default function KycWizardScreen() {
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-        <AppHeader />
         <View style={styles.successContainer}>
           <View
             style={[
@@ -791,7 +789,6 @@ export default function KycWizardScreen() {
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
 
         {/* App-wide branding header */}
-        <AppHeader />
 
         {/* Back navigation + page title sub-bar */}
         <View style={[styles.topHeader, { borderTopWidth: 0 }]}>
@@ -1130,7 +1127,6 @@ export default function KycWizardScreen() {
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-        <AppHeader />
         {/* Step Header with Back to Overview */}
         <View style={styles.topHeader}>
           <Pressable
@@ -1697,7 +1693,6 @@ export default function KycWizardScreen() {
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-        <AppHeader />
         <View style={styles.topHeader}>
           <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
@@ -1768,7 +1763,6 @@ export default function KycWizardScreen() {
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-        <AppHeader />
         <View style={styles.topHeader}>
           <Pressable
             onPress={() => setCurrentMode("overview")}
@@ -2211,7 +2205,6 @@ export default function KycWizardScreen() {
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-        <AppHeader />
         <View style={styles.topHeader}>
           <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
@@ -2374,7 +2367,6 @@ export default function KycWizardScreen() {
   return (
     <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
       <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-      <AppHeader />
       <View style={styles.topHeader}>
         <Pressable onPress={() => setCurrentMode("overview")} style={styles.backIconButton} hitSlop={12}>
           <ArrowLeftIcon color={theme.textPrimary} size={22} />
