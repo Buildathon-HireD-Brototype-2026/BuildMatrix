@@ -77,8 +77,8 @@ jobs:
     steps:
       - name: 🏓 Ping backend health endpoint
         run: |
-          echo "Pinging Render backend at $(date -u '+%Y-%m-%d %H:%M UTC')"
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 ${{ secrets.RENDER_BACKEND_URL }}/health)
+          echo "Pinging backend at $(date -u '+%Y-%m-%d %H:%M UTC')"
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 ${{ secrets.RENDER_BACKEND_URL }}/api/v1/health)
           echo "Response status: $STATUS"
           if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
             echo "✅ Backend is awake and responding"
