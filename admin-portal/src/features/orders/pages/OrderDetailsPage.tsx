@@ -394,14 +394,6 @@ export const OrderDetailsPage: React.FC = () => {
                 {order.vehicle_type || 'No preference'}
               </span>
             </div>
-            <div>
-              <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider block">
-                Passenger Count
-              </span>
-              <span className="font-semibold text-on-surface mt-0.5 block">
-                {order.passenger_count || 1} passenger(s)
-              </span>
-            </div>
             {order.estimated_distance_km && (
               <div>
                 <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider block">
@@ -451,14 +443,6 @@ export const OrderDetailsPage: React.FC = () => {
                   {order.contact_phone || 'Not specified'}
                 </span>
               </div>
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider block">
-                Receiver Phone (Dropoff)
-              </span>
-              <span className="font-medium text-on-surface mt-0.5 block">
-                {order.receiver_phone || 'Not specified'}
-              </span>
             </div>
           </div>
         </div>

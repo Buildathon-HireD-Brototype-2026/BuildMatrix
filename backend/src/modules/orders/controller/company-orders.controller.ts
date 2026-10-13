@@ -41,7 +41,7 @@ import { ORDERS_ROUTES } from '../routes/orders.routes';
  *
  * Routes mounted at: /api/v1/company/orders
  */
-@ApiTags('Company Orders (BE-201)')
+@ApiTags('Company Orders')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('partner')

@@ -172,10 +172,8 @@ function OrderForm({ companyId }: { companyId: number }) {
           </select>
           {errors.vehicle_type && <p id="order-vehicle-error" className="field-error" role="alert">{errors.vehicle_type}</p>}
         </div>
-        <Field label="Passenger count" name="passenger_count" icon={<UserRound size={18} />} type="number" min={1} max={2147483647} step={1} value={values.passenger_count} onChange={event => setField('passenger_count', event.target.value)} error={errors.passenger_count} hint="Leave blank if you have no passenger requirement." />
         <Field label="Contact person" name="contact_person" icon={<UserRound size={18} />} autoComplete="name" maxLength={255} value={values.contact_person} onChange={event => setField('contact_person', event.target.value)} error={errors.contact_person} />
         <Field label="Contact phone" name="contact_phone" icon={<Phone size={18} />} type="tel" autoComplete="tel" maxLength={20} value={values.contact_phone} onChange={event => setField('contact_phone', event.target.value)} error={errors.contact_phone} />
-        <Field label="Receiver phone" name="receiver_phone" icon={<MapPin size={18} />} type="tel" maxLength={20} value={values.receiver_phone} onChange={event => setField('receiver_phone', event.target.value)} error={errors.receiver_phone} />
         <div className="field order-wide">
           <label htmlFor="order-notes">Notes</label>
           <textarea id="order-notes" name="notes" rows={4} maxLength={1000} placeholder="Access instructions, delivery requirements or other details" value={values.notes} onChange={event => setField('notes', event.target.value)} aria-invalid={Boolean(errors.notes)} aria-describedby={`order-notes-hint${errors.notes ? ' order-notes-error' : ''}`} />

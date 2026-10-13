@@ -345,13 +345,6 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               </dt>
               <dd>{order.vehicle_type ? capitalize(order.vehicle_type) : 'No preference'}</dd>
             </div>
-            <div>
-              <dt>
-                <Users size={15} aria-hidden="true" />
-                Passenger Count
-              </dt>
-              <dd>{order.passenger_count}</dd>
-            </div>
             {order.estimated_amount !== undefined && order.estimated_amount !== null && (
               <div>
                 <dt>
@@ -397,19 +390,6 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               <dd>
                 {order.contact_phone ? (
                   <a href={`tel:${order.contact_phone}`}>{order.contact_phone}</a>
-                ) : (
-                  'Not provided'
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>
-                <Phone size={15} aria-hidden="true" />
-                Receiver Phone (Drop)
-              </dt>
-              <dd>
-                {order.receiver_phone ? (
-                  <a href={`tel:${order.receiver_phone}`}>{order.receiver_phone}</a>
                 ) : (
                   'Not provided'
                 )}

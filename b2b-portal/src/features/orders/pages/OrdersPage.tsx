@@ -150,7 +150,6 @@ function OrderCard({ order, isNew }: { order: CompanyOrder; isNew: boolean }) {
     </dl>
     <dl className="company-order-meta">
       <div><dt><CalendarDays size={16} aria-hidden="true" />Requested pickup</dt><dd>{formatSchedule(order)}</dd></div>
-      <div><dt><Users size={16} aria-hidden="true" />Passengers</dt><dd>{order.passenger_count}</dd></div>
       <div><dt><CarFront size={16} aria-hidden="true" />Vehicle type</dt><dd>{order.vehicle_type || 'No preference'}</dd></div>
     </dl>
     {order.notes && <details className="company-order-notes"><summary>Order notes</summary><p>{order.notes}</p></details>}

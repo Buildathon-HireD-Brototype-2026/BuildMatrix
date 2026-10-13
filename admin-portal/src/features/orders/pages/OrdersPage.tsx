@@ -179,14 +179,11 @@ export const OrdersPage: React.FC = () => {
     },
     {
       key: 'specs',
-      header: 'Vehicle / Pass.',
+      header: 'Vehicle',
       render: (order) => (
         <div className="text-[12px]">
           <span className="capitalize font-medium text-on-surface">
             {order.vehicle_type || 'Any'}
-          </span>
-          <span className="text-on-surface-variant ml-1.5">
-            ({order.passenger_count || 1} pax)
           </span>
         </div>
       ),

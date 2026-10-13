@@ -45,12 +45,6 @@ export class CreateOrderDto {
   @IsString()
   vehicle_type?: string;
 
-  @ApiPropertyOptional({ description: "Passenger count", example: 2, minimum: 1 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  passenger_count?: number;
-
   @ApiPropertyOptional({ description: "Estimated amount (INR)", example: 850.0 })
   @IsOptional()
   @IsNumber()
@@ -76,11 +70,6 @@ export class CreateOrderDto {
   @IsOptional()
   @IsString()
   contact_phone?: string;
-
-  @ApiPropertyOptional({ description: "Receiver phone at drop", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  receiver_phone?: string;
 
   @ApiPropertyOptional({ description: "Special instructions", example: "Handle with care" })
   @IsOptional()
@@ -173,13 +162,6 @@ export class CreateCompanyOrderDto {
   @MaxLength(100)
   vehicle_type?: string;
 
-  @ApiPropertyOptional({ description: "Number of passengers", example: 3, minimum: 1 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Type(() => Number)
-  passenger_count?: number;
-
   @ApiPropertyOptional({ description: "Contact person at pickup", example: "Arjun Menon" })
   @IsOptional()
   @IsString()
@@ -246,13 +228,6 @@ export class UpdateCompanyOrderDto {
   @IsString()
   @MaxLength(100)
   vehicle_type?: string;
-
-  @ApiPropertyOptional({ description: "Updated passenger count", example: 4, minimum: 1 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Type(() => Number)
-  passenger_count?: number;
 
   @ApiPropertyOptional({ description: "Updated contact person", example: "Priya Nair" })
   @IsOptional()

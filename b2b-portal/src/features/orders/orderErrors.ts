@@ -23,9 +23,9 @@ export function orderSubmissionError(error: unknown): { message: string; fields:
       ['drop_location', /drop_location|drop\/delivery address|delivery address/i],
       ['requested_date', /requested_date/i],
       ['requested_time', /scheduled_at|requested_time|scheduled pickup/i],
-      ['vehicle_type', /vehicle_type/i], ['passenger_count', /passenger_count/i],
+      ['vehicle_type', /vehicle_type/i],
       ['contact_person', /contact_person/i], ['contact_phone', /contact_phone/i],
-      ['receiver_phone', /receiver_phone/i], ['notes', /\bnotes\b/i],
+      ['notes', /\bnotes\b/i],
     ];
     const rawMessage = error.response?.data?.error?.message ?? error.response?.data?.message;
     const messages: string[] = Array.isArray(rawMessage) ? rawMessage.filter((item): item is string => typeof item === 'string') : message.split(';');

@@ -127,7 +127,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
           <div className="flex justify-between">
             <span className="text-on-surface-variant">Vehicle:</span>
             <span className="font-semibold text-on-surface">
-              {order.vehicle_type ? order.vehicle_type.toUpperCase() : 'Any'} • {order.passenger_count} pass.
+              {order.vehicle_type ? order.vehicle_type.toUpperCase() : 'Any'}
             </span>
           </div>
         </div>

@@ -4,10 +4,8 @@ export interface OrderValues {
   requested_date: string;
   requested_time: string;
   vehicle_type: string;
-  passenger_count: string;
   contact_person: string;
   contact_phone: string;
-  receiver_phone: string;
   notes: string;
 }
 
@@ -18,10 +16,8 @@ export interface CreateCompanyOrderRequest {
   drop_location: string;
   scheduled_at: string;
   vehicle_type?: string;
-  passenger_count?: number;
   contact_person?: string;
   contact_phone?: string;
-  receiver_phone?: string;
   notes?: string;
 }
 
@@ -34,10 +30,8 @@ export interface CompanyOrder {
   requested_time: string;
   scheduled_at?: string | null;
   vehicle_type?: string | null;
-  passenger_count: number;
   contact_person?: string | null;
   contact_phone?: string | null;
-  receiver_phone?: string | null;
   notes?: string | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
   rejection_reason?: string | null;
