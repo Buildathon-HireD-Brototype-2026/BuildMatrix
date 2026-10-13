@@ -55,7 +55,7 @@ erDiagram
         bigint company_id FK
         varchar name
         varchar email UK
-        varchar phone
+        varchar phone UK
         varchar password_hash
         varchar role
         varchar status
@@ -67,7 +67,7 @@ erDiagram
         bigint id PK
         varchar name
         varchar contact_name
-        varchar email
+        varchar email UK
         varchar phone
         text address
         varchar status
@@ -327,3 +327,17 @@ erDiagram
         timestamp generated_at
     }
 ```
+
+---
+
+## 🔑 Strict Role-Based Uniqueness Rules (Migration 004)
+
+The database schema implements strict role-based uniqueness constraints:
+
+1. **Drivers (`users.role = 'driver'`)**:
+   - **Unique Key**: Strictly the mobile `phone` number (enforced via partial unique index `idx_users_driver_phone_unique` on normalized 10 digits).
+   - **Email**: Optional and nullable (`users.email DROP NOT NULL`). Driver email does not block registration.
+2. **Admins & B2B Partners (`users.role IN ('admin', 'partner')`)**:
+   - **Unique Key**: Strictly the corporate `email` address (enforced via partial unique index `idx_users_admin_partner_email`).
+3. **Companies (Admin Company Creation - `companies`)**:
+   - **Unique Key**: Strictly the company `email` address (`companies.email NOT NULL`, enforced via unique index `idx_companies_email_unique`). Duplicate company email creation throws a `409 ConflictException`.

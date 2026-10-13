@@ -1,97 +1,142 @@
-# HireD Company Portal
+# 🏢 HireD TMS — B2B Corporate Partner Web Portal
 
-Standalone React / TypeScript portal. The admin portal is unchanged. `src/assets/theme.css` copies its exact dark and light color tokens, typography, and Tailwind mappings. The company login, forgot-password, reset-password, and welcome screens automatically follow the device's system theme using `prefers-color-scheme`, including live changes. Signed-in users can override the system theme from the profile menu; that choice is saved in the browser and takes precedence over the device setting. Primary buttons use the admin portal's indigo `inverse-primary` background and white text in both modes.
+The **HireD B2B Portal** is an enterprise self-service web application designed for corporate partner clients to request commercial transport services, monitor ongoing dispatches in real time, view trip closure OTP codes, audit itemized expenses, and access verified monthly billing statements.
 
-## Run
+Built with **React 19**, **Vite**, **TypeScript**, and **TailwindCSS**.
 
-```sh
+---
+
+## 📑 Table of Contents
+
+1. [Overview & Tech Stack](#-overview--tech-stack)
+2. [Quick Start: Normal Mode (Local `.env`)](#-quick-start-normal-mode-local-env)
+3. [Quick Start: Infisical Mode (Centralized Secrets)](#-quick-start-infisical-mode-centralized-secrets)
+4. [Environment Configuration](#-environment-configuration)
+5. [Key Capabilities & Workflows](#-key-capabilities--workflows)
+6. [Folder & Feature Slice Structure](#-folder--feature-slice-structure)
+7. [API Integration & Endpoints Consumed](#-api-integration--endpoints-consumed)
+8. [Automated Testing & Build Verification](#-automated-testing--build-verification)
+
+---
+
+## 🛠️ Overview & Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Framework** | React 19 (Functional Components & Hooks) |
+| **Build Tool** | Vite 8 (Port `5174`) |
+| **Language** | TypeScript (~6.0) |
+| **Styling** | TailwindCSS 4, Design System Theme Tokens (`theme.css`) |
+| **Icons** | Lucide React |
+| **Routing** | React Router v7 (`createBrowserRouter`, Protected Route Guards) |
+| **State & Context** | React Context (`AuthContext`, `ThemeContext`) |
+| **Validation** | Zod schemas |
+| **Testing** | Playwright (E2E & Responsive Checks), Node Test Runner |
+
+---
+
+## ⚡ Quick Start: Normal Mode (Local `.env`)
+
+### 1. Install Dependencies
+```bash
 cd b2b-portal
 npm install
+```
+
+### 2. Configure Local Environment (`.env`)
+Create a `.env` file in `b2b-portal/`:
+```env
+VITE_API_BASE_URL=http://localhost:5000/api/v1
+```
+
+### 3. Start Local Development Server
+```bash
+npm run dev
+```
+The B2B Portal runs at: **[http://localhost:5174](http://localhost:5174)**
+
+---
+
+## 🔐 Quick Start: Infisical Mode (Centralized Secrets)
+
+The B2B Portal supports zero-config secret injection via [Infisical](https://infisical.com). The repository contains `.infisical.json` linking workspace `b289696d-a97c-4a5a-8a52-f9f41ab4929c` (environment: `front`).
+
+### Option A: Direct Runtime Injection
+Start Vite directly with secrets dynamically injected:
+```bash
+npm run dev:infisical
+# Executes: infisical run --env=front -- vite --port 5174
+```
+
+### Option B: Pull Secrets to Local `.env`
+Export current secrets from the Infisical vault:
+```bash
+npm run pull:env
+# Executes: infisical export --env=front --format=dotenv > .env
+
+# Then start standard dev
 npm run dev
 ```
 
-Open http://localhost:5174. Start the existing backend on port 5000 with its database configured. Vite proxies `/api` to that backend. For deployment set `VITE_API_BASE_URL` to the backend URL including `/api/v1`, or configure a same-origin `/api` reverse proxy. Configure SPA fallback to `index.html` for page refreshes. Environment values are compiled into the frontend and must not contain secrets.
+---
 
-```sh
-npm run build
-npm run lint
-npm test
-```
+## ⚙️ Environment Configuration
 
-## Responsive layout checks
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `VITE_API_BASE_URL` | String | `http://localhost:5000/api/v1` | URL of the HireD Backend NestJS API |
 
-The authentication screens use fluid card spacing, safe-area padding, scrollable document height, 16px input text, and touch targets of at least 44px for links and password visibility controls. The layout supports narrow screens and short landscape/keyboard viewports without hiding form content.
+---
 
-```sh
-npx playwright install chromium
-npm run test:responsive
-```
+## 🔑 Key Capabilities & Workflows
 
-Alternatively, set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Google Chrome. The suite starts an isolated Vite server on port 5184 and mocks authentication requests; it does not contact the backend or send password recovery emails. It checks 10 viewport sizes (320px through 2560px wide) in both system themes, long content, loading/success states, live theme changes, and enlarged text. These are browser simulations; native mobile keyboards, device safe areas, and Safari/Firefox still need device/browser testing. Screenshots and failure traces are saved under the ignored `test-results/` folder.
+### 1. 📦 Self-Service Transport Order Intake (`/orders`)
+- Corporate partners can submit transport requests with pickup/drop locations, scheduled timing, and vehicle requirements (small van, medium freight, heavy truck).
+- Instant route distance, estimated transit time (ETA), and upfront pricing calculations.
 
-## Authentication
+### 2. 🚖 Live Trip Tracking & 6-Digit Closing OTP (`/trips`)
+- Monitor live trip statuses from dispatch to arrival.
+- **6-Digit Closure OTP**: The portal generates and displays a secure 6-digit trip closure OTP. The partner hands this code to the driver upon delivery to authenticate completion.
 
-- `/login`: registered email (including Gmail) and password, not Google OAuth.
-- Axios sends `POST /api/v1/company/login` with `{ "email": "company@gmail.com", "password": "..." }`.
-- Expects the existing backend envelope `{ success: true, message, data: { accessToken, refreshToken, user } }`.
-- Authenticated requests use `Authorization: Bearer <accessToken>`. Tokens stay in memory and are cleared on successful logout. Reloading requires signing in again; persistent sessions and automatic refresh are not included.
-- `/` is the protected Company Dashboard, with a navbar and responsive sidebar containing only Dashboard, Orders, Trips, and Billing. Sidebar groups expand to show their links, and the current page's group opens automatically. The dashboard links to the requested sections. Other navigation destinations currently show titled placeholders; domain forms, tables, reports, billing workflows, and their API calls are not implemented.
-- Sign out calls the existing `POST /api/v1/company/logout` route, which revokes all refresh sessions for that user.
+### 3. 🧾 Itemized Expense Audits & Trip History
+- Complete historical record of all completed dispatches.
+- Itemized logs of tolls, fuel surcharges, and parking expenses incurred during execution.
 
-## Frontend validation and password recovery
+### 4. 📄 Verified Monthly Invoices & Billing Statements (`/billing`)
+- Corporate billing statements generated at month-end.
+- **Two-Person Verification Safeguard**: Statements become available for download **only** after two distinct platform administrators have formally approved the audit.
 
-Zod schemas live in `src/features/auth/auth.schema.ts`. The forms show accessible field errors, focus the first invalid input, and block invalid submissions. Services validate again before calling Axios. Emails and verification codes are trimmed; passwords are preserved exactly.
+### 5. 🏢 Company Profile & Preferences (`/profile`)
+- Manage corporate contact person, official email, phone, and billing addresses.
+- View assigned account revenue share parameters and billing terms.
 
-- Login keeps the existing backend minimum of six password characters.
-- `/forgot-password` accepts a valid registered email and calls the recovery endpoint. Only a successful backend response shows the generic check-inbox message and a link to the reset form. Users can request another email.
-- `/reset-password` accepts email, either a six-digit OTP or an opaque reset token, a new password of 8–100 characters, and an exactly matching confirmation. Whitespace-only new passwords are rejected. This new-password policy must also be enforced by the backend.
-- Emailed links can use `/reset-password?token=URL_ENCODED_TOKEN&email=URL_ENCODED_EMAIL`. Token and email are captured into form memory and removed from the current URL via history replacement. A page reload after capture requires re-entering the code/token or reopening the emailed link. No token or password is placed in local/session storage. Referrers are disabled to prevent the reset-link query from being forwarded to other origins.
-- Successful resets clear the form's password/code values and offer a link to sign in with the new password. Invalid/expired codes, network failures, and backend errors remain errors, with a link to request new instructions.
+---
 
-## Recovery API contract / backend handoff
-
-Both frontend actions are enabled. The route paths come from the task specification, but **neither recovery route exists in the checked-in backend yet**. Email delivery and actual password changes require backend implementation; frontend tests mock responses and do not send email or alter accounts.
-
-The request fields below are the explicit frontend contract, pending confirmation/implementation by the backend team:
-
-```jsonc
-// POST /api/v1/company/forgot-password
-{ "email": "company@gmail.com" }
-
-// POST /api/v1/company/reset-password (OTP)
-{ "email": "company@gmail.com", "otp": "012345", "newPassword": "New-password-123", "confirmPassword": "New-password-123" }
-
-// POST /api/v1/company/reset-password (token)
-{ "email": "company@gmail.com", "token": "opaque-reset-token", "newPassword": "New-password-123", "confirmPassword": "New-password-123" }
-```
-
-Exactly one of `otp` or `token` is sent; frontend-only `verificationMethod` and `verificationCode` fields are not sent. Expected success is `{ "success": true, "message": "...", "data": null }`; errors follow the existing `{ "success": false, "error": { "code": "...", "message": "..." } }` envelope. Update `src/services/auth.ts` and its contract tests if backend field names differ.
-
-The backend must verify codes/tokens against the account, expiry, and single-use state, enforce password policy, rate-limit recovery, hash passwords, and revoke existing sessions after a reset. Forgot-password responses should not reveal whether an account exists. The old `VITE_PASSWORD_RECOVERY_ENABLED` flag is no longer used.
-
-## 📂 Project & Folder Structure
+## 📂 Folder & Feature Slice Structure
 
 ```text
 b2b-portal/
-├── public/                    # Static public assets
+├── public/                    # Static assets & brand icons
 ├── src/
-│   ├── app/                   # App routing & root providers
-│   ├── assets/                # Styling tokens & branding logos
-│   │   ├── logo/              # HireD official brand logos
-│   │   └── theme.css          # Color tokens matching Admin Portal
+│   ├── app/                   # App routes & root providers
+│   │   ├── config.ts          # Route definitions & constants
+│   │   └── routes.tsx         # BrowserRouter & ProtectedRoute guards
+│   │
+│   ├── assets/                # Branding logos & color variables
+│   │   ├── logo/              # HireD logo assets
+│   │   └── theme.css          # Design system color tokens matching Admin Portal
 │   │
 │   ├── components/            # Reusable UI component library
 │   │   ├── common/            # Shared buttons, inputs, tables, badges
-│   │   ├── layout/            # Navbar, responsive Sidebar, PageContainer
-│   │   └── ui/                # Atomic UI primitives
+│   │   ├── layout/            # Responsive Navbar, Sidebar, PageContainer
+│   │   └── ui/                # Core design primitives
 │   │
-│   ├── context/               # React Contexts (AuthContext, ThemeContext)
+│   ├── context/               # React Context Providers
+│   │   ├── AuthContext.tsx    # Corporate user session & JWT management
+│   │   └── ThemeContext.tsx   # Light/dark mode preference
 │   │
-│   ├── features/              # Feature Domain Modules
-│   │   ├── auth/              # B2B client authentication, password recovery
-│   │   │   ├── hooks/
-│   │   │   ├── pages/
-│   │   │   └── services/
+│   ├── features/              # Feature Domain Slices
+│   │   ├── auth/              # B2B client login & password recovery
 │   │   ├── billing/           # Monthly corporate statements & invoices
 │   │   ├── dashboard/         # Corporate partner overview KPIs & metrics
 │   │   ├── drivers/           # Assigned driver profiles & vehicle data
@@ -101,13 +146,47 @@ b2b-portal/
 │   │   └── trips/             # Live trip tracking & closing OTP access
 │   │
 │   ├── hooks/                 # Custom React hooks (useAuth, useTheme)
-│   ├── pages/                 # Route destination views
-│   ├── services/              # API clients & Axios interceptors
-│   ├── types/                 # Shared TypeScript interfaces
-│   └── utils/                 # Formatting & helper utilities
+│   ├── services/              # Axios API clients & interceptors
+│   │   ├── api.ts             # Central Axios instance with authorization headers
+│   │   └── auth.ts            # Authentication & session services
+│   │
+│   └── utils/                 # Data formatters & validation helpers
 │
-├── index.html                 # HTML entry point
 ├── package.json               # Dependencies & build scripts
-├── tsconfig.json              # TypeScript compilation config
-└── vite.config.ts             # Vite bundler & backend proxy config
+├── tsconfig.json              # TypeScript compilation configuration
+└── vite.config.ts             # Vite bundler & proxy configuration
 ```
+
+---
+
+## 🌐 API Integration & Endpoints Consumed
+
+| Domain | Method | Endpoint | Description |
+|---|---|---|---|
+| **Auth** | `POST` | `/api/v1/auth/company/login` | Corporate partner account login |
+| **Profile** | `GET` | `/api/v1/company/profile` | Retrieve authenticated company profile |
+| **Profile** | `PATCH` | `/api/v1/company/profile` | Update contact person, phone, and address |
+| **Orders** | `POST` | `/api/v1/orders` | Create new transport service order |
+| **Orders** | `GET` | `/api/v1/orders` | List partner's pending and historical orders |
+| **Trips** | `GET` | `/api/v1/trips` | Real-time status of ongoing dispatches |
+| **Trips** | `GET` | `/api/v1/trips/:id` | View specific trip details & 6-digit closing OTP |
+| **Billing** | `GET` | `/api/v1/invoices` | Access dual-verified monthly billing statements |
+
+---
+
+## 🧪 Automated Testing & Build Verification
+
+```bash
+# 1. Run unit & contract tests (Mocked API validation)
+npm test
+
+# 2. Run Playwright responsive & browser checks
+npm run test:responsive
+
+# 3. Check code style with Oxlint
+npm run lint
+
+# 4. Compile TypeScript & create production bundle
+npm run build
+```
+Production assets are output to `dist/`, ready to be deployed to any modern web hosting CDN (Vercel, Netlify, CloudFront).

@@ -28,7 +28,10 @@ This document describes the database schema, collection/table purposes, foreign 
 
 The HireD database consists of **21 relational tables (collections)** designed to manage user authentication, B2B enterprise client accounts, driver onboarding compliance, driver availability calendar slots, transport order intake, real-time trip execution with selfie verification, operational expense logging, report generation audit logs, driver wallet balances, financial payroll settlements, month-end corporate invoicing with mandatory dual-admin verifications, and secure **OTP verification management**.
 
-> **Schema Update**: The junction table `company_users` has been removed in favor of a direct `company_id` foreign key on `users`. A dedicated `otps` collection/table manages OTP lifecycles. Migration 004 adds driver availability calendar scheduling, report generation tracking, audit rejections, and dynamic trip lifecycle fields (unassigned trips & selfies).
+> **Schema Updates**:
+> - **Migration 004 (Strict Auth Uniqueness Validation)**: Decoupled driver and company uniqueness rules. For **Drivers**, the primary unique key is strictly the **mobile phone number** (normalized 10-digit uniqueness; driver email is optional/nullable and does not block registration). For **Admins & Partners**, the unique key is strictly **email**. For **Admin Company Creation**, the company **email** is strictly required (`NOT NULL`) and globally unique.
+> - **Migration 001**: The legacy junction table `company_users` has been removed in favor of a direct `company_id` foreign key on `users`. A dedicated `otps` table has been created for secure OTP lifecycle management.
+> - **Migration 004**: Adds driver availability calendar scheduling, report generation tracking, audit rejections, and dynamic trip lifecycle fields (unassigned trips & selfies).
 
 ---
 
@@ -40,8 +43,8 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 
 | Collection / Table | Primary Business Purpose | Primary Data Producer | Key Consumers | Related Collections |
 |---|---|---|---|---|
-| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications), [`orders`](#36-orders) |
-| [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
+| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications), [`orders`](#36-orders) |
+| [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. Strictly keyed by unique company `email`. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
 | [`otps`](#33-otps) | Secure storage, attempt tracking, and expiration lifecycle management for numeric 6-digit OTP codes. | OTP Engine / Trips | Trips Module, Auth Module, Mobile App | [`users`](#31-users), [`trips`](#37-trips) |
 | [`drivers`](#34-drivers) | Operational driver profile, vehicle details, and active status. | Driver App Onboarding | Admin Portal, Driver App, Trips | [`users`](#31-users), [`driver_documents`](#35-driver_documents), [`driver_availability`](#320-driver_availability), [`trips`](#37-trips), [`wallets`](#39-wallets) |
 | [`driver_documents`](#35-driver_documents) | Onboarding compliance docs (License, Aadhaar, PAN, PCC) & verification state. | Driver App Uploads | Admin Verification Service | [`drivers`](#34-drivers) |
@@ -68,11 +71,14 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 
 #### 2.1 `users`
 - **Purpose**: Acts as the single source of truth for user credentials, authentication tokens, system roles (`admin`, `partner`, `driver`), account status (`active`, `blocked`, `pending`), and direct B2B company association (`company_id`).
-- **Why it Exists**: Secures access across all three application portals (Admin Web Portal, B2B Business Portal, and Driver Mobile App) with Role-Based Access Control (RBAC), directly linking partner accounts to enterprise companies without an extra junction table.
+- **Role-Based Unique Key Rules**:
+  - **Driver Role**: The unique key is strictly the **mobile phone number** (`phone`). Driver email is optional, nullable, and not uniqueness-constrained, enabling rapid phone-first onboarding.
+  - **Admin & Partner Roles**: The unique key is strictly the **email address** (`email`), required for corporate web portal login.
+- **Why it Exists**: Secures access across all three application surfaces (Admin Web Portal, B2B Business Portal, and Driver Mobile App) with Role-Based Access Control (RBAC), directly linking partner accounts to enterprise companies without an extra junction table.
 
 #### 2.2 `companies`
-- **Purpose**: Represents corporate enterprise clients who order logistics services. Stores contact details, physical address, active status, and custom financial revenue-split parameters (`driver_share_percent` and `company_share_percent`).
-- **Why it Exists**: Enables dynamic pricing splits per partner (e.g. 30% driver / 70% company) and forms the target entity for monthly billing statements.
+- **Purpose**: Represents corporate enterprise clients who order logistics services. Stores contact details, physical address, active status, **strictly required unique contact email**, and custom financial revenue-split parameters (`driver_share_percent` and `company_share_percent`).
+- **Why it Exists**: Enables dynamic pricing splits per partner (e.g. 30% driver / 70% company), strictly prevents duplicate company registrations via mandatory unique corporate email, and forms the target entity for monthly billing statements.
 
 #### 2.3 `otps`
 - **Purpose**: Manages the end-to-end lifecycle of 6-digit numeric OTP codes, capturing target user or trip IDs, purpose types (`trip_close`, `trip_start`, `driver_login`, `phone_verification`), verification status (`pending`, `verified`, `expired`), attempt counters (max 3), and expiration timestamps (10-min lifetime).
@@ -131,8 +137,8 @@ Stores user accounts for Admins, B2B Partners, and Drivers.
 - `id` (SERIAL PRIMARY KEY): Unique user identifier.
 - `company_id` (INTEGER REFERENCES [`companies(id)`](#32-companies) ON DELETE SET NULL): Foreign Key to B2B partner company (null for Admins/Drivers).
 - `name` (VARCHAR NOT NULL): Full name of the user.
-- `email` (VARCHAR NOT NULL UNIQUE): Unique email address used for login.
-- `phone` (VARCHAR): Contact phone number.
+- `email` (VARCHAR): Unique email address used for login by Admins and B2B Partners (enforced via partial index `idx_users_admin_partner_email`). Optional/nullable for Drivers.
+- `phone` (VARCHAR): Primary contact and unique authentication identifier for Drivers (enforced on normalized 10 digits via partial unique index `idx_users_driver_phone_unique`). Optional for Admins/Partners.
 - `password_hash` (VARCHAR NOT NULL): Password hash (Argon2 / Bcrypt).
 - `role` (VARCHAR NOT NULL): User role (`admin`, `partner`, `driver`).
 - `status` (VARCHAR NOT NULL DEFAULT 'active'): Account status (`active`, `blocked`, `pending`).
@@ -144,7 +150,7 @@ Stores B2B Partner companies and their revenue sharing rules.
 - `id` (SERIAL PRIMARY KEY): Unique company identifier.
 - `name` (VARCHAR NOT NULL): Company legal/operating name.
 - `contact_name` (VARCHAR): Primary contact person name.
-- `email` (VARCHAR): Primary contact email.
+- `email` (VARCHAR NOT NULL UNIQUE): Primary corporate contact email (strictly required and unique across companies, enforced via index `idx_companies_email_unique`).
 - `phone` (VARCHAR): Primary contact phone.
 - `address` (TEXT): Physical business address.
 - `status` (VARCHAR NOT NULL DEFAULT 'active'): Company status (`active`, `inactive`).
@@ -445,25 +451,34 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 ## 5. Indexes & Performance Considerations
 
 1. `idx_users_company` (`company_id`): Fast retrieval of partner users associated with an enterprise company.
-2. `idx_otps_trip_purpose` (`trip_id`, `purpose`, `status`): Sub-millisecond lookup for active trip closing OTP validation.
-3. `idx_otps_user_purpose` (`user_id`, `purpose`, `status`): Rapid authentication and phone OTP verification lookup.
-4. `idx_orders_company_status` (`company_id`, `status`): Fast filtering of active/closed orders on the B2B portal.
-5. `idx_orders_rejected_by` (`rejected_by`): Quick audit lookup for orders rejected by specific admins.
-6. `idx_orders_contact_phone` (`contact_phone`): Rapid partner and dispatch customer lookup by contact number.
-7. `idx_trips_status` (`status`): Fast indexing for unassigned order dispatching queue.
-8. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
-9. `idx_driver_availability_driver_date` (`driver_id`, `date`): Efficient calendar queries and scheduling conflicts detection.
-10. `idx_driver_availability_status` (`status`): Filter drivers currently marked available for dispatching.
-11. `idx_report_generation_logs_user` (`user_id`): Rapid audit lookup of reports exported per admin.
-12. `idx_report_generation_logs_type` (`report_type`): Performance indexing for report type aggregation.
-13. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
-14. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
+2. `idx_users_driver_phone_unique` (`RIGHT(REGEXP_REPLACE(phone, '\D', '', 'g'), 10)` WHERE `role = 'driver' AND phone IS NOT NULL`): Partial unique index enforcing strict phone number uniqueness across all drivers using normalized 10-digit mobile numbers.
+3. `idx_users_admin_partner_email` (`LOWER(TRIM(email))` WHERE `role IN ('admin', 'partner') AND email IS NOT NULL`): Partial unique index enforcing strict case-insensitive email uniqueness for Admin and B2B Partner accounts.
+4. `idx_users_phone` (`phone`): General lookup index for phone-based authentication and OTP workflows.
+5. `idx_companies_email_unique` (`LOWER(TRIM(email))`): Unique index enforcing strict case-insensitive uniqueness for enterprise company emails during company onboarding and management.
+6. `idx_otps_trip_purpose` (`trip_id`, `purpose`, `status`): Sub-millisecond lookup for active trip closing OTP validation.
+7. `idx_otps_user_purpose` (`user_id`, `purpose`, `status`): Rapid authentication and phone OTP verification lookup.
+8. `idx_orders_company_status` (`company_id`, `status`): Fast filtering of active/closed orders on the B2B portal.
+9. `idx_orders_rejected_by` (`rejected_by`): Quick audit lookup for orders rejected by specific admins.
+10. `idx_orders_contact_phone` (`contact_phone`): Rapid partner and dispatch customer lookup by contact number.
+11. `idx_trips_status` (`status`): Fast indexing for unassigned order dispatching queue.
+12. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
+13. `idx_driver_availability_driver_date` (`driver_id`, `date`): Efficient calendar queries and scheduling conflicts detection.
+14. `idx_driver_availability_status` (`status`): Filter drivers currently marked available for dispatching.
+15. `idx_report_generation_logs_user` (`user_id`): Rapid audit lookup of reports exported per admin.
+16. `idx_report_generation_logs_type` (`report_type`): Performance indexing for report type aggregation.
+17. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
+18. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
 
 ---
 
 ## 6. Data Integrity & Precision Rules
 
+- **Role-Based Strict Uniqueness Rules (Migration 004)**:
+  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10â€“15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
+  - **Admin & Partner Uniqueness**: Admins and B2B Partners authenticate via email and are strictly constrained to unique emails via `idx_users_admin_partner_email`.
+  - **Admin Company Creation Uniqueness**: Companies created by administrators require a mandatory corporate email (`companies.email NOT NULL`), enforced with case-insensitive uniqueness via `idx_companies_email_unique`. Duplicate company email registration throws `409 ConflictException` (`COMPANY_EMAIL_EXISTS`).
 - **OTP Security Rules**: OTPs expire automatically after 10 minutes (`expires_at < NOW()`). A maximum of 3 failed attempts is allowed (`attempts >= 3` transitions status to `expired`).
 - **Biometric & Completion Selfies**: Mandatory selfie storage URLs (`start_selfie_url`, `closure_selfie_url`) recorded on [`trips`](#37-trips) provide complete auditability for driver presence at pickup and drop-off.
 - **Financial Precision**: All monetary values (`trip_amount`, `driver_amount`, `company_amount`, `balance`, `net_amount`) use `DECIMAL(10,2)` or `DECIMAL(12,2)` to prevent floating-point rounding errors.
 - **Atomic DB Transactions**: Trip closing operations use PostgreSQL row locking (`SELECT FOR UPDATE`) on [`trips`](#37-trips), [`otps`](#33-otps), and [`wallets`](#39-wallets) to prevent concurrent double-crediting.
+

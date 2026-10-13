@@ -1,0 +1,106 @@
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { TripsRepository } from '../repository/trips.repository';
+import { OtpsService } from '../../otps/service/otps.service';
+import { Trip } from '../model/trips.model';
+import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
+import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+
+@Injectable()
+export class TripsService {
+  private readonly logger = new Logger(TripsService.name);
+
+  constructor(
+    private readonly tripsRepository: TripsRepository,
+    private readonly otpsService: OtpsService,
+  ) {}
+
+  async getAllTrips(): Promise<Trip[]> {
+    return this.tripsRepository.findAll();
+  }
+
+  async getTripById(id: number): Promise<Trip> {
+    const trip = await this.tripsRepository.findById(id);
+    if (!trip) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.TRIPS.NOT_FOUND,
+      });
+    }
+    return trip;
+  }
+
+  async getDriverTrips(driverId: number): Promise<Trip[]> {
+    return this.tripsRepository.findByDriverId(driverId);
+  }
+
+  async createTrip(dto: CreateTripDto): Promise<Trip> {
+    const trip = await this.tripsRepository.create(dto);
+    if (dto.driver_id) {
+      this.logger.log(
+        `[Driver Assignment] Driver ${dto.driver_id} assigned to Order ${dto.order_id} (Trip ID: ${trip.id})`,
+      );
+    } else {
+      this.logger.log(
+        `[Trip Created] Unassigned Trip ${trip.id} created for Order ${dto.order_id}`,
+      );
+    }
+    return trip;
+  }
+
+  async assignDriver(id: number, dto: AssignDriverDto): Promise<Trip> {
+    const trip = await this.getTripById(id);
+    if (trip.status === 'completed' || trip.status === 'cancelled') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: `Cannot assign driver to trip in '${trip.status}' status.`,
+      });
+    }
+
+    const updated = await this.tripsRepository.assignDriver(id, dto.driver_id, dto.notes);
+    this.logger.log(
+      `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${id}`,
+    );
+    return updated!;
+  }
+
+  async startTrip(id: number, dto?: StartTripDto): Promise<Trip> {
+    const trip = await this.getTripById(id);
+    if (trip.status === 'unassigned') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Trip cannot be started without an assigned driver.',
+      });
+    }
+    if (trip.status !== 'assigned') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Trip cannot be started from its current status.',
+      });
+    }
+
+    const started = await this.tripsRepository.startTrip(id, dto?.start_selfie_url);
+    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'ongoing'`);
+    return started!;
+  }
+
+  async closeTrip(id: number, dto: CloseTripDto): Promise<Trip> {
+    const trip = await this.getTripById(id);
+    if (trip.status === 'completed') {
+      throw new BadRequestException({
+        code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
+        message: MESSAGES.TRIPS.ALREADY_COMPLETED,
+      });
+    }
+
+    // Verify OTP via OtpsService
+    await this.otpsService.verifyOtp({
+      purpose: 'trip_close',
+      otp_code: dto.otp,
+      trip_id: id,
+    });
+
+    const completed = await this.tripsRepository.completeTrip(id, dto.closure_selfie_url);
+    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'completed' with OTP verification`);
+    return completed!;
+  }
+}

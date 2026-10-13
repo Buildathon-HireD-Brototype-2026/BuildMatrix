@@ -1,0 +1,114 @@
+import { z } from 'zod';
+
+const indianPhoneRegex = /^(?:\+91\s?)?[6-9]\d{9}$/;
+
+export const createCompanySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Company name is required.'),
+    contact_name: z
+      .string()
+      .trim()
+      .min(1, 'Contact person name is required.'),
+    email: z
+      .string()
+      .trim()
+      .min(1, 'Email address is required.')
+      .email('Please enter a valid email address.'),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'Phone number is required.')
+      .refine(
+        (val) => indianPhoneRegex.test(val.replace(/\s+/g, ' ')),
+        'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
+      ),
+    address: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal('')),
+    driver_share_percent: z
+      .number({ message: 'Driver share must be a valid number.' })
+      .min(0, 'Driver share must be at least 0%.')
+      .max(100, 'Driver share cannot exceed 100%.')
+      .default(30),
+    company_share_percent: z
+      .number({ message: 'Company share must be a valid number.' })
+      .min(0, 'Company share must be at least 0%.')
+      .max(100, 'Company share cannot exceed 100%.')
+      .default(70),
+  })
+  .refine(
+    (data) => {
+      const sum = (data.driver_share_percent ?? 0) + (data.company_share_percent ?? 0);
+      return Math.round(sum) === 100;
+    },
+    {
+      message: 'Driver share and company share must equal 100%.',
+      path: ['split'],
+    }
+  );
+
+export const updateCompanySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Company name is required.'),
+    contact_name: z
+      .string()
+      .trim()
+      .min(1, 'Contact person name is required.'),
+    email: z
+      .string()
+      .trim()
+      .min(1, 'Email address is required.')
+      .email('Please enter a valid email address.'),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'Phone number is required.')
+      .refine(
+        (val) => indianPhoneRegex.test(val.replace(/\s+/g, ' ')),
+        'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
+      ),
+    address: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal('')),
+    status: z
+      .enum(['onboarding', 'under_review', 'verified', 'active', 'inactive', 'suspended'])
+      .optional(),
+    driver_share_percent: z
+      .number({ message: 'Driver share must be a valid number.' })
+      .min(0, 'Driver share must be at least 0%.')
+      .max(100, 'Driver share cannot exceed 100%.')
+      .optional(),
+    company_share_percent: z
+      .number({ message: 'Company share must be a valid number.' })
+      .min(0, 'Company share must be at least 0%.')
+      .max(100, 'Company share cannot exceed 100%.')
+      .optional(),
+  })
+  .refine(
+    (data) => {
+      if (
+        data.driver_share_percent !== undefined &&
+        data.company_share_percent !== undefined
+      ) {
+        return Math.round(data.driver_share_percent + data.company_share_percent) === 100;
+      }
+      return true;
+    },
+    {
+      message: 'Driver share and company share must equal 100%.',
+      path: ['split'],
+    }
+  );
+
+export type CreateCompanyFormValues = z.infer<typeof createCompanySchema>;
+export type UpdateCompanyFormValues = z.infer<typeof updateCompanySchema>;
