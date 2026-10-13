@@ -111,14 +111,22 @@ export class DriversController {
 
   @Get()
   @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'List all driver profiles (admin)' })
-  @ApiResponse({ status: 200, description: 'Drivers retrieved successfully' })
-  async getAllDrivers() {
-    const data = await this.driversService.getAllDrivers();
-    return {
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-      data,
-    };
+  @ApiOperation({ summary: 'List all driver profiles (admin)', description: 'Returns drivers sorted by proximity to the pickup location using pincode → district → state tiers.' })
+  @ApiQuery({ name: 'pickup_pincode',  required: false, description: 'Pickup pincode — drivers in same pincode ranked #1', example: '670641' })
+  @ApiQuery({ name: 'pickup_district', required: false, description: 'Pickup district — fallback tier 2', example: 'Kannur' })
+  @ApiQuery({ name: 'pickup_state',    required: false, description: 'Pickup state — fallback tier 3', example: 'Kerala' })
+  @ApiResponse({ status: 200, description: 'Drivers retrieved and sorted by proximity' })
+  async getAllDrivers(
+    @Query('pickup_pincode')  pickupPincode?:  string,
+    @Query('pickup_district') pickupDistrict?: string,
+    @Query('pickup_state')    pickupState?:    string,
+  ) {
+    const data = await this.driversService.getAssignableDrivers(
+      pickupPincode,
+      pickupDistrict,
+      pickupState,
+    );
+    return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
   }
 
   @Get(DRIVERS_ROUTES.BY_ID)

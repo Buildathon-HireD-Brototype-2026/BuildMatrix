@@ -737,6 +737,158 @@ export class DriversRepository {
     );
     return (res.rowCount ?? 0) > 0;
   }
+
+  /**
+   * Returns all active/pending drivers joined with user info and their KYC address.
+   *
+   * Proximity sort tiers (lower = closer to pickup):
+   *   0 — exact pincode match
+   *   1 — same district
+   *   2 — same state
+   *   3 — anywhere else
+   *
+   * Steps:
+   *  1. Extract driver pincode from address JSONB
+   *  2. Look up driver pincodes in postal_pincode_cache to get state+district
+   *  3. Look up pickup pincode in postal_pincode_cache (passed from the order address)
+   *  4. Score and sort
+   */
+  async findAllAssignable(pickupPincode?: string, pickupDistrict?: string, pickupState?: string): Promise<AssignableDriverRow[]> {
+    // Fetch all active/pending drivers with user info + address JSONB
+    const driversRes = await pool.query<{
+      id: number;
+      user_id: number;
+      status: string;
+      license_number: string | null;
+      name: string | null;
+      phone: string | null;
+      address: any;
+    }>(`
+      SELECT
+        d.id,
+        d.user_id,
+        d.status,
+        d.license_number,
+        u.name,
+        u.phone,
+        d.address
+      FROM drivers d
+      INNER JOIN users u ON u.id = d.user_id
+      WHERE d.status IN ('active', 'pending')
+      ORDER BY d.id ASC
+    `);
+
+    const rawDrivers = driversRes.rows;
+    if (!rawDrivers.length) return [];
+
+    // Parse each driver's address JSONB → extract pincode, district, state
+    const parsed = rawDrivers.map(d => {
+      let addr: Record<string, string> = {};
+      if (d.address) {
+        try {
+          addr = typeof d.address === 'string' ? JSON.parse(d.address) : d.address;
+        } catch { /* leave empty */ }
+      }
+      return {
+        id: d.id,
+        user_id: d.user_id,
+        status: d.status,
+        license_number: d.license_number,
+        name: d.name,
+        phone: d.phone,
+        pincode:  (addr.pincode  ?? '').trim(),
+        district: (addr.district ?? addr.city ?? '').trim(),
+        state:    (addr.state    ?? '').trim(),
+        city:     (addr.district ?? addr.city ?? addr.town ?? addr.village ?? '').trim(),
+      };
+    });
+
+    // If we have pincodes, enrich with postal_pincode_cache for drivers that lack district/state
+    const driverPincodes = [...new Set(parsed.map(d => d.pincode).filter(p => p.length === 6))];
+    let pincodeMap: Record<string, { state: string; district: string }> = {};
+
+    if (driverPincodes.length) {
+      try {
+        const placeholders = driverPincodes.map((_, i) => `$${i + 1}`).join(', ');
+        const cacheRes = await pool.query<{ pincode: string; state: string; district: string }>(
+          `SELECT pincode, state, district FROM postal_pincode_cache WHERE pincode IN (${placeholders})`,
+          driverPincodes,
+        );
+        for (const row of cacheRes.rows) {
+          pincodeMap[row.pincode] = { state: row.state, district: row.district };
+        }
+      } catch { /* cache table may not exist yet */ }
+    }
+
+    // Resolve pickup location from postal_pincode_cache
+    let resolvedPickupDistrict = pickupDistrict ?? '';
+    let resolvedPickupState    = pickupState    ?? '';
+
+    if (pickupPincode && pickupPincode.length === 6) {
+      if (!resolvedPickupDistrict || !resolvedPickupState) {
+        try {
+          const pr = await pool.query<{ state: string; district: string }>(
+            `SELECT state, district FROM postal_pincode_cache WHERE pincode = $1 LIMIT 1`,
+            [pickupPincode],
+          );
+          if (pr.rows[0]) {
+            resolvedPickupDistrict = resolvedPickupDistrict || pr.rows[0].district;
+            resolvedPickupState    = resolvedPickupState    || pr.rows[0].state;
+          }
+        } catch { /* ignore */ }
+      }
+    }
+
+    // Score each driver
+    const scored: (AssignableDriverRow & { _score: number })[] = parsed.map(d => {
+      const cached = pincodeMap[d.pincode];
+      const dDistrict = (cached?.district ?? d.district).toLowerCase();
+      const dState    = (cached?.state    ?? d.state).toLowerCase();
+      const pDistrict = resolvedPickupDistrict.toLowerCase();
+      const pState    = resolvedPickupState.toLowerCase();
+
+      let score = 3;
+      if (pickupPincode && d.pincode && d.pincode === pickupPincode)                     score = 0;
+      else if (pDistrict && dDistrict && dDistrict === pDistrict)                         score = 1;
+      else if (pState    && dState    && dState    === pState)                             score = 2;
+
+      return {
+        id:             d.id,
+        user_id:        d.user_id,
+        status:         d.status,
+        license_number: d.license_number,
+        name:           d.name,
+        phone:          d.phone,
+        city:           d.city || (cached?.district ?? null) || null,
+        district:       (cached?.district ?? d.district) || null,
+        state:          (cached?.state    ?? d.state)    || null,
+        pincode:        d.pincode || null,
+        proximity_score: score,
+        _score:         score,
+      };
+    });
+
+    // Sort: score ASC, then name ASC within same tier
+    scored.sort((a, b) =>
+      a._score !== b._score
+        ? a._score - b._score
+        : (a.name ?? '').localeCompare(b.name ?? ''),
+    );
+
+    return scored.map(({ _score, ...rest }) => rest);
+  }
 }
 
-
+export interface AssignableDriverRow {
+  id: number;
+  user_id: number;
+  status: string;
+  license_number?: string | null;
+  name?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  district?: string | null;
+  state?: string | null;
+  pincode?: string | null;
+  proximity_score?: number;   // 0=exact, 1=district, 2=state, 3=other
+}

@@ -3,7 +3,7 @@ import type { CreateCompanyOrderRequest, OrderValues } from './types';
 
 export const initialOrderValues: OrderValues = {
   pickup_location: '', drop_location: '', requested_date: '', requested_time: '',
-  vehicle_type: '', contact_person: '', contact_phone: '', notes: '',
+  vehicle_type: '', notes: '',
 };
 
 // datetime-local values have no offset. Convert from the user's local time exactly once.
@@ -22,9 +22,7 @@ export const orderSchema = z.object({
   drop_location: z.string().trim().min(1, 'Enter a delivery address.').max(500, 'Use 500 characters or fewer for the delivery address.'),
   requested_date: z.string().min(1, 'Choose a pickup date.').refine(value => !value || localPickupDate(value, '12:00') !== null, 'Enter a valid pickup date.'),
   requested_time: z.string().min(1, 'Choose a pickup time.').refine(value => !value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), 'Enter a valid pickup time.'),
-  vehicle_type: z.string().trim().max(100, 'Use 100 characters or fewer for the vehicle type.'),
-  contact_person: z.string().trim().max(255, 'Use 255 characters or fewer for the contact person.'),
-  contact_phone: z.string().trim().max(20, 'Use 20 characters or fewer for the contact phone.'),
+  vehicle_type: z.string().trim().min(1, 'Enter a vehicle type or model name.').max(100, 'Use 100 characters or fewer for the vehicle type.'),
   notes: z.string().trim().max(1000, 'Use 1000 characters or fewer for the notes.'),
 }).superRefine((values, context) => {
   if (!values.requested_date || !values.requested_time) return;
@@ -40,7 +38,7 @@ export function toOrderRequest(values: OrderValues): CreateCompanyOrderRequest {
     drop_location: valid.drop_location,
     scheduled_at: localPickupDate(valid.requested_date, valid.requested_time)!.toISOString(),
   };
-  for (const field of ['vehicle_type', 'contact_person', 'contact_phone', 'notes'] as const) {
+  for (const field of ['vehicle_type', 'notes'] as const) {
     if (valid[field]) body[field] = valid[field];
   }
   return body;

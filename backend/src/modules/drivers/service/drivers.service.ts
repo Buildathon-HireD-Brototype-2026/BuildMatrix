@@ -44,6 +44,10 @@ export class DriversService {
     return this.driversRepository.findAll();
   }
 
+  async getAssignableDrivers(pickupPincode?: string, pickupDistrict?: string, pickupState?: string) {
+    return this.driversRepository.findAllAssignable(pickupPincode, pickupDistrict, pickupState);
+  }
+
   async getDriverById(id: number): Promise<Driver> {
     const driver = await this.driversRepository.findById(id);
     if (!driver) {

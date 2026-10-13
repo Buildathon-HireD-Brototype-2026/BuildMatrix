@@ -4,8 +4,6 @@ export interface OrderValues {
   requested_date: string;
   requested_time: string;
   vehicle_type: string;
-  contact_person: string;
-  contact_phone: string;
   notes: string;
 }
 
@@ -16,8 +14,6 @@ export interface CreateCompanyOrderRequest {
   drop_location: string;
   scheduled_at: string;
   vehicle_type?: string;
-  contact_person?: string;
-  contact_phone?: string;
   notes?: string;
 }
 

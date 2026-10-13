@@ -24,7 +24,6 @@ export function orderSubmissionError(error: unknown): { message: string; fields:
       ['requested_date', /requested_date/i],
       ['requested_time', /scheduled_at|requested_time|scheduled pickup/i],
       ['vehicle_type', /vehicle_type/i],
-      ['contact_person', /contact_person/i], ['contact_phone', /contact_phone/i],
       ['notes', /\bnotes\b/i],
     ];
     const rawMessage = error.response?.data?.error?.message ?? error.response?.data?.message;

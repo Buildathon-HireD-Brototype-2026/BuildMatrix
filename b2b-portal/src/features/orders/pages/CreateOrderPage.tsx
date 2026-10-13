@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, CalendarDays, CircleAlert, Clock, LoaderCircle, Phone, ShieldAlert, Truck, Upload, UserRound } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CircleAlert, Clock, LoaderCircle, ShieldAlert, Truck, Upload } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Field } from '../../../components/ui/Field';
 import { PlacesAutocomplete } from '../../../components/ui/PlacesAutocomplete';
@@ -141,7 +141,7 @@ function OrderForm({ companyId }: { companyId: number }) {
   return <form ref={formRef} onSubmit={submit} noValidate aria-label="Create transport order" aria-busy={submitting} className="company-profile-card order-form">
     <div className="company-profile-card-heading order-form-heading">
       <span className="portal-section-icon"><Truck size={24} aria-hidden="true" /></span>
-      <div><h2>Order details</h2><p>Fields marked with * are required. All other details are optional.</p></div>
+      <div><h2>Order details</h2><p>Fields marked with * are required.</p></div>
     </div>
     <div className="order-form-body">
       {message && <div ref={errorRef} className="alert error order-submit-error" role="alert" tabIndex={-1}>
@@ -174,15 +174,16 @@ function OrderForm({ companyId }: { companyId: number }) {
         <Field label="Pickup time *" name="requested_time" icon={<Clock size={18} />} type="time" required value={values.requested_time} onChange={event => setField('requested_time', event.target.value)} error={errors.requested_time} hint={`Time zone: ${timeZone}. Choose a future pickup time.`} />
       </fieldset>
       <fieldset disabled={submitting} className="order-fields">
-        <legend className="company-profile-sr-only">Vehicle preferences and contacts</legend>
-        <div className="order-section-heading"><h3>Vehicle &amp; contact details</h3><p>Add any preferences and contacts to help coordinate pickup and delivery.</p></div>
+        <legend className="company-profile-sr-only">Vehicle and notes</legend>
+        <div className="order-section-heading"><h3>Vehicle &amp; notes</h3><p>Specify the vehicle type and any additional instructions.</p></div>
         <div className="field">
-          <label htmlFor="order-vehicle">Vehicle type</label>
+          <label htmlFor="order-vehicle">Vehicle type *</label>
           <div className="input-wrap">
             <input
               id="order-vehicle"
               name="vehicle_type"
               type="text"
+              required
               placeholder="e.g. Sedan, SUV, Van, Truck…"
               maxLength={100}
               value={values.vehicle_type}
@@ -193,8 +194,6 @@ function OrderForm({ companyId }: { companyId: number }) {
           </div>
           {errors.vehicle_type && <p id="order-vehicle-error" className="field-error" role="alert">{errors.vehicle_type}</p>}
         </div>
-        <Field label="Contact person" name="contact_person" icon={<UserRound size={18} />} autoComplete="name" maxLength={255} value={values.contact_person} onChange={event => setField('contact_person', event.target.value)} error={errors.contact_person} />
-        <Field label="Contact phone" name="contact_phone" icon={<Phone size={18} />} type="tel" autoComplete="tel" maxLength={20} value={values.contact_phone} onChange={event => setField('contact_phone', event.target.value)} error={errors.contact_phone} />
         <div className="field order-wide">
           <label htmlFor="order-notes">Notes</label>
           <textarea id="order-notes" name="notes" rows={4} maxLength={1000} placeholder="Access instructions, delivery requirements or other details" value={values.notes} onChange={event => setField('notes', event.target.value)} aria-invalid={Boolean(errors.notes)} aria-describedby={`order-notes-hint${errors.notes ? ' order-notes-error' : ''}`} />
