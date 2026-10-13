@@ -1,41 +1,112 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, X } from 'lucide-react';
-import { companyNavigation } from './navigation';
+import { Link, NavLink } from 'react-router-dom';
+import { Building2, Files, LayoutDashboard, ListChecks, LoaderCircle, LogOut, Moon, Package, Receipt, Route, Sun, X } from 'lucide-react';
 import { HireDLogo } from '../common/HireDLogo';
+import { useTheme } from '../../hooks/useTheme';
 
-export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
-  const { pathname } = useLocation();
-  const activeGroup = companyNavigation.find(group => group.items.some(item => item.path === pathname))?.label ?? 'Dashboard';
-  const [expandedGroup, setExpandedGroup] = useState(activeGroup);
+interface SidebarProps {
+  onNavigate?: () => void;
+  onClose?: () => void;
+  onSignOut?: () => void;
+  signingOut?: boolean;
+}
 
-  useEffect(() => {
-    setExpandedGroup(activeGroup);
-  }, [activeGroup]);
+interface FlatNavItem {
+  label: string;
+  path: string;
+  icon: React.ElementType;
+  accentIcon: string;   // CSS class for the coloured icon pill
+  end?: boolean;        // exact match for NavLink
+}
 
-  return <div className="portal-sidebar-content">
-    <div className="portal-sidebar-brand">
-      <Link to="/" className="portal-brand" onClick={onNavigate} aria-label="HireD Company Dashboard">
-        <HireDLogo size="md" badge="B2B" />
-      </Link>
-      {onClose && <button type="button" className="portal-icon-button" onClick={onClose} aria-label="Close navigation"><X size={20} /></button>}
+const flatNav: FlatNavItem[] = [
+  { label: 'Dashboard',         path: '/',                    icon: LayoutDashboard, accentIcon: 'nav-icon-dashboard', end: true },
+  { label: 'Orders',            path: '/orders',              icon: Package,         accentIcon: 'nav-icon-orders' },
+  { label: 'Trips',             path: '/trips',               icon: Route,           accentIcon: 'nav-icon-trips' },
+  { label: 'Settlements',       path: '/billing/statements',  icon: Receipt,         accentIcon: 'nav-icon-billing' },
+  { label: 'My Invoices',       path: '/billing/invoices',    icon: ListChecks,      accentIcon: 'nav-icon-invoices' },
+  { label: 'Company Profile',   path: '/profile',             icon: Building2,       accentIcon: 'nav-icon-profile' },
+  { label: 'Company Documents', path: '/documents',           icon: Files,           accentIcon: 'nav-icon-docs' },
+];
+
+// Visual dividers — drawn before these items
+const DIVIDERS_BEFORE = new Set(['Settlements', 'Company Profile']);
+
+export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarProps) {
+  const { theme, toggleTheme } = useTheme();
+
+  return (
+    <div className="portal-sidebar-content">
+      {/* ── Brand ── */}
+      <div className="portal-sidebar-brand">
+        <Link to="/" className="portal-brand" onClick={onNavigate} aria-label="HireD Company Portal home">
+          <HireDLogo size="md" badge="B2B" />
+        </Link>
+        {onClose && (
+          <button type="button" className="portal-icon-button" onClick={onClose} aria-label="Close navigation">
+            <X size={20} />
+          </button>
+        )}
+      </div>
+
+      {/* ── Navigation ── */}
+      <nav className="portal-navigation" aria-label="Company navigation">
+        {flatNav.map(({ label, path, icon: Icon, accentIcon, end }) => (
+          <div key={path} className="portal-nav-flat-item">
+            {DIVIDERS_BEFORE.has(label) && <div className="portal-nav-divider" role="separator" />}
+            <NavLink
+              to={path}
+              end={end}
+              onClick={onNavigate}
+              className={({ isActive }) => `portal-nav-flat-link${isActive ? ' is-active' : ''}`}
+            >
+              <span className={`portal-nav-flat-icon ${accentIcon}`} aria-hidden="true">
+                <Icon size={16} />
+              </span>
+              <span>{label}</span>
+            </NavLink>
+          </div>
+        ))}
+      </nav>
+
+      {/* ── Bottom utility bar ── */}
+      <div className="portal-sidebar-utils">
+        {/* Theme toggle */}
+        <div className="portal-sidebar-theme-row">
+          <span className="portal-sidebar-theme-icon" aria-hidden="true">
+            {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+          </span>
+          <span className="portal-sidebar-theme-label">
+            {theme === 'dark' ? 'Dark mode' : 'Light mode'}
+          </span>
+          <button
+            type="button"
+            className="portal-theme-switch"
+            role="switch"
+            aria-label="Toggle dark mode"
+            aria-checked={theme === 'dark'}
+            onClick={toggleTheme}
+          >
+            <span className="portal-theme-switch-thumb" />
+          </button>
+        </div>
+
+        {/* Sign out */}
+        {onSignOut && (
+          <button
+            type="button"
+            className="portal-sidebar-signout"
+            disabled={signingOut}
+            onClick={onSignOut}
+          >
+            {signingOut
+              ? <LoaderCircle className="spinner" size={17} aria-hidden="true" />
+              : <LogOut size={17} aria-hidden="true" />}
+            <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+          </button>
+        )}
+
+        <p className="portal-sidebar-note">HireD · Company Portal</p>
+      </div>
     </div>
-    <nav className="portal-navigation" aria-label="Company navigation">
-      {companyNavigation.map(({ label, icon: Icon, items }) => {
-        const isExpanded = expandedGroup === label;
-        const groupId = `portal-nav-${label.toLowerCase()}`;
-        return <section className="portal-nav-group" key={label} aria-label={label}>
-          <h2>
-            <button type="button" className="portal-nav-group-toggle" aria-expanded={isExpanded} aria-controls={groupId} onClick={() => setExpandedGroup(current => current === label ? '' : label)}>
-              <Icon size={16} aria-hidden="true" /><span>{label}</span><ChevronDown className="portal-nav-group-chevron" size={15} aria-hidden="true" />
-            </button>
-          </h2>
-          <ul id={groupId} hidden={!isExpanded}>{items.map(({ label: itemLabel, path, icon: ItemIcon }) => <li key={path}>
-            <NavLink to={path} end onClick={onNavigate} className={({ isActive }) => `portal-nav-link${isActive ? ' is-active' : ''}`}><ItemIcon size={17} aria-hidden="true" /><span>{itemLabel}</span></NavLink>
-          </li>)}</ul>
-        </section>;
-      })}
-    </nav>
-    <div className="portal-sidebar-note">HireD · Company Portal</div>
-  </div>;
+  );
 }

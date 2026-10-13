@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, CalendarDays, CircleAlert, Clock, LoaderCircle, MapPin, Phone, ShieldAlert, Truck, Upload, UserRound } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CircleAlert, Clock, LoaderCircle, Phone, ShieldAlert, Truck, Upload, UserRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Field } from '../../../components/ui/Field';
+import { PlacesAutocomplete } from '../../../components/ui/PlacesAutocomplete';
 import { useAuth } from '../../auth/hooks/useAuth';
 import type { CompanyUser } from '../../auth/types';
 import { canAccessCompanyProfile, companyProfileService } from '../../profile/services/companyProfile.service';
@@ -149,16 +150,26 @@ function OrderForm({ companyId }: { companyId: number }) {
       <fieldset disabled={submitting} className="order-fields">
         <legend className="company-profile-sr-only">Route and pickup schedule</legend>
         <div className="order-section-heading"><h3>Route &amp; schedule</h3><p>Use full addresses so our team can plan your trip.</p></div>
-        <div className="field">
-          <label htmlFor="order-pickup">Pickup address *</label>
-          <textarea id="order-pickup" name="pickup_location" required maxLength={500} rows={3} placeholder="Building, street, city and postal code" value={values.pickup_location} onChange={event => setField('pickup_location', event.target.value)} aria-invalid={Boolean(errors.pickup_location)} aria-describedby={errors.pickup_location ? 'order-pickup-error' : undefined} />
-          {errors.pickup_location && <p id="order-pickup-error" className="field-error" role="alert">{errors.pickup_location}</p>}
-        </div>
-        <div className="field">
-          <label htmlFor="order-drop">Delivery address *</label>
-          <textarea id="order-drop" name="drop_location" required maxLength={500} rows={3} placeholder="Building, street, city and postal code" value={values.drop_location} onChange={event => setField('drop_location', event.target.value)} aria-invalid={Boolean(errors.drop_location)} aria-describedby={errors.drop_location ? 'order-drop-error' : undefined} />
-          {errors.drop_location && <p id="order-drop-error" className="field-error" role="alert">{errors.drop_location}</p>}
-        </div>
+        <PlacesAutocomplete
+          id="order-pickup"
+          label="Pickup address"
+          required
+          pinColor="pickup"
+          value={values.pickup_location}
+          onChange={address => setField('pickup_location', address)}
+          error={errors.pickup_location}
+          disabled={submitting}
+        />
+        <PlacesAutocomplete
+          id="order-drop"
+          label="Delivery address"
+          required
+          pinColor="drop"
+          value={values.drop_location}
+          onChange={address => setField('drop_location', address)}
+          error={errors.drop_location}
+          disabled={submitting}
+        />
         <Field label="Pickup date *" name="requested_date" icon={<CalendarDays size={18} />} type="date" required value={values.requested_date} onChange={event => setField('requested_date', event.target.value)} error={errors.requested_date} />
         <Field label="Pickup time *" name="requested_time" icon={<Clock size={18} />} type="time" required value={values.requested_time} onChange={event => setField('requested_time', event.target.value)} error={errors.requested_time} hint={`Time zone: ${timeZone}. Choose a future pickup time.`} />
       </fieldset>
@@ -167,9 +178,19 @@ function OrderForm({ companyId }: { companyId: number }) {
         <div className="order-section-heading"><h3>Vehicle &amp; contact details</h3><p>Add any preferences and contacts to help coordinate pickup and delivery.</p></div>
         <div className="field">
           <label htmlFor="order-vehicle">Vehicle type</label>
-          <select id="order-vehicle" name="vehicle_type" value={values.vehicle_type} onChange={event => setField('vehicle_type', event.target.value)} aria-invalid={Boolean(errors.vehicle_type)} aria-describedby={errors.vehicle_type ? 'order-vehicle-error' : undefined}>
-            <option value="">No preference</option><option value="sedan">Sedan</option><option value="suv">SUV</option><option value="van">Van</option><option value="bus">Bus</option><option value="truck">Truck</option>
-          </select>
+          <div className="input-wrap">
+            <input
+              id="order-vehicle"
+              name="vehicle_type"
+              type="text"
+              placeholder="e.g. Sedan, SUV, Van, Truck…"
+              maxLength={100}
+              value={values.vehicle_type}
+              onChange={event => setField('vehicle_type', event.target.value)}
+              aria-invalid={Boolean(errors.vehicle_type)}
+              aria-describedby={errors.vehicle_type ? 'order-vehicle-error' : undefined}
+            />
+          </div>
           {errors.vehicle_type && <p id="order-vehicle-error" className="field-error" role="alert">{errors.vehicle_type}</p>}
         </div>
         <Field label="Contact person" name="contact_person" icon={<UserRound size={18} />} autoComplete="name" maxLength={255} value={values.contact_person} onChange={event => setField('contact_person', event.target.value)} error={errors.contact_person} />

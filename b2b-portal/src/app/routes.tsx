@@ -127,11 +127,10 @@ export const AppRoutes: React.FC = () => {
         <Route path="/orders/create" element={<LazyRoute component={CreateOrderPage} />} />
         <Route path="/orders/:orderId" element={<LazyRoute component={OrderDetailsPage} />} />
         <Route path="/orders" element={<LazyRoute component={OrdersPage} />} />
-        <Route path="/orders/details" element={<Navigate to="/orders" replace />} />
+
         {companyNavigation
-          .slice(1)
           .flatMap((group) => group.items)
-          .filter((item) => item.path !== '/orders/create' && item.path !== '/orders' && item.path !== '/orders/details')
+          .filter((item) => item.path !== '/orders' && item.path !== '/orders/create' && item.path !== '/profile' && item.path !== '/documents')
           .map((item) => (
             <Route
               key={item.path}
