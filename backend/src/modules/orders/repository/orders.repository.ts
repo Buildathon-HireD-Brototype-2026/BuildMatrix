@@ -21,7 +21,7 @@ export interface CompanyOrderFilters {
 @Injectable()
 export class OrdersRepository {
   // ─────────────────────────────────────────────
-  // ADMIN METHODS (existing)
+  // ADMIN METHODS
   // ─────────────────────────────────────────────
 
   async findAll(): Promise<Order[]> {
@@ -57,11 +57,11 @@ export class OrdersRepository {
     const query = `
       INSERT INTO orders (
         company_id, pickup_location, drop_location, requested_date, requested_time,
-        vehicle_type, passenger_count, estimated_amount, estimated_duration_minutes,
-        estimated_distance_km, contact_person, contact_phone, receiver_phone,
+        vehicle_type, estimated_amount, estimated_duration_minutes,
+        estimated_distance_km, contact_person, contact_phone,
         notes, scheduled_at, status
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'received')
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'received')
       RETURNING *
     `;
     const values = [
@@ -71,13 +71,11 @@ export class OrdersRepository {
       data.requested_date,
       data.requested_time,
       data.vehicle_type || null,
-      data.passenger_count || 1,
       data.estimated_amount || null,
       data.estimated_duration_minutes || null,
       data.estimated_distance_km || null,
       data.contact_person || null,
       data.contact_phone || null,
-      data.receiver_phone || null,
       data.notes || null,
       data.scheduled_at || null,
     ];
@@ -114,9 +112,6 @@ export class OrdersRepository {
   // COMPANY-FACING METHODS (BE-201)
   // ─────────────────────────────────────────────
 
-  /**
-   * List a company's own orders with optional filters and pagination.
-   */
   async findByCompanyIdPaginated(
     companyId: number,
     filters: CompanyOrderFilters,
@@ -133,12 +128,10 @@ export class OrdersRepository {
       conditions.push(`status = $${idx++}`);
       values.push(filters.status);
     }
-
     if (filters.from_date) {
       conditions.push(`requested_date >= $${idx++}`);
       values.push(filters.from_date);
     }
-
     if (filters.to_date) {
       conditions.push(`requested_date <= $${idx++}`);
       values.push(filters.to_date);
@@ -146,14 +139,12 @@ export class OrdersRepository {
 
     const where = conditions.join(' AND ');
 
-    // Count query
     const countRes = await pool.query<{ total: string }>(
       `SELECT COUNT(*)::int AS total FROM orders WHERE ${where}`,
       values,
     );
     const total = Number(countRes.rows[0]?.total ?? 0);
 
-    // Data query
     const dataRes = await pool.query<Order>(
       `SELECT * FROM orders WHERE ${where} ORDER BY created_at DESC LIMIT $${idx++} OFFSET $${idx++}`,
       [...values, limit, offset],
@@ -168,13 +159,7 @@ export class OrdersRepository {
     };
   }
 
-  /**
-   * Find a single order belonging to a specific company (ownership check).
-   */
-  async findByIdAndCompanyId(
-    orderId: number,
-    companyId: number,
-  ): Promise<Order | null> {
+  async findByIdAndCompanyId(orderId: number, companyId: number): Promise<Order | null> {
     const res = await pool.query<Order>(
       'SELECT * FROM orders WHERE id = $1 AND company_id = $2',
       [orderId, companyId],
@@ -182,9 +167,6 @@ export class OrdersRepository {
     return res.rows[0] || null;
   }
 
-  /**
-   * Update permitted fields on an order (only when status = 'received').
-   */
   async updateOrderFields(
     orderId: number,
     companyId: number,
@@ -195,10 +177,8 @@ export class OrdersRepository {
       requested_time?: string;
       scheduled_at?: string | null;
       vehicle_type?: string;
-      passenger_count?: number;
       contact_person?: string;
       contact_phone?: string;
-      receiver_phone?: string;
       notes?: string;
     },
   ): Promise<Order | null> {
@@ -217,14 +197,11 @@ export class OrdersRepository {
     if (data.requested_time !== undefined) setField('requested_time', data.requested_time);
     if (data.scheduled_at !== undefined) setField('scheduled_at', data.scheduled_at);
     if (data.vehicle_type !== undefined) setField('vehicle_type', data.vehicle_type);
-    if (data.passenger_count !== undefined) setField('passenger_count', data.passenger_count);
     if (data.contact_person !== undefined) setField('contact_person', data.contact_person);
     if (data.contact_phone !== undefined) setField('contact_phone', data.contact_phone);
-    if (data.receiver_phone !== undefined) setField('receiver_phone', data.receiver_phone);
     if (data.notes !== undefined) setField('notes', data.notes);
 
     if (fields.length === 0) {
-      // Nothing to update — return current state
       return this.findByIdAndCompanyId(orderId, companyId);
     }
 
@@ -240,9 +217,6 @@ export class OrdersRepository {
     return res.rows[0] || null;
   }
 
-  /**
-   * Cancel an order — only allowed when status is 'received'.
-   */
   async cancelOrder(
     orderId: number,
     companyId: number,
@@ -261,5 +235,12 @@ export class OrdersRepository {
       [cancelledBy, cancellationReason || null, orderId, companyId],
     );
     return res.rows[0] || null;
+  }
+
+  async savePushToken(userId: number, token: string): Promise<void> {
+    await pool.query(
+      `UPDATE drivers SET expo_push_token = $1, updated_at = NOW() WHERE user_id = $2`,
+      [token, userId],
+    );
   }
 }

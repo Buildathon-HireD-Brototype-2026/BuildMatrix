@@ -225,10 +225,8 @@ export class OrdersService {
       requested_time: requested_time!,
       scheduled_at,
       vehicle_type: dto.vehicle_type,
-      passenger_count: dto.passenger_count,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
-      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
     });
 
@@ -313,10 +311,8 @@ export class OrdersService {
       requested_time,
       scheduled_at,
       vehicle_type: dto.vehicle_type,
-      passenger_count: dto.passenger_count,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
-      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
     });
 
