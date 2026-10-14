@@ -93,6 +93,12 @@ export class AcceptOrderDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({ description: "Overridden trip duration in minutes", example: 195 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  estimated_duration_minutes?: number;
 }
 
 export class RejectOrderDto {

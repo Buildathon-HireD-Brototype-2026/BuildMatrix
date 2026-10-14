@@ -287,6 +287,56 @@ test('a profile lookup failure can be retried without falsely marking the compan
   await expect(page.getByRole('form', { name: 'Create transport order' })).toBeVisible();
 });
 
+test('regression: successful 201 response with decimal strings (PostgreSQL numeric representation) succeeds without duplicate submit', async ({ page }) => {
+  let created = false;
+  const requests = await mockApi(page, {
+    postOrder: async route => {
+      created = true;
+      // Simulate PostgreSQL driver returning DECIMAL columns as strings
+      await route.fulfill({
+        status: 201,
+        json: {
+          success: true,
+          data: {
+            ...order,
+            id: 404,
+            company_id: company.id,
+            estimated_distance_km: '26.10',
+            estimated_duration_minutes: '57',
+            estimated_amount: '1500.00',
+            status: 'received',
+          },
+        },
+      });
+    },
+    getOrders: route => route.fulfill({
+      json: {
+        success: true,
+        data: {
+          orders: created ? [{ ...order, id: 404, estimated_distance_km: 26.1, estimated_duration_minutes: 57 }] : [],
+          total: created ? 1 : 0,
+          page: 1,
+          limit: 20,
+          totalPages: created ? 1 : 0,
+        },
+      },
+    }),
+  });
+
+  const form = await openCreate(page);
+  await fillRequired(form);
+  await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
+
+  // Must navigate to /orders and display success confirmation for Order #404
+  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page.getByText(/order #404 created successfully/i)).toBeVisible();
+
+  // Exactly ONE POST request was made — confirms no duplicate second order was submitted
+  const posts = submissions(requests);
+  expect(posts).toHaveLength(1);
+});
+
+
 for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 1000 }]) {
   test(`the order form and validation messages fit at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);

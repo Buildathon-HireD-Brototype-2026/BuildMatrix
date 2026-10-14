@@ -59,7 +59,7 @@ export function DataTable<T>({
               <th
                 key={col.key}
                 scope="col"
-                className={`py-3.5 px-4 font-semibold ${
+                className={`py-3 px-3 sm:px-3.5 font-semibold ${
                   col.align === 'right'
                     ? 'text-right'
                     : col.align === 'center'
@@ -84,7 +84,7 @@ export function DataTable<T>({
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`py-4 px-4 ${
+                  className={`py-3 px-3 sm:px-3.5 ${
                     col.align === 'right'
                       ? 'text-right'
                       : col.align === 'center'

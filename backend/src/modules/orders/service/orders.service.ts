@@ -4,10 +4,12 @@ import {
   BadRequestException,
   ForbiddenException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { OrdersRepository, OrderListResult } from '../repository/orders.repository';
 import { TripsRepository } from '../../trips/repository/trips.repository';
 import { CompaniesRepository } from '../../companies/repository/companies.repository';
+import { MailService } from '../../../shared/mail/mail.service';
 import { Order } from '../model/orders.model';
 import { Trip } from '../../trips/model/trips.model';
 import {
@@ -35,6 +37,7 @@ export class OrdersService {
     private readonly ordersRepository: OrdersRepository,
     private readonly tripsRepository: TripsRepository,
     private readonly companiesRepository: CompaniesRepository,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────
@@ -96,7 +99,7 @@ export class OrdersService {
       driver_id: dto.driver_id || null,
       trip_amount: Number(dto.trip_amount ?? order.estimated_amount ?? 0),
       notes: dto.notes || `Generated from Order #${id}`,
-      estimated_duration_minutes: order.estimated_duration_minutes,
+      estimated_duration_minutes: dto.estimated_duration_minutes ?? order.estimated_duration_minutes,
       estimated_distance_km: order.estimated_distance_km,
       status: initialTripStatus,
     });
@@ -104,6 +107,30 @@ export class OrdersService {
     this.logger.log(
       `[Order -> Trip] Order ${id} accepted → Trip ${trip.id} (${initialTripStatus})`,
     );
+
+    // Send email notification to the company (non-blocking)
+    try {
+      const company = await this.companiesRepository.findById(order.company_id);
+      const recipientEmail = company?.email || (order as any).company_email;
+      if (this.mailService && recipientEmail) {
+        await this.mailService.sendOrderAcceptanceEmail(recipientEmail, {
+          orderId: order.id,
+          tripId: trip.id,
+          companyName: company?.name || (order as any).company_name || 'Valued Partner',
+          contactName: order.contact_person || company?.contact_name,
+          pickupLocation: order.pickup_location,
+          dropLocation: order.drop_location,
+          requestedDate: order.requested_date,
+          requestedTime: order.requested_time,
+          vehicleType: order.vehicle_type,
+          tripAmount: trip.trip_amount,
+        });
+      }
+    } catch (emailErr: any) {
+      this.logger.error(
+        `[OrdersService] Failed to send order acceptance email for Order #${id}: ${emailErr?.message}`,
+      );
+    }
 
     return { order: updatedOrder!, trip };
   }
@@ -124,6 +151,30 @@ export class OrdersService {
       dto.rejection_reason,
       rejectedBy,
     );
+
+    // Send email notification to the company (non-blocking)
+    try {
+      const company = await this.companiesRepository.findById(order.company_id);
+      const recipientEmail = company?.email || (order as any).company_email;
+      if (this.mailService && recipientEmail) {
+        await this.mailService.sendOrderRejectionEmail(recipientEmail, {
+          orderId: order.id,
+          companyName: company?.name || (order as any).company_name || 'Valued Partner',
+          contactName: order.contact_person || company?.contact_name,
+          pickupLocation: order.pickup_location,
+          dropLocation: order.drop_location,
+          requestedDate: order.requested_date,
+          requestedTime: order.requested_time,
+          vehicleType: order.vehicle_type,
+          rejectionReason: dto.rejection_reason,
+        });
+      }
+    } catch (emailErr: any) {
+      this.logger.error(
+        `[OrdersService] Failed to send order rejection email for Order #${id}: ${emailErr?.message}`,
+      );
+    }
+
     return updated!;
   }
 

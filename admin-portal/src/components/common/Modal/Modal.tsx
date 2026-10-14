@@ -5,9 +5,11 @@ export interface ModalProps {
   onClose: () => void;
   title?: string;
   subtitle?: string;
+  titleIcon?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+  bodyClassName?: string;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -15,9 +17,11 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   title,
   subtitle,
+  titleIcon,
   children,
   footer,
   maxWidth = 'md',
+  bodyClassName,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -41,6 +45,9 @@ export const Modal: React.FC<ModalProps> = ({
     lg: 'max-w-lg',
     xl: 'max-w-xl',
     '2xl': 'max-w-2xl',
+    '3xl': 'max-w-3xl',
+    '4xl': 'max-w-4xl',
+    '5xl': 'max-w-5xl',
   };
 
   return (
@@ -58,17 +65,20 @@ export const Modal: React.FC<ModalProps> = ({
         {/* Header */}
         {(title || subtitle) && (
           <div className="p-4 sm:p-5 pb-3 sm:pb-4 flex items-start justify-between border-b border-border">
-            <div className="min-w-0 pr-2">
-              {title && (
-                <h3 className="font-headline-sm text-base sm:text-headline-sm text-on-surface font-semibold truncate">
-                  {title}
-                </h3>
-              )}
-              {subtitle && (
-                <p className="font-body-sm text-xs sm:text-body-sm text-on-surface-variant mt-0.5 break-words">
-                  {subtitle}
-                </p>
-              )}
+            <div className="min-w-0 pr-2 flex items-start gap-3">
+              {titleIcon && <div className="mt-0.5 shrink-0">{titleIcon}</div>}
+              <div className="min-w-0">
+                {title && (
+                  <h3 className="font-headline-sm text-base sm:text-headline-sm text-on-surface font-semibold truncate">
+                    {title}
+                  </h3>
+                )}
+                {subtitle && (
+                  <p className="font-body-sm text-xs sm:text-body-sm text-on-surface-variant mt-0.5 break-words">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
             </div>
             <button
               onClick={onClose}
@@ -81,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
         )}
 
         {/* Body */}
-        <div className="p-4 sm:p-6 text-on-surface font-body-md text-xs sm:text-body-md overflow-y-auto max-h-[65vh]">
+        <div className={bodyClassName || "p-4 sm:p-6 text-on-surface font-body-md text-xs sm:text-body-md overflow-y-auto max-h-[70vh]"}>
           {children}
         </div>
 

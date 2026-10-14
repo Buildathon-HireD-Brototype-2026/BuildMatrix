@@ -306,25 +306,32 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               </dt>
               <dd>{formatSchedule(order)}</dd>
             </div>
-            {(order.estimated_distance_km || order.estimated_duration_minutes) && (
-              <div>
-                <dt>Trip Estimates</dt>
-                <dd>
+            <div>
+              <dt>
+                <Clock size={15} aria-hidden="true" />
+                Est. Duration &amp; Distance
+              </dt>
+              <dd>
+                {(order.estimated_distance_km || order.estimated_duration_minutes) ? (
                   <div className="order-details-chips">
+                    {order.estimated_duration_minutes && (
+                      <span className="order-details-chip">
+                        Est. Duration: {formatDuration(order.estimated_duration_minutes)}
+                      </span>
+                    )}
                     {order.estimated_distance_km && (
                       <span className="order-details-chip">
                         Distance: {order.estimated_distance_km} km
                       </span>
                     )}
-                    {order.estimated_duration_minutes && (
-                      <span className="order-details-chip">
-                        Est. Duration: {order.estimated_duration_minutes} mins
-                      </span>
-                    )}
                   </div>
-                </dd>
-              </div>
-            )}
+                ) : (
+                  <span style={{ color: 'var(--on-surface-variant)', fontSize: '14px' }}>
+                    Calculated upon driver dispatch
+                  </span>
+                )}
+              </dd>
+            </div>
           </dl>
         </section>
 
@@ -344,6 +351,15 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               </dt>
               <dd>{order.vehicle_type ? capitalize(order.vehicle_type) : 'No preference'}</dd>
             </div>
+            {order.passenger_count !== undefined && order.passenger_count !== null && (
+              <div>
+                <dt>
+                  <UserRound size={15} aria-hidden="true" />
+                  Passengers
+                </dt>
+                <dd>{order.passenger_count} {order.passenger_count === 1 ? 'passenger' : 'passengers'}</dd>
+              </div>
+            )}
             {order.estimated_amount !== undefined && order.estimated_amount !== null && (
               <div>
                 <dt>
@@ -394,6 +410,17 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                 )}
               </dd>
             </div>
+            {order.receiver_phone && (
+              <div>
+                <dt>
+                  <Phone size={15} aria-hidden="true" />
+                  Receiver Phone (Drop)
+                </dt>
+                <dd>
+                  <a href={`tel:${order.receiver_phone}`}>{order.receiver_phone}</a>
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
@@ -457,4 +484,13 @@ function formatDateTime(isoOrDate: string): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(d);
+}
+
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h > 0) {
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+  return `${m} mins`;
 }

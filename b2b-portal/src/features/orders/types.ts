@@ -28,8 +28,10 @@ export interface CompanyOrder {
   requested_time: string;
   scheduled_at?: string | null;
   vehicle_type?: string | null;
+  passenger_count?: number | null;
   contact_person?: string | null;
   contact_phone?: string | null;
+  receiver_phone?: string | null;
   notes?: string | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
   rejection_reason?: string | null;

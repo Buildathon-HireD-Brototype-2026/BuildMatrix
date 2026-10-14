@@ -47,6 +47,7 @@ export interface AcceptOrderPayload {
   driver_id?: number | null;
   trip_amount?: number;
   notes?: string;
+  estimated_duration_minutes?: number;
 }
 
 export interface RejectOrderPayload {

@@ -3,23 +3,45 @@ import { api } from '../../../services/api';
 import { toOrderRequest } from '../order.schema';
 import type { CompanyOrder, CompanyOrderList, OrderValues } from '../types';
 
+export class UncertainOrderCreationError extends Error {
+  readonly isUncertain = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'UncertainOrderCreationError';
+  }
+}
+
+const numericField = z.union([
+  z.number(),
+  z.string().transform((val, ctx) => {
+    const num = Number(val);
+    if (Number.isNaN(num)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid number' });
+      return z.NEVER;
+    }
+    return num;
+  }),
+]);
+
 const orderResponseSchema = z.object({
-  id: z.number().int().positive(),
-  company_id: z.number().int().positive(),
+  id: z.union([z.number().int().positive(), z.string().transform(val => Number(val))]),
+  company_id: z.union([z.number().int().positive(), z.string().transform(val => Number(val))]),
   pickup_location: z.string(),
   drop_location: z.string(),
   requested_date: z.string(),
   requested_time: z.string(),
   scheduled_at: z.string().nullish(),
   vehicle_type: z.string().nullish(),
+  passenger_count: numericField.nullish(),
   contact_person: z.string().nullish(),
   contact_phone: z.string().nullish(),
+  receiver_phone: z.string().nullish(),
   notes: z.string().nullish(),
   status: z.enum(['received', 'accepted', 'rejected', 'cancelled']),
   rejection_reason: z.string().nullish(),
-  estimated_amount: z.union([z.number(), z.string().transform(val => Number(val))]).nullish(),
-  estimated_duration_minutes: z.union([z.number(), z.string().transform(val => Number(val))]).nullish(),
-  estimated_distance_km: z.union([z.number(), z.string().transform(val => Number(val))]).nullish(),
+  estimated_amount: numericField.nullish(),
+  estimated_duration_minutes: numericField.nullish(),
+  estimated_distance_km: numericField.nullish(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
@@ -37,10 +59,49 @@ import { RouteEstimate } from './routeEstimate.service';
 export const companyOrdersService = {
   async create(values: OrderValues, estimate?: RouteEstimate | null): Promise<CompanyOrder> {
     // Ownership is supplied by the authenticated backend, never by form data.
-    const { data } = await api.post<unknown>('/company/orders', toOrderRequest(values, estimate));
-    const result = createResponseSchema.safeParse(data);
-    if (!result.success) throw new Error('We could not confirm the order response. Check My Orders before submitting again.');
-    return result.data.data;
+    const response = await api.post<unknown>('/company/orders', toOrderRequest(values, estimate));
+    const result = createResponseSchema.safeParse(response.data);
+    if (result.success) {
+      return result.data.data;
+    }
+
+    // Resilient fallback for successful HTTP 201/200:
+    // If the server answered 201 Created, the order was stored in the database.
+    // Never treat a valid order creation as a failure just because a field failed strict parsing.
+    const rawData = response.data && typeof response.data === 'object' && 'data' in response.data
+      ? (response.data as { data: any }).data
+      : response.data;
+    const rawId = rawData && typeof rawData === 'object' && 'id' in rawData ? Number(rawData.id) : null;
+    const rawCompanyId = rawData && typeof rawData === 'object' && 'company_id' in rawData ? Number(rawData.company_id) : null;
+
+    const hasValidId = Boolean(rawId && Number.isSafeInteger(rawId) && rawId > 0);
+    const hasValidCompanyId = Boolean(rawCompanyId && Number.isSafeInteger(rawCompanyId) && rawCompanyId > 0);
+
+    if (hasValidId && hasValidCompanyId) {
+      return {
+        id: rawId!,
+        company_id: rawCompanyId!,
+        pickup_location: String(rawData.pickup_location || values.pickup_location),
+        drop_location: String(rawData.drop_location || values.drop_location),
+        requested_date: String(rawData.requested_date || values.requested_date),
+        requested_time: String(rawData.requested_time || values.requested_time),
+        scheduled_at: rawData.scheduled_at || null,
+        vehicle_type: rawData.vehicle_type || values.vehicle_type || null,
+        passenger_count: rawData.passenger_count != null ? Number(rawData.passenger_count) : null,
+        contact_person: rawData.contact_person || null,
+        contact_phone: rawData.contact_phone || null,
+        receiver_phone: rawData.receiver_phone || null,
+        notes: rawData.notes || values.notes || null,
+        status: (['received', 'accepted', 'rejected', 'cancelled'].includes(rawData.status) ? rawData.status : 'received'),
+        estimated_amount: rawData.estimated_amount != null ? Number(rawData.estimated_amount) : null,
+        estimated_duration_minutes: rawData.estimated_duration_minutes != null ? Number(rawData.estimated_duration_minutes) : null,
+        estimated_distance_km: rawData.estimated_distance_km != null ? Number(rawData.estimated_distance_km) : null,
+        created_at: rawData.created_at,
+        updated_at: rawData.updated_at,
+      };
+    }
+
+    throw new UncertainOrderCreationError('We could not confirm the order response. Check My Orders before submitting again.');
   },
   async list(page = 1, signal?: AbortSignal): Promise<CompanyOrderList> {
     const { data } = await api.get<unknown>('/company/orders', { params: { page, limit: 20 }, signal });

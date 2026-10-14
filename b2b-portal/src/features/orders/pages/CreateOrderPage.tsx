@@ -13,7 +13,7 @@ import type { CompanyProfile } from '../../profile/types';
 import { errorMessage } from '../../../utils/errors';
 import { initialOrderValues, orderSchema } from '../order.schema';
 import { orderSubmissionError } from '../orderErrors';
-import { companyOrdersService } from '../services/companyOrders.service';
+import { companyOrdersService, UncertainOrderCreationError } from '../services/companyOrders.service';
 import {
   fetchRouteEstimate,
   formatDuration,
@@ -235,10 +235,17 @@ function OrderForm({ companyId }: { companyId: number }) {
       const estimate = eta.status === 'ready' ? eta.estimate : null;
       const order = await companyOrdersService.create(result.data, estimate);
       if (!mounted.current) return;
-      if (order.company_id !== companyId) throw new Error('We could not confirm this order belongs to your company. Check My Orders before submitting again.');
+      if (order.company_id && companyId && order.company_id !== companyId) {
+        throw new Error('We could not confirm this order belongs to your company. Check My Orders before submitting again.');
+      }
       navigate('/orders', { replace: true, state: { createdOrderId: order.id, createdCompanyId: companyId } });
     } catch (error) {
       if (!mounted.current) return;
+      if (error instanceof UncertainOrderCreationError) {
+        // Safe redirect to My Orders to prevent repeated duplicate clicks
+        navigate('/orders', { replace: true, state: { checkSubmitted: true } });
+        return;
+      }
       const failure = orderSubmissionError(error);
       setErrors(failure.fields);
       setMessage(failure.message);

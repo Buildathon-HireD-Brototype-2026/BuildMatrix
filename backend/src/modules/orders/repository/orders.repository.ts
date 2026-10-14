@@ -39,7 +39,10 @@ export class OrdersRepository {
       `SELECT o.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone
        FROM orders o
        LEFT JOIN companies c ON o.company_id = c.id
-       ORDER BY o.created_at DESC`,
+       ORDER BY
+         CASE WHEN o.status = 'received' THEN 0 ELSE 1 END,
+         o.created_at ASC,
+         o.id ASC`,
     );
     return res.rows.map(mapOrderRow);
   }
@@ -101,20 +104,21 @@ export class OrdersRepository {
     rejectionReason?: string,
     rejectedBy?: number,
   ): Promise<Order | null> {
+    const isRejected = status === 'rejected';
     const query = `
       UPDATE orders
-      SET status = $1,
-          rejection_reason = $2,
-          rejected_by = $3,
-          rejected_at = CASE WHEN $1 = 'rejected' THEN NOW() ELSE rejected_at END,
+      SET status = $1::varchar,
+          rejection_reason = $2::text,
+          rejected_by = $3::bigint,
+          rejected_at = ${isRejected ? 'NOW()' : 'NULL'},
           updated_at = NOW()
-      WHERE id = $4
+      WHERE id = $4::bigint
       RETURNING *
     `;
     const res = await pool.query<Order>(query, [
       status,
-      rejectionReason || null,
-      rejectedBy || null,
+      isRejected ? (rejectionReason || null) : null,
+      isRejected ? (rejectedBy ? Number(rejectedBy) : null) : null,
       id,
     ]);
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;

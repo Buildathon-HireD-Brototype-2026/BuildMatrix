@@ -474,8 +474,8 @@ export class DriversRepository {
        INNER JOIN users u ON u.id = d.user_id
        WHERE d.status = 'under_review'
        ORDER BY
-         d.submitted_at DESC NULLS LAST,
-         d.created_at DESC
+         COALESCE(d.submitted_at, d.created_at) ASC,
+         d.id ASC
        LIMIT $1 OFFSET $2`,
       [limit, offset],
     );

@@ -5,12 +5,42 @@ import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { DataTable, Column } from '../../../components/common/DataTable';
 import { EmptyState } from '../../../components/common/EmptyState';
+import { Pagination } from '../../../components/common/Pagination';
 import { ordersApi } from '../services/ordersApi';
 import { AdminOrder, OrderStatus } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { AcceptOrderModal } from '../components/AcceptOrderModal';
 import { RejectOrderModal } from '../components/RejectOrderModal';
 import { ROUTES } from '../../../app/config';
+
+function formatDuration(mins?: number | null): string | null {
+  if (!mins || mins <= 0) return null;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+function formatRequestedDate(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  try {
+    const raw = String(dateStr).slice(0, 10);
+    const parts = raw.split('-');
+    if (parts.length === 3) {
+      const year = parts[0];
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (months[monthIdx]) {
+        return `${day} ${months[monthIdx]} ${year}`;
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return String(dateStr).slice(0, 10);
+}
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
@@ -24,6 +54,10 @@ export const OrdersPage: React.FC = () => {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
 
+  // Pagination (5 orders per page)
+  const PAGE_SIZE = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+
   // Debounce search
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -31,6 +65,11 @@ export const OrdersPage: React.FC = () => {
     }, 300);
     return () => clearTimeout(handler);
   }, [searchQuery]);
+
+  // Reset to page 1 whenever filters or search change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, debouncedSearch]);
 
   // Action Modals State (ADM-203)
   const [acceptingOrder, setAcceptingOrder] = useState<AdminOrder | null>(null);
@@ -45,7 +84,7 @@ export const OrdersPage: React.FC = () => {
 
   useEffect(() => {
     if (toastMessage) {
-      const timer = setTimeout(() => setToastMessage(null), 3500);
+      const timer = setTimeout(() => setToastMessage(null), 4000);
       return () => clearTimeout(timer);
     }
   }, [toastMessage]);
@@ -74,7 +113,7 @@ export const OrdersPage: React.FC = () => {
     fetchOrders();
   }, [fetchOrders]);
 
-  // Status counts for filter pills
+  // Status counts for filter pills & metric cards
   const counts = useMemo(() => {
     const total = orders.length;
     const received = orders.filter((o) => o.status === 'received').length;
@@ -105,16 +144,48 @@ export const OrdersPage: React.FC = () => {
       );
     }
 
-    return result;
+    // FIFO Priority Sorting: First-in, first-priority (oldest orders served first)
+    return [...result].sort((a, b) => {
+      // Pending (received) orders awaiting dispatch always take top priority when viewing all
+      if (statusFilter === 'all') {
+        const statusPriority: Record<string, number> = {
+          received: 0,
+          accepted: 1,
+          cancelled: 2,
+          rejected: 3,
+        };
+        const prioA = statusPriority[a.status] ?? 99;
+        const prioB = statusPriority[b.status] ?? 99;
+        if (prioA !== prioB) return prioA - prioB;
+      }
+      // FIFO: Earliest order created gets first priority
+      const timeA = a.created_at ? new Date(a.created_at).getTime() : a.id;
+      const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id;
+      if (timeA !== timeB) return timeA - timeB;
+      return a.id - b.id;
+    });
   }, [orders, statusFilter, debouncedSearch]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedOrders = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredOrders.slice(start, start + PAGE_SIZE);
+  }, [filteredOrders, currentPage, PAGE_SIZE]);
+
   const handleAcceptSuccess = (updatedOrder: AdminOrder) => {
-    showToast(`Order #${updatedOrder.id} accepted successfully! Trip created.`);
+    showToast(`Order #${updatedOrder.id} accepted successfully! Trip created and scheduled.`);
     fetchOrders();
   };
 
   const handleRejectSuccess = (updatedOrder: AdminOrder) => {
-    showToast(`Order #${updatedOrder.id} has been rejected.`);
+    showToast(`Order #${updatedOrder.id} has been declined.`);
     fetchOrders();
   };
 
@@ -122,27 +193,50 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'id',
       header: 'Order #',
-      render: (order) => (
-        <button
-          type="button"
-          onClick={() => navigate(ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`)}
-          className="font-bold text-primary hover:underline flex items-center gap-1.5"
-        >
-          <span className="material-symbols-outlined text-[16px]">receipt_long</span>
-          #{order.id}
-        </button>
-      ),
+      headerClassName: 'w-[90px]',
+      className: 'w-[90px] whitespace-nowrap',
+      render: (order, index) => {
+        const globalRank = (currentPage - 1) * PAGE_SIZE + index + 1;
+        return (
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() =>
+                navigate(
+                  ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
+                )
+              }
+              className="font-bold text-primary hover:underline flex items-center gap-1 text-xs text-left"
+            >
+              <span className="material-symbols-outlined text-[15px]">receipt_long</span>
+              #{order.id}
+            </button>
+            {order.status === 'received' && (
+              <span
+                className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0"
+                title={`Priority #${globalRank} in FIFO queue`}
+              >
+                P{globalRank}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'company',
       header: 'Client Company',
+      headerClassName: 'w-[150px]',
+      className: 'w-[150px]',
       render: (order) => (
-        <div>
-          <p className="font-semibold text-on-surface">
+        <div className="max-w-[145px]">
+          <p className="font-semibold text-on-surface truncate text-xs" title={order.company_name || `Company #${order.company_id}`}>
             {order.company_name || `Company #${order.company_id}`}
           </p>
           {order.company_email && (
-            <p className="text-[11px] text-on-surface-variant">{order.company_email}</p>
+            <p className="text-[11px] text-on-surface-variant truncate" title={order.company_email}>
+              {order.company_email}
+            </p>
           )}
         </div>
       ),
@@ -150,29 +244,61 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'route',
       header: 'Route (Pickup → Drop)',
-      render: (order) => (
-        <div className="max-w-[260px] truncate space-y-0.5">
-          <div className="flex items-center gap-1 text-[12px] text-on-surface truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-            <span className="truncate" title={order.pickup_location}>{order.pickup_location}</span>
+      headerClassName: 'min-w-[180px]',
+      className: 'min-w-[180px] max-w-[240px]',
+      render: (order) => {
+        const durationText = formatDuration(order.estimated_duration_minutes);
+        return (
+          <div className="space-y-0.5 py-0.5 max-w-[235px]">
+            {/* Pickup */}
+            <div className="flex items-center gap-1.5 text-xs text-on-surface">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="truncate font-medium text-[12px]" title={order.pickup_location}>
+                {order.pickup_location}
+              </span>
+            </div>
+            {/* Drop-off */}
+            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+              <span className="truncate text-[12px]" title={order.drop_location}>
+                {order.drop_location}
+              </span>
+            </div>
+            {/* Metrics Chips */}
+            {(order.estimated_distance_km || durationText) && (
+              <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant pt-0.5">
+                {order.estimated_distance_km && (
+                  <span className="inline-flex items-center gap-0.5">
+                    <span className="material-symbols-outlined text-[11px] text-primary">route</span>
+                    <span>{order.estimated_distance_km} km</span>
+                  </span>
+                )}
+                {order.estimated_distance_km && durationText && <span>·</span>}
+                {durationText && (
+                  <span className="inline-flex items-center gap-0.5">
+                    <span className="material-symbols-outlined text-[11px] text-secondary">schedule</span>
+                    <span>{durationText}</span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-1 text-[12px] text-on-surface-variant truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-            <span className="truncate" title={order.drop_location}>{order.drop_location}</span>
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'schedule',
       header: 'Schedule',
+      headerClassName: 'w-[115px]',
+      className: 'w-[115px] whitespace-nowrap',
       render: (order) => (
-        <div className="text-[12px]">
-          <p className="font-medium text-on-surface">
-            {order.requested_date ? String(order.requested_date).slice(0, 10) : '—'}
+        <div className="whitespace-nowrap text-xs">
+          <p className="font-semibold text-on-surface flex items-center gap-1">
+            <span className="material-symbols-outlined text-[13px] text-tertiary shrink-0">calendar_today</span>
+            <span>{formatRequestedDate(order.requested_date)}</span>
           </p>
-          <p className="text-[11px] text-on-surface-variant">
-            {order.requested_time ? String(order.requested_time).slice(0, 5) : ''}
+          <p className="text-[11px] text-on-surface-variant pl-4">
+            {order.requested_time ? String(order.requested_time).slice(0, 5) : 'Anytime'}
           </p>
         </div>
       ),
@@ -180,9 +306,11 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'specs',
       header: 'Vehicle',
+      headerClassName: 'w-[85px]',
+      className: 'w-[85px] whitespace-nowrap',
       render: (order) => (
-        <div className="text-[12px]">
-          <span className="capitalize font-medium text-on-surface">
+        <div className="whitespace-nowrap">
+          <span className="capitalize font-medium text-on-surface px-2 py-0.5 rounded-md bg-surface-container border border-border/60 inline-block text-[11px]">
             {order.vehicle_type || 'Any'}
           </span>
         </div>
@@ -191,19 +319,28 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'status',
       header: 'Status',
+      headerClassName: 'w-[95px]',
+      className: 'w-[95px] whitespace-nowrap',
       render: (order) => <OrderStatusBadge status={order.status} />,
     },
     {
       key: 'actions',
       header: 'Actions',
       align: 'right',
+      headerClassName: 'w-[160px]',
+      className: 'w-[160px] whitespace-nowrap',
       render: (order) => (
-        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => navigate(ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`)}
+            onClick={() =>
+              navigate(
+                ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
+              )
+            }
             title="Inspect Order Details"
+            className="h-7 px-2 text-xs"
           >
             View
           </Button>
@@ -214,7 +351,8 @@ export const OrdersPage: React.FC = () => {
                 variant="primary"
                 onClick={() => setAcceptingOrder(order)}
                 title="Accept Order & Create Trip"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs"
+                leftIcon={<span className="material-symbols-outlined text-[15px]">check_circle</span>}
               >
                 Accept
               </Button>
@@ -223,6 +361,7 @@ export const OrdersPage: React.FC = () => {
                 variant="destructive"
                 onClick={() => setRejectingOrder(order)}
                 title="Reject Order"
+                className="h-7 px-2 text-xs font-medium"
               >
                 Reject
               </Button>
@@ -238,7 +377,7 @@ export const OrdersPage: React.FC = () => {
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 p-4 bg-surface-container rounded-2xl border border-border shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5">
-          <span className="material-symbols-outlined text-[20px] text-primary">info</span>
+          <span className="material-symbols-outlined text-[20px] text-tertiary">check_circle</span>
           <span className="text-xs font-semibold text-on-surface">{toastMessage}</span>
           <button
             type="button"
@@ -253,11 +392,11 @@ export const OrdersPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-2 border-b border-border">
         <div>
-          <h1 className="text-2xl sm:text-[28px] font-headline-xl font-bold text-on-surface">
-            Orders Inbox
+          <h1 className="text-2xl sm:text-[28px] font-headline-xl font-bold text-on-surface flex items-center gap-2">
+            <span>Orders Inbox</span>
           </h1>
           <p className="font-body-md text-on-surface-variant text-xs sm:text-[14px]">
-            Review client freight and transport requests, approve bookings, and dispatch trips
+            Review incoming requests, validate agreed pricing, and dispatch accepted orders
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -269,6 +408,78 @@ export const OrdersPage: React.FC = () => {
           >
             Refresh
           </Button>
+        </div>
+      </div>
+
+      {/* ─── Top Executive Summary Metric Cards ─── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Pending Review Card */}
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'received' ? 'all' : 'received')}
+          className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between ${
+            statusFilter === 'received'
+              ? 'bg-primary-container/40 border-primary shadow-sm ring-2 ring-primary/20'
+              : 'bg-surface-container hover:bg-surface-container-high border-border'
+          }`}
+        >
+          <div>
+            <span className="text-xs font-semibold text-on-surface-variant block">Pending review</span>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-headline-xl font-bold text-on-surface">
+                {counts.received}
+              </span>
+              <span className="text-[11px] text-primary font-medium">Awaiting action</span>
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[24px]">pending_actions</span>
+          </div>
+        </div>
+
+        {/* Accepted Card */}
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'accepted' ? 'all' : 'accepted')}
+          className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between ${
+            statusFilter === 'accepted'
+              ? 'bg-emerald-500/15 border-emerald-500 shadow-sm ring-2 ring-emerald-500/20'
+              : 'bg-surface-container hover:bg-surface-container-high border-border'
+          }`}
+        >
+          <div>
+            <span className="text-xs font-semibold text-on-surface-variant block">Accepted &amp; Dispatched</span>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-headline-xl font-bold text-on-surface">
+                {counts.accepted || '—'}
+              </span>
+              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">Trips linked</span>
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[24px]">verified</span>
+          </div>
+        </div>
+
+        {/* Total Orders Card */}
+        <div
+          onClick={() => setStatusFilter('all')}
+          className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between ${
+            statusFilter === 'all'
+              ? 'bg-surface-container-high border-primary/40 shadow-sm ring-1 ring-primary/20'
+              : 'bg-surface-container hover:bg-surface-container-high border-border'
+          }`}
+        >
+          <div>
+            <span className="text-xs font-semibold text-on-surface-variant block">Total requests</span>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-headline-xl font-bold text-on-surface">
+                {counts.total}
+              </span>
+              <span className="text-[11px] text-on-surface-variant font-medium">All logged orders</span>
+            </div>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-surface-container-highest text-on-surface-variant flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[24px]">receipt_long</span>
+          </div>
         </div>
       </div>
 
@@ -296,14 +507,14 @@ export const OrdersPage: React.FC = () => {
             onClick={() => setStatusFilter('received')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all shrink-0 flex items-center gap-1.5 ${
               statusFilter === 'received'
-                ? 'bg-primary-container text-on-primary-container border-primary'
+                ? 'bg-primary-container text-on-primary-container border-primary font-bold'
                 : 'bg-surface-container text-on-surface-variant border-border hover:bg-surface-container-high'
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-primary" />
             Received (Pending)
             {counts.received > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-primary text-white text-[10px]">
+              <span className="px-1.5 py-0.2 rounded-full bg-primary text-white text-[10px] font-bold">
                 {counts.received}
               </span>
             )}
@@ -314,12 +525,17 @@ export const OrdersPage: React.FC = () => {
             onClick={() => setStatusFilter('accepted')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all shrink-0 flex items-center gap-1.5 ${
               statusFilter === 'accepted'
-                ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-bold'
                 : 'bg-surface-container text-on-surface-variant border-border hover:bg-surface-container-high'
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             Accepted
+            {counts.accepted > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[10px]">
+                {counts.accepted}
+              </span>
+            )}
           </button>
 
           <button
@@ -327,7 +543,7 @@ export const OrdersPage: React.FC = () => {
             onClick={() => setStatusFilter('rejected')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all shrink-0 flex items-center gap-1.5 ${
               statusFilter === 'rejected'
-                ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30'
+                ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30 font-bold'
                 : 'bg-surface-container text-on-surface-variant border-border hover:bg-surface-container-high'
             }`}
           >
@@ -340,7 +556,7 @@ export const OrdersPage: React.FC = () => {
             onClick={() => setStatusFilter('cancelled')}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all shrink-0 flex items-center gap-1.5 ${
               statusFilter === 'cancelled'
-                ? 'bg-slate-500/20 text-slate-700 dark:text-slate-400 border-slate-500/30'
+                ? 'bg-slate-500/20 text-slate-700 dark:text-slate-400 border-slate-500/30 font-bold'
                 : 'bg-surface-container text-on-surface-variant border-border hover:bg-surface-container-high'
             }`}
           >
@@ -349,9 +565,9 @@ export const OrdersPage: React.FC = () => {
         </div>
 
         {/* Search Input */}
-        <div className="w-full md:w-72 shrink-0">
+        <div className="w-full md:w-80 shrink-0">
           <Input
-            placeholder="Search Order #, Company, Route..."
+            placeholder="Search order #, company or route…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<span className="material-symbols-outlined text-[18px]">search</span>}
@@ -372,7 +588,10 @@ export const OrdersPage: React.FC = () => {
 
       {/* Error Banner */}
       {error && !error.toLowerCase().includes('unauthorized') && !error.toLowerCase().includes('session expired') && (
-        <div className="p-4 bg-error-container text-on-error-container border border-error/20 rounded-2xl flex items-center justify-between gap-3" role="alert">
+        <div
+          className="p-4 bg-error-container text-on-error-container border border-error/20 rounded-2xl flex items-center justify-between gap-3"
+          role="alert"
+        >
           <div className="flex items-center gap-2 text-xs">
             <span className="material-symbols-outlined text-[20px]">error</span>
             <span>{error}</span>
@@ -386,7 +605,11 @@ export const OrdersPage: React.FC = () => {
       {/* Orders Table Container */}
       <div className="bg-surface-container rounded-2xl border border-border shadow-sm overflow-hidden">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center p-16 text-on-surface-variant" role="status" aria-label="Loading orders">
+          <div
+            className="flex flex-col items-center justify-center p-16 text-on-surface-variant"
+            role="status"
+            aria-label="Loading orders"
+          >
             <span className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin mb-3" />
             <span className="text-xs font-semibold">Fetching transport orders...</span>
           </div>
@@ -407,6 +630,7 @@ export const OrdersPage: React.FC = () => {
                   onClick={() => {
                     setSearchQuery('');
                     setStatusFilter('all');
+                    setCurrentPage(1);
                   }}
                 >
                   Reset filters
@@ -415,13 +639,29 @@ export const OrdersPage: React.FC = () => {
             }
           />
         ) : (
-          <DataTable
-            columns={columns}
-            data={filteredOrders}
-            keyExtractor={(order) => String(order.id)}
-            onRowClick={(order) => navigate(ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`)}
-            minWidth="min-w-[850px]"
-          />
+          <>
+            <DataTable
+              columns={columns}
+              data={paginatedOrders}
+              keyExtractor={(order) => String(order.id)}
+              onRowClick={(order) =>
+                navigate(
+                  ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
+                )
+              }
+              minWidth="w-full"
+            />
+            {filteredOrders.length > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredOrders.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+                itemLabel="orders"
+              />
+            )}
+          </>
         )}
       </div>
 
