@@ -72,10 +72,10 @@ export default function ProfileScreen() {
         msgStr.toLowerCase().includes("token");
 
       if (isAuthError) {
-        setErrorMessage("Your session has expired. Please sign in again to continue.");
-      } else {
-        setErrorMessage(msgStr);
+        handleLogout();
+        return;
       }
+      setErrorMessage(msgStr);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);

@@ -371,7 +371,7 @@ export const OrdersPage: React.FC = () => {
       </div>
 
       {/* Error Banner */}
-      {error && (
+      {error && !error.toLowerCase().includes('unauthorized') && !error.toLowerCase().includes('session expired') && (
         <div className="p-4 bg-error-container text-on-error-container border border-error/20 rounded-2xl flex items-center justify-between gap-3" role="alert">
           <div className="flex items-center gap-2 text-xs">
             <span className="material-symbols-outlined text-[20px]">error</span>

@@ -58,7 +58,12 @@ function OrdersContent({ companyId }: { companyId: number }) {
       }
       setState({ status: 'ready', result });
     }).catch(error => {
-      if (!controller.signal.aborted) setState({ status: 'error', message: ordersError(error) });
+      if (controller.signal.aborted) return;
+      const isUnauthorized =
+        (axios.isAxiosError(error) && error.response?.status === 401) ||
+        (error instanceof Error && (error.message.includes('Session expired') || error.message.toLowerCase().includes('unauthorized')));
+      if (isUnauthorized) return;
+      setState({ status: 'error', message: ordersError(error) });
     });
     return () => controller.abort();
   }, [page, attempt, companyId]);
