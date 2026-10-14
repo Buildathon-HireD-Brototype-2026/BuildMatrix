@@ -33,3 +33,17 @@ export class PlacesAutocompleteQueryDto {
   @Matches(/^[a-z]{2}$/i, { message: 'country must be a 2-letter ISO country code' })
   country?: string;
 }
+
+export class RouteEstimateDto {
+  @ApiProperty({ description: 'Full pickup address', example: 'Kadirur, Thalassery, Kannur, Kerala 670641, India' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  pickup_location!: string;
+
+  @ApiProperty({ description: 'Full drop/delivery address', example: 'Infopark Phase 1, Kakkanad, Kochi, Kerala 682042, India' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  drop_location!: string;
+}

@@ -1,27 +1,31 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiParam, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { Controller, Get, Post, Param, Query, Body, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiParam, ApiResponse, ApiBearerAuth, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { GeoService, PincodeLookupResult } from './geo.service';
-import { PlacesService, PlaceSuggestion } from './places.service';
-import { PlacesAutocompleteQueryDto } from './dto/places-autocomplete.dto';
-import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
-import { RolesGuard } from '../../shared/guards/roles.guard';
-import { Roles } from '../../shared/decorators/roles.decorator';
-import { ResponseUtil } from '../../shared/utils/response.util';
+import { GeoService } from '../service/geo.service';
+import { PlacesService } from '../service/places.service';
+import { RouteEstimationService } from '../service/route-estimation.service';
+import { PlacesAutocompleteQueryDto, RouteEstimateDto } from '../validation/geo.dto';
+import { PincodeLookupResult, PlaceSuggestion, RouteEstimate } from '../types/geo.types';
+import { GEO_ROUTES } from '../routes/geo.routes';
+import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
+import { ResponseUtil } from '../../../shared/utils/response.util';
 
 @ApiTags('Geo')
-@Controller('geo')
+@Controller(GEO_ROUTES.ROOT)
 export class GeoController {
   constructor(
     private readonly geoService: GeoService,
     private readonly placesService: PlacesService,
+    private readonly routeService: RouteEstimationService,
   ) {}
 
   /**
    * GET /api/v1/geo/pincode/:pincode
    * India postal PIN code lookup with multi-tier caching
    */
-  @Get('pincode/:pincode')
+  @Get(GEO_ROUTES.PINCODE)
   @ApiOperation({
     summary: 'Lookup Indian postal PIN code location',
     description: 'Returns State, District, and Localities with high-speed multi-tier caching.',
@@ -39,7 +43,7 @@ export class GeoController {
    * the frontend fires on every debounced keystroke.
    * The global ThrottlerGuard limit (10/60s) is too tight for this endpoint.
    */
-  @Get('places/autocomplete')
+  @Get(GEO_ROUTES.PLACES_AUTOCOMPLETE)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin', 'manager', 'partner')
   @Throttle({ default: { ttl: 60000, limit: 60 } })
@@ -67,5 +71,33 @@ export class GeoController {
       query.country,
     );
     return ResponseUtil.success(suggestions, 'Address suggestions retrieved');
+  }
+
+  /**
+   * POST /api/v1/geo/estimate-route
+   *
+   * Geocodes pickup + drop via Nominatim, then calls OSRM to get real driving
+   * distance (km) and duration (minutes). Result is cached 6h per address pair.
+   * Read-only to the company — the admin decides the final trip amount.
+   */
+  @Post(GEO_ROUTES.ESTIMATE_ROUTE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'manager', 'partner')
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Estimate driving distance and duration between two addresses',
+    description:
+      'Geocodes both addresses via Nominatim then calls OSRM for a real driving route. ' +
+      'Falls back to straight-line Haversine × 1.3 if OSRM is unavailable. ' +
+      'Results are cached 6 hours per address pair. ' +
+      'Company partners get a read-only estimate — the admin sets the final trip amount.',
+  })
+  @ApiBody({ type: RouteEstimateDto })
+  @ApiResponse({ status: 200, description: 'Route estimated successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async estimateRoute(@Body() dto: RouteEstimateDto): Promise<{ success: true; message: string; data: RouteEstimate }> {
+    const data = await this.routeService.estimate(dto.pickup_location, dto.drop_location);
+    return ResponseUtil.success(data, 'Route estimated successfully');
   }
 }

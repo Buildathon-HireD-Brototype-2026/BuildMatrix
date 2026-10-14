@@ -158,6 +158,28 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
               {order.pickup_location} → {order.drop_location}
             </span>
           </div>
+          {/* ETA row — read-only from what company submitted */}
+          {(order.estimated_distance_km || order.estimated_duration_minutes) && (
+            <div className="flex items-center gap-3 pt-1 border-t border-border mt-1">
+              {order.estimated_distance_km && (
+                <span className="flex items-center gap-1 text-on-surface-variant">
+                  <span className="material-symbols-outlined text-[13px]">route</span>
+                  <strong className="text-on-surface">{order.estimated_distance_km} km</strong>
+                </span>
+              )}
+              {order.estimated_duration_minutes && (
+                <span className="flex items-center gap-1 text-on-surface-variant">
+                  <span className="material-symbols-outlined text-[13px]">schedule</span>
+                  <strong className="text-on-surface">
+                    {Math.floor(order.estimated_duration_minutes / 60) > 0
+                      ? `${Math.floor(order.estimated_duration_minutes / 60)}h ${order.estimated_duration_minutes % 60}min`
+                      : `${order.estimated_duration_minutes} min`}
+                  </strong>
+                </span>
+              )}
+              <span className="ml-auto text-[10px] text-on-surface-variant italic">system estimate · read-only</span>
+            </div>
+          )}
           {(pickup.district || pickup.state || pickup.pincode) && (
             <div className="flex gap-1.5 flex-wrap pt-0.5">
               {pickup.pincode  && <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-mono">{pickup.pincode}</span>}
@@ -167,12 +189,25 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
           )}
         </div>
 
-        {/* Trip Amount */}
+        {/* Trip Amount — admin sets the real amount (estimate is the baseline) */}
         <div>
-          <label htmlFor="accept-trip-amount" className="block text-xs font-semibold text-on-surface mb-1">Trip Amount (INR)</label>
+          <label htmlFor="accept-trip-amount" className="block text-xs font-semibold text-on-surface mb-1">
+            Trip Amount (INR)
+            {order.estimated_distance_km && order.estimated_duration_minutes && (
+              <span className="ml-2 text-[10px] font-normal text-on-surface-variant">
+                Baseline: {order.estimated_distance_km} km · {
+                  Math.floor(order.estimated_duration_minutes / 60) > 0
+                    ? `${Math.floor(order.estimated_duration_minutes / 60)}h ${order.estimated_duration_minutes % 60}min`
+                    : `${order.estimated_duration_minutes} min`
+                }
+              </span>
+            )}
+          </label>
           <Input id="accept-trip-amount" type="number" min="0" step="0.01" placeholder="e.g. 1500.00"
             value={tripAmount} onChange={e => setTripAmount(e.target.value)} disabled={isSubmitting} />
-          <p className="text-[11px] text-on-surface-variant mt-1">Trip fare agreed with company or default estimated rate.</p>
+          <p className="text-[11px] text-on-surface-variant mt-1">
+            Admin decides the final trip fare. The estimated route is shown above as a reference baseline.
+          </p>
         </div>
 
         {/* Driver Assignment */}

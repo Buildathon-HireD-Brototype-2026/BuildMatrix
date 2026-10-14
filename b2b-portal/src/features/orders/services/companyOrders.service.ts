@@ -32,10 +32,12 @@ const listResponseSchema = z.object({
   }),
 });
 
+import { RouteEstimate } from './routeEstimate.service';
+
 export const companyOrdersService = {
-  async create(values: OrderValues): Promise<CompanyOrder> {
+  async create(values: OrderValues, estimate?: RouteEstimate | null): Promise<CompanyOrder> {
     // Ownership is supplied by the authenticated backend, never by form data.
-    const { data } = await api.post<unknown>('/company/orders', toOrderRequest(values));
+    const { data } = await api.post<unknown>('/company/orders', toOrderRequest(values, estimate));
     const result = createResponseSchema.safeParse(data);
     if (!result.success) throw new Error('We could not confirm the order response. Check My Orders before submitting again.');
     return result.data.data;

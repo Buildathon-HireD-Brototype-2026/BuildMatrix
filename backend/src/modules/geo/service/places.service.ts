@@ -1,13 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as https from 'https';
+import { PlaceSuggestion } from '../types/geo.types';
 
-export interface PlaceSuggestion {
-  description: string;
-  place_id: string;
-  main_text: string;
-  secondary_text: string;
-  type: 'locality' | 'road' | 'poi' | 'place';
-}
+export { PlaceSuggestion };
 
 interface NominatimResult {
   place_id: number;

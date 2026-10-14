@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { DriversRepository, DriverFullProfile } from '../repository/drivers.repository';
 import { Driver, DriverDocument } from '../model/drivers.model';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
-import { GeoService } from '../../geo/geo.service';
+import { GeoService } from '../../geo/service/geo.service';
 import {
   CreateDriverProfileDto,
   UpdateDriverProfileDto,

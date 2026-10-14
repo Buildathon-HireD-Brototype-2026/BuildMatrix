@@ -15,6 +15,8 @@ export interface CreateCompanyOrderRequest {
   scheduled_at: string;
   vehicle_type?: string;
   notes?: string;
+  estimated_distance_km?: number;
+  estimated_duration_minutes?: number;
 }
 
 export interface CompanyOrder {
