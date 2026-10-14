@@ -60,11 +60,11 @@ export const Modal: React.FC<ModalProps> = ({
 
       {/* Modal Dialog Box */}
       <div
-        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-surface-container rounded-2xl border border-border shadow-2xl overflow-hidden flex flex-col z-10 transition-all max-h-[90vh]`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-surface rounded-2xl border border-border shadow-2xl overflow-hidden flex flex-col z-10 transition-all max-h-[90vh]`}
       >
         {/* Header */}
         {(title || subtitle) && (
-          <div className="p-4 sm:p-5 pb-3 sm:pb-4 flex items-start justify-between border-b border-border">
+          <div className="p-4 sm:p-5 pb-3 sm:pb-4 flex items-start justify-between border-b border-border bg-surface shrink-0">
             <div className="min-w-0 pr-2 flex items-start gap-3">
               {titleIcon && <div className="mt-0.5 shrink-0">{titleIcon}</div>}
               <div className="min-w-0">
@@ -91,13 +91,13 @@ export const Modal: React.FC<ModalProps> = ({
         )}
 
         {/* Body */}
-        <div className={bodyClassName || "p-4 sm:p-6 text-on-surface font-body-md text-xs sm:text-body-md overflow-y-auto max-h-[70vh]"}>
+        <div className={`flex-1 overflow-y-auto ${bodyClassName || "p-4 sm:p-6 text-on-surface font-body-md text-xs sm:text-body-md"}`}>
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="p-3 sm:p-4 px-4 sm:px-6 bg-surface-container-low border-t border-border flex items-center justify-end gap-2 sm:gap-3 flex-wrap">
+          <div className="p-3 sm:p-4 px-4 sm:px-6 bg-surface border-t border-border flex items-center justify-end gap-2 sm:gap-3 flex-wrap shrink-0">
             {footer}
           </div>
         )}
