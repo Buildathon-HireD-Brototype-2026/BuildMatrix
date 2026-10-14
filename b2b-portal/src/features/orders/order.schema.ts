@@ -31,7 +31,10 @@ export const orderSchema = z.object({
   else if (pickup.getTime() <= Date.now()) context.addIssue({ code: 'custom', path: ['requested_time'], message: 'Choose a pickup date and time in the future.' });
 });
 
-export function toOrderRequest(values: OrderValues): CreateCompanyOrderRequest {
+export function toOrderRequest(
+  values: OrderValues,
+  estimate?: { distance_km: number; duration_minutes: number } | null,
+): CreateCompanyOrderRequest {
   const valid = orderSchema.parse(values);
   const body: CreateCompanyOrderRequest = {
     pickup_location: valid.pickup_location,
@@ -41,5 +44,8 @@ export function toOrderRequest(values: OrderValues): CreateCompanyOrderRequest {
   for (const field of ['vehicle_type', 'notes'] as const) {
     if (valid[field]) body[field] = valid[field];
   }
+  // Pass read-only estimates — admin can override on the accept screen
+  if (estimate?.distance_km)      body.estimated_distance_km      = estimate.distance_km;
+  if (estimate?.duration_minutes) body.estimated_duration_minutes = estimate.duration_minutes;
   return body;
 }

@@ -46,10 +46,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/notification-icon.png",
           "color": "#5055F7",
-          "defaultChannel": "kyc-alerts",
-          "sounds": ["./assets/notification-sound.wav"]
+          "defaultChannel": "kyc-alerts"
         }
       ]
     ],

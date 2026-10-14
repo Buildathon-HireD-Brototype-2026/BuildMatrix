@@ -235,6 +235,8 @@
   direction: ltr;
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
+  /* Prevent icon ligature text from showing before font loads */
+  font-display: block;
 }
 
 /* ==========================================================================

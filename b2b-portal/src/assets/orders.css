@@ -147,3 +147,65 @@
   .order-form-actions { flex-direction: column-reverse; align-items: stretch; }
   .order-form-actions > p { max-width: none; }
 }
+
+/* ─── Route ETA estimate card ────────────────────────────────────────────── */
+.order-eta-card {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--tertiary-container);
+  background: color-mix(in srgb, var(--tertiary) 6%, transparent);
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.order-eta-card--loading {
+  border-color: var(--border);
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  gap: 8px;
+}
+.order-eta-spinner { color: var(--outline); }
+
+.order-eta-stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.order-eta-icon { color: var(--tertiary); flex-shrink: 0; }
+.order-eta-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--on-surface);
+  letter-spacing: -.3px;
+}
+.order-eta-label {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+.order-eta-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border);
+  margin: 0 10px;
+  flex-shrink: 0;
+}
+.order-eta-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+.order-eta-note svg { color: var(--outline); flex-shrink: 0; }
+.order-eta-unavailable { color: var(--on-surface-variant); font-style: italic; }
+
+@media (max-width: 600px) {
+  .order-eta-card { flex-direction: column; align-items: flex-start; }
+  .order-eta-divider { width: 100%; height: 1px; margin: 4px 0; }
+  .order-eta-note { margin-left: 0; }
+}
