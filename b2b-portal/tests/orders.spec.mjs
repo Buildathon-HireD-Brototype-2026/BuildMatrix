@@ -74,7 +74,7 @@ async function openCreate(page) {
 
 async function fillRequired(form, { pickupAddress = pickup, deliveryAddress = delivery, date = schedule.date, time = schedule.time } = {}) {
   await form.getByLabel(/^Pickup address/).fill(pickupAddress);
-  await form.getByLabel(/^Delivery address/).fill(deliveryAddress);
+  await form.getByLabel(/^(Delivery address|Drop location)/).fill(deliveryAddress);
   await form.getByLabel(/^Pickup date/).fill(date);
   await form.getByLabel(/^Pickup time/).fill(time);
 }
@@ -104,13 +104,13 @@ test('required inputs reject blank or whitespace values with associated field me
   const requests = await mockApi(page);
   const form = await openCreate(page);
   await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
-  for (const label of [/^Pickup address/, /^Delivery address/, /^Pickup date/, /^Pickup time/]) {
+  for (const label of [/^Pickup address/, /^(Delivery address|Drop location)/, /^Pickup date/, /^Pickup time/]) {
     await expectInlineError(form.getByLabel(label));
   }
   await fillRequired(form, { pickupAddress: '   ', deliveryAddress: '   ' });
   await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
   await expectInlineError(form.getByLabel(/^Pickup address/));
-  await expectInlineError(form.getByLabel(/^Delivery address/));
+  await expectInlineError(form.getByLabel(/^(Delivery address|Drop location)/));
   expect(submissions(requests)).toHaveLength(0);
 });
 
@@ -209,7 +209,7 @@ test('backend validation messages appear beside the affected field and preserve 
   await expectInlineError(form.getByLabel(/^Pickup address/));
   await expect(form.getByText(backendMessage, { exact: true })).toBeVisible();
   await expect(form.getByLabel(/^Pickup address/)).toHaveValue(pickup);
-  await expect(form.getByLabel(/^Delivery address/)).toHaveValue(delivery);
+  await expect(form.getByLabel(/^(Delivery address|Drop location)/)).toHaveValue(delivery);
   await expect(form.getByLabel(/^Notes/)).toHaveValue('Keep this draft after rejection.');
   await expect(form.getByRole('button', { name: 'Submit Order', exact: true })).toBeEnabled();
   expect(submissions(requests)).toHaveLength(1);

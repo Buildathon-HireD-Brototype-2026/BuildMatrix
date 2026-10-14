@@ -295,7 +295,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
             <div>
               <dt>
                 <MapPin size={15} aria-hidden="true" />
-                Delivery Address
+                Drop Location
               </dt>
               <dd>{order.drop_location}</dd>
             </div>

@@ -12,6 +12,8 @@ interface Suggestion {
   main_text: string;
   secondary_text: string;
   type: SuggestionType;
+  lat?: number;
+  lon?: number;
 }
 
 interface BackendResponse {
@@ -53,7 +55,7 @@ export interface PlacesAutocompleteProps {
   label: string;
   required?: boolean;
   value: string;
-  onChange: (address: string) => void;
+  onChange: (address: string, coords?: { lat: number; lon: number } | null) => void;
   error?: string;
   placeholder?: string;
   pinColor?: 'pickup' | 'drop';
@@ -144,7 +146,8 @@ export function PlacesAutocomplete({
   }, []);
 
   function handleSelect(s: Suggestion) {
-    onChange(s.description);
+    const coords = (s.lat != null && s.lon != null) ? { lat: s.lat, lon: s.lon } : null;
+    onChange(s.description, coords);
     setInputValue(s.description);
     setSuggestions([]); setOpen(false); setActiveIndex(-1);
     sessionTokenRef.current = newSessionToken(); // new session after pick
@@ -193,7 +196,7 @@ export function PlacesAutocomplete({
           aria-activedescendant={activeIndex >= 0 ? `${id}-opt-${activeIndex}` : undefined}
           aria-describedby={errorId}
           className="places-field__input"
-          onChange={e => { setInputValue(e.target.value); onChange(e.target.value); }}
+          onChange={e => { setInputValue(e.target.value); onChange(e.target.value, null); }}
           onKeyDown={handleKeyDown}
           onFocus={() => { if (suggestions.length) setOpen(true); }}
         />

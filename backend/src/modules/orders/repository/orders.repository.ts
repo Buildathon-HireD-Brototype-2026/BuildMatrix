@@ -18,6 +18,16 @@ export interface CompanyOrderFilters {
   limit?: number;
 }
 
+function mapOrderRow(row: any): Order {
+  if (!row) return row;
+  return {
+    ...row,
+    estimated_amount: row.estimated_amount != null ? Number(row.estimated_amount) : row.estimated_amount,
+    estimated_distance_km: row.estimated_distance_km != null ? Number(row.estimated_distance_km) : row.estimated_distance_km,
+    estimated_duration_minutes: row.estimated_duration_minutes != null ? Number(row.estimated_duration_minutes) : row.estimated_duration_minutes,
+  };
+}
+
 @Injectable()
 export class OrdersRepository {
   // ─────────────────────────────────────────────
@@ -31,7 +41,7 @@ export class OrdersRepository {
        LEFT JOIN companies c ON o.company_id = c.id
        ORDER BY o.created_at DESC`,
     );
-    return res.rows;
+    return res.rows.map(mapOrderRow);
   }
 
   async findById(id: number): Promise<Order | null> {
@@ -42,7 +52,7 @@ export class OrdersRepository {
        WHERE o.id = $1`,
       [id],
     );
-    return res.rows[0] || null;
+    return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   async findByCompanyId(companyId: number): Promise<Order[]> {
@@ -50,18 +60,18 @@ export class OrdersRepository {
       'SELECT * FROM orders WHERE company_id = $1 ORDER BY created_at DESC',
       [companyId],
     );
-    return res.rows;
+    return res.rows.map(mapOrderRow);
   }
 
   async create(data: Partial<Order>): Promise<Order> {
     const query = `
       INSERT INTO orders (
         company_id, pickup_location, drop_location, requested_date, requested_time,
-        vehicle_type, estimated_amount, estimated_duration_minutes,
-        estimated_distance_km, contact_person, contact_phone,
+        vehicle_type, passenger_count, estimated_amount, estimated_duration_minutes,
+        estimated_distance_km, contact_person, contact_phone, receiver_phone,
         notes, scheduled_at, status
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'received')
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'received')
       RETURNING *
     `;
     const values = [
@@ -71,16 +81,18 @@ export class OrdersRepository {
       data.requested_date,
       data.requested_time,
       data.vehicle_type || null,
+      data.passenger_count || 1,
       data.estimated_amount || null,
       data.estimated_duration_minutes || null,
       data.estimated_distance_km || null,
       data.contact_person || null,
       data.contact_phone || null,
+      data.receiver_phone || null,
       data.notes || null,
       data.scheduled_at || null,
     ];
     const res = await pool.query<Order>(query, values);
-    return res.rows[0];
+    return mapOrderRow(res.rows[0]);
   }
 
   async updateStatus(
@@ -105,7 +117,7 @@ export class OrdersRepository {
       rejectedBy || null,
       id,
     ]);
-    return res.rows[0] || null;
+    return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   // ─────────────────────────────────────────────
@@ -151,7 +163,7 @@ export class OrdersRepository {
     );
 
     return {
-      orders: dataRes.rows,
+      orders: dataRes.rows.map(mapOrderRow),
       total,
       page,
       limit,
@@ -164,7 +176,7 @@ export class OrdersRepository {
       'SELECT * FROM orders WHERE id = $1 AND company_id = $2',
       [orderId, companyId],
     );
-    return res.rows[0] || null;
+    return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   async updateOrderFields(
@@ -177,9 +189,13 @@ export class OrdersRepository {
       requested_time?: string;
       scheduled_at?: string | null;
       vehicle_type?: string;
+      passenger_count?: number;
       contact_person?: string;
       contact_phone?: string;
+      receiver_phone?: string;
       notes?: string;
+      estimated_distance_km?: number;
+      estimated_duration_minutes?: number;
     },
   ): Promise<Order | null> {
     const fields: string[] = [];
@@ -197,9 +213,13 @@ export class OrdersRepository {
     if (data.requested_time !== undefined) setField('requested_time', data.requested_time);
     if (data.scheduled_at !== undefined) setField('scheduled_at', data.scheduled_at);
     if (data.vehicle_type !== undefined) setField('vehicle_type', data.vehicle_type);
+    if (data.passenger_count !== undefined) setField('passenger_count', data.passenger_count);
     if (data.contact_person !== undefined) setField('contact_person', data.contact_person);
     if (data.contact_phone !== undefined) setField('contact_phone', data.contact_phone);
+    if (data.receiver_phone !== undefined) setField('receiver_phone', data.receiver_phone);
     if (data.notes !== undefined) setField('notes', data.notes);
+    if (data.estimated_distance_km !== undefined) setField('estimated_distance_km', data.estimated_distance_km);
+    if (data.estimated_duration_minutes !== undefined) setField('estimated_duration_minutes', data.estimated_duration_minutes);
 
     if (fields.length === 0) {
       return this.findByIdAndCompanyId(orderId, companyId);
@@ -214,7 +234,7 @@ export class OrdersRepository {
        RETURNING *`,
       [...values, orderId, companyId],
     );
-    return res.rows[0] || null;
+    return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   async cancelOrder(
@@ -234,7 +254,7 @@ export class OrdersRepository {
        RETURNING *`,
       [cancelledBy, cancellationReason || null, orderId, companyId],
     );
-    return res.rows[0] || null;
+    return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   async savePushToken(userId: number, token: string): Promise<void> {

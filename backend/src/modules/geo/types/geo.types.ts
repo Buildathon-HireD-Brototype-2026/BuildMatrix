@@ -12,6 +12,8 @@ export interface PlaceSuggestion {
   main_text: string;
   secondary_text: string;
   type: 'locality' | 'road' | 'poi' | 'place';
+  lat?: number;
+  lon?: number;
 }
 
 export interface AddressCoordinates {

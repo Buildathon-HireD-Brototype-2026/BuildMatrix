@@ -1,4 +1,4 @@
-﻿import {
+import {
   IsInt,
   IsNotEmpty,
   IsString,
@@ -162,6 +162,12 @@ export class CreateCompanyOrderDto {
   @MaxLength(100)
   vehicle_type?: string;
 
+  @ApiPropertyOptional({ description: "Number of passengers", example: 1, minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  passenger_count?: number;
+
   @ApiPropertyOptional({ description: "Contact person at pickup", example: "Arjun Menon" })
   @IsOptional()
   @IsString()
@@ -188,6 +194,17 @@ export class CreateCompanyOrderDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  @ApiPropertyOptional({ description: "Estimated driving distance in km", example: 26.1 })
+  @IsOptional()
+  @IsNumber()
+  estimated_distance_km?: number;
+
+  @ApiPropertyOptional({ description: "Estimated duration in minutes", example: 57 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  estimated_duration_minutes?: number;
 }
 
 export class UpdateCompanyOrderDto {
@@ -229,6 +246,12 @@ export class UpdateCompanyOrderDto {
   @MaxLength(100)
   vehicle_type?: string;
 
+  @ApiPropertyOptional({ description: "Updated number of passengers", example: 1, minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  passenger_count?: number;
+
   @ApiPropertyOptional({ description: "Updated contact person", example: "Priya Nair" })
   @IsOptional()
   @IsString()
@@ -252,6 +275,17 @@ export class UpdateCompanyOrderDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  @ApiPropertyOptional({ description: "Updated estimated driving distance in km", example: 26.1 })
+  @IsOptional()
+  @IsNumber()
+  estimated_distance_km?: number;
+
+  @ApiPropertyOptional({ description: "Updated estimated duration in minutes", example: 57 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  estimated_duration_minutes?: number;
 }
 
 export class CancelCompanyOrderDto {

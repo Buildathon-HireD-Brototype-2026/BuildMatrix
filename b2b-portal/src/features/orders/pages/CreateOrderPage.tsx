@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowLeft, CalendarDays, CircleAlert, Clock, LoaderCircle,
+  ArrowLeft, ArrowLeftRight, ArrowUpDown, CalendarDays, CircleAlert, Clock, LoaderCircle,
   MapPin, Route, ShieldAlert, Truck, Upload,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -116,6 +116,10 @@ function VerifiedOrderForm({ user }: { user: CompanyUser }) {
 function OrderForm({ companyId }: { companyId: number }) {
   const navigate   = useNavigate();
   const [values, setValues]     = useState<OrderValues>(initialOrderValues);
+  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [dropCoords, setDropCoords]     = useState<{ lat: number; lon: number } | null>(null);
+  const [swapRotation, setSwapRotation] = useState(0);
+  const [isSwapping, setIsSwapping]     = useState(false);
   const [errors, setErrors]     = useState<OrderFieldErrors>({});
   const [message, setMessage]   = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -152,7 +156,12 @@ function OrderForm({ companyId }: { companyId: number }) {
     etaTimer.current = setTimeout(async () => {
       const controller = new AbortController();
       etaAbort.current = controller;
-      const result = await fetchRouteEstimate(pickup, drop, controller.signal);
+      const result = await fetchRouteEstimate(
+        pickup,
+        drop,
+        { pickupCoords, dropCoords },
+        controller.signal,
+      );
       if (!mounted.current || controller.signal.aborted) return;
       if (result) {
         setEta({ status: 'ready', estimate: result });
@@ -165,11 +174,38 @@ function OrderForm({ companyId }: { companyId: number }) {
       if (etaTimer.current) clearTimeout(etaTimer.current);
       etaAbort.current?.abort();
     };
-  }, [values.pickup_location, values.drop_location]);
+  }, [values.pickup_location, values.drop_location, pickupCoords, dropCoords]);
 
   function setField(field: keyof OrderValues, value: string) {
     setValues(prev => ({ ...prev, [field]: value }));
     setErrors(prev => ({ ...prev, [field]: undefined }));
+  }
+
+  function handleSwapLocations() {
+    if (submitting) return;
+    if (!values.pickup_location && !values.drop_location) return;
+
+    setSwapRotation(prev => prev + 180);
+    setIsSwapping(true);
+    setTimeout(() => setIsSwapping(false), 450);
+
+    const prevPickup = values.pickup_location;
+    const prevDrop   = values.drop_location;
+    const prevPickupCoords = pickupCoords;
+    const prevDropCoords   = dropCoords;
+
+    setValues(prev => ({
+      ...prev,
+      pickup_location: prevDrop,
+      drop_location: prevPickup,
+    }));
+    setPickupCoords(prevDropCoords);
+    setDropCoords(prevPickupCoords);
+    setErrors(prev => ({
+      ...prev,
+      pickup_location: prev.drop_location,
+      drop_location: prev.pickup_location,
+    }));
   }
 
   function focusErrors() {
@@ -234,16 +270,51 @@ function OrderForm({ companyId }: { companyId: number }) {
             <p>Use full addresses so our team can plan your trip.</p>
           </div>
 
-          <PlacesAutocomplete
-            id="order-pickup" label="Pickup address" required pinColor="pickup"
-            value={values.pickup_location} onChange={a => setField('pickup_location', a)}
-            error={errors.pickup_location} disabled={submitting}
-          />
-          <PlacesAutocomplete
-            id="order-drop" label="Delivery address" required pinColor="drop"
-            value={values.drop_location} onChange={a => setField('drop_location', a)}
-            error={errors.drop_location} disabled={submitting}
-          />
+          <div className="order-route-row order-wide">
+            <div className={`order-route-col${isSwapping ? ' is-swapping-pickup' : ''}`}>
+              <PlacesAutocomplete
+                id="order-pickup" label="Pickup address" required pinColor="pickup"
+                value={values.pickup_location}
+                onChange={(a, coords) => {
+                  setField('pickup_location', a);
+                  setPickupCoords(coords ?? null);
+                }}
+                error={errors.pickup_location} disabled={submitting}
+              />
+            </div>
+
+            <div className="order-route-swap-wrap" aria-hidden="false">
+              <button
+                type="button"
+                className={`order-route-swap-btn${isSwapping ? ' is-active' : ''}`}
+                onClick={handleSwapLocations}
+                disabled={submitting || (!values.pickup_location && !values.drop_location)}
+                title="Swap pickup address and drop location"
+                aria-label="Swap pickup address and drop location"
+              >
+                <span
+                  className="order-route-swap-icon"
+                  style={{ transform: `rotate(${swapRotation}deg)` }}
+                  aria-hidden="true"
+                >
+                  <ArrowLeftRight size={16} className="swap-icon-desktop" />
+                  <ArrowUpDown size={16} className="swap-icon-mobile" />
+                </span>
+              </button>
+            </div>
+
+            <div className={`order-route-col${isSwapping ? ' is-swapping-drop' : ''}`}>
+              <PlacesAutocomplete
+                id="order-drop" label="Drop location" required pinColor="drop"
+                value={values.drop_location}
+                onChange={(a, coords) => {
+                  setField('drop_location', a);
+                  setDropCoords(coords ?? null);
+                }}
+                error={errors.drop_location} disabled={submitting}
+              />
+            </div>
+          </div>
 
           {/* ── ETA estimate card ── */}
           {eta.status === 'loading' && (

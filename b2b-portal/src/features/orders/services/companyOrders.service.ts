@@ -18,8 +18,8 @@ const orderResponseSchema = z.object({
   status: z.enum(['received', 'accepted', 'rejected', 'cancelled']),
   rejection_reason: z.string().nullish(),
   estimated_amount: z.union([z.number(), z.string().transform(val => Number(val))]).nullish(),
-  estimated_duration_minutes: z.number().nullish(),
-  estimated_distance_km: z.number().nullish(),
+  estimated_duration_minutes: z.union([z.number(), z.string().transform(val => Number(val))]).nullish(),
+  estimated_distance_km: z.union([z.number(), z.string().transform(val => Number(val))]).nullish(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });

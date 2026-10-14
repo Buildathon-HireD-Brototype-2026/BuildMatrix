@@ -97,7 +97,20 @@ export class GeoController {
   @ApiResponse({ status: 200, description: 'Route estimated successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async estimateRoute(@Body() dto: RouteEstimateDto): Promise<{ success: true; message: string; data: RouteEstimate }> {
-    const data = await this.routeService.estimate(dto.pickup_location, dto.drop_location);
+    const pickupCoords =
+      dto.pickup_lat != null && dto.pickup_lon != null && !isNaN(dto.pickup_lat) && !isNaN(dto.pickup_lon)
+        ? { lat: Number(dto.pickup_lat), lon: Number(dto.pickup_lon) }
+        : null;
+    const dropCoords =
+      dto.drop_lat != null && dto.drop_lon != null && !isNaN(dto.drop_lat) && !isNaN(dto.drop_lon)
+        ? { lat: Number(dto.drop_lat), lon: Number(dto.drop_lon) }
+        : null;
+    const data = await this.routeService.estimate(
+      dto.pickup_location,
+      dto.drop_location,
+      pickupCoords,
+      dropCoords,
+    );
     return ResponseUtil.success(data, 'Route estimated successfully');
   }
 }

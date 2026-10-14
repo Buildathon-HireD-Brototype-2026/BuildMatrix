@@ -151,7 +151,7 @@ describe('Company portal order creation (COM-201 / COM-202)', () => {
     request(app.getHttpServer())
       .post('/api/v1/company/orders')
       .set('Authorization', `Bearer ${token}`)
-      .send(data);
+      .send(data as any);
 
   const tokenFor = (role: string, companyId?: number) => jwtService.sign(
     { sub: 8, role, company_id: companyId },

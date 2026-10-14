@@ -19,12 +19,23 @@ interface BackendResponse {
 export async function fetchRouteEstimate(
   pickupLocation: string,
   dropLocation: string,
+  coords?: {
+    pickupCoords?: { lat: number; lon: number } | null;
+    dropCoords?: { lat: number; lon: number } | null;
+  },
   signal?: AbortSignal,
 ): Promise<RouteEstimate | null> {
   try {
     const { data } = await api.post<BackendResponse>(
       '/geo/estimate-route',
-      { pickup_location: pickupLocation, drop_location: dropLocation },
+      {
+        pickup_location: pickupLocation,
+        drop_location: dropLocation,
+        pickup_lat: coords?.pickupCoords?.lat,
+        pickup_lon: coords?.pickupCoords?.lon,
+        drop_lat: coords?.dropCoords?.lat,
+        drop_lon: coords?.dropCoords?.lon,
+      },
       { signal },
     );
     if (data?.data?.source === 'unavailable') return null;

@@ -151,7 +151,7 @@ function OrderCard({ order, isNew }: { order: CompanyOrder; isNew: boolean }) {
     </div>
     <dl className="company-order-route">
       <div><dt><MapPin size={16} aria-hidden="true" />Pickup address</dt><dd>{order.pickup_location}</dd></div>
-      <div><dt><MapPin size={16} aria-hidden="true" />Delivery address</dt><dd>{order.drop_location}</dd></div>
+      <div><dt><MapPin size={16} aria-hidden="true" />Drop location</dt><dd>{order.drop_location}</dd></div>
     </dl>
     <dl className="company-order-meta">
       <div><dt><CalendarDays size={16} aria-hidden="true" />Requested pickup</dt><dd>{formatSchedule(order)}</dd></div>

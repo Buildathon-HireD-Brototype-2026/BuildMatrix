@@ -19,7 +19,7 @@ export function localPickupDate(date: string, time: string): Date | null {
 
 export const orderSchema = z.object({
   pickup_location: z.string().trim().min(1, 'Enter a pickup address.').max(500, 'Use 500 characters or fewer for the pickup address.'),
-  drop_location: z.string().trim().min(1, 'Enter a delivery address.').max(500, 'Use 500 characters or fewer for the delivery address.'),
+  drop_location: z.string().trim().min(1, 'Enter a drop location.').max(500, 'Use 500 characters or fewer for the drop location.'),
   requested_date: z.string().min(1, 'Choose a pickup date.').refine(value => !value || localPickupDate(value, '12:00') !== null, 'Enter a valid pickup date.'),
   requested_time: z.string().min(1, 'Choose a pickup time.').refine(value => !value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), 'Enter a valid pickup time.'),
   vehicle_type: z.string().trim().min(1, 'Enter a vehicle type or model name.').max(100, 'Use 100 characters or fewer for the vehicle type.'),
