@@ -135,6 +135,25 @@ export class DriversController {
     return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
   }
 
+  @Get([DRIVERS_ROUTES.ROSTER, 'admin/roster'])
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Get daily driver availability roster (admin)' })
+  @ApiQuery({ name: 'date',     required: false, description: 'Target date (YYYY-MM-DD)', example: '2026-10-15' })
+  @ApiQuery({ name: 'district', required: false, description: 'Filter by district', example: 'Kannur' })
+  @ApiQuery({ name: 'search',   required: false, description: 'Search by name, phone, or license', example: 'Rohith' })
+  @ApiResponse({ status: 200, description: 'Driver daily roster retrieved' })
+  async getRoster(
+    @Query('date')     date?:     string,
+    @Query('district') district?: string,
+    @Query('search')   search?:   string,
+  ) {
+    const data = await this.driversService.getRoster(date, district, search);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
   @Get(DRIVERS_ROUTES.BY_ID)
   @Roles('admin', 'manager')
   @ApiOperation({ summary: 'Get driver profile by ID (admin)' })
@@ -414,24 +433,6 @@ export class DriversController {
   // DRIVER ROSTER & AVAILABILITY CALENDAR (ADMIN & DRIVER)
   // ==========================================
 
-  @Get([DRIVERS_ROUTES.ROSTER, 'admin/roster'])
-  @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'Get daily driver availability roster (admin)' })
-  @ApiQuery({ name: 'date',     required: false, description: 'Target date (YYYY-MM-DD)', example: '2026-10-15' })
-  @ApiQuery({ name: 'district', required: false, description: 'Filter by district', example: 'Kannur' })
-  @ApiQuery({ name: 'search',   required: false, description: 'Search by name, phone, or license', example: 'Rohith' })
-  @ApiResponse({ status: 200, description: 'Driver daily roster retrieved' })
-  async getRoster(
-    @Query('date')     date?:     string,
-    @Query('district') district?: string,
-    @Query('search')   search?:   string,
-  ) {
-    const data = await this.driversService.getRoster(date, district, search);
-    return {
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-      data,
-    };
-  }
 
   @Get([DRIVERS_ROUTES.ADMIN_DRIVER_CALENDAR, 'admin/:id/calendar'])
   @Roles('admin', 'manager')
