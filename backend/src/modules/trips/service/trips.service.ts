@@ -18,7 +18,7 @@ export class TripsService {
     return this.tripsRepository.findAll();
   }
 
-  async getTripById(id: number): Promise<Trip> {
+  async getTripById(id: number | string): Promise<Trip> {
     const trip = await this.tripsRepository.findById(id);
     if (!trip) {
       throw new NotFoundException({
@@ -47,7 +47,7 @@ export class TripsService {
     return trip;
   }
 
-  async assignDriver(id: number, dto: AssignDriverDto): Promise<Trip> {
+  async assignDriver(id: number | string, dto: AssignDriverDto): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'completed' || trip.status === 'cancelled') {
       throw new BadRequestException({
@@ -56,14 +56,14 @@ export class TripsService {
       });
     }
 
-    const updated = await this.tripsRepository.assignDriver(id, dto.driver_id, dto.notes);
+    const updated = await this.tripsRepository.assignDriver(trip.id, dto.driver_id, dto.notes);
     this.logger.log(
-      `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${id}`,
+      `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${trip.id}`,
     );
     return updated!;
   }
 
-  async startTrip(id: number, dto?: StartTripDto): Promise<Trip> {
+  async startTrip(id: number | string, dto?: StartTripDto): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'unassigned') {
       throw new BadRequestException({
@@ -78,12 +78,12 @@ export class TripsService {
       });
     }
 
-    const started = await this.tripsRepository.startTrip(id, dto?.start_selfie_url);
-    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'ongoing'`);
+    const started = await this.tripsRepository.startTrip(trip.id, dto?.start_selfie_url);
+    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'ongoing'`);
     return started!;
   }
 
-  async closeTrip(id: number, dto: CloseTripDto): Promise<Trip> {
+  async closeTrip(id: number | string, dto: CloseTripDto): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'completed') {
       throw new BadRequestException({
@@ -96,11 +96,25 @@ export class TripsService {
     await this.otpsService.verifyOtp({
       purpose: 'trip_close',
       otp_code: dto.otp,
-      trip_id: id,
+      trip_id: trip.id,
     });
 
-    const completed = await this.tripsRepository.completeTrip(id, dto.closure_selfie_url);
-    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'completed' with OTP verification`);
+    const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url);
+    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
     return completed!;
+  }
+
+  async cancelTrip(id: number | string, reason?: string): Promise<Trip> {
+    const trip = await this.getTripById(id);
+    if (trip.status === 'completed') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Completed trips cannot be cancelled.',
+      });
+    }
+
+    const cancelled = await this.tripsRepository.cancelTrip(trip.id, reason);
+    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'cancelled'`);
+    return cancelled!;
   }
 }

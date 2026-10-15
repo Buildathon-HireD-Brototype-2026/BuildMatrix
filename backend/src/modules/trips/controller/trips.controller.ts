@@ -30,7 +30,7 @@ export class TripsController {
   }
 
   @Get(TRIPS_ROUTES.BY_ID)
-  async getTripById(@Param('id', ParseIntPipe) id: number) {
+  async getTripById(@Param('id') id: string) {
     const data = await this.tripsService.getTripById(id);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -49,7 +49,7 @@ export class TripsController {
 
   @Patch(TRIPS_ROUTES.ASSIGN)
   async assignDriver(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body() dto: AssignDriverDto,
   ) {
     const data = await this.tripsService.assignDriver(id, dto);
@@ -61,7 +61,7 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.START)
   async startTrip(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body() dto: StartTripDto,
   ) {
     const data = await this.tripsService.startTrip(id, dto);
@@ -73,12 +73,24 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.CLOSE)
   async closeTrip(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body() dto: CloseTripDto,
   ) {
     const data = await this.tripsService.closeTrip(id, dto);
     return {
       message: MESSAGES.TRIPS.CLOSED_SUCCESSFULLY,
+      data,
+    };
+  }
+
+  @Patch(':id/cancel')
+  async cancelTrip(
+    @Param('id') id: string,
+    @Body() body: { reason?: string },
+  ) {
+    const data = await this.tripsService.cancelTrip(id, body?.reason);
+    return {
+      message: 'Trip cancelled successfully',
       data,
     };
   }

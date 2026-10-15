@@ -19,6 +19,17 @@ export interface Trip {
   driver_license_expiry?: Date | string | null;
   driver_address?: string | null;
   driver_snapshot?: Record<string, any> | null;
+  // Joined fields from orders & companies
+  order_number?: string | null;
+  pickup_location?: string | null;
+  drop_location?: string | null;
+  scheduled_at?: Date | string | null;
+  requested_date?: Date | string | null;
+  requested_time?: string | null;
+  vehicle_type?: string | null;
+  passenger_count?: number | null;
+  company_id?: number | null;
+  company_name?: string | null;
   created_at: Date;
   updated_at: Date;
 }
