@@ -33,6 +33,9 @@ const OrdersPage = React.lazy(() =>
 const OrderDetailsPage = React.lazy(() =>
   import('../features/orders/pages/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage }))
 );
+const EditOrderPage = React.lazy(() =>
+  import('../features/orders/pages/EditOrderPage').then((m) => ({ default: m.EditOrderPage }))
+);
 const NavigationPlaceholderPage = React.lazy(() =>
   import('../components/common/NavigationPlaceholderPage').then((m) => ({ default: m.NavigationPlaceholderPage }))
 );
@@ -125,6 +128,7 @@ export const AppRoutes: React.FC = () => {
         <Route path={ROUTES.COMPANY.PROFILE} element={<LazyRoute component={CompanyProfilePage} />} />
         <Route path="/documents" element={<LazyRoute component={CompanyDocumentsPage} />} />
         <Route path="/orders/create" element={<LazyRoute component={CreateOrderPage} />} />
+        <Route path="/orders/:orderId/edit" element={<LazyRoute component={EditOrderPage} />} />
         <Route path="/orders/:orderId" element={<LazyRoute component={OrderDetailsPage} />} />
         <Route path="/orders" element={<LazyRoute component={OrdersPage} />} />
 

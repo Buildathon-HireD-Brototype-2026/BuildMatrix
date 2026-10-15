@@ -100,10 +100,10 @@ export class CompanyOrdersController {
    */
   @Get(ORDERS_ROUTES.COMPANY_BY_ID)
   @ApiOperation({ summary: 'Get order details (company)' })
-  @ApiParam({ name: 'orderId', description: 'Order ID' })
+  @ApiParam({ name: 'orderId', description: 'Order ID or Reference Code', example: 'ORD-9K2M4X' })
   async getOrderById(
     @Req() req: Request,
-    @Param('orderId', ParseIntPipe) orderId: number,
+    @Param('orderId') orderId: string,
   ) {
     const user = req.user as { id: number; company_id?: number };
     const data = await this.ordersService.getCompanyOrderById(user, orderId);
@@ -122,10 +122,10 @@ export class CompanyOrdersController {
       "Update permitted fields on an order. Only orders in 'received' status can be edited. " +
       'Once admin accepts or rejects the order, it is locked for edits.',
   })
-  @ApiParam({ name: 'orderId', description: 'Order ID' })
+  @ApiParam({ name: 'orderId', description: 'Order ID or Reference Code', example: 'ORD-9K2M4X' })
   async updateOrder(
     @Req() req: Request,
-    @Param('orderId', ParseIntPipe) orderId: number,
+    @Param('orderId') orderId: string,
     @Body() dto: UpdateCompanyOrderDto,
   ) {
     const user = req.user as { id: number; company_id?: number };
@@ -145,10 +145,10 @@ export class CompanyOrdersController {
       "Company-initiated cancellation. Only orders in 'received' status can be cancelled. " +
       'Once the order has been accepted by dispatch, contact support to cancel.',
   })
-  @ApiParam({ name: 'orderId', description: 'Order ID' })
+  @ApiParam({ name: 'orderId', description: 'Order ID or Reference Code', example: 'ORD-9K2M4X' })
   async cancelOrder(
     @Req() req: Request,
-    @Param('orderId', ParseIntPipe) orderId: number,
+    @Param('orderId') orderId: string,
     @Body() dto: CancelCompanyOrderDto,
   ) {
     const user = req.user as { id: number; company_id?: number };

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Mail, Zap } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
 import { Field } from '../../components/ui/Field';
 import { Button } from '../../components/common/Button';
 import { useAuth } from './hooks/useAuth';
@@ -33,7 +33,7 @@ export function CompanyLoginForm() {
 
   const fillDemo = (email: string) => {
     setField('email', email);
-    setField('password', 'password123');
+    setField('password', 'Password123');
     setError('');
   };
 
@@ -41,14 +41,14 @@ export function CompanyLoginForm() {
     <form onSubmit={submit} className="auth-form" noValidate>
       {error && <div className="alert error" role="alert">{error}</div>}
       <Field
-        label="Company email"
+        label="Email"
         icon={<Mail size={18} />}
         name="email"
         type="email"
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="company@gmail.com"
+        placeholder="name@company.com"
         value={values.email}
         onChange={(e) => setField('email', e.target.value)}
         error={errors.email}
@@ -70,33 +70,29 @@ export function CompanyLoginForm() {
         <Link to="/forgot-password">Forgot password?</Link>
       </div>
       <Button type="submit" busy={busy}>
-        {busy ? 'Signing in…' : 'Sign in to Company Portal'}
-        {!busy && <ArrowRight size={18} aria-hidden="true" />}
+        {busy ? 'Signing in…' : 'Sign In'}
+        {!busy && <ArrowRight size={17} aria-hidden="true" />}
       </Button>
 
-      {/* Quick Demo Credentials Autofill like Admin Portal */}
-      <div className="demo-credentials-container" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '2px' }}>
-        <button
-          type="button"
-          onClick={() => fillDemo('partner@apexlogistics.com')}
-          className="demo-credentials-btn"
-        >
-          <Zap size={15} style={{ flexShrink: 0 }} />
-          <span>Fill Demo Credentials (partner@apexlogistics.com)</span>
-        </button>
-
-        <div className="demo-credentials-alt">
-          <span>Or demo as:</span>
+      <div className="demo-pills-wrap">
+        <span className="demo-pills-label">Quick Demo:</span>
+        <div className="demo-pills-list">
+          <button
+            type="button"
+            onClick={() => fillDemo('partner@apexlogistics.com')}
+            className="demo-pill"
+          >
+            Apex Logistics
+          </button>
           <button
             type="button"
             onClick={() => fillDemo('partner@starimports.com')}
+            className="demo-pill"
           >
-            Star Imports (partner@starimports.com)
+            Star Imports
           </button>
         </div>
       </div>
-
-      <p className="form-note">Use the email and password registered with your company.</p>
     </form>
   );
 }

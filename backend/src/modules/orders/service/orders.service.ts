@@ -4,10 +4,12 @@ import {
   BadRequestException,
   ForbiddenException,
   Logger,
+  Optional,
 } from '@nestjs/common';
-import { OrdersRepository, OrderListResult } from '../repository/orders.repository';
+import { OrdersRepository, OrderListResult, AdminOrderFilters } from '../repository/orders.repository';
 import { TripsRepository } from '../../trips/repository/trips.repository';
 import { CompaniesRepository } from '../../companies/repository/companies.repository';
+import { MailService } from '../../../shared/mail/mail.service';
 import { Order } from '../model/orders.model';
 import { Trip } from '../../trips/model/trips.model';
 import {
@@ -35,17 +37,18 @@ export class OrdersService {
     private readonly ordersRepository: OrdersRepository,
     private readonly tripsRepository: TripsRepository,
     private readonly companiesRepository: CompaniesRepository,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────
   // ADMIN METHODS (existing — unchanged)
   // ─────────────────────────────────────────────────────────────
 
-  async getAllOrders(): Promise<Order[]> {
-    return this.ordersRepository.findAll();
+  async getAllOrders(filters?: AdminOrderFilters): Promise<Order[]> {
+    return this.ordersRepository.findAll(filters);
   }
 
-  async getOrderById(id: number): Promise<Order> {
+  async getOrderById(id: number | string): Promise<Order> {
     const order = await this.ordersRepository.findById(id);
     if (!order) {
       throw new NotFoundException({
@@ -79,7 +82,7 @@ export class OrdersService {
     return this.ordersRepository.create(dto);
   }
 
-  async acceptOrder(id: number, dto: AcceptOrderDto): Promise<{ order: Order; trip: Trip }> {
+  async acceptOrder(id: number | string, dto: AcceptOrderDto): Promise<{ order: Order; trip: Trip }> {
     const order = await this.getOrderById(id);
     if (order.status !== 'received') {
       throw new BadRequestException({
@@ -88,27 +91,51 @@ export class OrdersService {
       });
     }
 
-    const updatedOrder = await this.ordersRepository.updateStatus(id, 'accepted');
+    const updatedOrder = await this.ordersRepository.updateStatus(order.id, 'accepted');
 
     const initialTripStatus = dto.driver_id ? 'assigned' : 'unassigned';
     const trip = await this.tripsRepository.create({
-      order_id: id,
+      order_id: order.id,
       driver_id: dto.driver_id || null,
       trip_amount: Number(dto.trip_amount ?? order.estimated_amount ?? 0),
-      notes: dto.notes || `Generated from Order #${id}`,
-      estimated_duration_minutes: order.estimated_duration_minutes,
+      notes: dto.notes || `Generated from Order #${order.order_number || order.id}`,
+      estimated_duration_minutes: dto.estimated_duration_minutes ?? order.estimated_duration_minutes,
       estimated_distance_km: order.estimated_distance_km,
       status: initialTripStatus,
     });
 
     this.logger.log(
-      `[Order -> Trip] Order ${id} accepted → Trip ${trip.id} (${initialTripStatus})`,
+      `[Order -> Trip] Order ${order.order_number || order.id} accepted → Trip ${trip.trip_number || trip.id} (${initialTripStatus})`,
     );
+
+    // Send email notification to the company (non-blocking)
+    try {
+      const company = await this.companiesRepository.findById(order.company_id);
+      const recipientEmail = company?.email || (order as any).company_email;
+      if (this.mailService && recipientEmail) {
+        await this.mailService.sendOrderAcceptanceEmail(recipientEmail, {
+          orderId: order.id,
+          tripId: trip.id,
+          companyName: company?.name || (order as any).company_name || 'Valued Partner',
+          contactName: order.contact_person || company?.contact_name,
+          pickupLocation: order.pickup_location,
+          dropLocation: order.drop_location,
+          requestedDate: order.requested_date,
+          requestedTime: order.requested_time,
+          vehicleType: order.vehicle_type,
+          tripAmount: trip.trip_amount,
+        });
+      }
+    } catch (emailErr: any) {
+      this.logger.error(
+        `[OrdersService] Failed to send order acceptance email for Order #${order.order_number || order.id}: ${emailErr?.message}`,
+      );
+    }
 
     return { order: updatedOrder!, trip };
   }
 
-  async rejectOrder(id: number, dto: RejectOrderDto, adminUserId?: number): Promise<Order> {
+  async rejectOrder(id: number | string, dto: RejectOrderDto, adminUserId?: number): Promise<Order> {
     const order = await this.getOrderById(id);
     if (order.status !== 'received') {
       throw new BadRequestException({
@@ -119,11 +146,35 @@ export class OrdersService {
 
     const rejectedBy = dto.rejected_by || adminUserId;
     const updated = await this.ordersRepository.updateStatus(
-      id,
+      order.id,
       'rejected',
       dto.rejection_reason,
       rejectedBy,
     );
+
+    // Send email notification to the company (non-blocking)
+    try {
+      const company = await this.companiesRepository.findById(order.company_id);
+      const recipientEmail = company?.email || (order as any).company_email;
+      if (this.mailService && recipientEmail) {
+        await this.mailService.sendOrderRejectionEmail(recipientEmail, {
+          orderId: order.id,
+          companyName: company?.name || (order as any).company_name || 'Valued Partner',
+          contactName: order.contact_person || company?.contact_name,
+          pickupLocation: order.pickup_location,
+          dropLocation: order.drop_location,
+          requestedDate: order.requested_date,
+          requestedTime: order.requested_time,
+          vehicleType: order.vehicle_type,
+          rejectionReason: dto.rejection_reason,
+        });
+      }
+    } catch (emailErr: any) {
+      this.logger.error(
+        `[OrdersService] Failed to send order rejection email for Order #${id}: ${emailErr?.message}`,
+      );
+    }
+
     return updated!;
   }
 
@@ -175,6 +226,14 @@ export class OrdersService {
     requested_time?: string;
     scheduled_at?: string | null;
   } {
+    if (dto.requested_date && dto.requested_time) {
+      return {
+        requested_date: dto.requested_date,
+        requested_time: dto.requested_time,
+        scheduled_at: dto.scheduled_at || null,
+      };
+    }
+
     if (dto.scheduled_at) {
       const d = new Date(dto.scheduled_at);
       if (isNaN(d.getTime())) {
@@ -225,9 +284,13 @@ export class OrdersService {
       requested_time: requested_time!,
       scheduled_at,
       vehicle_type: dto.vehicle_type,
+      passenger_count: dto.passenger_count,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
+      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
+      estimated_distance_km: dto.estimated_distance_km,
+      estimated_duration_minutes: dto.estimated_duration_minutes,
     });
 
     this.logger.log(
@@ -261,7 +324,7 @@ export class OrdersService {
    */
   async getCompanyOrderById(
     jwtUser: { id: number; company_id?: number },
-    orderId: number,
+    orderId: number | string,
   ): Promise<Order> {
     const companyId = this.resolveCompanyId(jwtUser);
     const order = await this.ordersRepository.findByIdAndCompanyId(orderId, companyId);
@@ -280,7 +343,7 @@ export class OrdersService {
    */
   async updateCompanyOrder(
     jwtUser: { id: number; company_id?: number },
-    orderId: number,
+    orderId: number | string,
     dto: UpdateCompanyOrderDto,
   ): Promise<Order> {
     const companyId = this.resolveCompanyId(jwtUser);
@@ -304,16 +367,20 @@ export class OrdersService {
 
     const { requested_date, requested_time, scheduled_at } = this.parseDatetime(dto);
 
-    const updated = await this.ordersRepository.updateOrderFields(orderId, companyId, {
+    const updated = await this.ordersRepository.updateOrderFields(existing.id, companyId, {
       pickup_location: dto.pickup_location,
       drop_location: dto.drop_location,
       requested_date,
       requested_time,
       scheduled_at,
       vehicle_type: dto.vehicle_type,
+      passenger_count: dto.passenger_count,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
+      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
+      estimated_distance_km: dto.estimated_distance_km,
+      estimated_duration_minutes: dto.estimated_duration_minutes,
     });
 
     if (!updated) {
@@ -324,7 +391,7 @@ export class OrdersService {
       });
     }
 
-    this.logger.log(`[BE-201] Company ${companyId} updated Order #${orderId}`);
+    this.logger.log(`[BE-201] Company ${companyId} updated Order #${existing.order_number || existing.id}`);
     return updated;
   }
 
@@ -334,7 +401,7 @@ export class OrdersService {
    */
   async cancelCompanyOrder(
     jwtUser: { id: number; company_id?: number },
-    orderId: number,
+    orderId: number | string,
     dto: CancelCompanyOrderDto,
   ): Promise<Order> {
     const companyId = this.resolveCompanyId(jwtUser);
@@ -355,7 +422,7 @@ export class OrdersService {
     }
 
     const cancelled = await this.ordersRepository.cancelOrder(
-      orderId,
+      existing.id,
       companyId,
       jwtUser.id,
       dto.cancellation_reason,
@@ -369,7 +436,7 @@ export class OrdersService {
     }
 
     this.logger.log(
-      `[BE-201] Company ${companyId} (user ${jwtUser.id}) cancelled Order #${orderId}`,
+      `[BE-201] Company ${companyId} (user ${jwtUser.id}) cancelled Order #${existing.order_number || existing.id}`,
     );
     return cancelled;
   }

@@ -12,6 +12,7 @@ export type OrderStatus =
 
 export interface AdminOrder {
   id: number;
+  order_number?: string | null;
   company_id: number;
   company_name?: string;
   company_email?: string;
@@ -47,6 +48,7 @@ export interface AcceptOrderPayload {
   driver_id?: number | null;
   trip_amount?: number;
   notes?: string;
+  estimated_duration_minutes?: number;
 }
 
 export interface RejectOrderPayload {
@@ -56,4 +58,6 @@ export interface RejectOrderPayload {
 export interface OrderQueryParams {
   status?: 'all' | OrderStatus;
   search?: string;
+  /** 'pickup_time' (default) | 'recently_created' */
+  sort?: 'pickup_time' | 'recently_created';
 }

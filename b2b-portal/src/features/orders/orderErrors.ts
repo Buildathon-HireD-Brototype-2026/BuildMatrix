@@ -20,7 +20,7 @@ export function orderSubmissionError(error: unknown): { message: string; fields:
     // Nest's validation filter joins field messages with semicolons.
     const aliases: [keyof OrderFieldErrors, RegExp][] = [
       ['pickup_location', /pickup_location|pickup address/i],
-      ['drop_location', /drop_location|drop\/delivery address|delivery address/i],
+      ['drop_location', /drop_location|drop\/delivery address|delivery address|drop location|drop address/i],
       ['requested_date', /requested_date/i],
       ['requested_time', /scheduled_at|requested_time|scheduled pickup/i],
       ['vehicle_type', /vehicle_type/i],

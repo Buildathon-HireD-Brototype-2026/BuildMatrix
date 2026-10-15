@@ -3,6 +3,7 @@ import { OrdersService } from './orders.service';
 import { OrdersRepository } from '../repository/orders.repository';
 import { TripsRepository } from '../../trips/repository/trips.repository';
 import { CompaniesRepository } from '../../companies/repository/companies.repository';
+import { MailService } from '../../../shared/mail/mail.service';
 import { Order } from '../model/orders.model';
 import { Trip } from '../../trips/model/trips.model';
 
@@ -11,6 +12,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
   let mockOrdersRepo: Partial<OrdersRepository>;
   let mockTripsRepo: Partial<TripsRepository>;
   let mockCompaniesRepo: Partial<CompaniesRepository>;
+  let mockMailService: Partial<MailService>;
 
   const mockOrder: Order = {
     id: 1,
@@ -20,13 +22,11 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
     requested_date: '2026-10-08',
     requested_time: '14:30',
     vehicle_type: 'Heavy Truck',
-    passenger_count: 1,
     estimated_amount: 3500,
     estimated_duration_minutes: 45,
     estimated_distance_km: 22.5,
     contact_person: 'Rahul Varma',
     contact_phone: '+91 9847012345',
-    receiver_phone: '+91 9447198765',
     status: 'received',
     created_at: new Date(),
     updated_at: new Date(),
@@ -70,7 +70,13 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
 
     mockCompaniesRepo = {
       findById: jest.fn().mockImplementation((id: number) => {
-        if (id === 10) return Promise.resolve({ id: 10, name: 'Apex Logistics', status: 'verified' } as any);
+        if (id === 10)
+          return Promise.resolve({
+            id: 10,
+            name: 'Apex Logistics',
+            email: 'partner@apexlogistics.com',
+            status: 'verified',
+          } as any);
         if (id === 20) return Promise.resolve({ id: 20, name: 'Onboarding Co', status: 'onboarding' } as any);
         if (id === 30) return Promise.resolve({ id: 30, name: 'Review Co', status: 'under_review' } as any);
         if (id === 40) return Promise.resolve({ id: 40, name: 'Active Co', status: 'active' } as any);
@@ -78,10 +84,16 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       }),
     };
 
+    mockMailService = {
+      sendOrderRejectionEmail: jest.fn().mockResolvedValue(true),
+      sendOrderAcceptanceEmail: jest.fn().mockResolvedValue(true),
+    };
+
     service = new OrdersService(
       mockOrdersRepo as OrdersRepository,
       mockTripsRepo as TripsRepository,
       mockCompaniesRepo as CompaniesRepository,
+      mockMailService as MailService,
     );
   });
 
@@ -116,6 +128,14 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
           trip_amount: 3500,
         }),
       );
+      expect(mockMailService.sendOrderAcceptanceEmail).toHaveBeenCalledWith(
+        'partner@apexlogistics.com',
+        expect.objectContaining({
+          orderId: 1,
+          tripId: 101,
+          companyName: 'Apex Logistics',
+        }),
+      );
     });
 
     it('should transition order to accepted and create an assigned trip when driver is provided', async () => {
@@ -141,8 +161,8 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
     });
   });
 
-  describe('rejectOrder (Audit attribution)', () => {
-    it('should reject order and store rejection reason and rejected_by user id', async () => {
+  describe('rejectOrder (Audit attribution & Email notification)', () => {
+    it('should reject order, store rejection reason and rejected_by user id, and send email notification', async () => {
       const result = await service.rejectOrder(
         1,
         { rejection_reason: 'No heavy vehicles available for scheduled slot' },
@@ -154,6 +174,14 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
         'rejected',
         'No heavy vehicles available for scheduled slot',
         42,
+      );
+      expect(mockMailService.sendOrderRejectionEmail).toHaveBeenCalledWith(
+        'partner@apexlogistics.com',
+        expect.objectContaining({
+          orderId: 1,
+          companyName: 'Apex Logistics',
+          rejectionReason: 'No heavy vehicles available for scheduled slot',
+        }),
       );
     });
   });

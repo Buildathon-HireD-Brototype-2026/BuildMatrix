@@ -74,7 +74,7 @@ async function openCreate(page) {
 
 async function fillRequired(form, { pickupAddress = pickup, deliveryAddress = delivery, date = schedule.date, time = schedule.time } = {}) {
   await form.getByLabel(/^Pickup address/).fill(pickupAddress);
-  await form.getByLabel(/^Delivery address/).fill(deliveryAddress);
+  await form.getByLabel(/^(Delivery address|Drop location)/).fill(deliveryAddress);
   await form.getByLabel(/^Pickup date/).fill(date);
   await form.getByLabel(/^Pickup time/).fill(time);
 }
@@ -104,13 +104,13 @@ test('required inputs reject blank or whitespace values with associated field me
   const requests = await mockApi(page);
   const form = await openCreate(page);
   await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
-  for (const label of [/^Pickup address/, /^Delivery address/, /^Pickup date/, /^Pickup time/]) {
+  for (const label of [/^Pickup address/, /^(Delivery address|Drop location)/, /^Pickup date/, /^Pickup time/]) {
     await expectInlineError(form.getByLabel(label));
   }
   await fillRequired(form, { pickupAddress: '   ', deliveryAddress: '   ' });
   await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
   await expectInlineError(form.getByLabel(/^Pickup address/));
-  await expectInlineError(form.getByLabel(/^Delivery address/));
+  await expectInlineError(form.getByLabel(/^(Delivery address|Drop location)/));
   expect(submissions(requests)).toHaveLength(0);
 });
 
@@ -209,7 +209,7 @@ test('backend validation messages appear beside the affected field and preserve 
   await expectInlineError(form.getByLabel(/^Pickup address/));
   await expect(form.getByText(backendMessage, { exact: true })).toBeVisible();
   await expect(form.getByLabel(/^Pickup address/)).toHaveValue(pickup);
-  await expect(form.getByLabel(/^Delivery address/)).toHaveValue(delivery);
+  await expect(form.getByLabel(/^(Delivery address|Drop location)/)).toHaveValue(delivery);
   await expect(form.getByLabel(/^Notes/)).toHaveValue('Keep this draft after rejection.');
   await expect(form.getByRole('button', { name: 'Submit Order', exact: true })).toBeEnabled();
   expect(submissions(requests)).toHaveLength(1);
@@ -286,6 +286,56 @@ test('a profile lookup failure can be retried without falsely marking the compan
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByRole('form', { name: 'Create transport order' })).toBeVisible();
 });
+
+test('regression: successful 201 response with decimal strings (PostgreSQL numeric representation) succeeds without duplicate submit', async ({ page }) => {
+  let created = false;
+  const requests = await mockApi(page, {
+    postOrder: async route => {
+      created = true;
+      // Simulate PostgreSQL driver returning DECIMAL columns as strings
+      await route.fulfill({
+        status: 201,
+        json: {
+          success: true,
+          data: {
+            ...order,
+            id: 404,
+            company_id: company.id,
+            estimated_distance_km: '26.10',
+            estimated_duration_minutes: '57',
+            estimated_amount: '1500.00',
+            status: 'received',
+          },
+        },
+      });
+    },
+    getOrders: route => route.fulfill({
+      json: {
+        success: true,
+        data: {
+          orders: created ? [{ ...order, id: 404, estimated_distance_km: 26.1, estimated_duration_minutes: 57 }] : [],
+          total: created ? 1 : 0,
+          page: 1,
+          limit: 20,
+          totalPages: created ? 1 : 0,
+        },
+      },
+    }),
+  });
+
+  const form = await openCreate(page);
+  await fillRequired(form);
+  await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
+
+  // Must navigate to /orders and display success confirmation for Order #404
+  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page.getByText(/order #404 created successfully/i)).toBeVisible();
+
+  // Exactly ONE POST request was made — confirms no duplicate second order was submitted
+  const posts = submissions(requests);
+  expect(posts).toHaveLength(1);
+});
+
 
 for (const viewport of [{ width: 360, height: 800 }, { width: 1440, height: 1000 }]) {
   test(`the order form and validation messages fit at ${viewport.width}px`, async ({ page }, testInfo) => {

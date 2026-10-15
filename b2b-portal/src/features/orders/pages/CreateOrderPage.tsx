@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowLeft, CalendarDays, CircleAlert, Clock, LoaderCircle,
-  MapPin, Route, ShieldAlert, Truck, Upload,
+  ArrowLeft, ArrowLeftRight, ArrowUpDown, CalendarDays, CircleAlert, Clock, LoaderCircle,
+  MapPin, Phone, Route, ShieldAlert, Truck, Upload, UserRound,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Field } from '../../../components/ui/Field';
@@ -11,9 +11,9 @@ import type { CompanyUser } from '../../auth/types';
 import { canAccessCompanyProfile, companyProfileService } from '../../profile/services/companyProfile.service';
 import type { CompanyProfile } from '../../profile/types';
 import { errorMessage } from '../../../utils/errors';
-import { initialOrderValues, orderSchema } from '../order.schema';
+import { initialOrderValues, orderSchema, validatePickupDateTime } from '../order.schema';
 import { orderSubmissionError } from '../orderErrors';
-import { companyOrdersService } from '../services/companyOrders.service';
+import { companyOrdersService, UncertainOrderCreationError } from '../services/companyOrders.service';
 import {
   fetchRouteEstimate,
   formatDuration,
@@ -116,6 +116,10 @@ function VerifiedOrderForm({ user }: { user: CompanyUser }) {
 function OrderForm({ companyId }: { companyId: number }) {
   const navigate   = useNavigate();
   const [values, setValues]     = useState<OrderValues>(initialOrderValues);
+  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [dropCoords, setDropCoords]     = useState<{ lat: number; lon: number } | null>(null);
+  const [swapRotation, setSwapRotation] = useState(0);
+  const [isSwapping, setIsSwapping]     = useState(false);
   const [errors, setErrors]     = useState<OrderFieldErrors>({});
   const [message, setMessage]   = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -152,7 +156,12 @@ function OrderForm({ companyId }: { companyId: number }) {
     etaTimer.current = setTimeout(async () => {
       const controller = new AbortController();
       etaAbort.current = controller;
-      const result = await fetchRouteEstimate(pickup, drop, controller.signal);
+      const result = await fetchRouteEstimate(
+        pickup,
+        drop,
+        { pickupCoords, dropCoords },
+        controller.signal,
+      );
       if (!mounted.current || controller.signal.aborted) return;
       if (result) {
         setEta({ status: 'ready', estimate: result });
@@ -165,11 +174,69 @@ function OrderForm({ companyId }: { companyId: number }) {
       if (etaTimer.current) clearTimeout(etaTimer.current);
       etaAbort.current?.abort();
     };
-  }, [values.pickup_location, values.drop_location]);
+  }, [values.pickup_location, values.drop_location, pickupCoords, dropCoords]);
 
-  function setField(field: keyof OrderValues, value: string) {
+  // Real-time schedule validation: immediately clears or updates the error as user changes date/time
+  useEffect(() => {
+    if (values.requested_date && values.requested_time) {
+      const err = validatePickupDateTime(values.requested_date, values.requested_time);
+      setErrors(prev => {
+        if (err) {
+          return { ...prev, requested_time: err };
+        } else if (
+          prev.requested_time === 'Choose a pickup date and time in the future.' ||
+          prev.requested_time === 'Choose a valid pickup date and time in your time zone.' ||
+          prev.requested_date
+        ) {
+          const next = { ...prev };
+          delete next.requested_time;
+          delete next.requested_date;
+          return next;
+        }
+        return prev;
+      });
+    }
+  }, [values.requested_date, values.requested_time]);
+
+  function setField<K extends keyof OrderValues>(field: K, value: OrderValues[K]) {
     setValues(prev => ({ ...prev, [field]: value }));
-    setErrors(prev => ({ ...prev, [field]: undefined }));
+    setErrors(prev => {
+      const next = { ...prev };
+      delete next[field];
+      if (field === 'requested_date' || field === 'requested_time') {
+        delete next.requested_date;
+        delete next.requested_time;
+      }
+      return next;
+    });
+    if (message) setMessage('');
+  }
+
+  function handleSwapLocations() {
+    if (submitting) return;
+    if (!values.pickup_location && !values.drop_location) return;
+
+    setSwapRotation(prev => prev + 180);
+    setIsSwapping(true);
+    setTimeout(() => setIsSwapping(false), 450);
+
+    const prevPickup = values.pickup_location;
+    const prevDrop   = values.drop_location;
+    const prevPickupCoords = pickupCoords;
+    const prevDropCoords   = dropCoords;
+
+    setValues(prev => ({
+      ...prev,
+      pickup_location: prevDrop,
+      drop_location: prevPickup,
+    }));
+    setPickupCoords(prevDropCoords);
+    setDropCoords(prevPickupCoords);
+    setErrors(prev => ({
+      ...prev,
+      pickup_location: prev.drop_location,
+      drop_location: prev.pickup_location,
+    }));
   }
 
   function focusErrors() {
@@ -199,10 +266,17 @@ function OrderForm({ companyId }: { companyId: number }) {
       const estimate = eta.status === 'ready' ? eta.estimate : null;
       const order = await companyOrdersService.create(result.data, estimate);
       if (!mounted.current) return;
-      if (order.company_id !== companyId) throw new Error('We could not confirm this order belongs to your company. Check My Orders before submitting again.');
+      if (order.company_id && companyId && order.company_id !== companyId) {
+        throw new Error('We could not confirm this order belongs to your company. Check My Orders before submitting again.');
+      }
       navigate('/orders', { replace: true, state: { createdOrderId: order.id, createdCompanyId: companyId } });
     } catch (error) {
       if (!mounted.current) return;
+      if (error instanceof UncertainOrderCreationError) {
+        // Safe redirect to My Orders to prevent repeated duplicate clicks
+        navigate('/orders', { replace: true, state: { checkSubmitted: true } });
+        return;
+      }
       const failure = orderSubmissionError(error);
       setErrors(failure.fields);
       setMessage(failure.message);
@@ -234,16 +308,51 @@ function OrderForm({ companyId }: { companyId: number }) {
             <p>Use full addresses so our team can plan your trip.</p>
           </div>
 
-          <PlacesAutocomplete
-            id="order-pickup" label="Pickup address" required pinColor="pickup"
-            value={values.pickup_location} onChange={a => setField('pickup_location', a)}
-            error={errors.pickup_location} disabled={submitting}
-          />
-          <PlacesAutocomplete
-            id="order-drop" label="Delivery address" required pinColor="drop"
-            value={values.drop_location} onChange={a => setField('drop_location', a)}
-            error={errors.drop_location} disabled={submitting}
-          />
+          <div className="order-route-row order-wide">
+            <div className={`order-route-col${isSwapping ? ' is-swapping-pickup' : ''}`}>
+              <PlacesAutocomplete
+                id="order-pickup" label="Pickup address" required pinColor="pickup"
+                value={values.pickup_location}
+                onChange={(a, coords) => {
+                  setField('pickup_location', a);
+                  setPickupCoords(coords ?? null);
+                }}
+                error={errors.pickup_location} disabled={submitting}
+              />
+            </div>
+
+            <div className="order-route-swap-wrap" aria-hidden="false">
+              <button
+                type="button"
+                className={`order-route-swap-btn${isSwapping ? ' is-active' : ''}`}
+                onClick={handleSwapLocations}
+                disabled={submitting || (!values.pickup_location && !values.drop_location)}
+                title="Swap pickup address and drop location"
+                aria-label="Swap pickup address and drop location"
+              >
+                <span
+                  className="order-route-swap-icon"
+                  style={{ transform: `rotate(${swapRotation}deg)` }}
+                  aria-hidden="true"
+                >
+                  <ArrowLeftRight size={16} className="swap-icon-desktop" />
+                  <ArrowUpDown size={16} className="swap-icon-mobile" />
+                </span>
+              </button>
+            </div>
+
+            <div className={`order-route-col${isSwapping ? ' is-swapping-drop' : ''}`}>
+              <PlacesAutocomplete
+                id="order-drop" label="Drop location" required pinColor="drop"
+                value={values.drop_location}
+                onChange={(a, coords) => {
+                  setField('drop_location', a);
+                  setDropCoords(coords ?? null);
+                }}
+                error={errors.drop_location} disabled={submitting}
+              />
+            </div>
+          </div>
 
           {/* ── ETA estimate card ── */}
           {eta.status === 'loading' && (
@@ -286,17 +395,18 @@ function OrderForm({ companyId }: { companyId: number }) {
         </fieldset>
 
         <fieldset disabled={submitting} className="order-fields">
-          <legend className="company-profile-sr-only">Vehicle and notes</legend>
+          <legend className="company-profile-sr-only">Vehicle, passengers and contact</legend>
           <div className="order-section-heading">
-            <h3>Vehicle &amp; notes</h3>
-            <p>Specify the vehicle type and any additional instructions.</p>
+            <h3>Vehicle &amp; Passenger Details</h3>
+            <p>Specify the required vehicle model and passenger capacity.</p>
           </div>
+
           <div className="field">
-            <label htmlFor="order-vehicle">Vehicle type *</label>
+            <label htmlFor="order-vehicle">Vehicle model name *</label>
             <div className="input-wrap">
               <input
                 id="order-vehicle" name="vehicle_type" type="text" required
-                placeholder="e.g. Sedan, SUV, Van, Truck…" maxLength={100}
+                placeholder="e.g. Toyota Innova, Honda City, Swift Dzire, Tata Ace…" maxLength={100}
                 value={values.vehicle_type} onChange={e => setField('vehicle_type', e.target.value)}
                 aria-invalid={Boolean(errors.vehicle_type)}
                 aria-describedby={errors.vehicle_type ? 'order-vehicle-error' : undefined}
@@ -304,6 +414,49 @@ function OrderForm({ companyId }: { companyId: number }) {
             </div>
             {errors.vehicle_type && <p id="order-vehicle-error" className="field-error" role="alert">{errors.vehicle_type}</p>}
           </div>
+
+          <div className="field">
+            <label htmlFor="order-passengers">Passenger count *</label>
+            <div className="input-wrap">
+              <input
+                id="order-passengers" name="passenger_count" type="number" min={1} max={50} required
+                placeholder="Number of passengers (min 1)"
+                value={values.passenger_count}
+                onChange={e => setField('passenger_count', e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value, 10) || 1))}
+                aria-invalid={Boolean(errors.passenger_count)}
+                aria-describedby={errors.passenger_count ? 'order-passengers-error' : undefined}
+              />
+            </div>
+            {errors.passenger_count && <p id="order-passengers-error" className="field-error" role="alert">{errors.passenger_count}</p>}
+          </div>
+
+          <div className="order-section-heading order-wide">
+            <h3>Contact Details &amp; Notes</h3>
+            <p>Provide contact person information for dispatch coordination.</p>
+          </div>
+
+          <Field
+            label="Contact person / name"
+            name="contact_person"
+            icon={<UserRound size={18} />}
+            type="text"
+            placeholder="e.g. Rahul Sharma"
+            value={values.contact_person}
+            onChange={e => setField('contact_person', e.target.value)}
+            error={errors.contact_person}
+          />
+
+          <Field
+            label="Contact phone number"
+            name="contact_phone"
+            icon={<Phone size={18} />}
+            type="tel"
+            placeholder="e.g. 9876543210"
+            value={values.contact_phone}
+            onChange={e => setField('contact_phone', e.target.value)}
+            error={errors.contact_phone}
+          />
+
           <div className="field order-wide">
             <label htmlFor="order-notes">Notes</label>
             <textarea id="order-notes" name="notes" rows={4} maxLength={1000}

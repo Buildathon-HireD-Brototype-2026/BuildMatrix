@@ -10,15 +10,18 @@ import {
   IndianRupee,
   LoaderCircle,
   MapPin,
+  Pencil,
   Phone,
   Plus,
   RefreshCw,
+  Route,
   ShieldAlert,
   UserRound,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
 import { companyOrdersService } from '../services/companyOrders.service';
@@ -65,8 +68,7 @@ export function OrderDetailsPage() {
     );
   }
 
-  const parsedId = Number(orderId);
-  const isValidId = Boolean(orderId && Number.isSafeInteger(parsedId) && parsedId > 0);
+  const isValidId = Boolean(orderId && orderId.trim().length > 0);
 
   if (!isValidId) {
     return (
@@ -88,7 +90,7 @@ export function OrderDetailsPage() {
     <OrderDetailsContent
       key={`${session.user.id}:${session.user.company_id}:${orderId}:${session.accessToken}`}
       companyId={session.user.company_id}
-      orderId={parsedId}
+      orderId={orderId!}
     />
   );
 }
@@ -98,7 +100,7 @@ function OrderDetailsContent({
   orderId,
 }: {
   companyId: number;
-  orderId: number;
+  orderId: number | string;
 }) {
   const [state, setState] = useState<OrderDetailsState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -211,216 +213,289 @@ function OrderDetailsContent({
 }
 
 function OrderDetailsView({ order }: { order: CompanyOrder }) {
+  const location = useLocation();
+  const isJustUpdated = Boolean((location.state as any)?.updated);
+  const orderRef = order.order_number || order.id;
+
+  const isReceived = order.status === 'received';
+  const isAccepted = order.status === 'accepted';
+  const isRejected = order.status === 'rejected';
+  const isCancelled = order.status === 'cancelled';
+
   return (
     <>
+      {isJustUpdated && (
+        <div className="alert success company-orders-notice" role="status">
+          <CheckCircle2 size={20} aria-hidden="true" />
+          <div>
+            <strong>Order #{orderRef} updated successfully.</strong>
+            <p>Your changes have been saved and sent to operations dispatch.</p>
+          </div>
+        </div>
+      )}
+
       <div className="portal-page-heading order-details-heading">
         <div>
           <p className="portal-eyebrow">Company order</p>
-          <h1 id="order-details-title">Order #{order.id}</h1>
+          <h1 id="order-details-title">Order #{orderRef}</h1>
           <p className="portal-page-description">
             {order.created_at ? `Created on ${formatDateTime(order.created_at)}` : 'Transport request details and current dispatch status.'}
           </p>
         </div>
         <div className="order-details-header-badge">
+          {order.status === 'received' && (
+            <Link
+              to={`/orders/${orderRef}/edit`}
+              className="order-header-edit-btn"
+              aria-label={`Edit Order #${orderRef}`}
+            >
+              <Pencil size={15} aria-hidden="true" />
+              Edit Order
+            </Link>
+          )}
           <span className={`company-order-status is-${order.status}`}>
-            <span aria-hidden="true" />
+            <span className="status-dot" aria-hidden="true" />
             {statusLabels[order.status]}
           </span>
         </div>
       </div>
 
+      {/* Modern Status Banner */}
       <section
         className={`order-details-status-banner is-${order.status}`}
         aria-label="Current order status"
       >
-        {order.status === 'received' && (
-          <>
-            <Clock size={28} aria-hidden="true" />
-            <div>
-              <h3>Order Received</h3>
-              <p>Your transport request is currently under review by our operations team. You will be notified once dispatch assigns a driver.</p>
+        <div className="status-banner-left">
+          <div className="status-banner-icon-wrap">
+            {isReceived && <Clock size={24} aria-hidden="true" />}
+            {isAccepted && <CheckCircle2 size={24} aria-hidden="true" />}
+            {isRejected && <XCircle size={24} aria-hidden="true" />}
+            {isCancelled && <CircleAlert size={24} aria-hidden="true" />}
+          </div>
+          <div>
+            <div className="status-banner-title-row">
+              <h3>
+                {isReceived && 'Order Received · Under Review'}
+                {isAccepted && 'Order Accepted · Dispatch Scheduled'}
+                {isRejected && 'Order Declined by Operations'}
+                {isCancelled && 'Order Cancelled'}
+              </h3>
             </div>
-          </>
-        )}
-        {order.status === 'accepted' && (
-          <>
-            <CheckCircle2 size={28} aria-hidden="true" />
-            <div>
-              <h3>Order Accepted</h3>
-              <p>Your order has been approved and scheduled for dispatch fulfillment.</p>
+            <p>
+              {isReceived && 'Your transport request is currently under review by our operations team. You will be notified once dispatch assigns a driver.'}
+              {isAccepted && 'Your order has been approved and scheduled for dispatch fulfillment. Direct editing is restricted — to request changes, please contact Admin operations.'}
+              {isRejected && (order.rejection_reason ? `Reason: ${order.rejection_reason}` : 'This order was declined by dispatch operations. Contact support if you need assistance.')}
+              {isCancelled && 'This order has been cancelled.'}
+            </p>
+          </div>
+        </div>
+
+        {!isRejected && !isCancelled && (
+          <div className="status-stepper" aria-hidden="true">
+            <div className={`step-item ${isReceived || isAccepted ? 'is-active' : ''}`}>
+              <span className="step-dot" />
+              <span className="step-name">Received</span>
             </div>
-          </>
-        )}
-        {order.status === 'rejected' && (
-          <>
-            <XCircle size={28} aria-hidden="true" />
-            <div>
-              <h3>Order Rejected</h3>
-              <p>
-                {order.rejection_reason
-                  ? `Rejection reason: ${order.rejection_reason}`
-                  : 'This order was declined by dispatch operations. Contact support if you need further assistance.'}
-              </p>
+            <div className={`step-connector ${isAccepted ? 'is-active' : ''}`} />
+            <div className={`step-item ${isAccepted ? 'is-active' : ''}`}>
+              <span className="step-dot" />
+              <span className="step-name">Accepted</span>
             </div>
-          </>
-        )}
-        {order.status === 'cancelled' && (
-          <>
-            <CircleAlert size={28} aria-hidden="true" />
-            <div>
-              <h3>Order Cancelled</h3>
-              <p>This order has been cancelled.</p>
+            <div className="step-connector" />
+            <div className="step-item">
+              <span className="step-dot" />
+              <span className="step-name">Dispatched</span>
             </div>
-          </>
+          </div>
         )}
       </section>
 
       <div className="order-details-grid">
-        {/* Route and Schedule */}
+        {/* Route and Schedule Card */}
         <section className="order-details-card" aria-labelledby="route-card-heading">
           <div className="order-details-card-header">
             <span className="portal-section-icon">
-              <MapPin size={20} aria-hidden="true" />
+              <MapPin size={18} aria-hidden="true" />
             </span>
             <h2 id="route-card-heading">Route &amp; Schedule</h2>
           </div>
-          <dl className="order-details-dl">
-            <div>
-              <dt>
-                <MapPin size={15} aria-hidden="true" />
-                Pickup Address
-              </dt>
-              <dd>{order.pickup_location}</dd>
+
+          <div className="order-route-journey">
+            <div className="journey-stop is-pickup">
+              <div className="journey-indicator">
+                <span className="journey-dot pickup-dot" />
+                <span className="journey-line" />
+              </div>
+              <div className="journey-text">
+                <span className="journey-sub">PICKUP ADDRESS</span>
+                <p className="journey-address">{order.pickup_location}</p>
+              </div>
             </div>
-            <div>
-              <dt>
-                <MapPin size={15} aria-hidden="true" />
-                Delivery Address
-              </dt>
-              <dd>{order.drop_location}</dd>
-            </div>
-            <div>
-              <dt>
-                <CalendarDays size={15} aria-hidden="true" />
-                Requested Pickup
-              </dt>
-              <dd>{formatSchedule(order)}</dd>
-            </div>
+
             {(order.estimated_distance_km || order.estimated_duration_minutes) && (
-              <div>
-                <dt>Trip Estimates</dt>
-                <dd>
-                  <div className="order-details-chips">
-                    {order.estimated_distance_km && (
-                      <span className="order-details-chip">
-                        Distance: {order.estimated_distance_km} km
-                      </span>
-                    )}
-                    {order.estimated_duration_minutes && (
-                      <span className="order-details-chip">
-                        Est. Duration: {order.estimated_duration_minutes} mins
-                      </span>
-                    )}
-                  </div>
-                </dd>
+              <div className="journey-pill-wrap">
+                <div className="journey-telemetry-pill">
+                  <Route size={13} aria-hidden="true" />
+                  {order.estimated_distance_km && <span>{order.estimated_distance_km} km</span>}
+                  {order.estimated_distance_km && order.estimated_duration_minutes && <span className="telemetry-sep">·</span>}
+                  {order.estimated_duration_minutes && <span>{formatDuration(order.estimated_duration_minutes)}</span>}
+                </div>
               </div>
             )}
-          </dl>
+
+            <div className="journey-stop is-drop">
+              <div className="journey-indicator">
+                <span className="journey-dot drop-dot" />
+              </div>
+              <div className="journey-text">
+                <span className="journey-sub">DROP LOCATION</span>
+                <p className="journey-address">{order.drop_location}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="journey-schedule-card">
+            <CalendarDays size={18} className="schedule-icon" aria-hidden="true" />
+            <div>
+              <span className="schedule-label">REQUESTED PICKUP</span>
+              <p className="schedule-value">{formatSchedule(order)}</p>
+            </div>
+          </div>
         </section>
 
-        {/* Vehicle and Preferences */}
+        {/* Vehicle and Preferences Card */}
         <section className="order-details-card" aria-labelledby="vehicle-card-heading">
           <div className="order-details-card-header">
             <span className="portal-section-icon">
-              <CarFront size={20} aria-hidden="true" />
+              <CarFront size={18} aria-hidden="true" />
             </span>
-            <h2 id="vehicle-card-heading">Vehicle &amp; Passenger</h2>
+            <h2 id="vehicle-card-heading">Vehicle &amp; Requirements</h2>
           </div>
-          <dl className="order-details-dl">
-            <div>
-              <dt>
-                <CarFront size={15} aria-hidden="true" />
-                Vehicle Type
-              </dt>
-              <dd>{order.vehicle_type ? capitalize(order.vehicle_type) : 'No preference'}</dd>
-            </div>
-            {order.estimated_amount !== undefined && order.estimated_amount !== null && (
-              <div>
-                <dt>
-                  <IndianRupee size={15} aria-hidden="true" />
-                  Estimated Amount
-                </dt>
-                <dd>₹{Number(order.estimated_amount).toFixed(2)}</dd>
+
+          <div className="vehicle-showcase-box">
+            <div className="vehicle-showcase-header">
+              <div className="vehicle-icon-bubble">
+                <CarFront size={22} aria-hidden="true" />
               </div>
-            )}
-            <div>
-              <dt>Order Status</dt>
-              <dd>
-                <span className={`company-order-status is-${order.status}`}>
-                  <span aria-hidden="true" />
-                  {statusLabels[order.status]}
-                </span>
-              </dd>
+              <div>
+                <span className="vehicle-sub">VEHICLE MODEL</span>
+                <h3 className="vehicle-model-name">
+                  {order.vehicle_type ? capitalize(order.vehicle_type) : 'Standard Fleet'}
+                </h3>
+              </div>
             </div>
-          </dl>
+
+            <div className="vehicle-chips-row">
+              {order.passenger_count !== undefined && order.passenger_count !== null && (
+                <div className="vehicle-spec-chip">
+                  <Users size={14} aria-hidden="true" />
+                  <span>{order.passenger_count} {order.passenger_count === 1 ? 'passenger' : 'passengers'}</span>
+                </div>
+              )}
+              {order.estimated_amount !== undefined && order.estimated_amount !== null && (
+                <div className="vehicle-spec-chip fare-chip">
+                  <IndianRupee size={14} aria-hidden="true" />
+                  <span>Est. ₹{Number(order.estimated_amount).toFixed(2)}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="order-spec-row">
+            <span className="spec-label">ORDER STATUS</span>
+            <span className={`company-order-status is-${order.status}`}>
+              <span className="status-dot" aria-hidden="true" />
+              {statusLabels[order.status]}
+            </span>
+          </div>
         </section>
 
         {/* Contact Information */}
         <section className="order-details-card" aria-labelledby="contacts-card-heading">
           <div className="order-details-card-header">
             <span className="portal-section-icon">
-              <UserRound size={20} aria-hidden="true" />
+              <UserRound size={18} aria-hidden="true" />
             </span>
             <h2 id="contacts-card-heading">Contact Details</h2>
           </div>
-          <dl className="order-details-dl">
-            <div>
-              <dt>
-                <UserRound size={15} aria-hidden="true" />
-                Contact Person
-              </dt>
-              <dd>{order.contact_person || 'Not provided'}</dd>
+
+          <div className="contacts-content-wrap">
+            <div className="contact-person-badge">
+              <div className="contact-avatar">
+                {order.contact_person
+                  ? order.contact_person.slice(0, 2).toUpperCase()
+                  : <UserRound size={16} />}
+              </div>
+              <div>
+                <span className="contact-sub">CONTACT PERSON</span>
+                <p className="contact-name">{order.contact_person || 'Not specified'}</p>
+              </div>
             </div>
-            <div>
-              <dt>
-                <Phone size={15} aria-hidden="true" />
-                Contact Phone (Pickup)
-              </dt>
-              <dd>
+
+            <div className="contact-phones-list">
+              <div>
+                <span className="contact-sub">CONTACT PHONE (PICKUP)</span>
                 {order.contact_phone ? (
-                  <a href={`tel:${order.contact_phone}`}>{order.contact_phone}</a>
+                  <a href={`tel:${order.contact_phone}`} className="phone-call-btn">
+                    <Phone size={14} aria-hidden="true" />
+                    <span>{order.contact_phone}</span>
+                  </a>
                 ) : (
-                  'Not provided'
+                  <p className="contact-muted">Not provided</p>
                 )}
-              </dd>
+              </div>
+
+              {order.receiver_phone && (
+                <div>
+                  <span className="contact-sub">RECEIVER PHONE (DROP)</span>
+                  <a href={`tel:${order.receiver_phone}`} className="phone-call-btn">
+                    <Phone size={14} aria-hidden="true" />
+                    <span>{order.receiver_phone}</span>
+                  </a>
+                </div>
+              )}
             </div>
-          </dl>
+          </div>
         </section>
 
         {/* Special Instructions & Notes */}
         <section className="order-details-card" aria-labelledby="notes-card-heading">
           <div className="order-details-card-header">
             <span className="portal-section-icon">
-              <FileText size={20} aria-hidden="true" />
+              <FileText size={18} aria-hidden="true" />
             </span>
             <h2 id="notes-card-heading">Notes &amp; Instructions</h2>
           </div>
           {order.notes ? (
-            <p className="order-details-notes-content">{order.notes}</p>
+            <div className="order-notes-box">
+              <FileText size={16} className="notes-icon" aria-hidden="true" />
+              <p className="order-details-notes-content">{order.notes}</p>
+            </div>
           ) : (
-            <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', margin: 0 }}>
-              No special delivery or access notes were provided for this order.
-            </p>
+            <div className="notes-empty-wrap">
+              <FileText size={26} className="notes-empty-icon" aria-hidden="true" />
+              <p>No special delivery or access instructions were provided for this order.</p>
+            </div>
           )}
         </section>
       </div>
 
       <div className="order-details-actions">
-        <Link to="/orders" className="company-orders-button">
+        <Link to="/orders" className="action-btn-back">
           <ArrowLeft size={16} aria-hidden="true" />
           Back to My Orders
         </Link>
-        <Link to="/orders/create" className="company-orders-button">
+        {order.status === 'received' && (
+          <Link
+            to={`/orders/${orderRef}/edit`}
+            className="action-btn-edit"
+            aria-label={`Edit Order #${orderRef}`}
+          >
+            <Pencil size={15} aria-hidden="true" />
+            Edit Order
+          </Link>
+        )}
+        <Link to="/orders/create" className="action-btn-new">
           <Plus size={16} aria-hidden="true" />
           Create New Order
         </Link>
@@ -457,4 +532,13 @@ function formatDateTime(isoOrDate: string): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(d);
+}
+
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h > 0) {
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+  return `${m} mins`;
 }

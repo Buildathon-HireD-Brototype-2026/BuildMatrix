@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, MaxLength, IsOptional, Matches } from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength, IsOptional, Matches, IsNumber } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PlacesAutocompleteQueryDto {
@@ -46,4 +46,24 @@ export class RouteEstimateDto {
   @IsNotEmpty()
   @MaxLength(500)
   drop_location!: string;
+
+  @ApiPropertyOptional({ description: 'Optional pickup latitude if resolved via autocomplete' })
+  @IsOptional()
+  @IsNumber()
+  pickup_lat?: number;
+
+  @ApiPropertyOptional({ description: 'Optional pickup longitude if resolved via autocomplete' })
+  @IsOptional()
+  @IsNumber()
+  pickup_lon?: number;
+
+  @ApiPropertyOptional({ description: 'Optional drop latitude if resolved via autocomplete' })
+  @IsOptional()
+  @IsNumber()
+  drop_lat?: number;
+
+  @ApiPropertyOptional({ description: 'Optional drop longitude if resolved via autocomplete' })
+  @IsOptional()
+  @IsNumber()
+  drop_lon?: number;
 }

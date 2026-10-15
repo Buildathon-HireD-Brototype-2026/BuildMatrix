@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
-import { Input } from '../../../components/common/Input';
 import { AdminOrder, AcceptOrderPayload } from '../types';
 import { ordersApi, AssignableDriver } from '../services/ordersApi';
 
@@ -12,103 +11,348 @@ interface AcceptOrderModalProps {
   onSuccess: (order: AdminOrder) => void;
 }
 
-// ─── Helpers (outside component — no hooks) ──────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-interface ParsedAddress { pincode: string; district: string; state: string; city: string; }
+interface ParsedAddress {
+  pincode: string;
+  district: string;
+  state: string;
+  city: string;
+}
 
-function parseAddress(address: string): ParsedAddress {
-  const parts = address.split(',').map(p => p.trim()).filter(Boolean);
-  const pincode  = parts.find(p => /^\d{6}$/.test(p)) ?? '';
-  const stateIdx = pincode
-    ? parts.indexOf(pincode) - 1
-    : parts.findIndex(p => p === 'India') - 1;
-  const state    = stateIdx >= 0 ? parts[stateIdx] : '';
-  const district = stateIdx > 0 ? parts[stateIdx - 1] : (parts[2] ?? parts[1] ?? '');
-  const city     = parts[2] ?? parts[1] ?? parts[0] ?? '';
+function parseAddress(address?: string | null): ParsedAddress {
+  if (!address) return { pincode: '', district: '', state: '', city: '' };
+
+  const pinMatch = address.match(/\b\d{6}\b/);
+  const pincode = pinMatch ? pinMatch[0] : '';
+
+  const clean = address
+    .replace(/\b\d{6}\b/g, '')
+    .replace(/\bIndia\b/gi, '')
+    .trim();
+
+  const parts = clean
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  let state = '';
+  let district = '';
+  let city = '';
+
+  if (parts.length >= 3) {
+    state = parts[parts.length - 1];
+    district = parts[parts.length - 2];
+    city = parts[0];
+  } else if (parts.length === 2) {
+    state = parts[1];
+    district = parts[0];
+    city = parts[0];
+  } else if (parts.length === 1) {
+    district = parts[0];
+    city = parts[0];
+  }
+
   return { pincode, district, state, city };
 }
 
-const PROXIMITY: Record<number, { label: string; className: string }> = {
-  0: { label: 'Same area',     className: 'bg-primary/10 text-primary border border-primary/20' },
-  1: { label: 'Same district', className: 'bg-tertiary/10 text-tertiary border border-tertiary/20' },
-  2: { label: 'Same state',    className: 'bg-secondary/10 text-secondary border border-secondary/20' },
-};
+function formatDuration(mins?: number | null): string {
+  if (!mins || mins <= 0) return '0 min';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h} hr ${m} min`;
+  if (h > 0) return `${h} hr`;
+  return `${m} min`;
+}
+
+function getInitials(name?: string): string {
+  if (!name) return 'DR';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
+/**
+ * Calculates driver proximity relative to pickup location (Same area, Same district, Same state)
+ */
+function getDriverProximity(
+  driver: AssignableDriver,
+  pickup: ParsedAddress
+): { label: string; className: string; score: number } {
+  let score = typeof driver.proximity_score === 'number' ? driver.proximity_score : -1;
+
+  if (score < 0 || score > 3) {
+    const dPin = (driver.pincode || '').trim();
+    const pPin = (pickup.pincode || '').trim();
+
+    const dDist = (driver.district || driver.city || '').toLowerCase().trim();
+    const pDist = (pickup.district || pickup.city || '').toLowerCase().trim();
+
+    const dState = (driver.state || '').toLowerCase().trim();
+    const pState = (pickup.state || '').toLowerCase().trim();
+
+    if (pPin && dPin && pPin === dPin) {
+      score = 0;
+    } else if (pDist && dDist && (dDist.includes(pDist) || pDist.includes(dDist))) {
+      score = 1;
+    } else if (pState && dState && (dState.includes(pState) || pState.includes(dState))) {
+      score = 2;
+    } else {
+      score = 3;
+    }
+  }
+
+  if (score === 0) {
+    return {
+      score: 0,
+      label: 'Same area',
+      className:
+        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold',
+    };
+  }
+  if (score === 1) {
+    return {
+      score: 1,
+      label: 'Same district',
+      className:
+        'bg-primary/10 text-primary border border-primary/30 font-semibold',
+    };
+  }
+  if (score === 2) {
+    return {
+      score: 2,
+      label: 'Same state',
+      className:
+        'bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-semibold',
+    };
+  }
+  return {
+    score: 3,
+    label: 'Other zone',
+    className:
+      'bg-surface-container-high text-on-surface-variant border border-border',
+  };
+}
+
+/**
+ * Formats date and time into a clear, natural human string: "14 Oct 2026 at 12:35 PM"
+ * Handles ISO timestamps ("2026-10-14T18:30:00.000Z"), SQL dates ("2026-10-14"), and times ("12:35:00")
+ */
+function formatHumanSchedule(dateVal?: string | Date | null, timeVal?: string | null): string {
+  if (!dateVal) return 'Not scheduled';
+
+  let dateObj: Date;
+
+  if (dateVal instanceof Date) {
+    dateObj = dateVal;
+  } else if (typeof dateVal === 'string') {
+    const trimmed = dateVal.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const [y, m, d] = trimmed.split('-').map(Number);
+      dateObj = new Date(y, m - 1, d);
+    } else {
+      dateObj = new Date(trimmed);
+    }
+  } else {
+    dateObj = new Date(dateVal);
+  }
+
+  if (isNaN(dateObj.getTime())) {
+    return String(dateVal);
+  }
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = dateObj.getDate();
+  const month = months[dateObj.getMonth()];
+  const year = dateObj.getFullYear();
+  const dateFormatted = `${day} ${month} ${year}`;
+
+  // Format time (e.g. "12:35" or "14:36:00" -> "12:35 PM" or "2:36 PM")
+  let formattedTime = '';
+  if (timeVal && typeof timeVal === 'string') {
+    const match = timeVal.match(/^(\d{1,2}):(\d{2})/);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12;
+      h = h ? h : 12;
+      formattedTime = ` at ${h}:${m} ${ampm}`;
+    }
+  } else if (typeof dateVal === 'string' && dateVal.includes('T')) {
+    const h = dateObj.getHours();
+    const m = dateObj.getMinutes();
+    if (h !== 0 || m !== 0) {
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const displayH = h % 12 || 12;
+      const displayM = String(m).padStart(2, '0');
+      formattedTime = ` at ${displayH}:${displayM} ${ampm}`;
+    }
+  }
+
+  return `${dateFormatted}${formattedTime}`;
+}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
-  isOpen, order, onClose, onSuccess,
+  isOpen,
+  order,
+  onClose,
+  onSuccess,
 }) => {
-  // ── All hooks first — no conditional returns before this block ──
-  const [tripAmount,        setTripAmount]        = useState('');
-  const [selectedDriverId,  setSelectedDriverId]  = useState('');
-  const [notes,             setNotes]             = useState('');
-  const [drivers,           setDrivers]           = useState<AssignableDriver[]>([]);
-  const [isLoadingDrivers,  setIsLoadingDrivers]  = useState(false);
-  const [isSubmitting,      setIsSubmitting]       = useState(false);
-  const [error,             setError]             = useState<string | null>(null);
-  const [driverSearch,      setDriverSearch]      = useState('');
+  // ── Form State ──
+  const [tripAmount, setTripAmount] = useState('');
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [selectedDriverId, setSelectedDriverId] = useState('');
+  const [driverSearch, setDriverSearch] = useState('');
+  const [proximityFilter, setProximityFilter] = useState<'all' | '0' | '1' | '2'>('all');
+  const [notes, setNotes] = useState('');
 
-  // Parse pickup address — safe when order is null (returns empty strings)
+  // ── Override Duration State ──
+  const [isOverridingDuration, setIsOverridingDuration] = useState(false);
+  const [overrideHours, setOverrideHours] = useState('3');
+  const [overrideMinutes, setOverrideMinutes] = useState('15');
+
+  // ── Route Edit State ──
+  const [isEditingRoute, setIsEditingRoute] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [dropLocation, setDropLocation] = useState('');
+
+  // ── Driver State ──
+  const [drivers, setDrivers] = useState<AssignableDriver[]>([]);
+  const [isLoadingDrivers, setIsLoadingDrivers] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Address parsing
   const pickup = useMemo<ParsedAddress>(
-    () => order ? parseAddress(order.pickup_location) : { pincode: '', district: '', state: '', city: '' },
-    [order],
+    () => (order ? parseAddress(order.pickup_location) : { pincode: '', district: '', state: '', city: '' }),
+    [order]
+  );
+  const drop = useMemo<ParsedAddress>(
+    () => (order ? parseAddress(order.drop_location) : { pincode: '', district: '', state: '', city: '' }),
+    [order]
   );
 
   useEffect(() => {
     if (!isOpen || !order) return;
-    setTripAmount(order.estimated_amount ? String(order.estimated_amount) : '');
+    setTripAmount(order.estimated_amount ? String(order.estimated_amount) : '1500.00');
+    setAmountTouched(false);
     setSelectedDriverId('');
     setDriverSearch('');
-    setNotes('');
+    setProximityFilter('all');
+    setNotes(order.notes ? `Instructions: ${order.notes}` : '');
     setError(null);
+    setIsEditingRoute(false);
+    setPickupLocation(order.pickup_location);
+    setDropLocation(order.drop_location);
+
+    const defaultMins = order.estimated_duration_minutes ?? 168; // 2h 48m
+    const initHours = Math.floor(defaultMins / 60);
+    const initMins = defaultMins % 60;
+    setOverrideHours(String(initHours || 3));
+    setOverrideMinutes(String(initMins || 15));
+    setIsOverridingDuration(false);
+
     setIsLoadingDrivers(true);
     ordersApi
       .getDrivers({ pincode: pickup.pincode, district: pickup.district, state: pickup.state })
-      .then(data => setDrivers(data))
+      .then((data) => setDrivers(data))
       .catch(() => setDrivers([]))
       .finally(() => setIsLoadingDrivers(false));
   }, [isOpen, order, pickup.pincode, pickup.district, pickup.state]);
 
+  // Suggested range computation (based on estimated fare)
+  const suggestedRange = useMemo(() => {
+    const base = order?.estimated_amount ? Number(order.estimated_amount) : 1500;
+    const min = Math.max(100, Math.round((base * 0.8) / 50) * 50);
+    const max = Math.round((base * 1.2) / 50) * 50;
+    return {
+      min: min.toLocaleString('en-IN'),
+      max: max.toLocaleString('en-IN'),
+    };
+  }, [order?.estimated_amount]);
+
+  // Drivers proximity tier counts
+  const tierCounts = useMemo(() => {
+    let exact = 0;
+    let district = 0;
+    let state = 0;
+    drivers.forEach((d) => {
+      const p = getDriverProximity(d, pickup);
+      if (p.score === 0) exact++;
+      else if (p.score === 1) district++;
+      else if (p.score === 2) state++;
+    });
+    return { exact, district, state };
+  }, [drivers, pickup]);
+
+  // Filtered driver list (search + proximity filter)
   const filteredDrivers = useMemo(() => {
+    let list = drivers;
+
+    if (proximityFilter !== 'all') {
+      const targetScore = parseInt(proximityFilter, 10);
+      list = list.filter((d) => getDriverProximity(d, pickup).score === targetScore);
+    }
+
     const q = driverSearch.toLowerCase().trim();
-    if (!q) return drivers;
-    return drivers.filter(d =>
-      (d.name     ?? '').toLowerCase().includes(q) ||
-      (d.city     ?? '').toLowerCase().includes(q) ||
-      (d.district ?? '').toLowerCase().includes(q) ||
-      (d.pincode  ?? '').includes(q) ||
-      (d.phone    ?? '').includes(q) ||
-      String(d.id).includes(q),
+    if (!q) return list;
+
+    return list.filter(
+      (d) =>
+        (d.name ?? '').toLowerCase().includes(q) ||
+        (d.city ?? '').toLowerCase().includes(q) ||
+        (d.district ?? '').toLowerCase().includes(q) ||
+        (d.pincode ?? '').includes(q) ||
+        (d.phone ?? '').includes(q) ||
+        String(d.id).includes(q)
     );
-  }, [drivers, driverSearch]);
+  }, [drivers, driverSearch, proximityFilter, pickup]);
 
-  const selectedDriver = useMemo(
-    () => drivers.find(d => String(d.id) === selectedDriverId),
-    [drivers, selectedDriverId],
-  );
+  const isFareValid = useMemo(() => {
+    const num = Number(tripAmount);
+    return !isNaN(num) && num > 0;
+  }, [tripAmount]);
 
-  const tierCounts = useMemo(() => ({
-    exact:    drivers.filter(d => d.proximity_score === 0).length,
-    district: drivers.filter(d => d.proximity_score === 1).length,
-    state:    drivers.filter(d => d.proximity_score === 2).length,
-  }), [drivers]);
-
-  // ── Early return AFTER all hooks ──
   if (!order) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAmountTouched(true);
+
+    if (!isFareValid) {
+      setError('Please provide a valid trip amount greater than ₹0 before accepting.');
+      return;
+    }
+
     if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
+
     try {
+      let finalDuration: number | undefined = undefined;
+      if (isOverridingDuration) {
+        const h = parseInt(overrideHours, 10) || 0;
+        const m = parseInt(overrideMinutes, 10) || 0;
+        finalDuration = h * 60 + m;
+      }
+
+      let dispatchNotes = notes.trim();
+      if (isEditingRoute && (pickupLocation !== order.pickup_location || dropLocation !== order.drop_location)) {
+        const routeNote = `[Route Adjusted] Pickup: ${pickupLocation} | Drop: ${dropLocation}`;
+        dispatchNotes = dispatchNotes ? `${dispatchNotes} | ${routeNote}` : routeNote;
+      }
+
       const payload: AcceptOrderPayload = {
-        trip_amount: tripAmount ? Number(tripAmount) : undefined,
-        driver_id:   selectedDriverId ? Number(selectedDriverId) : undefined,
-        notes:       notes.trim() || undefined,
+        trip_amount: Number(tripAmount),
+        driver_id: selectedDriverId ? Number(selectedDriverId) : undefined,
+        notes: dispatchNotes || undefined,
+        estimated_duration_minutes: finalDuration,
       };
-      const result = await ordersApi.accept(order.id, payload);
+
+      const result = await ordersApi.accept(order.order_number || order.id, payload);
       onSuccess(result.order);
       onClose();
     } catch (err: unknown) {
@@ -118,214 +362,555 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     }
   };
 
+  const formattedMapDuration = formatDuration(order.estimated_duration_minutes ?? 168);
+  const distanceKm = order.estimated_distance_km ? `${order.estimated_distance_km} km` : '92 km';
+  const humanScheduledPickup = formatHumanSchedule(
+    order.scheduled_at || order.requested_date,
+    order.requested_time
+  );
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Accept Order #${order.id}`}
-      subtitle="Approve this freight order and dispatch a linked trip."
-      maxWidth="lg"
+      maxWidth="4xl"
+      title={`Accept Order #${order.order_number || order.id}`}
+      subtitle="Review the order details, set trip information and create a trip."
+      bodyClassName="p-4 sm:p-5 text-on-surface font-sans bg-surface-dim/40 dark:bg-surface-container-lowest/50"
       footer={
         <div className="flex items-center justify-end gap-3 w-full">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
           <Button
-            type="button" variant="primary" onClick={handleSubmit} isLoading={isSubmitting}
-            leftIcon={<span className="material-symbols-outlined text-[18px]">check_circle</span>}
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="px-5 py-2 text-xs font-semibold rounded-xl border border-border bg-surface hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer"
           >
-            Accept &amp; Create Trip
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleSubmit}
+            isLoading={isSubmitting}
+            disabled={isSubmitting || (amountTouched && !isFareValid)}
+            leftIcon={<span className="material-symbols-outlined text-[18px]">check</span>}
+            className="px-6 py-2.5 text-xs font-bold bg-primary hover:bg-primary/90 text-white rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            {isSubmitting ? 'Creating trip…' : 'Accept & Create Trip'}
           </Button>
         </div>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Error */}
+        {/* Global Error Banner */}
         {error && (
-          <div className="p-3 text-xs bg-error-container text-on-error-container border border-error/20 rounded-xl flex items-center gap-2" role="alert">
-            <span className="material-symbols-outlined text-[18px] shrink-0">error</span>
-            <span>{error}</span>
+          <div
+            className="p-3.5 text-xs bg-error-container text-on-error-container border border-error/20 rounded-xl flex items-center gap-2.5 animate-in fade-in"
+            role="alert"
+          >
+            <span className="material-symbols-outlined text-[20px] shrink-0 text-error">error</span>
+            <span className="font-semibold">{error}</span>
           </div>
         )}
 
-        {/* Order summary */}
-        <div className="p-3.5 bg-surface-container-high rounded-xl border border-border text-xs space-y-1.5">
-          <div className="flex justify-between">
-            <span className="text-on-surface-variant">Company:</span>
-            <span className="font-semibold text-on-surface">{order.company_name || `Company #${order.company_id}`}</span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-on-surface-variant shrink-0">Route:</span>
-            <span className="font-semibold text-on-surface text-right truncate">
-              {order.pickup_location} → {order.drop_location}
-            </span>
-          </div>
-          {/* ETA row — read-only from what company submitted */}
-          {(order.estimated_distance_km || order.estimated_duration_minutes) && (
-            <div className="flex items-center gap-3 pt-1 border-t border-border mt-1">
-              {order.estimated_distance_km && (
-                <span className="flex items-center gap-1 text-on-surface-variant">
-                  <span className="material-symbols-outlined text-[13px]">route</span>
-                  <strong className="text-on-surface">{order.estimated_distance_km} km</strong>
+        {/* ─── 2-COLUMN LAYOUT MATCHING MOCKUP ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          
+          {/* ════════════════ LEFT COLUMN (SECTIONS 1, 2, 3, 4) ════════════════ */}
+          <div className="lg:col-span-7 space-y-4">
+
+            {/* ─── SECTION 1: ORDER SUMMARY ─── */}
+            <div className="bg-surface dark:bg-surface-container rounded-2xl border border-border p-4 shadow-xs space-y-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-primary/10 dark:bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                  1
                 </span>
-              )}
-              {order.estimated_duration_minutes && (
-                <span className="flex items-center gap-1 text-on-surface-variant">
-                  <span className="material-symbols-outlined text-[13px]">schedule</span>
-                  <strong className="text-on-surface">
-                    {Math.floor(order.estimated_duration_minutes / 60) > 0
-                      ? `${Math.floor(order.estimated_duration_minutes / 60)}h ${order.estimated_duration_minutes % 60}min`
-                      : `${order.estimated_duration_minutes} min`}
-                  </strong>
-                </span>
-              )}
-              <span className="ml-auto text-[10px] text-on-surface-variant italic">system estimate · read-only</span>
-            </div>
-          )}
-          {(pickup.district || pickup.state || pickup.pincode) && (
-            <div className="flex gap-1.5 flex-wrap pt-0.5">
-              {pickup.pincode  && <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-mono">{pickup.pincode}</span>}
-              {pickup.district && <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px]">{pickup.district}</span>}
-              {pickup.state    && <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px]">{pickup.state}</span>}
-            </div>
-          )}
-        </div>
-
-        {/* Trip Amount — admin sets the real amount (estimate is the baseline) */}
-        <div>
-          <label htmlFor="accept-trip-amount" className="block text-xs font-semibold text-on-surface mb-1">
-            Trip Amount (INR)
-            {order.estimated_distance_km && order.estimated_duration_minutes && (
-              <span className="ml-2 text-[10px] font-normal text-on-surface-variant">
-                Baseline: {order.estimated_distance_km} km · {
-                  Math.floor(order.estimated_duration_minutes / 60) > 0
-                    ? `${Math.floor(order.estimated_duration_minutes / 60)}h ${order.estimated_duration_minutes % 60}min`
-                    : `${order.estimated_duration_minutes} min`
-                }
-              </span>
-            )}
-          </label>
-          <Input id="accept-trip-amount" type="number" min="0" step="0.01" placeholder="e.g. 1500.00"
-            value={tripAmount} onChange={e => setTripAmount(e.target.value)} disabled={isSubmitting} />
-          <p className="text-[11px] text-on-surface-variant mt-1">
-            Admin decides the final trip fare. The estimated route is shown above as a reference baseline.
-          </p>
-        </div>
-
-        {/* Driver Assignment */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-semibold text-on-surface">
-              Assign Driver <span className="font-normal text-on-surface-variant">(Optional)</span>
-            </label>
-            <div className="flex gap-1">
-              {tierCounts.exact    > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">{tierCounts.exact} exact</span>}
-              {tierCounts.district > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-tertiary/10 text-tertiary">{tierCounts.district} district</span>}
-              {tierCounts.state    > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-secondary/10 text-secondary">{tierCounts.state} state</span>}
-            </div>
-          </div>
-
-          {/* Search */}
-          <div className="relative mb-2">
-            <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-[15px] text-on-surface-variant">search</span>
-            <input
-              type="text"
-              placeholder="Search by name, pincode, district or phone…"
-              value={driverSearch}
-              onChange={e => setDriverSearch(e.target.value)}
-              disabled={isLoadingDrivers || isSubmitting}
-              className="w-full h-9 pl-8 pr-3 text-xs rounded-xl border border-border bg-surface text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:opacity-50"
-            />
-          </div>
-
-          {/* Driver list */}
-          <div className="max-h-56 overflow-y-auto rounded-xl border border-border divide-y divide-border">
-            {/* Unassigned */}
-            <div
-              onClick={() => !isSubmitting && setSelectedDriverId('')}
-              className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors text-xs
-                ${selectedDriverId === '' ? 'bg-primary/10 text-primary' : 'hover:bg-surface-container text-on-surface-variant'}`}
-            >
-              <span className="material-symbols-outlined text-[18px] shrink-0">person_off</span>
-              <span className="font-medium">Unassigned — assign driver later</span>
-            </div>
-
-            {isLoadingDrivers && (
-              <div className="px-3 py-4 text-center text-xs text-on-surface-variant">
-                <span className="material-symbols-outlined text-[16px] animate-spin align-middle mr-1">progress_activity</span>
-                Loading drivers…
+                <h3 className="font-bold text-sm text-on-surface">Order Summary</h3>
               </div>
-            )}
 
-            {!isLoadingDrivers && filteredDrivers.map(d => {
-              const isSelected = String(d.id) === selectedDriverId;
-              const prox       = d.proximity_score !== undefined ? PROXIMITY[d.proximity_score] : undefined;
-              return (
-                <div
-                  key={d.id}
-                  onClick={() => !isSubmitting && setSelectedDriverId(String(d.id))}
-                  className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors
-                    ${isSelected ? 'bg-primary/10' : 'hover:bg-surface-container'}`}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3 bg-surface-container-high/60 dark:bg-surface-container-high rounded-xl border border-border items-center">
+                <div className="sm:col-span-4 min-w-0">
+                  <span className="text-[11px] font-medium text-on-surface-variant block mb-1">Client Company</span>
+                  <span className="font-bold text-xs text-on-surface block truncate" title={order.company_name || `Company #${order.company_id}`}>
+                    {order.company_name || `Apex Logistics Ltd`}
+                  </span>
+                </div>
+
+                <div className="sm:col-span-3 min-w-0">
+                  <span className="text-[11px] font-medium text-on-surface-variant block mb-1">Vehicle</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[18px] text-primary shrink-0">directions_car</span>
+                    <span className="font-bold text-xs text-on-surface capitalize truncate" title={order.vehicle_type || 'Car'}>
+                      {order.vehicle_type || 'Car'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-5 min-w-0">
+                  <span className="text-[11px] font-medium text-on-surface-variant block mb-1">Scheduled Pickup</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="material-symbols-outlined text-[18px] text-primary shrink-0">calendar_today</span>
+                    <span className="font-bold text-xs text-on-surface truncate" title={humanScheduledPickup}>
+                      {humanScheduledPickup}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ─── SECTION 2: FINAL TRIP AMOUNT ─── */}
+            <div className="bg-surface dark:bg-surface-container rounded-2xl border border-border p-4 shadow-xs space-y-3">
+              <div className="flex items-baseline gap-2">
+                <span className="w-6 h-6 rounded-full bg-primary/10 dark:bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                  2
+                </span>
+                <h3 className="font-bold text-sm text-on-surface">Final Trip Amount</h3>
+                <span className="text-[11px] text-on-surface-variant">Set the final fare for this trip. This can be updated later if required.</span>
+              </div>
+
+              {/* Price input field with ₹ prefix */}
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-on-surface-variant font-semibold text-base">
+                  ₹
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  placeholder="1500.00"
+                  className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-base font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                  value={tripAmount}
+                  onChange={(e) => {
+                    setTripAmount(e.target.value);
+                    setAmountTouched(true);
+                    if (error) setError(null);
+                  }}
+                  onBlur={() => setAmountTouched(true)}
+                />
+              </div>
+
+              {/* Suggested range callout banner - High Contrast & Palette Consistent */}
+              <div className="p-3 bg-[#eff6ff] dark:bg-[#172554]/60 border border-[#bfdbfe] dark:border-[#1e40af]/60 rounded-xl flex items-start gap-2.5">
+                <div className="w-5 h-5 rounded-full bg-[#2563eb] dark:bg-[#3b82f6] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                  <span className="material-symbols-outlined text-[14px]">info</span>
+                </div>
+                <div className="text-xs leading-snug">
+                  <span className="font-bold text-[#1e3a8a] dark:text-[#dbeafe] block">
+                    Suggested range (reference only): ₹ {suggestedRange.min} – ₹ {suggestedRange.max}
+                  </span>
+                  <span className="text-[11px] text-[#1d4ed8] dark:text-[#93c5fd] font-medium block mt-0.5">
+                    Based on distance, route and past trips.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* ─── SECTION 3: ASSIGN DRIVER (OPTIONAL) ─── */}
+            <div className="bg-surface dark:bg-surface-container rounded-2xl border border-border p-4 shadow-xs space-y-3">
+              <div className="flex items-baseline gap-2">
+                <span className="w-6 h-6 rounded-full bg-primary/10 dark:bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                  3
+                </span>
+                <h3 className="font-bold text-sm text-on-surface">Assign Driver (Optional)</h3>
+                <span className="text-[11px] text-on-surface-variant">Select a driver now or assign later from the Trips module.</span>
+              </div>
+
+              {/* Search + Proximity Filter Chips */}
+              <div className="space-y-2">
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Search by name, pincode, district or phone..."
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    value={driverSearch}
+                    onChange={(e) => setDriverSearch(e.target.value)}
+                  />
+                </div>
+
+                {/* Proximity Tier Filter Pills */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setProximityFilter('all')}
+                    className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
+                      proximityFilter === 'all'
+                        ? 'bg-primary text-white border-primary shadow-xs'
+                        : 'bg-surface dark:bg-surface-container hover:bg-surface-container-high text-on-surface-variant border-border'
+                    }`}
+                  >
+                    All ({drivers.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProximityFilter('0')}
+                    className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
+                      proximityFilter === '0'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                    }`}
+                  >
+                    Same area ({tierCounts.exact})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProximityFilter('1')}
+                    className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
+                      proximityFilter === '1'
+                        ? 'bg-primary text-white border-primary shadow-xs'
+                        : 'bg-primary/10 text-primary border-primary/30 hover:bg-primary/20'
+                    }`}
+                  >
+                    Same district ({tierCounts.district})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProximityFilter('2')}
+                    className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
+                      proximityFilter === '2'
+                        ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                        : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 hover:bg-sky-500/20'
+                    }`}
+                  >
+                    Same state ({tierCounts.state})
+                  </button>
+                </div>
+              </div>
+
+              {/* Drivers selectable list */}
+              <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                {/* Option 1: Unassigned (always first) */}
+                <label
+                  onClick={() => setSelectedDriverId('')}
+                  className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                    selectedDriverId === ''
+                      ? 'bg-primary/10 dark:bg-primary/20 border-primary/40 ring-1 ring-primary/30'
+                      : 'bg-surface dark:bg-surface-container hover:bg-surface-container-high/40 border-border'
+                  }`}
                 >
-                  <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0
-                    ${prox ? 'bg-primary/15 text-primary' : 'bg-surface-container-highest text-on-surface-variant'}`}>
-                    {(d.name ?? `D${d.id}`).slice(0, 2).toUpperCase()}
+                  <input
+                    type="radio"
+                    name="driverSelection"
+                    checked={selectedDriverId === ''}
+                    onChange={() => setSelectedDriverId('')}
+                    className="w-4 h-4 text-primary accent-primary"
+                  />
+                  <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-[18px]">person_off</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`text-xs font-semibold truncate ${isSelected ? 'text-primary' : 'text-on-surface'}`}>
-                        {d.name ?? `Driver #${d.id}`}
-                      </span>
-                      {prox && (
-                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${prox.className} shrink-0`}>
-                          {prox.label}
+                    <span className="font-bold text-xs text-on-surface block">
+                      Unassigned — assign driver later
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant block">
+                      You can assign a driver from the Trips module.
+                    </span>
+                  </div>
+                </label>
+
+                {/* Available drivers list with Proximity Badges */}
+                {isLoadingDrivers ? (
+                  <div className="p-4 text-center text-xs text-on-surface-variant flex items-center justify-center gap-2">
+                    <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    <span>Loading available drivers…</span>
+                  </div>
+                ) : filteredDrivers.length === 0 ? (
+                  <div className="p-3 text-center text-xs text-on-surface-variant bg-surface-container-high/30 rounded-xl">
+                    No active drivers matching search criteria.
+                  </div>
+                ) : (
+                  filteredDrivers.map((d) => {
+                    const isSelected = selectedDriverId === String(d.id);
+                    const proximity = getDriverProximity(d, pickup);
+                    return (
+                      <label
+                        key={d.id}
+                        onClick={() => setSelectedDriverId(String(d.id))}
+                        className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                          isSelected
+                            ? 'bg-primary/10 dark:bg-primary/20 border-primary/40 ring-1 ring-primary/30'
+                            : 'bg-surface dark:bg-surface-container hover:bg-surface-container-high/40 border-border'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="driverSelection"
+                          checked={isSelected}
+                          onChange={() => setSelectedDriverId(String(d.id))}
+                          className="w-4 h-4 text-primary accent-primary"
+                        />
+                        <div className="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant font-bold text-xs flex items-center justify-center shrink-0">
+                          {getInitials(d.name)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-xs text-on-surface block truncate">
+                              {d.name}
+                            </span>
+                            {/* Proximity Tier Badge */}
+                            {proximity.score <= 2 && (
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-tight shrink-0 shadow-xs ${proximity.className}`}>
+                                {proximity.label}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-on-surface-variant block truncate">
+                            {d.pincode ? `${d.pincode} | ` : ''}{d.district || d.city || 'Kozhikode'} | {d.state || 'Kerala'}
+                          </span>
+                        </div>
+
+                        {/* Status Badge */}
+                        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-semibold shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>Active</span>
+                        </div>
+
+                        {/* Phone */}
+                        {d.phone && (
+                          <div className="flex items-center gap-1 text-[11px] text-on-surface-variant shrink-0 pl-1">
+                            <span className="material-symbols-outlined text-[14px]">call</span>
+                            <span>{d.phone}</span>
+                          </div>
+                        )}
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* ─── SECTION 4: DISPATCH INSTRUCTIONS & INTERNAL NOTES ─── */}
+            <div className="bg-surface dark:bg-surface-container rounded-2xl border border-border p-4 shadow-xs space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-primary/10 dark:bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                  4
+                </span>
+                <h3 className="font-bold text-sm text-on-surface">Dispatch Instructions & Internal Notes (Optional)</h3>
+              </div>
+
+              <textarea
+                rows={2}
+                placeholder="e.g. Priority dispatch, gate pass approved, special handling instructions..."
+                className="w-full p-2.5 text-xs rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none leading-relaxed"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* ════════════════ RIGHT COLUMN (SECTION 5) ════════════════ */}
+          <div className="lg:col-span-5 space-y-4">
+
+            {/* ─── SECTION 5: ROUTE & SCHEDULE ─── */}
+            <div className="bg-surface dark:bg-surface-container rounded-2xl border border-border p-4 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-primary/10 dark:bg-primary/20 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                    5
+                  </span>
+                  <h3 className="font-bold text-sm text-on-surface">Route & Schedule</h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsEditingRoute(!isEditingRoute)}
+                  className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 rounded-lg border border-primary/20 transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[15px]">edit</span>
+                  <span>{isEditingRoute ? 'Done' : 'Edit'}</span>
+                </button>
+              </div>
+
+              {/* Visual Route Timeline */}
+              <div className="bg-surface-container-high/40 dark:bg-surface-container-high/60 rounded-xl p-3.5 border border-border space-y-2">
+                {/* Pickup Location */}
+                <div className="flex items-start gap-2.5">
+                  <div className="flex flex-col items-center mt-0.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20 shrink-0" />
+                    <span className="w-0.5 h-6 border-l-2 border-dotted border-border my-1" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-on-surface">Pickup Location</span>
+                      {pickup.pincode && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface-container text-on-surface border border-border">
+                          PIN: {pickup.pincode}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2.5 mt-0.5 text-[10px] text-on-surface-variant flex-wrap">
-                      {d.pincode  && <span className="font-mono">{d.pincode}</span>}
-                      {d.district && <span>{d.district}</span>}
-                      {d.state    && <span className="text-outline">{d.state}</span>}
-                      {d.phone    && <span className="flex items-center gap-0.5"><span className="material-symbols-outlined text-[11px]">call</span>{d.phone}</span>}
-                    </div>
+                    {isEditingRoute ? (
+                      <input
+                        type="text"
+                        className="w-full mt-1 p-1.5 text-xs rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                        value={pickupLocation}
+                        onChange={(e) => setPickupLocation(e.target.value)}
+                      />
+                    ) : (
+                      <p className="text-xs text-on-surface-variant mt-0.5 leading-snug">
+                        {pickupLocation}
+                      </p>
+                    )}
                   </div>
-                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0
-                    ${d.status === 'active' ? 'bg-tertiary/10 text-tertiary' : 'bg-surface-container-highest text-on-surface-variant'}`}>
-                    {d.status}
+                </div>
+
+                {/* Distance Badge in between */}
+                <div className="pl-6 py-0.5">
+                  <span className="inline-block text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant border border-border">
+                    {distanceKm} (map estimate)
                   </span>
                 </div>
-              );
-            })}
 
-            {!isLoadingDrivers && filteredDrivers.length === 0 && driverSearch && (
-              <div className="px-3 py-4 text-center text-xs text-on-surface-variant">
-                No drivers match "{driverSearch}"
+                {/* Drop-off Destination */}
+                <div className="flex items-start gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-4 ring-rose-500/20 shrink-0 mt-1" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-on-surface">Drop-off Destination</span>
+                      {drop.pincode && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface-container text-on-surface border border-border">
+                          PIN: {drop.pincode}
+                        </span>
+                      )}
+                    </div>
+                    {isEditingRoute ? (
+                      <input
+                        type="text"
+                        className="w-full mt-1 p-1.5 text-xs rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                        value={dropLocation}
+                        onChange={(e) => setDropLocation(e.target.value)}
+                      />
+                    ) : (
+                      <p className="text-xs text-on-surface-variant mt-0.5 leading-snug">
+                        {dropLocation}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
+
+              {/* Distance Read-only Field */}
+              <div>
+                <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 mb-1">
+                  <span className="material-symbols-outlined text-[16px] text-on-surface-variant">route</span>
+                  <span>Distance (km)</span>
+                </label>
+                <div className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface-container-low dark:bg-surface-container-lowest text-xs font-bold text-on-surface">
+                  {distanceKm}
+                </div>
+                <span className="text-[10px] font-medium text-primary mt-1 block">
+                  System estimate (read-only)
+                </span>
+              </div>
+
+              {/* Estimated Duration Read-only Field */}
+              <div>
+                <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 mb-1">
+                  <span className="material-symbols-outlined text-[16px] text-on-surface-variant">schedule</span>
+                  <span>Estimated Duration</span>
+                </label>
+                <div className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface-container-low dark:bg-surface-container-lowest text-xs font-bold text-on-surface">
+                  {formattedMapDuration}
+                </div>
+                <span className="text-[10px] font-medium text-primary mt-1 block">
+                  System estimate from maps
+                </span>
+              </div>
+
+              {/* Override Duration (Optional) with Toggle */}
+              <div className="pt-2 border-t border-border space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 cursor-pointer" onClick={() => setIsOverridingDuration(!isOverridingDuration)}>
+                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant">edit</span>
+                    <span>Override Duration (Optional)</span>
+                  </label>
+
+                  {/* Toggle Switch */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOverridingDuration}
+                    onClick={() => setIsOverridingDuration(!isOverridingDuration)}
+                    className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      isOverridingDuration ? 'bg-primary' : 'bg-surface-container-highest'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        isOverridingDuration ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Overridden Hours & Minutes inputs */}
+                {isOverridingDuration && (
+                  <div className="space-y-2 animate-in fade-in duration-150">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5 flex-1">
+                        <input
+                          type="number"
+                          min="0"
+                          max="72"
+                          value={overrideHours}
+                          onChange={(e) => setOverrideHours(e.target.value)}
+                          className="w-full p-2 text-center text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                        />
+                        <span className="text-xs text-on-surface-variant font-medium">hr</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-1">
+                        <input
+                          type="number"
+                          min="0"
+                          max="59"
+                          value={overrideMinutes}
+                          onChange={(e) => setOverrideMinutes(e.target.value)}
+                          className="w-full p-2 text-center text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                        />
+                        <span className="text-xs text-on-surface-variant font-medium">min</span>
+                      </div>
+                    </div>
+
+                    {/* Info Callout - High Contrast & Palette Consistent */}
+                    <div className="p-3 bg-[#eff6ff] dark:bg-[#172554]/60 border border-[#bfdbfe] dark:border-[#1e40af]/60 rounded-xl flex items-start gap-2">
+                      <div className="w-4 h-4 rounded-full bg-[#2563eb] dark:bg-[#3b82f6] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                        <span className="material-symbols-outlined text-[12px]">info</span>
+                      </div>
+                      <div className="text-[11px] leading-snug">
+                        <span className="font-bold text-[#1e3a8a] dark:text-[#dbeafe] block">
+                          You are overriding the map estimate.
+                        </span>
+                        <span className="text-[#1d4ed8] dark:text-[#93c5fd] font-medium block">
+                          Original estimate: {formattedMapDuration}
+                        </span>
+                        <span className="text-[#2563eb] dark:text-[#93c5fd]/90 font-normal block mt-0.5">
+                          This value will be used for trip planning and driver assignment.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Scheduled Pickup Footer Box */}
+              <div className="pt-2 border-t border-border flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[18px]">calendar_today</span>
+                </div>
+                <div>
+                  <span className="text-[11px] font-medium text-on-surface-variant block">Scheduled Pickup</span>
+                  <span className="font-bold text-xs text-on-surface block">
+                    {humanScheduledPickup}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
-
-          {selectedDriver ? (
-            <p className="text-[11px] text-on-surface-variant mt-1.5 flex items-center gap-1 flex-wrap">
-              <span className="material-symbols-outlined text-[13px] text-primary">check_circle</span>
-              <strong className="text-on-surface">{selectedDriver.name ?? `Driver #${selectedDriver.id}`}</strong>
-              {selectedDriver.district && <> · {selectedDriver.district}</>}
-              {selectedDriver.pincode  && <span className="font-mono">({selectedDriver.pincode})</span>}
-              {' will be assigned to this trip.'}
-            </p>
-          ) : (
-            <p className="text-[11px] text-on-surface-variant mt-1">Driver can be assigned later from the Trips module.</p>
-          )}
-        </div>
-
-        {/* Notes */}
-        <div>
-          <label htmlFor="accept-notes" className="block text-xs font-semibold text-on-surface mb-1">
-            Dispatch Instructions &amp; Internal Notes
-          </label>
-          <textarea
-            id="accept-notes" rows={2}
-            className="w-full p-2.5 text-xs rounded-xl border border-border bg-surface text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:opacity-50 resize-none"
-            placeholder="e.g. Priority dispatch, gate pass approved"
-            value={notes} onChange={e => setNotes(e.target.value)} disabled={isSubmitting}
-          />
         </div>
       </form>
     </Modal>

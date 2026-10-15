@@ -474,8 +474,8 @@ export class DriversRepository {
        INNER JOIN users u ON u.id = d.user_id
        WHERE d.status = 'under_review'
        ORDER BY
-         d.submitted_at DESC NULLS LAST,
-         d.created_at DESC
+         COALESCE(d.submitted_at, d.created_at) ASC,
+         d.id ASC
        LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
@@ -781,13 +781,24 @@ export class DriversRepository {
     const rawDrivers = driversRes.rows;
     if (!rawDrivers.length) return [];
 
-    // Parse each driver's address JSONB → extract pincode, district, state
+    // Parse each driver's address JSONB or plain text string → extract pincode, district, state
     const parsed = rawDrivers.map(d => {
       let addr: Record<string, string> = {};
       if (d.address) {
         try {
           addr = typeof d.address === 'string' ? JSON.parse(d.address) : d.address;
-        } catch { /* leave empty */ }
+        } catch {
+          if (typeof d.address === 'string') {
+            const raw = d.address;
+            const pinMatch = raw.match(/\b\d{6}\b/);
+            const pincode = pinMatch ? pinMatch[0] : '';
+            const cleaned = raw.replace(/\b\d{6}\b/g, '').replace(/\bIndia\b/gi, '').trim();
+            const parts = cleaned.split(',').map(s => s.trim()).filter(Boolean);
+            const state = parts.length > 0 ? parts[parts.length - 1] : '';
+            const district = parts.length > 1 ? parts[parts.length - 2] : (parts[0] ?? '');
+            addr = { pincode, state, district, city: district };
+          }
+        }
       }
       return {
         id: d.id,
@@ -842,15 +853,19 @@ export class DriversRepository {
     // Score each driver
     const scored: (AssignableDriverRow & { _score: number })[] = parsed.map(d => {
       const cached = pincodeMap[d.pincode];
-      const dDistrict = (cached?.district ?? d.district).toLowerCase();
-      const dState    = (cached?.state    ?? d.state).toLowerCase();
-      const pDistrict = resolvedPickupDistrict.toLowerCase();
-      const pState    = resolvedPickupState.toLowerCase();
+      const dDistrict = (cached?.district ?? d.district).toLowerCase().trim();
+      const dState    = (cached?.state    ?? d.state).toLowerCase().trim();
+      const pDistrict = resolvedPickupDistrict.toLowerCase().trim();
+      const pState    = resolvedPickupState.toLowerCase().trim();
 
       let score = 3;
-      if (pickupPincode && d.pincode && d.pincode === pickupPincode)                     score = 0;
-      else if (pDistrict && dDistrict && dDistrict === pDistrict)                         score = 1;
-      else if (pState    && dState    && dState    === pState)                             score = 2;
+      if (pickupPincode && d.pincode && d.pincode === pickupPincode) {
+        score = 0;
+      } else if (pDistrict && dDistrict && (dDistrict.includes(pDistrict) || pDistrict.includes(dDistrict))) {
+        score = 1;
+      } else if (pState && dState && (dState.includes(pState) || pState.includes(dState))) {
+        score = 2;
+      }
 
       return {
         id:             d.id,

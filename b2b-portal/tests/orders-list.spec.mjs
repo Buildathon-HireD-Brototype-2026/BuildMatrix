@@ -123,7 +123,7 @@ test('success confirmation highlights only the fetched order and stays dismissed
   await page.goto('/orders/create');
   const form = page.getByRole('form', { name: 'Create transport order' });
   await form.getByLabel(/^Pickup address/).fill(order.pickup_location);
-  await form.getByLabel(/^Delivery address/).fill(order.drop_location);
+  await form.getByLabel(/^(Delivery address|Drop location)/).fill(order.drop_location);
   await form.getByLabel(/^Pickup date/).fill('2099-04-03');
   await form.getByLabel(/^Pickup time/).fill('10:30');
   await form.getByRole('button', { name: 'Submit Order', exact: true }).click();

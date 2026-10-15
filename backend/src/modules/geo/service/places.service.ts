@@ -7,6 +7,8 @@ export { PlaceSuggestion };
 interface NominatimResult {
   place_id: number;
   display_name: string;
+  lat?: string;
+  lon?: string;
   type?: string;
   class?: string;
   importance?: number;
@@ -147,6 +149,8 @@ export class PlacesService {
       main_text: main || parts[0] || r.display_name,
       secondary_text: secondary || parts.slice(1, 4).join(', '),
       type: type_,
+      lat: r.lat ? Number(r.lat) : undefined,
+      lon: r.lon ? Number(r.lon) : undefined,
     };
   }
 

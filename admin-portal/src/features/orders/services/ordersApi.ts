@@ -16,6 +16,34 @@ export interface AssignableDriver {
   proximity_score?: number;   // 0=exact pincode, 1=district, 2=state, 3=other
 }
 
+export interface TripInfo {
+  id: number;
+  trip_number?: string;
+  order_id: number;
+  driver_id?: number | null;
+  driver_name?: string | null;
+  driver_phone?: string | null;
+  driver_license?: string | null;
+  driver_license_number?: string | null;
+  driver_license_expiry?: string | null;
+  driver_address?: string | null;
+  driver_status?: string | null;
+  driver_city?: string | null;
+  driver_state?: string | null;
+  driver_pincode?: string | null;
+  driver_snapshot?: Record<string, any> | null;
+  trip_amount: number;
+  status: 'unassigned' | 'assigned' | 'ongoing' | 'completed' | 'cancelled';
+  notes?: string | null;
+  estimated_duration_minutes?: number | null;
+  estimated_distance_km?: number | null;
+  eta?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export class OrdersApi {
   /**
    * Fetch all orders across all companies.
@@ -28,6 +56,9 @@ export class OrdersApi {
     }
     if (params?.search && params.search.trim() !== '') {
       queryParams.search = params.search.trim();
+    }
+    if (params?.sort) {
+      queryParams.sort = params.sort;
     }
 
     const res = await apiClient.get<ApiResponse<AdminOrder[]> | AdminOrder[]>('/admin/orders', queryParams);
@@ -80,6 +111,37 @@ export class OrdersApi {
       return res.data;
     }
     return res as AdminOrder;
+  }
+
+  /**
+   * Fetch the linked trip (with driver info) for a given order.
+   * Endpoint: GET /api/v1/admin/orders/:id/trip
+   */
+  async getOrderTrip(orderId: number | string): Promise<TripInfo | null> {
+    try {
+      const res = await apiClient.get<ApiResponse<TripInfo | null> | TripInfo | null>(`/admin/orders/${orderId}/trip`);
+      if (res && typeof res === 'object' && 'data' in res) return (res as ApiResponse<TripInfo | null>).data;
+      return (res as TripInfo | null);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Re-assign (or first-assign) a driver to an existing trip.
+   * Endpoint: PATCH /api/v1/admin/trips/:tripId/assign
+   */
+  async reassignDriver(tripId: number | string, driverId: number): Promise<TripInfo | null> {
+    try {
+      const res = await apiClient.patch<ApiResponse<TripInfo> | TripInfo>(
+        `/admin/trips/${tripId}/assign`,
+        { driver_id: driverId },
+      );
+      if (res && typeof res === 'object' && 'data' in res) return (res as ApiResponse<TripInfo>).data;
+      return res as TripInfo;
+    } catch {
+      return null;
+    }
   }
 
   /**
