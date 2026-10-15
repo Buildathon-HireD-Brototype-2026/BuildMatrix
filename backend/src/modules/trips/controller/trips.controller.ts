@@ -1,13 +1,13 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, ParseIntPipe, Req } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, NotFoundException } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
 import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
-import { MESSAGES } from '../../../shared/constants/messages';
+import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { TRIPS_ROUTES } from '../routes/trips.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT])
+@Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT, 'company/trips'])
 export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
@@ -22,6 +22,14 @@ export class TripsController {
       };
     }
 
+    if (req?.user?.role === 'partner' && req?.user?.company_id) {
+      const data = await this.tripsService.getCompanyTrips(req.user.company_id);
+      return {
+        message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+        data,
+      };
+    }
+
     const data = await this.tripsService.getAllTrips();
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -30,8 +38,16 @@ export class TripsController {
   }
 
   @Get(TRIPS_ROUTES.BY_ID)
-  async getTripById(@Param('id') id: string) {
+  async getTripById(@Param('id') id: string, @Req() req: any) {
     const data = await this.tripsService.getTripById(id);
+    if (req?.user?.role === 'partner' && req?.user?.company_id) {
+      if (data.company_id && Number(data.company_id) !== Number(req.user.company_id)) {
+        throw new NotFoundException({
+          code: ERROR_CODES.NOT_FOUND,
+          message: 'Trip not found.',
+        });
+      }
+    }
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,

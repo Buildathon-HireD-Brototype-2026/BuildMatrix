@@ -26,6 +26,29 @@ export class TripsRepository {
     return res.rows;
   }
 
+  async findByCompanyId(companyId: number): Promise<Trip[]> {
+    const res = await pool.query<Trip>(
+      `SELECT t.*,
+              o.order_number,
+              o.pickup_location,
+              o.drop_location,
+              o.scheduled_at,
+              o.requested_date,
+              o.requested_time,
+              o.vehicle_type,
+              o.passenger_count,
+              c.id AS company_id,
+              c.name AS company_name
+         FROM trips t
+         JOIN orders o ON t.order_id = o.id
+         JOIN companies c ON o.company_id = c.id
+        WHERE o.company_id = $1
+        ORDER BY t.id DESC`,
+      [companyId]
+    );
+    return res.rows;
+  }
+
   async findById(idOrNumber: number | string): Promise<Trip | null> {
     const isNum = !isNaN(Number(idOrNumber));
     const where = isNum ? '(t.id::text = $1 OR t.trip_number = $1)' : 't.trip_number = $1';

@@ -33,6 +33,10 @@ export class TripsService {
     return this.tripsRepository.findByDriverId(driverId);
   }
 
+  async getCompanyTrips(companyId: number): Promise<Trip[]> {
+    return this.tripsRepository.findByCompanyId(companyId);
+  }
+
   async createTrip(dto: CreateTripDto): Promise<Trip> {
     const trip = await this.tripsRepository.create(dto);
     if (dto.driver_id) {

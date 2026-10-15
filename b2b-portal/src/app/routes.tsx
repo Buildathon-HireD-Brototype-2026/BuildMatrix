@@ -36,6 +36,12 @@ const OrderDetailsPage = React.lazy(() =>
 const EditOrderPage = React.lazy(() =>
   import('../features/orders/pages/EditOrderPage').then((m) => ({ default: m.EditOrderPage }))
 );
+const TripsPage = React.lazy(() =>
+  import('../features/trips/pages/TripsPage').then((m) => ({ default: m.TripsPage }))
+);
+const TripDetailsPage = React.lazy(() =>
+  import('../features/trips/pages/TripDetailsPage').then((m) => ({ default: m.TripDetailsPage }))
+);
 const NavigationPlaceholderPage = React.lazy(() =>
   import('../components/common/NavigationPlaceholderPage').then((m) => ({ default: m.NavigationPlaceholderPage }))
 );
@@ -131,10 +137,19 @@ export const AppRoutes: React.FC = () => {
         <Route path="/orders/:orderId/edit" element={<LazyRoute component={EditOrderPage} />} />
         <Route path="/orders/:orderId" element={<LazyRoute component={OrderDetailsPage} />} />
         <Route path="/orders" element={<LazyRoute component={OrdersPage} />} />
+        <Route path="/trips" element={<LazyRoute component={TripsPage} />} />
+        <Route path="/trips/:tripId" element={<LazyRoute component={TripDetailsPage} />} />
 
         {companyNavigation
           .flatMap((group) => group.items)
-          .filter((item) => item.path !== '/orders' && item.path !== '/orders/create' && item.path !== '/profile' && item.path !== '/documents')
+          .filter(
+            (item) =>
+              item.path !== '/orders' &&
+              item.path !== '/orders/create' &&
+              item.path !== '/profile' &&
+              item.path !== '/documents' &&
+              item.path !== '/trips'
+          )
           .map((item) => (
             <Route
               key={item.path}
