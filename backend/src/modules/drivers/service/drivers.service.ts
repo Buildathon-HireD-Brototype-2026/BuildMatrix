@@ -44,8 +44,20 @@ export class DriversService {
     return this.driversRepository.findAll();
   }
 
-  async getAssignableDrivers(pickupPincode?: string, pickupDistrict?: string, pickupState?: string) {
-    return this.driversRepository.findAllAssignable(pickupPincode, pickupDistrict, pickupState);
+  async getAssignableDrivers(
+    pickupPincode?: string,
+    pickupDistrict?: string,
+    pickupState?: string,
+    scheduledDate?: string,
+    scheduledTime?: string,
+  ) {
+    return this.driversRepository.findAllAssignable(
+      pickupPincode,
+      pickupDistrict,
+      pickupState,
+      scheduledDate,
+      scheduledTime,
+    );
   }
 
   async getDriverById(id: number): Promise<Driver> {
@@ -617,7 +629,35 @@ export class DriversService {
   }
 
   /**
-   * Driver: Retrieve calendar availability slots
+   * Admin: Get daily driver roster combining shifts & booked trips.
+   */
+  async getRoster(dateStr?: string, district?: string, search?: string) {
+    const today = new Date().toISOString().slice(0, 10);
+    const date = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim()) ? dateStr.trim() : today;
+    return this.driversRepository.getRosterByDate(date, district, search);
+  }
+
+  /**
+   * Admin: Get monthly calendar of shifts & trips for an individual driver.
+   */
+  async getDriverMonthlyCalendar(driverId: number, monthStr?: string) {
+    const now = new Date();
+    let year = now.getFullYear();
+    let month = now.getMonth() + 1;
+
+    if (monthStr && /^\d{4}-\d{2}$/.test(monthStr.trim())) {
+      const [y, m] = monthStr.trim().split('-').map(Number);
+      if (y >= 2020 && y <= 2040 && m >= 1 && m <= 12) {
+        year = y;
+        month = m;
+      }
+    }
+
+    return this.driversRepository.getDriverMonthlyCalendar(driverId, year, month);
+  }
+
+  /**
+   * Driver / Admin: Retrieve calendar availability slots
    */
   async getAvailability(userId: number, startDate?: string, endDate?: string) {
     const driver = await this.driversRepository.findByUserId(userId);

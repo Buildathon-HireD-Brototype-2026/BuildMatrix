@@ -14,6 +14,9 @@ export interface AssignableDriver {
   state?: string;
   pincode?: string;
   proximity_score?: number;
+  availability_status?: 'available' | 'booked' | 'leave' | 'unavailable' | 'off_duty';
+  conflict_trip?: string | null;
+  shift_window?: string | null;
 }
 
 export class TripsApi {
@@ -99,14 +102,16 @@ export class TripsApi {
   }
 
   /**
-   * Fetch active drivers sorted by proximity to pickup location.
+   * Fetch active drivers sorted by proximity to pickup location with real-time availability.
    */
-  async getDrivers(opts?: { pincode?: string; district?: string; state?: string }): Promise<AssignableDriver[]> {
+  async getDrivers(opts?: { pincode?: string; district?: string; state?: string; date?: string; time?: string }): Promise<AssignableDriver[]> {
     try {
       const query: Record<string, string> = {};
       if (opts?.pincode?.trim()) query.pickup_pincode = opts.pincode.trim();
       if (opts?.district?.trim()) query.pickup_district = opts.district.trim();
       if (opts?.state?.trim()) query.pickup_state = opts.state.trim();
+      if (opts?.date?.trim()) query.date = opts.date.trim();
+      if (opts?.time?.trim()) query.time = opts.time.trim();
 
       const res = await apiClient.get<ApiResponse<AssignableDriver[]> | AssignableDriver[]>('/admin/drivers', query);
       if (res && typeof res === 'object' && 'data' in res && Array.isArray(res.data)) return res.data;

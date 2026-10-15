@@ -20,6 +20,9 @@ const CompanyDetailsPage = React.lazy(() =>
 const DriversPage = React.lazy(() =>
   import('../features/drivers/pages/DriversPage').then((m) => ({ default: m.DriversPage }))
 );
+const DriverRosterPage = React.lazy(() =>
+  import('../features/drivers/pages/DriverRosterPage').then((m) => ({ default: m.DriverRosterPage }))
+);
 const OrdersPage = React.lazy(() =>
   import('../features/orders/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
 );
@@ -167,6 +170,10 @@ export const router = createBrowserRouter([
           {
             path: 'kyc',
             element: <LazyRoute component={DriversPage} />,
+          },
+          {
+            path: 'roster',
+            element: <LazyRoute component={DriverRosterPage} />,
           },
           {
             path: 'orders',

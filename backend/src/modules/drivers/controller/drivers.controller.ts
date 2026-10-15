@@ -111,20 +111,26 @@ export class DriversController {
 
   @Get()
   @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'List all driver profiles (admin)', description: 'Returns drivers sorted by proximity to the pickup location using pincode → district → state tiers.' })
+  @ApiOperation({ summary: 'List all driver profiles (admin)', description: 'Returns drivers sorted by proximity to the pickup location and enriched with real-time availability.' })
   @ApiQuery({ name: 'pickup_pincode',  required: false, description: 'Pickup pincode — drivers in same pincode ranked #1', example: '670641' })
   @ApiQuery({ name: 'pickup_district', required: false, description: 'Pickup district — fallback tier 2', example: 'Kannur' })
   @ApiQuery({ name: 'pickup_state',    required: false, description: 'Pickup state — fallback tier 3', example: 'Kerala' })
-  @ApiResponse({ status: 200, description: 'Drivers retrieved and sorted by proximity' })
+  @ApiQuery({ name: 'date',            required: false, description: 'Scheduled date (YYYY-MM-DD) to check availability', example: '2026-10-15' })
+  @ApiQuery({ name: 'time',            required: false, description: 'Scheduled time (HH:mm) to check trip conflict', example: '10:00' })
+  @ApiResponse({ status: 200, description: 'Drivers retrieved and sorted by proximity with availability status' })
   async getAllDrivers(
     @Query('pickup_pincode')  pickupPincode?:  string,
     @Query('pickup_district') pickupDistrict?: string,
     @Query('pickup_state')    pickupState?:    string,
+    @Query('date')            date?:           string,
+    @Query('time')            time?:           string,
   ) {
     const data = await this.driversService.getAssignableDrivers(
       pickupPincode,
       pickupDistrict,
       pickupState,
+      date,
+      time,
     );
     return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
   }
@@ -405,21 +411,71 @@ export class DriversController {
   }
 
   // ==========================================
-  // DRIVER APP: AVAILABILITY & SHIFT CALENDAR
+  // DRIVER ROSTER & AVAILABILITY CALENDAR (ADMIN & DRIVER)
   // ==========================================
+
+  @Get([DRIVERS_ROUTES.ROSTER, 'admin/roster'])
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Get daily driver availability roster (admin)' })
+  @ApiQuery({ name: 'date',     required: false, description: 'Target date (YYYY-MM-DD)', example: '2026-10-15' })
+  @ApiQuery({ name: 'district', required: false, description: 'Filter by district', example: 'Kannur' })
+  @ApiQuery({ name: 'search',   required: false, description: 'Search by name, phone, or license', example: 'Rohith' })
+  @ApiResponse({ status: 200, description: 'Driver daily roster retrieved' })
+  async getRoster(
+    @Query('date')     date?:     string,
+    @Query('district') district?: string,
+    @Query('search')   search?:   string,
+  ) {
+    const data = await this.driversService.getRoster(date, district, search);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get([DRIVERS_ROUTES.ADMIN_DRIVER_CALENDAR, 'admin/:id/calendar'])
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Get monthly calendar of shifts and trips for an individual driver (admin)' })
+  @ApiParam({ name: 'id', description: 'Driver ID', example: 11 })
+  @ApiQuery({ name: 'month', required: false, description: 'Target month (YYYY-MM)', example: '2026-10' })
+  @ApiResponse({ status: 200, description: 'Driver monthly calendar retrieved' })
+  async getDriverCalendar(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('month') month?: string,
+  ) {
+    const data = await this.driversService.getDriverMonthlyCalendar(id, month);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
 
   @Get(DRIVERS_ROUTES.AVAILABILITY)
   @Roles('driver', 'admin', 'manager')
   @ApiOperation({ summary: 'Get driver availability calendar slots' })
   @ApiQuery({ name: 'startDate', required: false, description: 'Filter from date (YYYY-MM-DD)', example: '2026-10-01' })
   @ApiQuery({ name: 'endDate', required: false, description: 'Filter to date (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiQuery({ name: 'driverId', required: false, description: 'Driver ID (required for admin users)', example: 11 })
   @ApiResponse({ status: 200, description: 'Availability slots retrieved' })
   async getAvailability(
     @Req() req: Request,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('driverId') driverId?: string,
   ) {
     const user = req.user as any;
+
+    // If admin/manager, allow fetching for specified driverId
+    if (user.role === 'admin' || user.role === 'manager') {
+      if (driverId) {
+        const slots = await this.driversService.getDriverMonthlyCalendar(Number(driverId));
+        return {
+          message: 'Driver availability slots retrieved',
+          data: slots,
+        };
+      }
+    }
+
     const data = await this.driversService.getAvailability(user.id, startDate, endDate);
     return {
       message: 'Driver availability slots retrieved',

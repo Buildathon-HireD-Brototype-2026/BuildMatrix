@@ -19,6 +19,8 @@ export const DRIVERS_ROUTES = {
   // Driver Availability & Shift Calendar
   AVAILABILITY: 'availability',
   AVAILABILITY_BY_ID: 'availability/:id',
+  ROSTER: 'roster',
+  ADMIN_DRIVER_CALENDAR: ':id/calendar',
 
   // Admin KYC Review
   ADMIN_KYC_QUEUE: 'kyc/queue',

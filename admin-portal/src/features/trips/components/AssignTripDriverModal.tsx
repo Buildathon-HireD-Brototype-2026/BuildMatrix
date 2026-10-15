@@ -122,8 +122,17 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
     setError(null);
 
     setIsLoadingDrivers(true);
+    const tripDate = trip?.requested_date || (trip?.scheduled_at ? trip.scheduled_at.split('T')[0] : undefined);
+    const tripTime = trip?.requested_time || undefined;
+
     tripsApi
-      .getDrivers({ pincode: pickup.pincode, district: pickup.district, state: pickup.state })
+      .getDrivers({
+        pincode: pickup.pincode,
+        district: pickup.district,
+        state: pickup.state,
+        date: tripDate,
+        time: tripTime,
+      })
       .then((data) => setDrivers(data))
       .catch((err) => {
         console.error('Failed to load drivers for trip assignment:', err);
@@ -337,6 +346,31 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
                         >
                           {driver.proximity.label}
                         </span>
+
+                        {/* Availability Status Badge */}
+                        {driver.availability_status === 'available' && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-semibold inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            {driver.shift_window ? `Available (${driver.shift_window})` : 'Available'}
+                          </span>
+                        )}
+                        {driver.availability_status === 'booked' && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 font-semibold inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                            Booked {driver.conflict_trip ? `(${driver.conflict_trip})` : ''}
+                          </span>
+                        )}
+                        {driver.availability_status === 'leave' && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-semibold inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            On Leave
+                          </span>
+                        )}
+                        {driver.availability_status === 'off_duty' && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant border border-border inline-flex items-center gap-1">
+                            Off Duty
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-2 text-[11px] text-on-surface-variant mt-0.5">
                         <span>{driver.phone || 'No phone'}</span>
@@ -369,6 +403,32 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
               Assigning {selectedDriver.name} to {tripRef}
             </span>
             <span className="text-[11px] font-mono">{selectedDriver.phone}</span>
+          </div>
+        )}
+
+        {/* Conflict & Leave Warnings */}
+        {selectedDriver && selectedDriver.availability_status === 'booked' && (
+          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-300">
+            <span className="material-symbols-outlined text-[18px] text-rose-600 shrink-0 mt-0.5">warning</span>
+            <div>
+              <p className="font-bold">Schedule Conflict Warning:</p>
+              <p className="mt-0.5 text-rose-700 dark:text-rose-300">
+                {selectedDriver.name} is already assigned to trip{' '}
+                <span className="font-mono font-bold underline">{selectedDriver.conflict_trip}</span> on this date/time. Assigning this driver may create an overlapping conflict.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {selectedDriver && selectedDriver.availability_status === 'leave' && (
+          <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">event_busy</span>
+            <div>
+              <p className="font-bold">Driver On Leave:</p>
+              <p className="mt-0.5 text-amber-700 dark:text-amber-300">
+                {selectedDriver.name} is recorded on leave for this scheduled date. Please verify driver availability before proceeding.
+              </p>
+            </div>
           </div>
         )}
 
