@@ -44,7 +44,14 @@ const resolveApiBaseUrl = (): string => {
   // 1. Running on Web / Browser
   if (Platform.OS === "web") {
     if (envUrl) {
-      return envUrl.replace("0.0.0.0", "localhost");
+      const sanitized = envUrl.replace("0.0.0.0", "localhost");
+      if (typeof window !== "undefined" && window.location?.hostname) {
+        const hostname = window.location.hostname;
+        if (hostname && hostname !== "0.0.0.0" && hostname !== "localhost" && hostname !== "127.0.0.1") {
+          return sanitized.replace(/localhost|127\.0\.0\.1/, hostname);
+        }
+      }
+      return sanitized;
     }
     if (typeof window !== "undefined" && window.location?.hostname) {
       const hostname = window.location.hostname;
