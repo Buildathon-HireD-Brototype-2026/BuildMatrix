@@ -145,7 +145,7 @@ export class OrdersRepository {
   ): Promise<Order | null> {
     const isRejected = status === 'rejected';
     const isNum = !isNaN(Number(id));
-    const whereId = isNum ? '(id = $4 OR order_number = $4)' : 'order_number = $4';
+    const whereId = isNum ? '(id::text = $4 OR order_number = $4)' : 'order_number = $4';
     const query = `
       UPDATE orders
       SET status = $1::varchar,
@@ -219,7 +219,7 @@ export class OrdersRepository {
   async findByIdAndCompanyId(orderIdOrNumber: number | string, companyId: number): Promise<Order | null> {
     const isNum = !isNaN(Number(orderIdOrNumber));
     const where = isNum
-      ? '(id = $1 OR order_number = $1) AND company_id = $2'
+      ? '(id::text = $1 OR order_number = $1) AND company_id = $2'
       : 'order_number = $1 AND company_id = $2';
     const res = await pool.query<Order>(
       `SELECT * FROM orders WHERE ${where}`,
@@ -277,7 +277,7 @@ export class OrdersRepository {
     fields.push(`updated_at = NOW()`);
 
     const isNum = !isNaN(Number(orderIdOrNumber));
-    const whereId = isNum ? `(id = $${idx++} OR order_number = $${idx - 1})` : `order_number = $${idx++}`;
+    const whereId = isNum ? `(id::text = $${idx++} OR order_number = $${idx - 1})` : `order_number = $${idx++}`;
 
     const res = await pool.query<Order>(
       `UPDATE orders
@@ -296,7 +296,7 @@ export class OrdersRepository {
     cancellationReason?: string,
   ): Promise<Order | null> {
     const isNum = !isNaN(Number(orderIdOrNumber));
-    const whereId = isNum ? '(id = $3 OR order_number = $3)' : 'order_number = $3';
+    const whereId = isNum ? '(id::text = $3 OR order_number = $3)' : 'order_number = $3';
     const res = await pool.query<Order>(
       `UPDATE orders
        SET status = 'cancelled',

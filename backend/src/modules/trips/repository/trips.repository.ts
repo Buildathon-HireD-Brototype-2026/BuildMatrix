@@ -12,7 +12,7 @@ export class TripsRepository {
 
   async findById(idOrNumber: number | string): Promise<Trip | null> {
     const isNum = !isNaN(Number(idOrNumber));
-    const where = isNum ? 'id = $1 OR trip_number = $1' : 'trip_number = $1';
+    const where = isNum ? 'id::text = $1 OR trip_number = $1' : 'trip_number = $1';
     const res = await pool.query<Trip>(`SELECT * FROM trips WHERE ${where}`, [String(idOrNumber)]);
     return res.rows[0] || null;
   }
@@ -126,7 +126,7 @@ export class TripsRepository {
   }) | null> {
     const isNum = !isNaN(Number(orderIdOrNumber));
     const where = isNum
-      ? '(t.order_id = $1 OR o.order_number = $1)'
+      ? '(t.order_id::text = $1 OR o.order_number = $1)'
       : 'o.order_number = $1';
     const res = await pool.query(
       `SELECT t.*,
