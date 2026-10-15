@@ -25,6 +25,7 @@ const numericField = z.union([
 
 const orderResponseSchema = z.object({
   id: z.union([z.number().int().positive(), z.string().transform(val => Number(val))]),
+  order_number: z.string().nullish(),
   company_id: z.union([z.number().int().positive(), z.string().transform(val => Number(val))]),
   pickup_location: z.string(),
   drop_location: z.string(),
@@ -80,6 +81,7 @@ export const companyOrdersService = {
     if (hasValidId && hasValidCompanyId) {
       return {
         id: rawId!,
+        order_number: rawData.order_number || undefined,
         company_id: rawCompanyId!,
         pickup_location: String(rawData.pickup_location || values.pickup_location),
         drop_location: String(rawData.drop_location || values.drop_location),
@@ -109,10 +111,27 @@ export const companyOrdersService = {
     if (!result.success) throw new Error('The order list response was invalid. Please try again.');
     return result.data.data;
   },
-  async getById(orderId: number, signal?: AbortSignal): Promise<CompanyOrder> {
+  async getById(orderId: number | string, signal?: AbortSignal): Promise<CompanyOrder> {
     const { data } = await api.get<unknown>(`/company/orders/${orderId}`, { signal });
     const result = createResponseSchema.safeParse(data);
     if (!result.success) throw new Error('We could not confirm the order details. Please try again.');
     return result.data.data;
+  },
+  async update(orderId: number | string, values: OrderValues, estimate?: RouteEstimate | null): Promise<CompanyOrder> {
+    const payload = toOrderRequest(values, estimate);
+    const response = await api.patch<unknown>(`/company/orders/${orderId}`, payload);
+    const result = createResponseSchema.safeParse(response.data);
+    if (result.success) {
+      return result.data.data;
+    }
+
+    const rawData = response.data && typeof response.data === 'object' && 'data' in response.data
+      ? (response.data as { data: any }).data
+      : response.data;
+    if (rawData && typeof rawData === 'object' && 'id' in rawData) {
+      return rawData as CompanyOrder;
+    }
+
+    throw new Error('Could not confirm order update. Please check the order details.');
   },
 };

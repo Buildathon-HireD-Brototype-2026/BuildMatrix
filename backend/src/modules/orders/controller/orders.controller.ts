@@ -74,7 +74,7 @@ export class OrdersController {
   @ApiParam({ name: 'id', description: 'Order ID', example: 12 })
   @ApiResponse({ status: 200, description: 'Order retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Order not found' })
-  async getOrderById(@Param('id', ParseIntPipe) id: number) {
+  async getOrderById(@Param('id') id: string) {
     const data = await this.ordersService.getOrderById(id);
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
@@ -86,9 +86,9 @@ export class OrdersController {
   @Get(':id/trip')
   @Roles('admin', 'manager')
   @ApiOperation({ summary: 'Get linked trip + driver for an order (admin)' })
-  @ApiParam({ name: 'id', description: 'Order ID', example: 12 })
+  @ApiParam({ name: 'id', description: 'Order ID or Reference Code', example: 'ORD-9K2M4X' })
   @ApiResponse({ status: 200, description: 'Trip retrieved successfully (null if not yet created)' })
-  async getOrderTrip(@Param('id', ParseIntPipe) id: number) {
+  async getOrderTrip(@Param('id') id: string) {
     const trip = await this.tripsRepository.findByOrderIdWithDriver(id);
     return ResponseUtil.success(trip, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
@@ -128,13 +128,13 @@ export class OrdersController {
       "Accepts a 'received' order, transitions it to 'accepted', and auto-creates a trip record. " +
       'If driver_id is provided the trip is immediately assigned; otherwise it is unassigned.',
   })
-  @ApiParam({ name: 'id', description: 'Order ID to accept', example: 12 })
+  @ApiParam({ name: 'id', description: 'Order ID or Reference Code to accept', example: 'ORD-9K2M4X' })
   @ApiBody({ type: AcceptOrderDto })
   @ApiResponse({ status: 201, description: 'Order accepted and trip created' })
   @ApiResponse({ status: 400, description: 'Order is not in received status' })
   @ApiResponse({ status: 404, description: 'Order not found' })
   async acceptOrder(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body() dto: AcceptOrderDto,
   ) {
     const data = await this.ordersService.acceptOrder(id, dto);
@@ -153,13 +153,13 @@ export class OrdersController {
       "Rejects a 'received' order with a mandatory reason. " +
       'The rejection is recorded along with the admin user ID.',
   })
-  @ApiParam({ name: 'id', description: 'Order ID to reject', example: 12 })
+  @ApiParam({ name: 'id', description: 'Order ID or Reference Code to reject', example: 'ORD-9K2M4X' })
   @ApiBody({ type: RejectOrderDto })
   @ApiResponse({ status: 200, description: 'Order rejected successfully' })
   @ApiResponse({ status: 400, description: 'Order is not in received status' })
   @ApiResponse({ status: 404, description: 'Order not found' })
   async rejectOrder(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body() dto: RejectOrderDto,
     @Req() req: any,
   ) {

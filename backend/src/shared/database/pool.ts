@@ -1,6 +1,10 @@
 import 'dotenv/config';
-import { Pool, QueryResult } from 'pg';
+import { Pool, QueryResult, types } from 'pg';
 import { databaseConfig } from '../../config/database.config';
+
+// Force node-postgres to return DATE (OID 1082) as a plain YYYY-MM-DD string
+// instead of converting to a local Date object which shifts to UTC midnight.
+types.setTypeParser(1082, (val: string) => val);
 
 const config = databaseConfig();
 

@@ -55,7 +55,7 @@ export const RejectOrderModal: React.FC<RejectOrderModalProps> = ({
         rejection_reason: reason.trim(),
       };
 
-      const result = await ordersApi.reject(order.id, payload);
+      const result = await ordersApi.reject(order.order_number || order.id, payload);
       onSuccess(result);
       onClose();
     } catch (err: unknown) {
@@ -78,7 +78,7 @@ export const RejectOrderModal: React.FC<RejectOrderModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Reject Order #${order.id}`}
+      title={`Reject Order #${order.order_number || order.id}`}
       subtitle="Are you sure you want to decline this freight order?"
       titleIcon={
         <div className="w-10 h-10 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">

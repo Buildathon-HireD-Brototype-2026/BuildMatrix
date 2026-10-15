@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 import { Order } from '../model/orders.model';
+import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
 
 export interface OrderListResult {
   orders: Order[];
@@ -54,7 +55,7 @@ export class OrdersRepository {
     if (filters.search && filters.search.trim()) {
       const q = `%${filters.search.trim().toLowerCase()}%`;
       conditions.push(
-        `(LOWER(c.name) LIKE $${idx} OR LOWER(o.pickup_location) LIKE $${idx} OR LOWER(o.drop_location) LIKE $${idx} OR o.id::text LIKE $${idx})`,
+        `(LOWER(c.name) LIKE $${idx} OR LOWER(o.pickup_location) LIKE $${idx} OR LOWER(o.drop_location) LIKE $${idx} OR o.id::text LIKE $${idx} OR LOWER(o.order_number) LIKE $${idx})`,
       );
       values.push(q);
       idx++;
@@ -81,13 +82,15 @@ export class OrdersRepository {
     return res.rows.map(mapOrderRow);
   }
 
-  async findById(id: number): Promise<Order | null> {
+  async findById(idOrNumber: number | string): Promise<Order | null> {
+    const isNum = !isNaN(Number(idOrNumber));
+    const where = isNum ? '(o.id::text = $1 OR o.order_number = $1)' : 'o.order_number = $1';
     const res = await pool.query<Order>(
       `SELECT o.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone
        FROM orders o
        LEFT JOIN companies c ON o.company_id = c.id
-       WHERE o.id = $1`,
-      [id],
+       WHERE ${where}`,
+      [String(idOrNumber)],
     );
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
@@ -101,17 +104,19 @@ export class OrdersRepository {
   }
 
   async create(data: Partial<Order>): Promise<Order> {
+    const orderNumber = data.order_number || generateReferenceCode('ORD');
     const query = `
       INSERT INTO orders (
-        company_id, pickup_location, drop_location, requested_date, requested_time,
+        order_number, company_id, pickup_location, drop_location, requested_date, requested_time,
         vehicle_type, passenger_count, estimated_amount, estimated_duration_minutes,
         estimated_distance_km, contact_person, contact_phone, receiver_phone,
         notes, scheduled_at, status
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'received')
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'received')
       RETURNING *
     `;
     const values = [
+      orderNumber,
       data.company_id,
       data.pickup_location,
       data.drop_location,
@@ -133,12 +138,14 @@ export class OrdersRepository {
   }
 
   async updateStatus(
-    id: number,
+    id: number | string,
     status: string,
     rejectionReason?: string,
     rejectedBy?: number,
   ): Promise<Order | null> {
     const isRejected = status === 'rejected';
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id = $4 OR order_number = $4)' : 'order_number = $4';
     const query = `
       UPDATE orders
       SET status = $1::varchar,
@@ -146,14 +153,14 @@ export class OrdersRepository {
           rejected_by = $3::bigint,
           rejected_at = ${isRejected ? 'NOW()' : 'NULL'},
           updated_at = NOW()
-      WHERE id = $4::bigint
+      WHERE ${whereId}
       RETURNING *
     `;
     const res = await pool.query<Order>(query, [
       status,
       isRejected ? (rejectionReason || null) : null,
       isRejected ? (rejectedBy ? Number(rejectedBy) : null) : null,
-      id,
+      String(id),
     ]);
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
@@ -209,16 +216,20 @@ export class OrdersRepository {
     };
   }
 
-  async findByIdAndCompanyId(orderId: number, companyId: number): Promise<Order | null> {
+  async findByIdAndCompanyId(orderIdOrNumber: number | string, companyId: number): Promise<Order | null> {
+    const isNum = !isNaN(Number(orderIdOrNumber));
+    const where = isNum
+      ? '(id = $1 OR order_number = $1) AND company_id = $2'
+      : 'order_number = $1 AND company_id = $2';
     const res = await pool.query<Order>(
-      'SELECT * FROM orders WHERE id = $1 AND company_id = $2',
-      [orderId, companyId],
+      `SELECT * FROM orders WHERE ${where}`,
+      [String(orderIdOrNumber), companyId],
     );
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   async updateOrderFields(
-    orderId: number,
+    orderIdOrNumber: number | string,
     companyId: number,
     data: {
       pickup_location?: string;
@@ -260,27 +271,32 @@ export class OrdersRepository {
     if (data.estimated_duration_minutes !== undefined) setField('estimated_duration_minutes', data.estimated_duration_minutes);
 
     if (fields.length === 0) {
-      return this.findByIdAndCompanyId(orderId, companyId);
+      return this.findByIdAndCompanyId(orderIdOrNumber, companyId);
     }
 
     fields.push(`updated_at = NOW()`);
 
+    const isNum = !isNaN(Number(orderIdOrNumber));
+    const whereId = isNum ? `(id = $${idx++} OR order_number = $${idx - 1})` : `order_number = $${idx++}`;
+
     const res = await pool.query<Order>(
       `UPDATE orders
        SET ${fields.join(', ')}
-       WHERE id = $${idx++} AND company_id = $${idx++} AND status = 'received'
+       WHERE ${whereId} AND company_id = $${idx++} AND status = 'received'
        RETURNING *`,
-      [...values, orderId, companyId],
+      [...values, String(orderIdOrNumber), companyId],
     );
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 
   async cancelOrder(
-    orderId: number,
+    orderIdOrNumber: number | string,
     companyId: number,
     cancelledBy: number,
     cancellationReason?: string,
   ): Promise<Order | null> {
+    const isNum = !isNaN(Number(orderIdOrNumber));
+    const whereId = isNum ? '(id = $3 OR order_number = $3)' : 'order_number = $3';
     const res = await pool.query<Order>(
       `UPDATE orders
        SET status = 'cancelled',
@@ -288,9 +304,9 @@ export class OrdersRepository {
            cancelled_by = $1,
            cancellation_reason = $2,
            updated_at = NOW()
-       WHERE id = $3 AND company_id = $4 AND status = 'received'
+       WHERE ${whereId} AND company_id = $4 AND status = 'received'
        RETURNING *`,
-      [cancelledBy, cancellationReason || null, orderId, companyId],
+      [cancelledBy, cancellationReason || null, String(orderIdOrNumber), companyId],
     );
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }

@@ -12,6 +12,7 @@ export type OrderStatus =
 
 export interface AdminOrder {
   id: number;
+  order_number?: string | null;
   company_id: number;
   company_name?: string;
   company_email?: string;

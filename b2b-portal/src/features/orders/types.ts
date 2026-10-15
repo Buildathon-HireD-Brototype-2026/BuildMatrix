@@ -4,6 +4,9 @@ export interface OrderValues {
   requested_date: string;
   requested_time: string;
   vehicle_type: string;
+  passenger_count: number | string;
+  contact_person: string;
+  contact_phone: string;
   notes: string;
 }
 
@@ -13,7 +16,12 @@ export interface CreateCompanyOrderRequest {
   pickup_location: string;
   drop_location: string;
   scheduled_at: string;
+  requested_date?: string;
+  requested_time?: string;
   vehicle_type?: string;
+  passenger_count?: number;
+  contact_person?: string;
+  contact_phone?: string;
   notes?: string;
   estimated_distance_km?: number;
   estimated_duration_minutes?: number;
@@ -21,6 +29,7 @@ export interface CreateCompanyOrderRequest {
 
 export interface CompanyOrder {
   id: number;
+  order_number?: string | null;
   company_id: number;
   pickup_location: string;
   drop_location: string;

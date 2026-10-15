@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 import { Trip } from '../model/trips.model';
+import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
 
 @Injectable()
 export class TripsRepository {
@@ -9,8 +10,10 @@ export class TripsRepository {
     return res.rows;
   }
 
-  async findById(id: number): Promise<Trip | null> {
-    const res = await pool.query<Trip>('SELECT * FROM trips WHERE id = $1', [id]);
+  async findById(idOrNumber: number | string): Promise<Trip | null> {
+    const isNum = !isNaN(Number(idOrNumber));
+    const where = isNum ? 'id = $1 OR trip_number = $1' : 'trip_number = $1';
+    const res = await pool.query<Trip>(`SELECT * FROM trips WHERE ${where}`, [String(idOrNumber)]);
     return res.rows[0] || null;
   }
 
@@ -109,7 +112,7 @@ export class TripsRepository {
     };
   }
 
-  async findByOrderIdWithDriver(orderId: number): Promise<(Trip & {
+  async findByOrderIdWithDriver(orderIdOrNumber: number | string): Promise<(Trip & {
     driver_name?: string | null;
     driver_phone?: string | null;
     driver_license?: string | null;
@@ -121,6 +124,10 @@ export class TripsRepository {
     driver_pincode?: string | null;
     driver_status?: string | null;
   }) | null> {
+    const isNum = !isNaN(Number(orderIdOrNumber));
+    const where = isNum
+      ? '(t.order_id = $1 OR o.order_number = $1)'
+      : 'o.order_number = $1';
     const res = await pool.query(
       `SELECT t.*,
               COALESCE(t.driver_name, u.name) AS driver_name,
@@ -131,12 +138,13 @@ export class TripsRepository {
               COALESCE(t.driver_address, d.address) AS driver_address,
               d.status AS driver_status
          FROM trips t
+         LEFT JOIN orders o  ON t.order_id   = o.id
          LEFT JOIN drivers d ON t.driver_id = d.id
          LEFT JOIN users u   ON d.user_id   = u.id
-        WHERE t.order_id = $1
+        WHERE ${where}
         ORDER BY t.id DESC
         LIMIT 1`,
-      [orderId],
+      [String(orderIdOrNumber)],
     );
     const row = res.rows[0];
     if (!row) return null;
@@ -208,8 +216,10 @@ export class TripsRepository {
       }
     }
 
+    const tripNumber = data.trip_number || generateReferenceCode('TRP');
     const query = `
       INSERT INTO trips (
+        trip_number,
         order_id,
         driver_id,
         notes,
@@ -225,10 +235,11 @@ export class TripsRepository {
         driver_address,
         driver_snapshot
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       RETURNING *
     `;
     const res = await pool.query<Trip>(query, [
+      tripNumber,
       data.order_id,
       data.driver_id || null,
       data.notes || null,

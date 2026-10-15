@@ -22,24 +22,50 @@ function formatDuration(mins?: number | null): string | null {
   return `${m}m`;
 }
 
-function formatRequestedDate(dateStr?: string | null): string {
+function formatRequestedDate(dateStr?: string | Date | null): string {
   if (!dateStr) return '—';
   try {
-    const raw = String(dateStr).slice(0, 10);
-    const parts = raw.split('-');
-    if (parts.length === 3) {
-      const year = parts[0];
-      const monthIdx = parseInt(parts[1], 10) - 1;
-      const day = parseInt(parts[2], 10);
+    if (dateStr instanceof Date) {
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      if (months[monthIdx]) {
-        return `${day} ${months[monthIdx]} ${year}`;
-      }
+      return `${dateStr.getDate()} ${months[dateStr.getMonth()]} ${dateStr.getFullYear()}`;
+    }
+    const str = String(dateStr).trim();
+    // If it's a plain date-only string YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      const [y, m, d] = str.split('-').map(Number);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (months[m - 1]) return `${d} ${months[m - 1]} ${y}`;
+    }
+    // If it has ISO time (e.g. 2026-10-14T18:30:00.000Z), parse with Date to convert to local browser time
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
     }
   } catch {
     // fallback
   }
   return String(dateStr).slice(0, 10);
+}
+
+function getOrderScheduleDisplay(order: AdminOrder): { date: string; time: string } {
+  // If scheduled_at is present, it's the authoritative exact pickup timestamp
+  if (order.scheduled_at) {
+    const d = new Date(order.scheduled_at);
+    if (!isNaN(d.getTime())) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const date = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+      const hours = d.getHours();
+      const minutes = String(d.getMinutes()).padStart(2, '0');
+      const time = `${String(hours).padStart(2, '0')}:${minutes}`;
+      return { date, time };
+    }
+  }
+
+  // Fallback to requested_date & requested_time
+  const date = formatRequestedDate(order.requested_date);
+  const time = order.requested_time ? String(order.requested_time).slice(0, 5) : 'Anytime';
+  return { date, time };
 }
 
 
@@ -150,6 +176,7 @@ export const OrdersPage: React.FC = () => {
       result = result.filter(
         (o) =>
           String(o.id).includes(q) ||
+          (o.order_number && o.order_number.toLowerCase().includes(q)) ||
           String(o.company_id).includes(q) ||
           (o.company_name && o.company_name.toLowerCase().includes(q)) ||
           o.pickup_location.toLowerCase().includes(q) ||
@@ -176,12 +203,12 @@ export const OrdersPage: React.FC = () => {
   }, [filteredOrders, currentPage, PAGE_SIZE]);
 
   const handleAcceptSuccess = (updatedOrder: AdminOrder) => {
-    showToast(`Order #${updatedOrder.id} accepted successfully! Trip created and scheduled.`);
+    showToast(`Order #${updatedOrder.order_number || updatedOrder.id} accepted successfully! Trip created and scheduled.`);
     fetchOrders();
   };
 
   const handleRejectSuccess = (updatedOrder: AdminOrder) => {
-    showToast(`Order #${updatedOrder.id} has been declined.`);
+    showToast(`Order #${updatedOrder.order_number || updatedOrder.id} has been declined.`);
     fetchOrders();
   };
 
@@ -200,13 +227,15 @@ export const OrdersPage: React.FC = () => {
               type="button"
               onClick={() =>
                 navigate(
-                  ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
+                  ROUTES.ADMIN.ORDER_DETAILS
+                    ? ROUTES.ADMIN.ORDER_DETAILS(order.order_number || order.id)
+                    : `/admin/orders/${order.order_number || order.id}`
                 )
               }
               className="font-bold text-primary hover:underline flex items-center gap-1 text-xs text-left"
             >
               <span className="material-symbols-outlined text-[15px]">receipt_long</span>
-              #{order.id}
+              #{order.order_number || order.id}
             </button>
             {overdue ? (
               <span
@@ -296,17 +325,20 @@ export const OrdersPage: React.FC = () => {
       header: 'Schedule',
       headerClassName: 'w-[115px]',
       className: 'w-[115px] whitespace-nowrap',
-      render: (order) => (
-        <div className="whitespace-nowrap text-xs">
-          <p className="font-semibold text-on-surface flex items-center gap-1">
-            <span className="material-symbols-outlined text-[13px] text-tertiary shrink-0">calendar_today</span>
-            <span>{formatRequestedDate(order.requested_date)}</span>
-          </p>
-          <p className="text-[11px] text-on-surface-variant pl-4">
-            {order.requested_time ? String(order.requested_time).slice(0, 5) : 'Anytime'}
-          </p>
-        </div>
-      ),
+      render: (order) => {
+        const schedule = getOrderScheduleDisplay(order);
+        return (
+          <div className="whitespace-nowrap text-xs">
+            <p className="font-semibold text-on-surface flex items-center gap-1">
+              <span className="material-symbols-outlined text-[13px] text-tertiary shrink-0">calendar_today</span>
+              <span>{schedule.date}</span>
+            </p>
+            <p className="text-[11px] text-on-surface-variant pl-4">
+              {schedule.time}
+            </p>
+          </div>
+        );
+      },
     },
     {
       key: 'specs',
@@ -341,7 +373,9 @@ export const OrdersPage: React.FC = () => {
             variant="ghost"
             onClick={() =>
               navigate(
-                ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
+                ROUTES.ADMIN.ORDER_DETAILS
+                  ? ROUTES.ADMIN.ORDER_DETAILS(order.order_number || order.id)
+                  : `/admin/orders/${order.order_number || order.id}`
               )
             }
             title="Inspect Order Details"
@@ -684,7 +718,9 @@ export const OrdersPage: React.FC = () => {
               keyExtractor={(order) => String(order.id)}
               onRowClick={(order) =>
                 navigate(
-                  ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
+                  ROUTES.ADMIN.ORDER_DETAILS
+                    ? ROUTES.ADMIN.ORDER_DETAILS(order.order_number || order.id)
+                    : `/admin/orders/${order.order_number || order.id}`
                 )
               }
               rowClassName={(order) =>

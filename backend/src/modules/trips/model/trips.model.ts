@@ -1,5 +1,6 @@
 export interface Trip {
   id: number;
+  trip_number?: string;
   order_id: number;
   driver_id?: number | null;
   notes?: string;

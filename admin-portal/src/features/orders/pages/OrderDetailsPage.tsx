@@ -35,6 +35,30 @@ function formatExpiryDate(dateStr?: string | null): string {
   return String(dateStr).slice(0, 10);
 }
 
+function formatScheduleDate(dateStr?: string | Date | null): string {
+  if (!dateStr) return '—';
+  try {
+    if (dateStr instanceof Date) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${dateStr.getDate()} ${months[dateStr.getMonth()]} ${dateStr.getFullYear()}`;
+    }
+    const str = String(dateStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      const [y, m, d] = str.split('-').map(Number);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (months[m - 1]) return `${d} ${months[m - 1]} ${y}`;
+    }
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+  } catch {
+    // fallback
+  }
+  return String(dateStr).slice(0, 10);
+}
+
 function formatDriverAddress(addr?: string | null): string {
   if (!addr) return 'Address on file';
   if (typeof addr === 'string' && addr.trim().startsWith('{')) {
@@ -83,7 +107,7 @@ export const OrderDetailsPage: React.FC = () => {
   }, [toastMessage]);
 
   const fetchOrderDetails = useCallback(async () => {
-    if (!id || isNaN(Number(id))) {
+    if (!id || !id.trim()) {
       setIsNotFound(true);
       setIsLoading(false);
       return;
@@ -102,7 +126,7 @@ export const OrderDetailsPage: React.FC = () => {
         // Fetch linked trip if order is accepted
         if (data.status === 'accepted') {
           setIsTripLoading(true);
-          ordersApi.getOrderTrip(Number(id))
+          ordersApi.getOrderTrip(id)
             .then((t) => setTrip(t))
             .catch(() => setTrip(null))
             .finally(() => setIsTripLoading(false));
@@ -126,21 +150,21 @@ export const OrderDetailsPage: React.FC = () => {
 
   const handleAcceptSuccess = (updatedOrder: AdminOrder) => {
     setOrder(updatedOrder);
-    showToast(`Order #${updatedOrder.id} has been accepted and linked to a trip.`);
+    showToast(`Order #${updatedOrder.order_number || updatedOrder.id} has been accepted and linked to a trip.`);
     // Re-fetch everything including the new trip
     fetchOrderDetails();
   };
 
   const handleRejectSuccess = (updatedOrder: AdminOrder) => {
     setOrder(updatedOrder);
-    showToast(`Order #${updatedOrder.id} has been rejected.`);
+    showToast(`Order #${updatedOrder.order_number || updatedOrder.id} has been rejected.`);
     fetchOrderDetails();
   };
 
   const handleReassignSuccess = (updatedTrip: TripInfo) => {
     setTrip(updatedTrip);
     const driverName = updatedTrip.driver_name || `Driver #${updatedTrip.driver_id}`;
-    showToast(`Driver re-assigned to ${driverName} for Trip #${updatedTrip.id}.`);
+    showToast(`Driver re-assigned to ${driverName} for Trip #${updatedTrip.trip_number || updatedTrip.id}.`);
   };
 
   if (isLoading) {
@@ -248,7 +272,7 @@ export const OrderDetailsPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-2xl sm:text-[28px] font-headline-xl font-bold text-on-surface">
-                Order #{order.id}
+                Order #{order.order_number || order.id}
               </h1>
               <OrderStatusBadge status={order.status} />
             </div>
@@ -387,7 +411,7 @@ export const OrderDetailsPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-[10px] text-on-surface-variant font-medium block">Trip Identifier</span>
-                    <span className="font-bold text-on-surface text-sm">Trip #{trip.id}</span>
+                    <span className="font-bold text-on-surface text-sm">Trip #{trip.trip_number || trip.id}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-on-surface-variant font-medium block">Trip Amount</span>
@@ -543,7 +567,7 @@ export const OrderDetailsPage: React.FC = () => {
                   Requested Date
                 </span>
                 <span className="font-medium text-on-surface mt-0.5 block">
-                  {order.requested_date ? String(order.requested_date).slice(0, 10) : '—'}
+                  {formatScheduleDate(order.scheduled_at || order.requested_date)}
                 </span>
               </div>
               <div>
@@ -551,7 +575,7 @@ export const OrderDetailsPage: React.FC = () => {
                   Requested Time
                 </span>
                 <span className="font-medium text-on-surface mt-0.5 block">
-                  {order.requested_time ? String(order.requested_time).slice(0, 5) : '—'}
+                  {order.requested_time ? String(order.requested_time).slice(0, 5) : (order.scheduled_at ? new Date(order.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—')}
                 </span>
               </div>
             </div>

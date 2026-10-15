@@ -87,7 +87,7 @@ function OrdersContent({ companyId }: { companyId: number }) {
   }
 
   const checkSubmitted = Boolean((location.state as any)?.checkSubmitted);
-  const createdOrderVisible = state.status === 'ready' && state.result.orders.some(order => order.id === createdOrderId);
+  const createdOrderVisible = state.status === 'ready' && state.result.orders.some(order => order.id === createdOrderId || (order.order_number && order.order_number === createdOrderId));
 
   return <>
     <Heading canCreate />
@@ -145,17 +145,27 @@ function OrdersContent({ companyId }: { companyId: number }) {
 
 function OrderCard({ order, isNew }: { order: CompanyOrder; isNew: boolean }) {
   const statusLabels: Record<CompanyOrder['status'], string> = { received: 'Received', accepted: 'Accepted', rejected: 'Rejected', cancelled: 'Cancelled' };
+  const orderRef = order.order_number || order.id;
   return <article className={`company-order-card${isNew ? ' is-new' : ''}`} aria-labelledby={`order-${order.id}-heading`}>
     <div className="company-order-heading">
       <div>
         <h2 id={`order-${order.id}-heading`}>
-          <Link to={`/orders/${order.id}`} className="company-order-title-link">Order #{order.id}</Link>
+          <Link to={`/orders/${orderRef}`} className="company-order-title-link">Order #{orderRef}</Link>
         </h2>
         {isNew && <span className="company-order-new">Just created</span>}
       </div>
       <div className="company-order-heading-actions">
         <span className={`company-order-status is-${order.status}`}><span aria-hidden="true" />{statusLabels[order.status]}</span>
-        <Link to={`/orders/${order.id}`} className="company-orders-button company-order-view-btn" aria-label={`View details for Order #${order.id}`}>
+        {order.status === 'received' && (
+          <Link
+            to={`/orders/${orderRef}/edit`}
+            className="company-orders-button company-order-edit-btn"
+            aria-label={`Edit Order #${orderRef}`}
+          >
+            Edit Order
+          </Link>
+        )}
+        <Link to={`/orders/${orderRef}`} className="company-orders-button company-order-view-btn" aria-label={`View details for Order #${orderRef}`}>
           View Details
         </Link>
       </div>
@@ -170,8 +180,11 @@ function OrderCard({ order, isNew }: { order: CompanyOrder; isNew: boolean }) {
         <dd>{formatSchedule(order)}</dd>
       </div>
       <div>
-        <dt><CarFront size={16} aria-hidden="true" />Vehicle type</dt>
-        <dd>{order.vehicle_type ? capitalize(order.vehicle_type) : 'No preference'}</dd>
+        <dt><CarFront size={16} aria-hidden="true" />Vehicle model</dt>
+        <dd>
+          {order.vehicle_type ? capitalize(order.vehicle_type) : 'No preference'}
+          {order.passenger_count ? ` · ${order.passenger_count} pass.` : ''}
+        </dd>
       </div>
       <div>
         <dt><Clock size={16} aria-hidden="true" />Est. Duration / ETA</dt>
@@ -212,10 +225,12 @@ function formatSchedule(order: CompanyOrder) {
   return `${dateLabel}, ${order.requested_time.slice(0, 5)}`;
 }
 
-function readCreatedOrderId(state: unknown, companyId: number): number | null {
+function readCreatedOrderId(state: unknown, companyId: number): number | string | null {
   if (!state || typeof state !== 'object' || !('createdOrderId' in state)) return null;
   if ('createdCompanyId' in state && state.createdCompanyId !== companyId) return null;
-  return typeof state.createdOrderId === 'number' && Number.isSafeInteger(state.createdOrderId) && state.createdOrderId > 0 ? state.createdOrderId : null;
+  const val = (state as { createdOrderId?: unknown }).createdOrderId;
+  if (typeof val === 'string' && val.trim().length > 0) return val.trim();
+  return typeof val === 'number' && Number.isSafeInteger(val) && val > 0 ? val : null;
 }
 
 function ordersError(error: unknown) {

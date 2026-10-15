@@ -352,7 +352,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
         estimated_duration_minutes: finalDuration,
       };
 
-      const result = await ordersApi.accept(order.id, payload);
+      const result = await ordersApi.accept(order.order_number || order.id, payload);
       onSuccess(result.order);
       onClose();
     } catch (err: unknown) {
@@ -364,14 +364,17 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
 
   const formattedMapDuration = formatDuration(order.estimated_duration_minutes ?? 168);
   const distanceKm = order.estimated_distance_km ? `${order.estimated_distance_km} km` : '92 km';
-  const humanScheduledPickup = formatHumanSchedule(order.requested_date, order.requested_time);
+  const humanScheduledPickup = formatHumanSchedule(
+    order.scheduled_at || order.requested_date,
+    order.requested_time
+  );
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="4xl"
-      title={`Accept Order #${order.id}`}
+      title={`Accept Order #${order.order_number || order.id}`}
       subtitle="Review the order details, set trip information and create a trip."
       bodyClassName="p-4 sm:p-5 text-on-surface font-sans bg-surface-dim/40 dark:bg-surface-container-lowest/50"
       footer={

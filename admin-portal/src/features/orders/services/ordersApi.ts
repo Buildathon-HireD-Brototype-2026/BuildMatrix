@@ -18,6 +18,7 @@ export interface AssignableDriver {
 
 export interface TripInfo {
   id: number;
+  trip_number?: string;
   order_id: number;
   driver_id?: number | null;
   driver_name?: string | null;

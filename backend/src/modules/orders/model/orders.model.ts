@@ -1,5 +1,6 @@
 export interface Order {
   id: number;
+  order_number?: string;
   company_id: number;
   pickup_location: string;
   drop_location: string;
