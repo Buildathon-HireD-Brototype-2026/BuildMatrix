@@ -4,6 +4,7 @@ import {
   Post,
   Param,
   Body,
+  Query,
   UseGuards,
   ParseIntPipe,
   Req,
@@ -17,6 +18,7 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { OrdersService } from '../service/orders.service';
+import { TripsRepository } from '../../trips/repository/trips.repository';
 import { CreateOrderDto, AcceptOrderDto, RejectOrderDto } from '../validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
@@ -35,7 +37,10 @@ import { ORDERS_ROUTES } from '../routes/orders.routes';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller([ORDERS_ROUTES.ROOT, ORDERS_ROUTES.ADMIN_ROOT])
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly tripsRepository: TripsRepository,
+  ) {}
 
   /**
    * GET /api/v1/orders or /api/v1/admin/orders
@@ -50,8 +55,12 @@ export class OrdersController {
   @ApiResponse({ status: 200, description: 'Orders retrieved successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized — invalid or missing JWT' })
   @ApiResponse({ status: 403, description: 'Forbidden — insufficient role' })
-  async getAllOrders() {
-    const data = await this.ordersService.getAllOrders();
+  async getAllOrders(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('sort') sort?: string,
+  ) {
+    const data = await this.ordersService.getAllOrders({ status, search, sort });
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
 
@@ -68,6 +77,20 @@ export class OrdersController {
   async getOrderById(@Param('id', ParseIntPipe) id: number) {
     const data = await this.ordersService.getOrderById(id);
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
+  }
+
+  /**
+   * GET /api/v1/admin/orders/:id/trip
+   * Returns the linked trip with assigned driver details for a given order.
+   */
+  @Get(':id/trip')
+  @Roles('admin', 'manager')
+  @ApiOperation({ summary: 'Get linked trip + driver for an order (admin)' })
+  @ApiParam({ name: 'id', description: 'Order ID', example: 12 })
+  @ApiResponse({ status: 200, description: 'Trip retrieved successfully (null if not yet created)' })
+  async getOrderTrip(@Param('id', ParseIntPipe) id: number) {
+    const trip = await this.tripsRepository.findByOrderIdWithDriver(id);
+    return ResponseUtil.success(trip, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
 
   /**

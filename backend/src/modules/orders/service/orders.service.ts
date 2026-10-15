@@ -6,7 +6,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
-import { OrdersRepository, OrderListResult } from '../repository/orders.repository';
+import { OrdersRepository, OrderListResult, AdminOrderFilters } from '../repository/orders.repository';
 import { TripsRepository } from '../../trips/repository/trips.repository';
 import { CompaniesRepository } from '../../companies/repository/companies.repository';
 import { MailService } from '../../../shared/mail/mail.service';
@@ -44,8 +44,8 @@ export class OrdersService {
   // ADMIN METHODS (existing — unchanged)
   // ─────────────────────────────────────────────────────────────
 
-  async getAllOrders(): Promise<Order[]> {
-    return this.ordersRepository.findAll();
+  async getAllOrders(filters?: AdminOrderFilters): Promise<Order[]> {
+    return this.ordersRepository.findAll(filters);
   }
 
   async getOrderById(id: number): Promise<Order> {

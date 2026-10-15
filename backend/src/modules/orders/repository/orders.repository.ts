@@ -10,6 +10,13 @@ export interface OrderListResult {
   totalPages: number;
 }
 
+export interface AdminOrderFilters {
+  status?: string;
+  search?: string;
+  /** 'pickup_time' (default) | 'recently_created' */
+  sort?: string;
+}
+
 export interface CompanyOrderFilters {
   status?: string;
   from_date?: string;
@@ -34,15 +41,42 @@ export class OrdersRepository {
   // ADMIN METHODS
   // ─────────────────────────────────────────────
 
-  async findAll(): Promise<Order[]> {
+  async findAll(filters: AdminOrderFilters = {}): Promise<Order[]> {
+    const conditions: string[] = [];
+    const values: any[] = [];
+    let idx = 1;
+
+    if (filters.status && filters.status !== 'all') {
+      conditions.push(`o.status = $${idx++}`);
+      values.push(filters.status);
+    }
+
+    if (filters.search && filters.search.trim()) {
+      const q = `%${filters.search.trim().toLowerCase()}%`;
+      conditions.push(
+        `(LOWER(c.name) LIKE $${idx} OR LOWER(o.pickup_location) LIKE $${idx} OR LOWER(o.drop_location) LIKE $${idx} OR o.id::text LIKE $${idx})`,
+      );
+      values.push(q);
+      idx++;
+    }
+
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Sorting strategy:
+    // 'pickup_time' (default): scheduled_at ASC NULLS LAST, then created_at ASC
+    // 'recently_created': created_at DESC
+    const sortClause =
+      filters.sort === 'recently_created'
+        ? 'ORDER BY o.created_at DESC, o.id DESC'
+        : 'ORDER BY o.scheduled_at ASC NULLS LAST, o.created_at ASC, o.id ASC';
+
     const res = await pool.query<Order>(
       `SELECT o.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone
        FROM orders o
        LEFT JOIN companies c ON o.company_id = c.id
-       ORDER BY
-         CASE WHEN o.status = 'received' THEN 0 ELSE 1 END,
-         o.created_at ASC,
-         o.id ASC`,
+       ${where}
+       ${sortClause}`,
+      values,
     );
     return res.rows.map(mapOrderRow);
   }

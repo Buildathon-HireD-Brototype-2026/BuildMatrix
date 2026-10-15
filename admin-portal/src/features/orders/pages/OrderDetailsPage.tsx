@@ -2,12 +2,53 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
-import { ordersApi } from '../services/ordersApi';
+import { ordersApi, TripInfo } from '../services/ordersApi';
 import { AdminOrder } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { AcceptOrderModal } from '../components/AcceptOrderModal';
 import { RejectOrderModal } from '../components/RejectOrderModal';
+import { ReassignDriverModal } from '../components/ReassignDriverModal';
 import { ROUTES } from '../../../app/config';
+
+function formatExpiryDate(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  try {
+    const raw = String(dateStr).slice(0, 10);
+    const parts = raw.split('-');
+    if (parts.length === 3) {
+      const year = parts[0];
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (months[monthIdx]) {
+        return `${day} ${months[monthIdx]} ${year}`;
+      }
+    }
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+  } catch {
+    // fallback
+  }
+  return String(dateStr).slice(0, 10);
+}
+
+function formatDriverAddress(addr?: string | null): string {
+  if (!addr) return 'Address on file';
+  if (typeof addr === 'string' && addr.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(addr);
+      if (parsed.formatted) return parsed.formatted;
+      const parts = [parsed.city, parsed.district, parsed.state, parsed.pincode].filter(Boolean);
+      if (parts.length > 0) return parts.join(', ');
+    } catch {
+      // fallback
+    }
+  }
+  return addr;
+}
 
 export const OrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -18,9 +59,14 @@ export const OrderDetailsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
 
+  // Linked trip & driver
+  const [trip, setTrip] = useState<TripInfo | null>(null);
+  const [isTripLoading, setIsTripLoading] = useState(false);
+
   // Action Modals (ADM-203)
   const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -53,6 +99,14 @@ export const OrderDetailsPage: React.FC = () => {
         setIsNotFound(true);
       } else {
         setOrder(data);
+        // Fetch linked trip if order is accepted
+        if (data.status === 'accepted') {
+          setIsTripLoading(true);
+          ordersApi.getOrderTrip(Number(id))
+            .then((t) => setTrip(t))
+            .catch(() => setTrip(null))
+            .finally(() => setIsTripLoading(false));
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to fetch order details';
@@ -73,6 +127,7 @@ export const OrderDetailsPage: React.FC = () => {
   const handleAcceptSuccess = (updatedOrder: AdminOrder) => {
     setOrder(updatedOrder);
     showToast(`Order #${updatedOrder.id} has been accepted and linked to a trip.`);
+    // Re-fetch everything including the new trip
     fetchOrderDetails();
   };
 
@@ -80,6 +135,12 @@ export const OrderDetailsPage: React.FC = () => {
     setOrder(updatedOrder);
     showToast(`Order #${updatedOrder.id} has been rejected.`);
     fetchOrderDetails();
+  };
+
+  const handleReassignSuccess = (updatedTrip: TripInfo) => {
+    setTrip(updatedTrip);
+    const driverName = updatedTrip.driver_name || `Driver #${updatedTrip.driver_id}`;
+    showToast(`Driver re-assigned to ${driverName} for Trip #${updatedTrip.id}.`);
   };
 
   if (isLoading) {
@@ -139,6 +200,16 @@ export const OrderDetailsPage: React.FC = () => {
   }
 
   const isReceived = order.status === 'received';
+  const isAccepted = order.status === 'accepted';
+
+  // Trip status label helpers
+  const TRIP_STATUS_STYLES: Record<string, string> = {
+    unassigned: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
+    assigned: 'bg-primary/10 text-primary border-primary/30',
+    ongoing: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+    completed: 'bg-surface-container-high text-on-surface-variant border-border',
+    cancelled: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30',
+  };
 
   return (
     <PageContainer>
@@ -265,6 +336,178 @@ export const OrderDetailsPage: React.FC = () => {
 
       {/* Grid of Details Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+        {/* ─── TRIP & DRIVER CARD (only for accepted orders) ─── */}
+        {isAccepted && (
+          <div className="md:col-span-2 bg-surface-container rounded-2xl border border-border p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[20px]">directions_car</span>
+                </div>
+                <div>
+                  <h2 className="font-headline-sm font-bold text-on-surface text-sm">Linked Trip &amp; Assigned Driver</h2>
+                  <p className="text-[11px] text-on-surface-variant">
+                    Driver credential snapshot recorded at time of dispatch
+                  </p>
+                </div>
+              </div>
+              {trip && !['completed', 'cancelled'].includes(trip.status) && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setIsReassignModalOpen(true)}
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">swap_horiz</span>}
+                  className="h-8 px-3 text-xs font-semibold self-start sm:self-auto"
+                >
+                  {trip.driver_id ? 'Re-assign Driver' : 'Assign Driver'}
+                </Button>
+              )}
+            </div>
+
+            {isTripLoading ? (
+              <div className="flex items-center gap-2 p-4 text-xs text-on-surface-variant">
+                <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                Loading trip details…
+              </div>
+            ) : !trip ? (
+              <div className="p-4 text-xs text-on-surface-variant">Trip record not found.</div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                {/* Column 1: Trip Status & Pricing */}
+                <div className="space-y-3 bg-surface p-4 rounded-xl border border-border">
+                  <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                    <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Trip Details</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border capitalize ${
+                      TRIP_STATUS_STYLES[trip.status] ?? TRIP_STATUS_STYLES.unassigned
+                    }`}>
+                      {trip.status}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-on-surface-variant font-medium block">Trip Identifier</span>
+                    <span className="font-bold text-on-surface text-sm">Trip #{trip.id}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-on-surface-variant font-medium block">Trip Amount</span>
+                    <span className="font-bold text-primary text-base">
+                      ₹{Number(trip.trip_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  {trip.notes && (
+                    <div>
+                      <span className="text-[10px] text-on-surface-variant font-medium block">Dispatch Notes</span>
+                      <p className="text-xs text-on-surface leading-relaxed mt-0.5 line-clamp-3">{trip.notes}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Column 2: Driver Identity & Contact Snapshot */}
+                <div className="space-y-3 bg-surface p-4 rounded-xl border border-border">
+                  <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                    <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">Driver Snapshot</span>
+                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                      Active
+                    </span>
+                  </div>
+
+                  {trip.driver_id ? (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0 border border-primary/20">
+                          {(trip.driver_name || 'DR').slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-on-surface text-sm truncate">{trip.driver_name || `Driver #${trip.driver_id}`}</p>
+                          <span className="text-[10px] text-on-surface-variant">Driver ID: #{trip.driver_id}</span>
+                        </div>
+                      </div>
+
+                      {trip.driver_phone && (
+                        <div className="flex items-center gap-2 text-xs pt-0.5">
+                          <span className="material-symbols-outlined text-[15px] text-primary shrink-0">call</span>
+                          <a href={`tel:${trip.driver_phone}`} className="font-semibold text-primary hover:underline">
+                            {trip.driver_phone}
+                          </a>
+                        </div>
+                      )}
+
+                      {/* Driver Address Snapshot */}
+                      <div className="flex items-start gap-2 text-xs pt-0.5">
+                        <span className="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0 mt-0.5">home_pin</span>
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-on-surface-variant font-medium block">Address (at dispatch)</span>
+                          <p className="text-on-surface font-medium leading-snug break-words">
+                            {formatDriverAddress(
+                              trip.driver_address ||
+                              [trip.driver_city, trip.driver_state, trip.driver_pincode].filter(Boolean).join(', ')
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-4 text-center">
+                      <span className="text-xs text-amber-700 dark:text-amber-400 font-semibold block">No driver assigned yet</span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setIsReassignModalOpen(true)}
+                        leftIcon={<span className="material-symbols-outlined text-[14px]">person_add</span>}
+                        className="mt-2 text-xs"
+                      >
+                        Assign Driver Now
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Column 3: Driving License Verification Snapshot */}
+                <div className="space-y-3 bg-surface p-4 rounded-xl border border-border">
+                  <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                    <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">License Verification</span>
+                    <span className="material-symbols-outlined text-[18px] text-primary">badge</span>
+                  </div>
+
+                  {trip.driver_id ? (
+                    <div className="space-y-2.5">
+                      <div>
+                        <span className="text-[10px] text-on-surface-variant font-medium block">Driving License Number</span>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <span className="font-mono font-bold text-on-surface text-xs bg-surface-container-high px-2.5 py-1 rounded-md border border-border tracking-wider select-all">
+                            {trip.driver_license_number || trip.driver_license || 'Not recorded'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] text-on-surface-variant font-medium block">License Expiry Date</span>
+                        <p className="text-xs font-semibold text-on-surface mt-1 flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[16px] text-primary">event</span>
+                          {formatExpiryDate(trip.driver_license_expiry)}
+                        </p>
+                      </div>
+
+                      <div className="pt-1">
+                        <div className="p-2 rounded-lg bg-surface-container text-[11px] text-on-surface-variant border border-border/60 flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-[15px] text-emerald-600 dark:text-emerald-400 shrink-0">verified_user</span>
+                          <span className="truncate text-[10px] font-medium">Verified snapshot on file</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-on-surface-variant pt-2">
+                      License details will be captured automatically when a driver is dispatched.
+                    </p>
+                  )}
+                </div>
+
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Card 1: Route & Schedule */}
         <div className="bg-surface-container rounded-2xl border border-border p-5 space-y-4 shadow-sm">
           <div className="flex items-center gap-2 pb-3 border-b border-border">
@@ -474,6 +717,14 @@ export const OrderDetailsPage: React.FC = () => {
         order={order}
         onClose={() => setIsRejectModalOpen(false)}
         onSuccess={handleRejectSuccess}
+      />
+
+      <ReassignDriverModal
+        isOpen={isReassignModalOpen}
+        order={order}
+        trip={trip}
+        onClose={() => setIsReassignModalOpen(false)}
+        onSuccess={handleReassignSuccess}
       />
     </PageContainer>
   );

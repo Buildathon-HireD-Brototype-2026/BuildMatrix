@@ -57,4 +57,6 @@ export interface RejectOrderPayload {
 export interface OrderQueryParams {
   status?: 'all' | OrderStatus;
   search?: string;
+  /** 'pickup_time' (default) | 'recently_created' */
+  sort?: 'pickup_time' | 'recently_created';
 }

@@ -42,6 +42,7 @@ function formatRequestedDate(dateStr?: string | null): string {
   return String(dateStr).slice(0, 10);
 }
 
+
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
 
@@ -52,7 +53,10 @@ export const OrdersPage: React.FC = () => {
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('received');
+
+  // Sort mode — backend-driven
+  const [sortBy, setSortBy] = useState<'pickup_time' | 'recently_created'>('pickup_time');
 
   // Pagination (5 orders per page)
   const PAGE_SIZE = 5;
@@ -66,10 +70,10 @@ export const OrdersPage: React.FC = () => {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Reset to page 1 whenever filters or search change
+  // Reset to page 1 whenever filters, search, or sort change
   useEffect(() => {
     setCurrentPage(1);
-  }, [statusFilter, debouncedSearch]);
+  }, [statusFilter, debouncedSearch, sortBy]);
 
   // Action Modals State (ADM-203)
   const [acceptingOrder, setAcceptingOrder] = useState<AdminOrder | null>(null);
@@ -94,8 +98,8 @@ export const OrdersPage: React.FC = () => {
     setError(null);
     try {
       const data = await ordersApi.getAll({
-        status: statusFilter !== 'all' ? statusFilter : undefined,
         search: debouncedSearch.trim() || undefined,
+        sort: sortBy,
       });
       setOrders(data);
     } catch (err: unknown) {
@@ -107,7 +111,7 @@ export const OrdersPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [statusFilter, debouncedSearch]);
+  }, [debouncedSearch, sortBy]);
 
   useEffect(() => {
     fetchOrders();
@@ -123,7 +127,17 @@ export const OrdersPage: React.FC = () => {
     return { total, received, accepted, rejected, cancelled };
   }, [orders]);
 
-  // Client-side filtering fallback for search
+  // Overdue order detection (received + past scheduled_at)
+  const overdueIds = useMemo(() => {
+    const now = Date.now();
+    return new Set(
+      orders
+        .filter((o) => o.status === 'received' && o.scheduled_at && new Date(o.scheduled_at).getTime() < now)
+        .map((o) => o.id),
+    );
+  }, [orders]);
+
+  // Client-side fallback filtering (search/status) — backend handles sorting
   const filteredOrders = useMemo(() => {
     let result = orders;
 
@@ -144,26 +158,8 @@ export const OrdersPage: React.FC = () => {
       );
     }
 
-    // FIFO Priority Sorting: First-in, first-priority (oldest orders served first)
-    return [...result].sort((a, b) => {
-      // Pending (received) orders awaiting dispatch always take top priority when viewing all
-      if (statusFilter === 'all') {
-        const statusPriority: Record<string, number> = {
-          received: 0,
-          accepted: 1,
-          cancelled: 2,
-          rejected: 3,
-        };
-        const prioA = statusPriority[a.status] ?? 99;
-        const prioB = statusPriority[b.status] ?? 99;
-        if (prioA !== prioB) return prioA - prioB;
-      }
-      // FIFO: Earliest order created gets first priority
-      const timeA = a.created_at ? new Date(a.created_at).getTime() : a.id;
-      const timeB = b.created_at ? new Date(b.created_at).getTime() : b.id;
-      if (timeA !== timeB) return timeA - timeB;
-      return a.id - b.id;
-    });
+    // Backend already applied the sort — preserve its order
+    return result;
   }, [orders, statusFilter, debouncedSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
@@ -197,6 +193,7 @@ export const OrdersPage: React.FC = () => {
       className: 'w-[90px] whitespace-nowrap',
       render: (order, index) => {
         const globalRank = (currentPage - 1) * PAGE_SIZE + index + 1;
+        const overdue = overdueIds.has(order.id);
         return (
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <button
@@ -211,14 +208,22 @@ export const OrdersPage: React.FC = () => {
               <span className="material-symbols-outlined text-[15px]">receipt_long</span>
               #{order.id}
             </button>
-            {order.status === 'received' && (
+            {overdue ? (
+              <span
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 shrink-0 flex items-center gap-0.5"
+                title="Overdue — scheduled pickup time has passed"
+              >
+                <span className="material-symbols-outlined text-[10px]">warning</span>
+                OVERDUE
+              </span>
+            ) : order.status === 'received' ? (
               <span
                 className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-primary/10 text-primary border border-primary/20 shrink-0"
-                title={`Priority #${globalRank} in FIFO queue`}
+                title={`Priority #${globalRank} in pickup queue`}
               >
                 P{globalRank}
               </span>
-            )}
+            ) : null}
           </div>
         );
       },
@@ -564,25 +569,58 @@ export const OrdersPage: React.FC = () => {
           </button>
         </div>
 
-        {/* Search Input */}
-        <div className="w-full md:w-80 shrink-0">
-          <Input
-            placeholder="Search order #, company or route…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            leftIcon={<span className="material-symbols-outlined text-[18px]">search</span>}
-            rightIcon={
-              searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-on-surface-variant hover:text-on-surface"
-                >
-                  <span className="material-symbols-outlined text-[16px]">close</span>
-                </button>
-              ) : undefined
-            }
-          />
+        {/* Sort Toggle + Search Input */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Sort control */}
+          <div className="flex items-center rounded-xl border border-border bg-surface-container overflow-hidden shrink-0" role="group" aria-label="Sort orders by">
+            <button
+              type="button"
+              id="sort-pickup-time"
+              onClick={() => setSortBy('pickup_time')}
+              className={`flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold transition-all ${
+                sortBy === 'pickup_time'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:bg-surface-container-high'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[13px]">schedule</span>
+              Pickup time
+            </button>
+            <button
+              type="button"
+              id="sort-recently-created"
+              onClick={() => setSortBy('recently_created')}
+              className={`flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold transition-all border-l border-border ${
+                sortBy === 'recently_created'
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:bg-surface-container-high'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[13px]">history</span>
+              Recently created
+            </button>
+          </div>
+
+          {/* Search Input */}
+          <div className="w-full md:w-72">
+            <Input
+              placeholder="Search order #, company or route…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              leftIcon={<span className="material-symbols-outlined text-[18px]">search</span>}
+              rightIcon={
+                searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="text-on-surface-variant hover:text-on-surface"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                ) : undefined
+              }
+            />
+          </div>
         </div>
       </div>
 
@@ -648,6 +686,11 @@ export const OrdersPage: React.FC = () => {
                 navigate(
                   ROUTES.ADMIN.ORDER_DETAILS ? ROUTES.ADMIN.ORDER_DETAILS(order.id) : `/admin/orders/${order.id}`
                 )
+              }
+              rowClassName={(order) =>
+                overdueIds.has(order.id)
+                  ? 'border-l-2 border-l-amber-500 bg-amber-500/5 hover:bg-amber-500/10'
+                  : ''
               }
               minWidth="w-full"
             />

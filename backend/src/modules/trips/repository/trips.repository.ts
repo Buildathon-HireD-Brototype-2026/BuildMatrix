@@ -19,6 +19,168 @@ export class TripsRepository {
     return res.rows[0] || null;
   }
 
+  /**
+   * Helper to retrieve and format driver snapshot metadata at time of assignment.
+   */
+  async getDriverSnapshot(driverId: number): Promise<{
+    name: string;
+    phone: string;
+    email?: string;
+    license_number?: string;
+    license_expiry?: string | Date | null;
+    address: string;
+    city?: string;
+    district?: string;
+    state?: string;
+    pincode?: string;
+    snapshot: Record<string, any>;
+  } | null> {
+    const res = await pool.query(
+      `SELECT d.id AS driver_id,
+              d.license_number,
+              d.license_expiry,
+              d.license_types,
+              d.address,
+              d.status AS driver_status,
+              u.name AS driver_name,
+              u.phone AS driver_phone,
+              u.email AS driver_email
+         FROM drivers d
+         JOIN users u ON d.user_id = u.id
+        WHERE d.id = $1`,
+      [driverId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+
+    let formattedAddress = '';
+    let city = '';
+    let district = '';
+    let state = '';
+    let pincode = '';
+
+    if (row.address) {
+      try {
+        const parsed = typeof row.address === 'string' && row.address.trim().startsWith('{')
+          ? JSON.parse(row.address)
+          : row.address;
+        if (parsed && typeof parsed === 'object') {
+          formattedAddress = parsed.formatted || [parsed.city, parsed.district, parsed.state, parsed.pincode].filter(Boolean).join(', ');
+          city = parsed.city || '';
+          district = parsed.district || '';
+          state = parsed.state || '';
+          pincode = parsed.pincode || '';
+        } else {
+          formattedAddress = String(row.address);
+        }
+      } catch {
+        formattedAddress = String(row.address);
+      }
+    }
+
+    const snapshot = {
+      driver_id: row.driver_id,
+      name: row.driver_name,
+      phone: row.driver_phone,
+      email: row.driver_email,
+      license_number: row.license_number,
+      license_expiry: row.license_expiry,
+      license_types: row.license_types,
+      address: formattedAddress,
+      city,
+      district,
+      state,
+      pincode,
+      assigned_at: new Date().toISOString(),
+    };
+
+    return {
+      name: row.driver_name,
+      phone: row.driver_phone,
+      email: row.driver_email,
+      license_number: row.license_number,
+      license_expiry: row.license_expiry,
+      address: formattedAddress,
+      city,
+      district,
+      state,
+      pincode,
+      snapshot,
+    };
+  }
+
+  async findByOrderIdWithDriver(orderId: number): Promise<(Trip & {
+    driver_name?: string | null;
+    driver_phone?: string | null;
+    driver_license?: string | null;
+    driver_license_number?: string | null;
+    driver_license_expiry?: Date | string | null;
+    driver_address?: string | null;
+    driver_city?: string | null;
+    driver_state?: string | null;
+    driver_pincode?: string | null;
+    driver_status?: string | null;
+  }) | null> {
+    const res = await pool.query(
+      `SELECT t.*,
+              COALESCE(t.driver_name, u.name) AS driver_name,
+              COALESCE(t.driver_phone, u.phone) AS driver_phone,
+              COALESCE(t.driver_license_number, d.license_number) AS driver_license,
+              COALESCE(t.driver_license_number, d.license_number) AS driver_license_number,
+              COALESCE(t.driver_license_expiry, d.license_expiry) AS driver_license_expiry,
+              COALESCE(t.driver_address, d.address) AS driver_address,
+              d.status AS driver_status
+         FROM trips t
+         LEFT JOIN drivers d ON t.driver_id = d.id
+         LEFT JOIN users u   ON d.user_id   = u.id
+        WHERE t.order_id = $1
+        ORDER BY t.id DESC
+        LIMIT 1`,
+      [orderId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+
+    // Parse city / state / pincode safely from snapshot or address
+    let city = '';
+    let state = '';
+    let pincode = '';
+    let formattedAddress = '';
+
+    const rawAddress = row.driver_address || (row.driver_snapshot && typeof row.driver_snapshot === 'object' ? row.driver_snapshot.address : null) || '';
+    if (rawAddress) {
+      try {
+        const parsed = typeof rawAddress === 'string' && rawAddress.trim().startsWith('{')
+          ? JSON.parse(rawAddress)
+          : (typeof rawAddress === 'object' ? rawAddress : null);
+        if (parsed && typeof parsed === 'object') {
+          city = parsed.city || '';
+          state = parsed.state || '';
+          pincode = parsed.pincode || '';
+          formattedAddress = parsed.formatted || [parsed.city, parsed.district, parsed.state, parsed.pincode].filter(Boolean).join(', ');
+        } else {
+          formattedAddress = String(rawAddress);
+        }
+      } catch {
+        formattedAddress = String(rawAddress);
+      }
+    }
+
+    if (!city && row.driver_snapshot && typeof row.driver_snapshot === 'object') {
+      city = row.driver_snapshot.city || '';
+      state = row.driver_snapshot.state || '';
+      pincode = row.driver_snapshot.pincode || '';
+    }
+
+    return {
+      ...row,
+      driver_city: city || null,
+      driver_state: state || null,
+      driver_pincode: pincode || null,
+      driver_address: formattedAddress || null,
+    };
+  }
+
   async findByDriverId(driverId: number): Promise<Trip[]> {
     const res = await pool.query<Trip>('SELECT * FROM trips WHERE driver_id = $1 ORDER BY id DESC', [driverId]);
     return res.rows;
@@ -26,6 +188,26 @@ export class TripsRepository {
 
   async create(data: Partial<Trip>): Promise<Trip> {
     const initialStatus = data.driver_id ? 'assigned' : 'unassigned';
+
+    let driverName = data.driver_name || null;
+    let driverPhone = data.driver_phone || null;
+    let driverLicense = data.driver_license_number || null;
+    let driverExpiry = data.driver_license_expiry || null;
+    let driverAddress = data.driver_address || null;
+    let driverSnapshot = data.driver_snapshot || null;
+
+    if (data.driver_id && (!driverName || !driverLicense)) {
+      const snap = await this.getDriverSnapshot(data.driver_id);
+      if (snap) {
+        driverName = snap.name;
+        driverPhone = snap.phone;
+        driverLicense = snap.license_number || null;
+        driverExpiry = snap.license_expiry || null;
+        driverAddress = snap.address || null;
+        driverSnapshot = snap.snapshot;
+      }
+    }
+
     const query = `
       INSERT INTO trips (
         order_id,
@@ -35,9 +217,15 @@ export class TripsRepository {
         status,
         eta,
         estimated_duration_minutes,
-        estimated_distance_km
+        estimated_distance_km,
+        driver_name,
+        driver_phone,
+        driver_license_number,
+        driver_license_expiry,
+        driver_address,
+        driver_snapshot
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
       RETURNING *
     `;
     const res = await pool.query<Trip>(query, [
@@ -49,21 +237,62 @@ export class TripsRepository {
       data.eta || null,
       data.estimated_duration_minutes || null,
       data.estimated_distance_km || null,
+      driverName,
+      driverPhone,
+      driverLicense,
+      driverExpiry,
+      driverAddress,
+      driverSnapshot ? JSON.stringify(driverSnapshot) : null,
     ]);
     return res.rows[0];
   }
 
   async assignDriver(id: number, driverId: number, notes?: string): Promise<Trip | null> {
+    let driverName: string | null = null;
+    let driverPhone: string | null = null;
+    let driverLicense: string | null = null;
+    let driverExpiry: string | Date | null = null;
+    let driverAddress: string | null = null;
+    let driverSnapshot: Record<string, any> | null = null;
+
+    if (driverId) {
+      const snap = await this.getDriverSnapshot(driverId);
+      if (snap) {
+        driverName = snap.name;
+        driverPhone = snap.phone;
+        driverLicense = snap.license_number || null;
+        driverExpiry = snap.license_expiry || null;
+        driverAddress = snap.address || null;
+        driverSnapshot = snap.snapshot;
+      }
+    }
+
     const query = `
       UPDATE trips
       SET driver_id = $2,
           status = CASE WHEN status = 'unassigned' THEN 'assigned' ELSE status END,
           notes = COALESCE($3, notes),
+          driver_name = COALESCE($4, driver_name),
+          driver_phone = COALESCE($5, driver_phone),
+          driver_license_number = COALESCE($6, driver_license_number),
+          driver_license_expiry = COALESCE($7, driver_license_expiry),
+          driver_address = COALESCE($8, driver_address),
+          driver_snapshot = COALESCE($9::jsonb, driver_snapshot),
           updated_at = NOW()
       WHERE id = $1
       RETURNING *
     `;
-    const res = await pool.query<Trip>(query, [id, driverId, notes || null]);
+    const res = await pool.query<Trip>(query, [
+      id,
+      driverId,
+      notes || null,
+      driverName,
+      driverPhone,
+      driverLicense,
+      driverExpiry,
+      driverAddress,
+      driverSnapshot ? JSON.stringify(driverSnapshot) : null,
+    ]);
     return res.rows[0] || null;
   }
 

@@ -200,6 +200,8 @@ class InMemoryDatabase {
           filtered = records.filter((r) => r.trip_id === Number(params[0]));
         } else if (upperText.includes('USER_ID = $1')) {
           filtered = records.filter((r) => r.user_id === Number(params[0]));
+        } else if (upperText.includes('ORDER_ID = $1') || upperText.includes('ORDER_ID = $')) {
+          filtered = records.filter((r) => r.order_id === Number(params[0]));
         } else if (upperText.includes('PINCODE = $1')) {
           filtered = records.filter((r) => r.pincode === params[0]);
         }
