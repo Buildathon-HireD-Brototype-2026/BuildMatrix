@@ -634,11 +634,11 @@ export class DriversRepository {
 
     if (startDate) {
       params.push(startDate);
-      query += ` AND date >= $${params.length}`;
+      query += ` AND date >= $${params.length}::date`;
     }
     if (endDate) {
       params.push(endDate);
-      query += ` AND date <= $${params.length}`;
+      query += ` AND date <= $${params.length}::date`;
     }
 
     query += ` ORDER BY date ASC, start_time ASC`;

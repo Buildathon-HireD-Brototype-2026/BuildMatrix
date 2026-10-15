@@ -154,6 +154,98 @@ export class DriversController {
     };
   }
 
+  // ==========================================
+  // DRIVER AVAILABILITY & SHIFTS
+  // ==========================================
+
+  @Get(DRIVERS_ROUTES.AVAILABILITY)
+  @Roles('driver', 'admin', 'manager')
+  @ApiOperation({ summary: 'Get driver availability calendar slots' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Filter from date (YYYY-MM-DD)', example: '2026-10-01' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'Filter to date (YYYY-MM-DD)', example: '2026-10-31' })
+  @ApiQuery({ name: 'driverId', required: false, description: 'Driver ID (required for admin users)', example: 11 })
+  @ApiResponse({ status: 200, description: 'Availability slots retrieved' })
+  async getAvailability(
+    @Req() req: Request,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('driverId') driverId?: string,
+  ) {
+    const user = req.user as any;
+
+    // If admin/manager, allow fetching for specified driverId
+    if (user.role === 'admin' || user.role === 'manager') {
+      if (driverId) {
+        const slots = await this.driversService.getDriverMonthlyCalendar(Number(driverId));
+        return {
+          message: 'Driver availability slots retrieved',
+          data: slots,
+        };
+      }
+    }
+
+    const data = await this.driversService.getAvailability(user.id, startDate, endDate);
+    return {
+      message: 'Driver availability slots retrieved',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.AVAILABILITY)
+  @Roles('driver')
+  @ApiOperation({ summary: 'Create availability slot', description: 'Mark a shift window as available, unavailable, or on leave.' })
+  @ApiBody({ type: CreateAvailabilitySlotDto })
+  @ApiResponse({ status: 201, description: 'Slot created' })
+  async createAvailability(
+    @Req() req: Request,
+    @Body() dto: CreateAvailabilitySlotDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.createAvailability(user.id, dto);
+    return {
+      message: 'Driver availability slot created successfully',
+      data,
+    };
+  }
+
+  @Put(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
+  @Roles('driver')
+  @ApiOperation({ summary: 'Update availability slot' })
+  @ApiParam({ name: 'id', description: 'Availability slot ID', example: 3 })
+  @ApiBody({ type: UpdateAvailabilitySlotDto })
+  @ApiResponse({ status: 200, description: 'Slot updated' })
+  @ApiResponse({ status: 404, description: 'Slot not found' })
+  async updateAvailability(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAvailabilitySlotDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.updateAvailability(user.id, id, dto);
+    return {
+      message: 'Driver availability slot updated successfully',
+      data,
+    };
+  }
+
+  @Delete(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
+  @Roles('driver')
+  @ApiOperation({ summary: 'Delete availability slot' })
+  @ApiParam({ name: 'id', description: 'Availability slot ID', example: 3 })
+  @ApiResponse({ status: 200, description: 'Slot deleted' })
+  @ApiResponse({ status: 404, description: 'Slot not found' })
+  async deleteAvailability(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const user = req.user as any;
+    await this.driversService.deleteAvailability(user.id, id);
+    return {
+      message: 'Driver availability slot deleted successfully',
+      data: { id },
+    };
+  }
+
   @Get(DRIVERS_ROUTES.BY_ID)
   @Roles('admin', 'manager')
   @ApiOperation({ summary: 'Get driver profile by ID (admin)' })
@@ -451,93 +543,7 @@ export class DriversController {
     };
   }
 
-  @Get(DRIVERS_ROUTES.AVAILABILITY)
-  @Roles('driver', 'admin', 'manager')
-  @ApiOperation({ summary: 'Get driver availability calendar slots' })
-  @ApiQuery({ name: 'startDate', required: false, description: 'Filter from date (YYYY-MM-DD)', example: '2026-10-01' })
-  @ApiQuery({ name: 'endDate', required: false, description: 'Filter to date (YYYY-MM-DD)', example: '2026-10-31' })
-  @ApiQuery({ name: 'driverId', required: false, description: 'Driver ID (required for admin users)', example: 11 })
-  @ApiResponse({ status: 200, description: 'Availability slots retrieved' })
-  async getAvailability(
-    @Req() req: Request,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-    @Query('driverId') driverId?: string,
-  ) {
-    const user = req.user as any;
 
-    // If admin/manager, allow fetching for specified driverId
-    if (user.role === 'admin' || user.role === 'manager') {
-      if (driverId) {
-        const slots = await this.driversService.getDriverMonthlyCalendar(Number(driverId));
-        return {
-          message: 'Driver availability slots retrieved',
-          data: slots,
-        };
-      }
-    }
-
-    const data = await this.driversService.getAvailability(user.id, startDate, endDate);
-    return {
-      message: 'Driver availability slots retrieved',
-      data,
-    };
-  }
-
-  @Post(DRIVERS_ROUTES.AVAILABILITY)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Create availability slot', description: 'Mark a shift window as available, unavailable, or on leave.' })
-  @ApiBody({ type: CreateAvailabilitySlotDto })
-  @ApiResponse({ status: 201, description: 'Slot created' })
-  async createAvailability(
-    @Req() req: Request,
-    @Body() dto: CreateAvailabilitySlotDto,
-  ) {
-    const user = req.user as any;
-    const data = await this.driversService.createAvailability(user.id, dto);
-    return {
-      message: 'Driver availability slot created successfully',
-      data,
-    };
-  }
-
-  @Put(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Update availability slot' })
-  @ApiParam({ name: 'id', description: 'Availability slot ID', example: 3 })
-  @ApiBody({ type: UpdateAvailabilitySlotDto })
-  @ApiResponse({ status: 200, description: 'Slot updated' })
-  @ApiResponse({ status: 404, description: 'Slot not found' })
-  async updateAvailability(
-    @Req() req: Request,
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateAvailabilitySlotDto,
-  ) {
-    const user = req.user as any;
-    const data = await this.driversService.updateAvailability(user.id, id, dto);
-    return {
-      message: 'Driver availability slot updated successfully',
-      data,
-    };
-  }
-
-  @Delete(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Delete availability slot' })
-  @ApiParam({ name: 'id', description: 'Availability slot ID', example: 3 })
-  @ApiResponse({ status: 200, description: 'Slot deleted' })
-  @ApiResponse({ status: 404, description: 'Slot not found' })
-  async deleteAvailability(
-    @Req() req: Request,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
-    const user = req.user as any;
-    await this.driversService.deleteAvailability(user.id, id);
-    return {
-      message: 'Driver availability slot deleted successfully',
-      data: { id },
-    };
-  }
 
   // ==========================================
   // ADMIN PORTAL: KYC VERIFICATION ENDPOINTS

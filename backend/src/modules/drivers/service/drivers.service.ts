@@ -721,7 +721,7 @@ export class DriversService {
       });
     }
 
-    if (slot.driver_id !== driver.id) {
+    if (Number(slot.driver_id) !== Number(driver.id)) {
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
         message: 'Unauthorized access to availability slot',
@@ -767,7 +767,7 @@ export class DriversService {
       });
     }
 
-    if (slot.driver_id !== driver.id) {
+    if (Number(slot.driver_id) !== Number(driver.id)) {
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
         message: 'Unauthorized access to availability slot',
