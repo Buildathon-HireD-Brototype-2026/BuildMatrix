@@ -42,7 +42,7 @@ export const DriverRosterPage: React.FC = () => {
       setRoster(data || []);
     } catch (err: any) {
       console.error('Failed to fetch driver roster:', err);
-      setError('Unable to load driver roster. Please retry.');
+      setError(err?.message || 'Unable to load driver roster. Please retry.');
     } finally {
       setIsLoading(false);
     }
