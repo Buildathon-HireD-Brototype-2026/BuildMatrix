@@ -16,6 +16,10 @@ export class TripsRepository {
               o.requested_time,
               o.vehicle_type,
               o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
               c.id AS company_id,
               c.name AS company_name
          FROM trips t
@@ -37,6 +41,10 @@ export class TripsRepository {
               o.requested_time,
               o.vehicle_type,
               o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
               c.id AS company_id,
               c.name AS company_name
          FROM trips t
@@ -62,6 +70,10 @@ export class TripsRepository {
               o.requested_time,
               o.vehicle_type,
               o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
               c.id AS company_id,
               c.name AS company_name
          FROM trips t
@@ -70,7 +82,23 @@ export class TripsRepository {
         WHERE ${where}`,
       [String(idOrNumber)]
     );
-    return res.rows[0] || null;
+    const trip = res.rows[0];
+    if (!trip) return null;
+
+    try {
+      const expRes = await pool.query(
+        `SELECT id, trip_id, expense_type, amount, description, receipt_url, created_at
+           FROM trip_expenses
+          WHERE trip_id = $1
+          ORDER BY id ASC`,
+        [trip.id]
+      );
+      trip.expenses = expRes.rows || [];
+    } catch {
+      trip.expenses = [];
+    }
+
+    return trip;
   }
 
   async findByOrderId(orderId: number): Promise<Trip | null> {
@@ -245,8 +273,51 @@ export class TripsRepository {
     };
   }
 
+  /**
+   * Resolves whether an ID is a users.id or a drivers.id, returning the actual drivers.id.
+   */
+  async resolveDriverId(userIdOrDriverId: number): Promise<number | null> {
+    if (!userIdOrDriverId) return null;
+    const num = Number(userIdOrDriverId);
+    if (isNaN(num)) return null;
+
+    // 1. Check if it matches a user_id in the drivers table
+    const byUserId = await pool.query('SELECT id FROM drivers WHERE user_id = $1', [num]);
+    if (byUserId.rows.length > 0) {
+      return Number(byUserId.rows[0].id);
+    }
+    // 2. Check if it is already a drivers.id
+    const byDriverId = await pool.query('SELECT id FROM drivers WHERE id = $1', [num]);
+    if (byDriverId.rows.length > 0) {
+      return Number(byDriverId.rows[0].id);
+    }
+    return null;
+  }
+
   async findByDriverId(driverId: number): Promise<Trip[]> {
-    const res = await pool.query<Trip>('SELECT * FROM trips WHERE driver_id = $1 ORDER BY id DESC', [driverId]);
+    const res = await pool.query<Trip>(
+      `SELECT t.*,
+              o.order_number,
+              o.pickup_location,
+              o.drop_location,
+              o.scheduled_at,
+              o.requested_date,
+              o.requested_time,
+              o.vehicle_type,
+              o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
+              c.id AS company_id,
+              c.name AS company_name
+         FROM trips t
+         LEFT JOIN orders o ON t.order_id = o.id
+         LEFT JOIN companies c ON o.company_id = c.id
+        WHERE t.driver_id = $1
+        ORDER BY t.id DESC`,
+      [driverId]
+    );
     return res.rows;
   }
 
@@ -376,10 +447,11 @@ export class TripsRepository {
           start_selfie_url = COALESCE($2, start_selfie_url),
           updated_at = NOW()
       WHERE ${whereId}
-      RETURNING *
+      RETURNING id
     `;
-    const res = await pool.query<Trip>(query, [String(id), startSelfieUrl || null]);
-    return res.rows[0] || null;
+    const res = await pool.query(query, [String(id), startSelfieUrl || null]);
+    if (!res.rows[0]) return null;
+    return this.findById(res.rows[0].id);
   }
 
   async completeTrip(id: number | string, closureSelfieUrl?: string): Promise<Trip | null> {

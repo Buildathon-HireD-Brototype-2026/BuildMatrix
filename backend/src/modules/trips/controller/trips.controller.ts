@@ -14,8 +14,7 @@ export class TripsController {
   @Get()
   async getAllTrips(@Req() req: any) {
     if (req?.user?.role === 'driver') {
-      const driverId = req.user.driver_id || req.user.id;
-      const data = await this.tripsService.getDriverTrips(driverId);
+      const data = await this.tripsService.getDriverTrips(req.user.id);
       return {
         message: MESSAGES.SUCCESS.DATA_RETRIEVED,
         data,
@@ -39,15 +38,7 @@ export class TripsController {
 
   @Get(TRIPS_ROUTES.BY_ID)
   async getTripById(@Param('id') id: string, @Req() req: any) {
-    const data = await this.tripsService.getTripById(id);
-    if (req?.user?.role === 'partner' && req?.user?.company_id) {
-      if (data.company_id && Number(data.company_id) !== Number(req.user.company_id)) {
-        throw new NotFoundException({
-          code: ERROR_CODES.NOT_FOUND,
-          message: 'Trip not found.',
-        });
-      }
-    }
+    const data = await this.tripsService.getTripById(id, req?.user);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,
@@ -79,8 +70,9 @@ export class TripsController {
   async startTrip(
     @Param('id') id: string,
     @Body() dto: StartTripDto,
+    @Req() req: any,
   ) {
-    const data = await this.tripsService.startTrip(id, dto);
+    const data = await this.tripsService.startTrip(id, dto, req?.user);
     return {
       message: MESSAGES.TRIPS.STARTED,
       data,

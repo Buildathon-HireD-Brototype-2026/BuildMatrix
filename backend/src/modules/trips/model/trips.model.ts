@@ -1,3 +1,13 @@
+export interface TripExpense {
+  id: number;
+  trip_id: number;
+  expense_type: string;
+  amount: number;
+  description?: string | null;
+  receipt_url?: string | null;
+  created_at: Date | string;
+}
+
 export interface Trip {
   id: number;
   trip_number?: string;
@@ -28,8 +38,13 @@ export interface Trip {
   requested_time?: string | null;
   vehicle_type?: string | null;
   passenger_count?: number | null;
+  contact_person?: string | null;
+  contact_phone?: string | null;
+  receiver_phone?: string | null;
+  order_notes?: string | null;
   company_id?: number | null;
   company_name?: string | null;
+  expenses?: TripExpense[];
   created_at: Date;
   updated_at: Date;
 }
