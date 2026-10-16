@@ -1,8 +1,6 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { Platform } from "react-native";
-
-
 import { useTheme } from "../../src/hooks/useTheme";
 import {
   HomeIcon,
@@ -11,7 +9,6 @@ import {
   WalletIcon,
   ProfileIcon,
 } from "../../src/components/navigation/TabIcons";
-
 
 export default function MainLayout() {
   const { theme } = useTheme();

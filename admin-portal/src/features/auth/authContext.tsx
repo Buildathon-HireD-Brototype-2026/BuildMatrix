@@ -95,23 +95,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           clearSession();
         }
       } catch {
-        // STRICT: If token refresh fails on boot, the session is invalid or expired.
-        // NEVER retain stale credentials. Clear session immediately to trigger login redirect.
-        clearSession();
+        // If refresh fails on boot, retain user info if token still present, otherwise clear
+        if (!storedAuthToken) {
+          clearSession();
+        }
       } finally {
         setIsLoading(false);
       }
     };
 
     initAuth();
-
-    const handleUnauthorizedEvent = () => {
-      clearSession();
-    };
-    window.addEventListener('hired:unauthorized', handleUnauthorizedEvent);
-    return () => {
-      window.removeEventListener('hired:unauthorized', handleUnauthorizedEvent);
-    };
   }, [clearSession, setSession]);
 
   const login = async (credentials: LoginCredentials): Promise<void> => {

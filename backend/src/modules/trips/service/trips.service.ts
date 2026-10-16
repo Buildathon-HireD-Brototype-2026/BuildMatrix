@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
 import { Trip } from '../model/trips.model';
@@ -18,11 +18,7 @@ export class TripsService {
     return this.tripsRepository.findAll();
   }
 
-  async resolveDriverId(userIdOrDriverId: number): Promise<number | null> {
-    return this.tripsRepository.resolveDriverId(userIdOrDriverId);
-  }
-
-  async getTripById(id: number | string, user?: any): Promise<Trip> {
+  async getTripById(id: number): Promise<Trip> {
     const trip = await this.tripsRepository.findById(id);
     if (!trip) {
       throw new NotFoundException({
@@ -30,41 +26,11 @@ export class TripsService {
         message: MESSAGES.TRIPS.NOT_FOUND,
       });
     }
-
-    // DRV-202: Verify ownership on backend; knowing another trip's ID must not grant access
-    if (user?.role === 'driver') {
-      const driverId = await this.resolveDriverId(user.id);
-      if (!trip.driver_id || Number(trip.driver_id) !== Number(driverId)) {
-        throw new NotFoundException({
-          code: ERROR_CODES.NOT_FOUND,
-          message: MESSAGES.TRIPS.NOT_FOUND,
-        });
-      }
-    }
-
-    // Company/Partner ownership check
-    if (user?.role === 'partner' && user?.company_id) {
-      if (trip.company_id && Number(trip.company_id) !== Number(user.company_id)) {
-        throw new NotFoundException({
-          code: ERROR_CODES.NOT_FOUND,
-          message: MESSAGES.TRIPS.NOT_FOUND,
-        });
-      }
-    }
-
     return trip;
   }
 
-  async getDriverTrips(driverOrUserId: number): Promise<Trip[]> {
-    const driverId = await this.resolveDriverId(driverOrUserId);
-    if (!driverId) {
-      return [];
-    }
+  async getDriverTrips(driverId: number): Promise<Trip[]> {
     return this.tripsRepository.findByDriverId(driverId);
-  }
-
-  async getCompanyTrips(companyId: number): Promise<Trip[]> {
-    return this.tripsRepository.findByCompanyId(companyId);
   }
 
   async createTrip(dto: CreateTripDto): Promise<Trip> {
@@ -81,7 +47,7 @@ export class TripsService {
     return trip;
   }
 
-  async assignDriver(id: number | string, dto: AssignDriverDto): Promise<Trip> {
+  async assignDriver(id: number, dto: AssignDriverDto): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'completed' || trip.status === 'cancelled') {
       throw new BadRequestException({
@@ -90,43 +56,19 @@ export class TripsService {
       });
     }
 
-    const updated = await this.tripsRepository.assignDriver(trip.id, dto.driver_id, dto.notes);
+    const updated = await this.tripsRepository.assignDriver(id, dto.driver_id, dto.notes);
     this.logger.log(
-      `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${trip.id}`,
+      `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${id}`,
     );
     return updated!;
   }
 
-  async startTrip(id: number | string, dto?: StartTripDto, user?: any): Promise<Trip> {
-    const trip = await this.getTripById(id, user);
-
-    // DRV-203: Check driver assignment
-    if (user?.role === 'driver') {
-      const driverId = await this.resolveDriverId(user.id);
-      if (!trip.driver_id || Number(trip.driver_id) !== Number(driverId)) {
-        throw new ForbiddenException({
-          code: ERROR_CODES.FORBIDDEN,
-          message: 'You are not assigned to this trip.',
-        });
-      }
-    }
-
+  async startTrip(id: number, dto?: StartTripDto): Promise<Trip> {
+    const trip = await this.getTripById(id);
     if (trip.status === 'unassigned') {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: 'Trip cannot be started without an assigned driver.',
-      });
-    }
-    if (trip.status === 'ongoing') {
-      throw new BadRequestException({
-        code: ERROR_CODES.BAD_REQUEST,
-        message: 'Trip is already ongoing.',
-      });
-    }
-    if (trip.status === 'completed' || trip.status === 'cancelled') {
-      throw new BadRequestException({
-        code: ERROR_CODES.BAD_REQUEST,
-        message: `Cannot start a trip that is already ${trip.status}.`,
       });
     }
     if (trip.status !== 'assigned') {
@@ -136,12 +78,12 @@ export class TripsService {
       });
     }
 
-    const started = await this.tripsRepository.startTrip(trip.id, dto?.start_selfie_url);
-    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'ongoing' by driver ${trip.driver_id}`);
+    const started = await this.tripsRepository.startTrip(id, dto?.start_selfie_url);
+    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'ongoing'`);
     return started!;
   }
 
-  async closeTrip(id: number | string, dto: CloseTripDto): Promise<Trip> {
+  async closeTrip(id: number, dto: CloseTripDto): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'completed') {
       throw new BadRequestException({
@@ -154,25 +96,11 @@ export class TripsService {
     await this.otpsService.verifyOtp({
       purpose: 'trip_close',
       otp_code: dto.otp,
-      trip_id: trip.id,
+      trip_id: id,
     });
 
-    const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url);
-    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
+    const completed = await this.tripsRepository.completeTrip(id, dto.closure_selfie_url);
+    this.logger.log(`[Trip Lifecycle] Trip ${id} status changed to 'completed' with OTP verification`);
     return completed!;
-  }
-
-  async cancelTrip(id: number | string, reason?: string): Promise<Trip> {
-    const trip = await this.getTripById(id);
-    if (trip.status === 'completed') {
-      throw new BadRequestException({
-        code: ERROR_CODES.BAD_REQUEST,
-        message: 'Completed trips cannot be cancelled.',
-      });
-    }
-
-    const cancelled = await this.tripsRepository.cancelTrip(trip.id, reason);
-    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'cancelled'`);
-    return cancelled!;
   }
 }

@@ -1,4 +1,4 @@
-import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { TripsService } from './trips.service';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
@@ -27,7 +27,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       findById: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 101 ? { ...mockTrip } : null);
       }),
-      resolveDriverId: jest.fn().mockImplementation((id: number) => Promise.resolve(id)),
       findByDriverId: jest.fn().mockImplementation((driverId: number) => {
         return Promise.resolve([{ ...mockTrip, driver_id: driverId, status: 'assigned' }]);
       }),
@@ -139,54 +138,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
 
     it('should fail starting unassigned trip', async () => {
       await expect(service.startTrip(101, {})).rejects.toThrow(BadRequestException);
-    });
-
-    it('should deny driver access to trip assigned to another driver (DRV-202)', async () => {
-      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 12,
-        status: 'assigned',
-      });
-
-      await expect(
-        service.getTripById(101, { id: 7, role: 'driver' })
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('should allow driver to access their own assigned trip (DRV-202)', async () => {
-      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'assigned',
-      });
-
-      const trip = await service.getTripById(101, { id: 7, role: 'driver' });
-      expect(trip.id).toBe(101);
-      expect(trip.driver_id).toBe(7);
-    });
-
-    it('should forbid starting a trip if requesting driver is not assigned to it (DRV-203)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 12,
-        status: 'assigned',
-      });
-
-      await expect(
-        service.startTrip(101, {}, { id: 7, role: 'driver' })
-      ).rejects.toThrow(ForbiddenException);
-    });
-
-    it('should reject starting an already ongoing trip (DRV-203)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'ongoing',
-      });
-
-      await expect(
-        service.startTrip(101, {}, { id: 7, role: 'driver' })
-      ).rejects.toThrow(BadRequestException);
     });
   });
 

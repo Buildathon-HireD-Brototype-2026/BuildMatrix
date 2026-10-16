@@ -81,6 +81,11 @@ export function ForgotPasswordPage() {
           </Button>
         </form>
       )}
+      {!sent && (
+        <Link to="/reset-password" state={{ email: values.email }} className="back-link">
+          Already have an OTP or reset token?
+        </Link>
+      )}
       <Link to="/login" className="back-link">
         <ArrowLeft size={16} aria-hidden="true" />
         Back to login
