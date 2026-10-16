@@ -5,8 +5,9 @@ import { UserEntity } from '../model/auth.model';
 @Injectable()
 export class AuthRepository {
   async findByEmail(email: string): Promise<UserEntity | null> {
-    const query = 'SELECT * FROM users WHERE email = $1 LIMIT 1';
-    const result = await pool.query<UserEntity>(query, [email]);
+    const normalized = email.trim().toLowerCase();
+    const query = 'SELECT * FROM users WHERE LOWER(TRIM(email)) = $1 LIMIT 1';
+    const result = await pool.query<UserEntity>(query, [normalized]);
     return result.rows[0] || null;
   }
 
@@ -43,6 +44,22 @@ export class AuthRepository {
     const result = await pool.query<{ status: string }>(query, [userId]);
     return result.rows[0]?.status || null;
   }
+
+  async findCompanyStatusByCompanyId(companyId: number): Promise<string | null> {
+    const query = 'SELECT status FROM companies WHERE id = $1 LIMIT 1';
+    const result = await pool.query<{ status: string }>(query, [companyId]);
+    return result.rows[0]?.status || null;
+  }
+
+  async revokeAllCompanyRefreshTokens(companyId: number): Promise<void> {
+    await pool.query(
+      `UPDATE refresh_tokens 
+       SET revoked = TRUE, updated_at = NOW() 
+       WHERE user_id IN (SELECT id FROM users WHERE company_id = $1)`,
+      [companyId],
+    );
+  }
+
 
   async createUser(data: Partial<UserEntity>): Promise<UserEntity> {
     const query = `

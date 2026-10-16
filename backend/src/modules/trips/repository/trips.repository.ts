@@ -6,15 +6,99 @@ import { generateReferenceCode } from '../../../shared/utils/reference-code.util
 @Injectable()
 export class TripsRepository {
   async findAll(): Promise<Trip[]> {
-    const res = await pool.query<Trip>('SELECT * FROM trips ORDER BY id DESC');
+    const res = await pool.query<Trip>(
+      `SELECT t.*,
+              o.order_number,
+              o.pickup_location,
+              o.drop_location,
+              o.scheduled_at,
+              o.requested_date,
+              o.requested_time,
+              o.vehicle_type,
+              o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
+              c.id AS company_id,
+              c.name AS company_name
+         FROM trips t
+         LEFT JOIN orders o ON t.order_id = o.id
+         LEFT JOIN companies c ON o.company_id = c.id
+        ORDER BY t.id DESC`
+    );
+    return res.rows;
+  }
+
+  async findByCompanyId(companyId: number): Promise<Trip[]> {
+    const res = await pool.query<Trip>(
+      `SELECT t.*,
+              o.order_number,
+              o.pickup_location,
+              o.drop_location,
+              o.scheduled_at,
+              o.requested_date,
+              o.requested_time,
+              o.vehicle_type,
+              o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
+              c.id AS company_id,
+              c.name AS company_name
+         FROM trips t
+         JOIN orders o ON t.order_id = o.id
+         JOIN companies c ON o.company_id = c.id
+        WHERE o.company_id = $1
+        ORDER BY t.id DESC`,
+      [companyId]
+    );
     return res.rows;
   }
 
   async findById(idOrNumber: number | string): Promise<Trip | null> {
     const isNum = !isNaN(Number(idOrNumber));
-    const where = isNum ? 'id::text = $1 OR trip_number = $1' : 'trip_number = $1';
-    const res = await pool.query<Trip>(`SELECT * FROM trips WHERE ${where}`, [String(idOrNumber)]);
-    return res.rows[0] || null;
+    const where = isNum ? '(t.id::text = $1 OR t.trip_number = $1)' : 't.trip_number = $1';
+    const res = await pool.query<Trip>(
+      `SELECT t.*,
+              o.order_number,
+              o.pickup_location,
+              o.drop_location,
+              o.scheduled_at,
+              o.requested_date,
+              o.requested_time,
+              o.vehicle_type,
+              o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
+              c.id AS company_id,
+              c.name AS company_name
+         FROM trips t
+         LEFT JOIN orders o ON t.order_id = o.id
+         LEFT JOIN companies c ON o.company_id = c.id
+        WHERE ${where}`,
+      [String(idOrNumber)]
+    );
+    const trip = res.rows[0];
+    if (!trip) return null;
+
+    try {
+      const expRes = await pool.query(
+        `SELECT id, trip_id, expense_type, amount, description, receipt_url, created_at
+           FROM trip_expenses
+          WHERE trip_id = $1
+          ORDER BY id ASC`,
+        [trip.id]
+      );
+      trip.expenses = expRes.rows || [];
+    } catch {
+      trip.expenses = [];
+    }
+
+    return trip;
   }
 
   async findByOrderId(orderId: number): Promise<Trip | null> {
@@ -189,8 +273,51 @@ export class TripsRepository {
     };
   }
 
+  /**
+   * Resolves whether an ID is a users.id or a drivers.id, returning the actual drivers.id.
+   */
+  async resolveDriverId(userIdOrDriverId: number): Promise<number | null> {
+    if (!userIdOrDriverId) return null;
+    const num = Number(userIdOrDriverId);
+    if (isNaN(num)) return null;
+
+    // 1. Check if it matches a user_id in the drivers table
+    const byUserId = await pool.query('SELECT id FROM drivers WHERE user_id = $1', [num]);
+    if (byUserId.rows.length > 0) {
+      return Number(byUserId.rows[0].id);
+    }
+    // 2. Check if it is already a drivers.id
+    const byDriverId = await pool.query('SELECT id FROM drivers WHERE id = $1', [num]);
+    if (byDriverId.rows.length > 0) {
+      return Number(byDriverId.rows[0].id);
+    }
+    return null;
+  }
+
   async findByDriverId(driverId: number): Promise<Trip[]> {
-    const res = await pool.query<Trip>('SELECT * FROM trips WHERE driver_id = $1 ORDER BY id DESC', [driverId]);
+    const res = await pool.query<Trip>(
+      `SELECT t.*,
+              o.order_number,
+              o.pickup_location,
+              o.drop_location,
+              o.scheduled_at,
+              o.requested_date,
+              o.requested_time,
+              o.vehicle_type,
+              o.passenger_count,
+              o.contact_person,
+              o.contact_phone,
+              o.receiver_phone,
+              o.notes AS order_notes,
+              c.id AS company_id,
+              c.name AS company_name
+         FROM trips t
+         LEFT JOIN orders o ON t.order_id = o.id
+         LEFT JOIN companies c ON o.company_id = c.id
+        WHERE t.driver_id = $1
+        ORDER BY t.id DESC`,
+      [driverId]
+    );
     return res.rows;
   }
 
@@ -278,6 +405,9 @@ export class TripsRepository {
       }
     }
 
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
+
     const query = `
       UPDATE trips
       SET driver_id = $2,
@@ -290,11 +420,11 @@ export class TripsRepository {
           driver_address = COALESCE($8, driver_address),
           driver_snapshot = COALESCE($9::jsonb, driver_snapshot),
           updated_at = NOW()
-      WHERE id = $1
+      WHERE ${whereId}
       RETURNING *
     `;
     const res = await pool.query<Trip>(query, [
-      id,
+      String(id),
       driverId,
       notes || null,
       driverName,
@@ -307,31 +437,51 @@ export class TripsRepository {
     return res.rows[0] || null;
   }
 
-  async startTrip(id: number, startSelfieUrl?: string): Promise<Trip | null> {
+  async startTrip(id: number | string, startSelfieUrl?: string): Promise<Trip | null> {
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
     const query = `
       UPDATE trips
       SET status = 'ongoing',
           start_time = NOW(),
           start_selfie_url = COALESCE($2, start_selfie_url),
           updated_at = NOW()
-      WHERE id = $1
-      RETURNING *
+      WHERE ${whereId}
+      RETURNING id
     `;
-    const res = await pool.query<Trip>(query, [id, startSelfieUrl || null]);
-    return res.rows[0] || null;
+    const res = await pool.query(query, [String(id), startSelfieUrl || null]);
+    if (!res.rows[0]) return null;
+    return this.findById(res.rows[0].id);
   }
 
-  async completeTrip(id: number, closureSelfieUrl?: string): Promise<Trip | null> {
+  async completeTrip(id: number | string, closureSelfieUrl?: string): Promise<Trip | null> {
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
     const query = `
       UPDATE trips
       SET status = 'completed',
           end_time = NOW(),
           closure_selfie_url = COALESCE($2, closure_selfie_url),
           updated_at = NOW()
-      WHERE id = $1
+      WHERE ${whereId}
       RETURNING *
     `;
-    const res = await pool.query<Trip>(query, [id, closureSelfieUrl || null]);
+    const res = await pool.query<Trip>(query, [String(id), closureSelfieUrl || null]);
+    return res.rows[0] || null;
+  }
+
+  async cancelTrip(id: number | string, reason?: string): Promise<Trip | null> {
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
+    const query = `
+      UPDATE trips
+      SET status = 'cancelled',
+          notes = CASE WHEN $2::text IS NOT NULL THEN COALESCE(notes || ' | Cancellation reason: ' || $2, $2) ELSE notes END,
+          updated_at = NOW()
+      WHERE ${whereId}
+      RETURNING *
+    `;
+    const res = await pool.query<Trip>(query, [String(id), reason || null]);
     return res.rows[0] || null;
   }
 }

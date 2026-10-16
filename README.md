@@ -311,11 +311,10 @@ All API responses follow a uniform JSON structure:
 // Error Response
 {
   "success": false,
-  "statusCode": 400,
-  "message": "Validation failed: Phone number is required",
-  "error": "Bad Request",
-  "timestamp": "2026-10-10T18:00:00.000Z",
-  "path": "/api/v1/driver/send-otp"
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Must be a valid phone number"
+  }
 }
 ```
 

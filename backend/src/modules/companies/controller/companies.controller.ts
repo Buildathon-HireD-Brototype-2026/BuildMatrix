@@ -358,4 +358,35 @@ export class CompaniesController {
     const data = await this.companiesService.verifyCompany(id);
     return ResponseUtil.success(data, MESSAGES.COMPANIES.VERIFIED);
   }
+
+  /**
+   * POST /api/v1/companies/:id/block or POST /api/v1/admin/companies/:id/block
+   * Admin blocks / suspends a company account, revoking active sessions and blocking logins.
+   */
+  @Post(COMPANIES_ROUTES.BLOCK)
+  @Roles('admin')
+  @ApiOperation({ summary: 'Admin blocks/suspends company', description: "Transitions company status to 'suspended' and terminates active login sessions." })
+  @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
+  @ApiResponse({ status: 200, description: 'Company blocked successfully' })
+  @ApiResponse({ status: 404, description: 'Company not found' })
+  async blockCompany(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.companiesService.blockCompany(id);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.BLOCKED);
+  }
+
+  /**
+   * POST /api/v1/companies/:id/allow or POST /api/v1/admin/companies/:id/allow
+   * Admin allows / activates a company account, restoring portal access.
+   */
+  @Post(COMPANIES_ROUTES.ALLOW)
+  @Roles('admin')
+  @ApiOperation({ summary: 'Admin allows/activates company', description: "Transitions company status to 'active' and restores portal access." })
+  @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
+  @ApiResponse({ status: 200, description: 'Company allowed successfully' })
+  @ApiResponse({ status: 404, description: 'Company not found' })
+  async allowCompany(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.companiesService.allowCompany(id);
+    return ResponseUtil.success(data, MESSAGES.COMPANIES.ALLOWED);
+  }
 }
+

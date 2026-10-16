@@ -3,6 +3,7 @@ import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { AdminOrder, AcceptOrderPayload } from '../types';
 import { ordersApi, AssignableDriver } from '../services/ordersApi';
+import { DriverCalendarModal } from '../../drivers/components/DriverCalendarModal';
 
 interface AcceptOrderModalProps {
   isOpen: boolean;
@@ -207,6 +208,8 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
   const [selectedDriverId, setSelectedDriverId] = useState('');
   const [driverSearch, setDriverSearch] = useState('');
   const [proximityFilter, setProximityFilter] = useState<'all' | '0' | '1' | '2'>('all');
+  const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'available'>('all');
+  const [calendarDriver, setCalendarDriver] = useState<{ id: number; name: string } | null>(null);
   const [notes, setNotes] = useState('');
 
   // ── Override Duration State ──
@@ -242,6 +245,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     setSelectedDriverId('');
     setDriverSearch('');
     setProximityFilter('all');
+    setAvailabilityFilter('all');
     setNotes(order.notes ? `Instructions: ${order.notes}` : '');
     setError(null);
     setIsEditingRoute(false);
@@ -255,9 +259,19 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     setOverrideMinutes(String(initMins || 15));
     setIsOverridingDuration(false);
 
+    // Extract clean date (YYYY-MM-DD) and time (HH:mm)
+    const orderDate = order.requested_date || (order.scheduled_at ? order.scheduled_at.split('T')[0] : undefined);
+    const orderTime = order.requested_time || undefined;
+
     setIsLoadingDrivers(true);
     ordersApi
-      .getDrivers({ pincode: pickup.pincode, district: pickup.district, state: pickup.state })
+      .getDrivers({
+        pincode: pickup.pincode,
+        district: pickup.district,
+        state: pickup.state,
+        date: orderDate,
+        time: orderTime,
+      })
       .then((data) => setDrivers(data))
       .catch(() => setDrivers([]))
       .finally(() => setIsLoadingDrivers(false));
@@ -288,9 +302,21 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     return { exact, district, state };
   }, [drivers, pickup]);
 
-  // Filtered driver list (search + proximity filter)
+  const countAvailable = useMemo(() => {
+    return drivers.filter((d) => d.availability_status === 'available').length;
+  }, [drivers]);
+
+  const selectedDriver = useMemo(() => {
+    return drivers.find((d) => String(d.id) === selectedDriverId);
+  }, [drivers, selectedDriverId]);
+
+  // Filtered driver list with Tiered Availability Sorting
   const filteredDrivers = useMemo(() => {
-    let list = drivers;
+    let list = [...drivers];
+
+    if (availabilityFilter === 'available') {
+      list = list.filter((d) => d.availability_status === 'available');
+    }
 
     if (proximityFilter !== 'all') {
       const targetScore = parseInt(proximityFilter, 10);
@@ -298,18 +324,40 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     }
 
     const q = driverSearch.toLowerCase().trim();
-    if (!q) return list;
+    if (q) {
+      list = list.filter(
+        (d) =>
+          (d.name ?? '').toLowerCase().includes(q) ||
+          (d.city ?? '').toLowerCase().includes(q) ||
+          (d.district ?? '').toLowerCase().includes(q) ||
+          (d.pincode ?? '').includes(q) ||
+          (d.phone ?? '').includes(q) ||
+          String(d.id).includes(q)
+      );
+    }
 
-    return list.filter(
-      (d) =>
-        (d.name ?? '').toLowerCase().includes(q) ||
-        (d.city ?? '').toLowerCase().includes(q) ||
-        (d.district ?? '').toLowerCase().includes(q) ||
-        (d.pincode ?? '').includes(q) ||
-        (d.phone ?? '').includes(q) ||
-        String(d.id).includes(q)
-    );
-  }, [drivers, driverSearch, proximityFilter, pickup]);
+    // Prioritize:
+    // Tier 1 (Top): Drivers with availability_status === 'available'
+    // Tier 2 (Middle): Drivers with availability_status === 'off_duty'
+    // Tier 3 (Bottom): Drivers with availability_status === 'booked' or 'leave' or 'unavailable'
+    const getAvailTier = (status?: string) => {
+      if (status === 'available') return 1;
+      if (status === 'off_duty') return 2;
+      return 3;
+    };
+
+    list.sort((a, b) => {
+      const tierA = getAvailTier(a.availability_status);
+      const tierB = getAvailTier(b.availability_status);
+      if (tierA !== tierB) return tierA - tierB;
+      const proxA = a.proximity_score ?? getDriverProximity(a, pickup).score;
+      const proxB = b.proximity_score ?? getDriverProximity(b, pickup).score;
+      if (proxA !== proxB) return proxA - proxB;
+      return (a.name ?? '').localeCompare(b.name ?? '');
+    });
+
+    return list;
+  }, [drivers, availabilityFilter, proximityFilter, driverSearch, pickup]);
 
   const isFareValid = useMemo(() => {
     const num = Number(tripAmount);
@@ -370,6 +418,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
   );
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -532,13 +581,16 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   />
                 </div>
 
-                {/* Proximity Tier Filter Pills */}
+                {/* Filter Pills */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => setProximityFilter('all')}
+                    onClick={() => {
+                      setAvailabilityFilter('all');
+                      setProximityFilter('all');
+                    }}
                     className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
-                      proximityFilter === 'all'
+                      availabilityFilter === 'all' && proximityFilter === 'all'
                         ? 'bg-primary text-white border-primary shadow-xs'
                         : 'bg-surface dark:bg-surface-container hover:bg-surface-container-high text-on-surface-variant border-border'
                     }`}
@@ -547,18 +599,31 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setProximityFilter('0')}
+                    onClick={() => {
+                      setAvailabilityFilter((prev) => (prev === 'available' ? 'all' : 'available'));
+                    }}
+                    className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
+                      availabilityFilter === 'available'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                    }`}
+                  >
+                    🟢 Available ({countAvailable})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProximityFilter(proximityFilter === '0' ? 'all' : '0')}
                     className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
                       proximityFilter === '0'
                         ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                        : 'bg-surface dark:bg-surface-container hover:bg-surface-container-high text-on-surface-variant border-border'
                     }`}
                   >
                     Same area ({tierCounts.exact})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setProximityFilter('1')}
+                    onClick={() => setProximityFilter(proximityFilter === '1' ? 'all' : '1')}
                     className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
                       proximityFilter === '1'
                         ? 'bg-primary text-white border-primary shadow-xs'
@@ -569,7 +634,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setProximityFilter('2')}
+                    onClick={() => setProximityFilter(proximityFilter === '2' ? 'all' : '2')}
                     className={`px-2.5 py-1 text-[11px] rounded-lg font-semibold border transition-all cursor-pointer ${
                       proximityFilter === '2'
                         ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
@@ -626,61 +691,160 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   filteredDrivers.map((d) => {
                     const isSelected = selectedDriverId === String(d.id);
                     const proximity = getDriverProximity(d, pickup);
+                    const isTier3 =
+                      d.availability_status === 'booked' ||
+                      d.availability_status === 'leave' ||
+                      d.availability_status === 'unavailable';
                     return (
                       <label
                         key={d.id}
                         onClick={() => setSelectedDriverId(String(d.id))}
-                        className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                        className={`flex items-start sm:items-center gap-2.5 sm:gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
                           isSelected
                             ? 'bg-primary/10 dark:bg-primary/20 border-primary/40 ring-1 ring-primary/30'
                             : 'bg-surface dark:bg-surface-container hover:bg-surface-container-high/40 border-border'
-                        }`}
+                        } ${isTier3 && !isSelected ? 'opacity-70 hover:opacity-100' : ''}`}
                       >
-                        <input
-                          type="radio"
-                          name="driverSelection"
-                          checked={isSelected}
-                          onChange={() => setSelectedDriverId(String(d.id))}
-                          className="w-4 h-4 text-primary accent-primary"
-                        />
-                        <div className="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant font-bold text-xs flex items-center justify-center shrink-0">
-                          {getInitials(d.name)}
+                        <div className="flex items-center gap-2 shrink-0 pt-0.5 sm:pt-0">
+                          <input
+                            type="radio"
+                            name="driverSelection"
+                            checked={isSelected}
+                            onChange={() => setSelectedDriverId(String(d.id))}
+                            className="w-4 h-4 text-primary accent-primary cursor-pointer"
+                          />
+                          <div className="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant font-bold text-xs flex items-center justify-center shrink-0">
+                            {getInitials(d.name)}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-on-surface block truncate">
+
+                        <div className="flex-1 min-w-0 space-y-1">
+                          {/* Driver Name & Badges Row (never overlap, wraps neatly) */}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-xs text-on-surface block truncate max-w-[140px] sm:max-w-none">
                               {d.name}
                             </span>
+
                             {/* Proximity Tier Badge */}
                             {proximity.score <= 2 && (
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-tight shrink-0 shadow-xs ${proximity.className}`}>
                                 {proximity.label}
                               </span>
                             )}
+
+                            {/* Real-time Status Badge */}
+                            {d.availability_status === 'available' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                <span>Available {d.shift_window ? `(${d.shift_window})` : ''}</span>
+                              </span>
+                            )}
+                            {d.availability_status === 'booked' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                <span>Booked {d.conflict_trip ? `(${d.conflict_trip})` : ''}</span>
+                              </span>
+                            )}
+                            {d.availability_status === 'leave' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1 shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                <span>On Leave</span>
+                              </span>
+                            )}
+                            {(d.availability_status === 'off_duty' || !d.availability_status) && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-high text-on-surface-variant border border-border inline-flex items-center shrink-0">
+                                Off Duty
+                              </span>
+                            )}
+                            {d.availability_status === 'unavailable' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-container-high text-on-surface-variant border border-border inline-flex items-center shrink-0">
+                                Unavailable
+                              </span>
+                            )}
                           </div>
-                          <span className="text-[11px] text-on-surface-variant block truncate">
-                            {d.pincode ? `${d.pincode} | ` : ''}{d.district || d.city || 'Kozhikode'} | {d.state || 'Kerala'}
-                          </span>
+
+                          {/* Location & Phone Line */}
+                          <div className="flex items-center gap-2 text-[11px] text-on-surface-variant flex-wrap">
+                            <span className="truncate">
+                              {d.pincode ? `${d.pincode} · ` : ''}{d.district || d.city || 'Kozhikode'} · {d.state || 'Kerala'}
+                            </span>
+                            {d.phone && (
+                              <span className="inline-flex items-center gap-1 shrink-0 font-mono text-[11px]">
+                                <span className="material-symbols-outlined text-[13px]">call</span>
+                                <span>{d.phone}</span>
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        {/* Status Badge */}
-                        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-semibold shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>Active</span>
+                        {/* Monthly Availability Button */}
+                        <div className="shrink-0 self-center pl-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              setCalendarDriver({ id: d.id, name: d.name || `Driver #${d.id}` });
+                            }}
+                            className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10 rounded-lg border border-primary/20 hover:border-primary/40 transition-all cursor-pointer whitespace-nowrap"
+                            title="View driver's monthly shift & trip schedule"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">calendar_month</span>
+                            <span className="hidden xs:inline sm:inline">Monthly</span>
+                          </button>
                         </div>
-
-                        {/* Phone */}
-                        {d.phone && (
-                          <div className="flex items-center gap-1 text-[11px] text-on-surface-variant shrink-0 pl-1">
-                            <span className="material-symbols-outlined text-[14px]">call</span>
-                            <span>{d.phone}</span>
-                          </div>
-                        )}
                       </label>
                     );
                   })
                 )}
               </div>
+
+              {/* Schedule Conflict Safety Warning Banner */}
+              {selectedDriver && selectedDriver.availability_status === 'booked' && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-start justify-between gap-2.5 text-xs text-rose-800 dark:text-rose-300">
+                  <div className="flex items-start gap-2.5">
+                    <span className="material-symbols-outlined text-[18px] text-rose-600 shrink-0 mt-0.5">warning</span>
+                    <div>
+                      <p className="font-bold">Schedule Conflict Warning:</p>
+                      <p className="mt-0.5">
+                        <strong>{selectedDriver.name}</strong> is already assigned to trip{' '}
+                        <span className="font-mono font-bold underline">{selectedDriver.conflict_trip}</span> on this date/time. 
+                        Assigning this driver may create an overlapping conflict.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCalendarDriver({ id: selectedDriver.id, name: selectedDriver.name || `Driver #${selectedDriver.id}` })}
+                        className="mt-2 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-surface border border-rose-500/30 hover:bg-rose-500/10 text-rose-700 dark:text-rose-300 transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">calendar_month</span>
+                        <span>View Monthly Availability</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {selectedDriver && selectedDriver.availability_status === 'leave' && (
+                <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-start justify-between gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                  <div className="flex items-start gap-2.5">
+                    <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">event_busy</span>
+                    <div>
+                      <p className="font-bold">Driver On Leave:</p>
+                      <p className="mt-0.5 text-amber-700 dark:text-amber-300">
+                        <strong>{selectedDriver.name}</strong> is recorded on leave for this scheduled date. Please verify driver availability before proceeding.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCalendarDriver({ id: selectedDriver.id, name: selectedDriver.name || `Driver #${selectedDriver.id}` })}
+                        className="mt-2 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-surface border border-amber-500/30 hover:bg-amber-500/10 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">calendar_month</span>
+                        <span>View Monthly Availability</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* ─── SECTION 4: DISPATCH INSTRUCTIONS & INTERNAL NOTES ─── */}
@@ -914,5 +1078,13 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
         </div>
       </form>
     </Modal>
+
+    <DriverCalendarModal
+      isOpen={Boolean(calendarDriver)}
+      driverId={calendarDriver?.id ?? null}
+      driverName={calendarDriver?.name}
+      onClose={() => setCalendarDriver(null)}
+    />
+  </>
   );
 };

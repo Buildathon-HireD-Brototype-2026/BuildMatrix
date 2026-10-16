@@ -40,12 +40,24 @@ export class DriversService {
     @Optional() private readonly pushService?: PushNotificationService,
   ) {}
 
-  async getAllDrivers(): Promise<Driver[]> {
-    return this.driversRepository.findAll();
+  async getAllDrivers(status?: string, search?: string): Promise<any[]> {
+    return this.driversRepository.findAllFleet(status, search);
   }
 
-  async getAssignableDrivers(pickupPincode?: string, pickupDistrict?: string, pickupState?: string) {
-    return this.driversRepository.findAllAssignable(pickupPincode, pickupDistrict, pickupState);
+  async getAssignableDrivers(
+    pickupPincode?: string,
+    pickupDistrict?: string,
+    pickupState?: string,
+    scheduledDate?: string,
+    scheduledTime?: string,
+  ) {
+    return this.driversRepository.findAllAssignable(
+      pickupPincode,
+      pickupDistrict,
+      pickupState,
+      scheduledDate,
+      scheduledTime,
+    );
   }
 
   async getDriverById(id: number): Promise<Driver> {
@@ -597,6 +609,34 @@ export class DriversService {
   }
 
   /**
+   * Admin: Block driver and immediately revoke active sessions
+   */
+  async blockDriver(driverId: number, reason?: string) {
+    const driver = await this.driversRepository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.updateDriverStatus(driverId, 'blocked', reason);
+  }
+
+  /**
+   * Admin: Allow / unblock driver
+   */
+  async allowDriver(driverId: number) {
+    const driver = await this.driversRepository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.updateDriverStatus(driverId, 'active');
+  }
+
+  /**
    * Driver: Save Expo push notification token
    */
   async savePushToken(userId: number, token: string): Promise<void> {
@@ -617,7 +657,35 @@ export class DriversService {
   }
 
   /**
-   * Driver: Retrieve calendar availability slots
+   * Admin: Get daily driver roster combining shifts & booked trips.
+   */
+  async getRoster(dateStr?: string, district?: string, search?: string) {
+    const today = new Date().toISOString().slice(0, 10);
+    const date = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim()) ? dateStr.trim() : today;
+    return this.driversRepository.getRosterByDate(date, district, search);
+  }
+
+  /**
+   * Admin: Get monthly calendar of shifts & trips for an individual driver.
+   */
+  async getDriverMonthlyCalendar(driverId: number, monthStr?: string) {
+    const now = new Date();
+    let year = now.getFullYear();
+    let month = now.getMonth() + 1;
+
+    if (monthStr && /^\d{4}-\d{2}$/.test(monthStr.trim())) {
+      const [y, m] = monthStr.trim().split('-').map(Number);
+      if (y >= 2020 && y <= 2040 && m >= 1 && m <= 12) {
+        year = y;
+        month = m;
+      }
+    }
+
+    return this.driversRepository.getDriverMonthlyCalendar(driverId, year, month);
+  }
+
+  /**
+   * Driver / Admin: Retrieve calendar availability slots
    */
   async getAvailability(userId: number, startDate?: string, endDate?: string) {
     const driver = await this.driversRepository.findByUserId(userId);
@@ -681,7 +749,7 @@ export class DriversService {
       });
     }
 
-    if (slot.driver_id !== driver.id) {
+    if (Number(slot.driver_id) !== Number(driver.id)) {
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
         message: 'Unauthorized access to availability slot',
@@ -727,7 +795,7 @@ export class DriversService {
       });
     }
 
-    if (slot.driver_id !== driver.id) {
+    if (Number(slot.driver_id) !== Number(driver.id)) {
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
         message: 'Unauthorized access to availability slot',

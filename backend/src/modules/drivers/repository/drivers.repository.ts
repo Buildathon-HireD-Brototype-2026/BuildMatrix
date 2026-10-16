@@ -26,6 +26,106 @@ export class DriversRepository {
     return res.rows;
   }
 
+  async findAllFleet(status?: string, search?: string): Promise<any[]> {
+    let query = `
+      SELECT
+        d.id,
+        d.user_id,
+        d.status,
+        d.license_number,
+        d.license_expiry,
+        d.license_types,
+        d.address,
+        d.date_of_birth,
+        d.rejection_reason,
+        d.submitted_at,
+        d.created_at,
+        d.updated_at,
+        u.name,
+        u.phone,
+        u.email,
+        u.status AS user_status
+      FROM drivers d
+      INNER JOIN users u ON u.id = d.user_id
+      WHERE 1=1
+    `;
+    const values: any[] = [];
+    let idx = 1;
+
+    if (status && status !== 'all') {
+      if (status === 'blocked') {
+        query += ` AND (d.status = 'blocked' OR d.status = 'suspended' OR u.status = 'blocked' OR u.status = 'suspended')`;
+      } else {
+        query += ` AND d.status = $${idx++}`;
+        values.push(status);
+      }
+    }
+
+    if (search && search.trim() !== '') {
+      query += ` AND (u.name ILIKE $${idx} OR u.phone ILIKE $${idx} OR d.license_number ILIKE $${idx} OR u.email ILIKE $${idx})`;
+      values.push(`%${search.trim()}%`);
+      idx++;
+    }
+
+    query += ' ORDER BY d.id DESC';
+    const res = await pool.query(query, values);
+    return res.rows;
+  }
+
+  async updateDriverStatus(
+    driverId: number,
+    status: 'active' | 'blocked' | 'suspended' | 'inactive',
+    reason?: string,
+  ): Promise<any> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const driverRes = await client.query(
+        `UPDATE drivers
+         SET status = $1,
+             rejection_reason = $2,
+             updated_at = NOW()
+         WHERE id = $3
+         RETURNING *`,
+        [status, reason || null, driverId],
+      );
+
+      const driver = driverRes.rows[0];
+      if (!driver) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      // Sync status in users table
+      await client.query(
+        `UPDATE users
+         SET status = $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [status, driver.user_id],
+      );
+
+      // If blocked, suspended, or inactive, revoke all active refresh tokens for this driver user
+      if (status === 'blocked' || status === 'suspended' || status === 'inactive') {
+        await client.query(
+          `UPDATE refresh_tokens
+           SET revoked = TRUE, updated_at = NOW()
+           WHERE user_id = $1`,
+          [driver.user_id],
+        );
+      }
+
+      await client.query('COMMIT');
+      return driver;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async findById(id: number): Promise<Driver | null> {
     const res = await pool.query<Driver>('SELECT * FROM drivers WHERE id = $1', [id]);
     return res.rows[0] || null;
@@ -634,11 +734,11 @@ export class DriversRepository {
 
     if (startDate) {
       params.push(startDate);
-      query += ` AND date >= $${params.length}`;
+      query += ` AND date >= $${params.length}::date`;
     }
     if (endDate) {
       params.push(endDate);
-      query += ` AND date <= $${params.length}`;
+      query += ` AND date <= $${params.length}::date`;
     }
 
     query += ` ORDER BY date ASC, start_time ASC`;
@@ -753,7 +853,13 @@ export class DriversRepository {
    *  3. Look up pickup pincode in postal_pincode_cache (passed from the order address)
    *  4. Score and sort
    */
-  async findAllAssignable(pickupPincode?: string, pickupDistrict?: string, pickupState?: string): Promise<AssignableDriverRow[]> {
+  async findAllAssignable(
+    pickupPincode?: string,
+    pickupDistrict?: string,
+    pickupState?: string,
+    scheduledDate?: string,
+    scheduledTime?: string,
+  ): Promise<AssignableDriverRow[]> {
     // Fetch all active/pending drivers with user info + address JSONB
     const driversRes = await pool.query<{
       id: number;
@@ -774,7 +880,7 @@ export class DriversRepository {
         d.address
       FROM drivers d
       INNER JOIN users u ON u.id = d.user_id
-      WHERE d.status IN ('active', 'pending')
+      WHERE d.status = 'active'
       ORDER BY d.id ASC
     `);
 
@@ -850,47 +956,529 @@ export class DriversRepository {
       }
     }
 
+    // If scheduledDate is provided, enrich with real-time availability and trip conflicts
+    let availabilityMap: Record<number, { status: string; conflictTrip?: string; shiftWindow?: string }> = {};
+    if (scheduledDate) {
+      try {
+        const availRes = await pool.query<{ driver_id: number; status: string; start_time: string; end_time: string }>(
+          `SELECT driver_id, status, start_time::text, end_time::text FROM driver_availability WHERE date = $1::date`,
+          [scheduledDate]
+        );
+        const tripsRes = await pool.query<{
+          driver_id: number;
+          trip_number: string;
+          start_time: string | null;
+          end_time: string | null;
+          estimated_duration_minutes: number | null;
+          order_scheduled_at: string | null;
+          order_requested_time: string | null;
+          order_duration: number | null;
+        }>(
+          `SELECT t.driver_id, t.trip_number,
+                  t.start_time::text as start_time,
+                  t.end_time::text as end_time,
+                  t.estimated_duration_minutes,
+                  o.scheduled_at::text as order_scheduled_at,
+                  o.requested_time::text as order_requested_time,
+                  o.estimated_duration_minutes as order_duration
+             FROM trips t
+             LEFT JOIN orders o ON t.order_id = o.id
+            WHERE t.driver_id IS NOT NULL
+              AND t.status IN ('assigned', 'ongoing')
+              AND (
+                (o.scheduled_at IS NOT NULL AND o.scheduled_at::date = $1::date)
+                OR (o.scheduled_at IS NULL AND o.requested_date = $1::date)
+                OR (t.start_time IS NOT NULL AND t.start_time::date = $1::date)
+              )`,
+          [scheduledDate]
+        );
+
+        const parseTimeToMinutes = (tStr?: string | null): number | null => {
+          if (!tStr) return null;
+          const match = tStr.match(/(\d{2}):(\d{2})/);
+          if (!match) return null;
+          const hours = parseInt(match[1], 10);
+          const minutes = parseInt(match[2], 10);
+          if (isNaN(hours) || isNaN(minutes)) return null;
+          return hours * 60 + minutes;
+        };
+
+        const reqStartMin = parseTimeToMinutes(scheduledTime);
+        const reqEndMin = reqStartMin !== null ? reqStartMin + 60 : null;
+
+        const conflictingTripByDriver: Record<number, string> = {};
+        for (const tr of tripsRes.rows) {
+          if (conflictingTripByDriver[tr.driver_id]) continue;
+
+          if (reqStartMin !== null && reqEndMin !== null) {
+            const tripStartMin = parseTimeToMinutes(tr.order_requested_time || tr.order_scheduled_at || tr.start_time);
+            if (tripStartMin !== null) {
+              const duration = tr.estimated_duration_minutes || tr.order_duration || 60;
+              const tripEndMin = tr.end_time ? (parseTimeToMinutes(tr.end_time) ?? (tripStartMin + duration)) : (tripStartMin + duration);
+              // Overlap condition: NOT (new_trip_end <= existing_trip_start OR new_trip_start >= existing_trip_end)
+              if (!(reqEndMin <= tripStartMin || reqStartMin >= tripEndMin)) {
+                conflictingTripByDriver[tr.driver_id] = tr.trip_number;
+              }
+            } else {
+              conflictingTripByDriver[tr.driver_id] = tr.trip_number;
+            }
+          } else {
+            conflictingTripByDriver[tr.driver_id] = tr.trip_number;
+          }
+        }
+
+        const slotByDriver: Record<number, { status: string; start_time: string; end_time: string }> = {};
+        for (const av of availRes.rows) {
+          slotByDriver[av.driver_id] = av;
+        }
+
+        for (const d of parsed) {
+          const tripConf = conflictingTripByDriver[d.id];
+          const slot = slotByDriver[d.id];
+          if (tripConf) {
+            availabilityMap[d.id] = { status: 'booked', conflictTrip: tripConf };
+          } else if (slot) {
+            if (slot.status === 'leave') {
+              availabilityMap[d.id] = { status: 'leave' };
+            } else if (slot.status === 'unavailable') {
+              availabilityMap[d.id] = { status: 'unavailable' };
+            } else if (slot.status === 'available') {
+              const startFormatted = slot.start_time.slice(0, 5);
+              const endFormatted = slot.end_time.slice(0, 5);
+              if (scheduledTime) {
+                const reqTimeFormatted = scheduledTime.slice(0, 5);
+                if (reqTimeFormatted < startFormatted || reqTimeFormatted > endFormatted) {
+                  // Trip is outside driver's working hours
+                  availabilityMap[d.id] = { status: 'off_duty', shiftWindow: `${startFormatted} – ${endFormatted}` };
+                } else {
+                  // Trip falls squarely inside working hours
+                  availabilityMap[d.id] = { status: 'available', shiftWindow: `${startFormatted} – ${endFormatted}` };
+                }
+              } else {
+                availabilityMap[d.id] = { status: 'available', shiftWindow: `${startFormatted} – ${endFormatted}` };
+              }
+            }
+          } else {
+            availabilityMap[d.id] = { status: 'off_duty' };
+          }
+        }
+      } catch (err) {
+        console.error('Failed to query availability in findAllAssignable:', err);
+      }
+    }
+
     // Score each driver
-    const scored: (AssignableDriverRow & { _score: number })[] = parsed.map(d => {
+    const scored: (AssignableDriverRow & { _proximityScore: number; _availScore: number })[] = parsed.map(d => {
       const cached = pincodeMap[d.pincode];
       const dDistrict = (cached?.district ?? d.district).toLowerCase().trim();
       const dState    = (cached?.state    ?? d.state).toLowerCase().trim();
       const pDistrict = resolvedPickupDistrict.toLowerCase().trim();
       const pState    = resolvedPickupState.toLowerCase().trim();
 
-      let score = 3;
+      let proximityScore = 3;
       if (pickupPincode && d.pincode && d.pincode === pickupPincode) {
-        score = 0;
+        proximityScore = 0;
       } else if (pDistrict && dDistrict && (dDistrict.includes(pDistrict) || pDistrict.includes(dDistrict))) {
-        score = 1;
+        proximityScore = 1;
       } else if (pState && dState && (dState.includes(pState) || pState.includes(dState))) {
-        score = 2;
+        proximityScore = 2;
       }
 
+      const avail = availabilityMap[d.id];
+      // Available = 0, Off Duty = 1, Booked / Leave / Unavailable = 2
+      const availScore = avail?.status === 'available' ? 0 : avail?.status === 'off_duty' ? 1 : 2;
+
       return {
-        id:             d.id,
-        user_id:        d.user_id,
-        status:         d.status,
-        license_number: d.license_number,
-        name:           d.name,
-        phone:          d.phone,
-        city:           d.city || (cached?.district ?? null) || null,
-        district:       (cached?.district ?? d.district) || null,
-        state:          (cached?.state    ?? d.state)    || null,
-        pincode:        d.pincode || null,
-        proximity_score: score,
-        _score:         score,
+        id:                  d.id,
+        user_id:             d.user_id,
+        status:              d.status,
+        license_number:      d.license_number,
+        name:                d.name,
+        phone:               d.phone,
+        city:                d.city || (cached?.district ?? null) || null,
+        district:            (cached?.district ?? d.district) || null,
+        state:               (cached?.state    ?? d.state)    || null,
+        pincode:             d.pincode || null,
+        proximity_score:     proximityScore,
+        availability_status: avail?.status || 'available',
+        conflict_trip:       avail?.conflictTrip || null,
+        shift_window:        avail?.shiftWindow || null,
+        _proximityScore:     proximityScore,
+        _availScore:         availScore,
       };
     });
 
-    // Sort: score ASC, then name ASC within same tier
+    // Sort by: Availability first, then Proximity (Same area -> District -> State), then Name
     scored.sort((a, b) =>
-      a._score !== b._score
-        ? a._score - b._score
+      a._availScore !== b._availScore
+        ? a._availScore - b._availScore
+        : a._proximityScore !== b._proximityScore
+        ? a._proximityScore - b._proximityScore
         : (a.name ?? '').localeCompare(b.name ?? ''),
     );
 
-    return scored.map(({ _score, ...rest }) => rest);
+    return scored.map(({ _proximityScore, _availScore, ...rest }) => rest);
+  }
+
+  /**
+   * Admin: Get daily roster of all drivers combining availability slots & booked trips.
+   */
+  async getRosterByDate(date: string, district?: string, search?: string): Promise<DriverRosterItem[]> {
+    // 1. Fetch all drivers with users
+    const driversRes = await pool.query<{
+      id: number;
+      user_id: number;
+      status: string;
+      license_number: string | null;
+      name: string | null;
+      phone: string | null;
+      address: any;
+    }>(`
+      SELECT d.id, d.user_id, d.status, d.license_number, u.name, u.phone, d.address
+        FROM drivers d
+        JOIN users u ON d.user_id = u.id
+       WHERE d.status IN ('active', 'pending')
+       ORDER BY u.name ASC
+    `);
+
+    // 2. Fetch driver availability slots for target date
+    const slotsRes = await pool.query<{
+      id: number;
+      driver_id: number;
+      date: string;
+      start_time: string;
+      end_time: string;
+      status: string;
+      notes: string | null;
+    }>(`
+      SELECT id, driver_id, date::text as date, start_time::text as start_time, end_time::text as end_time,
+             status, notes
+        FROM driver_availability
+       WHERE date = $1::date
+    `, [date]);
+
+    // 3. Fetch scheduled/active trips for target date
+    const tripsRes = await pool.query<{
+      id: number;
+      trip_number: string;
+      driver_id: number;
+      trip_status: string;
+      start_time: string | null;
+      end_time: string | null;
+      estimated_duration_minutes: number | null;
+      order_number: string | null;
+      pickup_location: string | null;
+      drop_location: string | null;
+      scheduled_at: string | null;
+      requested_time: string | null;
+    }>(`
+      SELECT t.id, t.trip_number, t.driver_id, t.status AS trip_status,
+             t.start_time::text as start_time, t.end_time::text as end_time,
+             t.estimated_duration_minutes,
+             o.order_number, o.pickup_location, o.drop_location,
+             o.scheduled_at::text as scheduled_at, o.requested_time::text as requested_time
+        FROM trips t
+        LEFT JOIN orders o ON t.order_id = o.id
+       WHERE t.driver_id IS NOT NULL
+         AND t.status IN ('assigned', 'ongoing')
+         AND (
+           (o.scheduled_at IS NOT NULL AND o.scheduled_at::date = $1::date)
+           OR (o.scheduled_at IS NULL AND o.requested_date = $1::date)
+           OR (t.start_time IS NOT NULL AND t.start_time::date = $1::date)
+         )
+    `, [date]);
+
+    // Group slots by driver_id
+    const slotsByDriver: Record<number, typeof slotsRes.rows> = {};
+    for (const s of slotsRes.rows) {
+      if (!slotsByDriver[s.driver_id]) slotsByDriver[s.driver_id] = [];
+      slotsByDriver[s.driver_id].push(s);
+    }
+
+    // Group trips by driver_id
+    const tripsByDriver: Record<number, typeof tripsRes.rows> = {};
+    for (const t of tripsRes.rows) {
+      if (!tripsByDriver[t.driver_id]) tripsByDriver[t.driver_id] = [];
+      tripsByDriver[t.driver_id].push(t);
+    }
+
+    const roster: DriverRosterItem[] = [];
+
+    for (const d of driversRes.rows) {
+      let addr: Record<string, string> = {};
+      if (d.address) {
+        try {
+          addr = typeof d.address === 'string' ? JSON.parse(d.address) : d.address;
+        } catch {
+          if (typeof d.address === 'string') {
+            const raw = d.address;
+            const pinMatch = raw.match(/\b\d{6}\b/);
+            const pincode = pinMatch ? pinMatch[0] : '';
+            const cleaned = raw.replace(/\b\d{6}\b/g, '').replace(/\bIndia\b/gi, '').trim();
+            const parts = cleaned.split(',').map(s => s.trim()).filter(Boolean);
+            const state = parts.length > 0 ? parts[parts.length - 1] : '';
+            const dist = parts.length > 1 ? parts[parts.length - 2] : (parts[0] ?? '');
+            addr = { pincode, state, district: dist, city: dist };
+          }
+        }
+      }
+
+      const driverDistrict = (addr.district ?? addr.city ?? '').trim();
+
+      // Filter by district if requested
+      if (district && district.trim() !== '' && district !== 'all') {
+        if (!driverDistrict.toLowerCase().includes(district.toLowerCase().trim())) {
+          continue;
+        }
+      }
+
+      // Filter by search query if requested
+      if (search && search.trim() !== '') {
+        const q = search.toLowerCase().trim();
+        const matchesName = (d.name || '').toLowerCase().includes(q);
+        const matchesPhone = (d.phone || '').includes(q);
+        const matchesLicense = (d.license_number || '').toLowerCase().includes(q);
+        const matchesDist = driverDistrict.toLowerCase().includes(q);
+        if (!matchesName && !matchesPhone && !matchesLicense && !matchesDist) {
+          continue;
+        }
+      }
+
+      const dSlots = slotsByDriver[d.id] || [];
+      const dTrips = tripsByDriver[d.id] || [];
+
+      let effectiveStatus: DriverRosterItem['effective_status'] = 'off_duty';
+      let statusLabel = 'Off Duty';
+      let statusSummary = 'No shift scheduled';
+
+      // 1. If assigned/ongoing trip exists on this day -> BOOKED
+      if (dTrips.length > 0) {
+        effectiveStatus = 'booked';
+        statusLabel = 'Booked';
+        const tripNum = dTrips[0].trip_number || `TRP-${dTrips[0].id}`;
+        const timeStr = dTrips[0].requested_time ? dTrips[0].requested_time.slice(0, 5) : '';
+        statusSummary = timeStr ? `Trip scheduled · ${timeStr} (${tripNum})` : `Trip scheduled (${tripNum})`;
+      }
+      // 2. Else check for leave
+      else if (dSlots.some(s => s.status === 'leave')) {
+        effectiveStatus = 'leave';
+        statusLabel = 'On Leave';
+        statusSummary = 'Leave scheduled for the day';
+      }
+      // 3. Else check for unavailable
+      else if (dSlots.some(s => s.status === 'unavailable')) {
+        effectiveStatus = 'unavailable';
+        statusLabel = 'Unavailable';
+        statusSummary = 'Marked unavailable';
+      }
+      // 4. Else check for available shift
+      else if (dSlots.some(s => s.status === 'available')) {
+        effectiveStatus = 'available';
+        statusLabel = 'Available';
+        const avSlot = dSlots.find(s => s.status === 'available')!;
+        const startH = avSlot.start_time.slice(0, 5);
+        const endH = avSlot.end_time.slice(0, 5);
+        statusSummary = `Available · ${startH} – ${endH}`;
+      }
+
+      const primaryShift = dSlots[0] || null;
+
+      roster.push({
+        driver_id:        d.id,
+        user_id:          d.user_id,
+        name:             d.name || `Driver #${d.id}`,
+        phone:            d.phone || '',
+        license_number:   d.license_number || null,
+        city:             addr.city || null,
+        district:         driverDistrict || null,
+        state:            addr.state || null,
+        pincode:          addr.pincode || null,
+        driver_status:    d.status,
+        effective_status: effectiveStatus,
+        status_label:     statusLabel,
+        status_summary:   statusSummary,
+        shift:            primaryShift
+          ? {
+              id:         primaryShift.id,
+              start_time: primaryShift.start_time.slice(0, 5),
+              end_time:   primaryShift.end_time.slice(0, 5),
+              status:     primaryShift.status,
+              notes:      primaryShift.notes,
+            }
+          : null,
+        trips: dTrips.map(t => ({
+          id:                         t.id,
+          trip_number:                t.trip_number,
+          order_number:               t.order_number,
+          pickup_location:            t.pickup_location,
+          drop_location:              t.drop_location,
+          scheduled_at:               t.scheduled_at,
+          requested_time:             t.requested_time ? t.requested_time.slice(0, 5) : null,
+          estimated_duration_minutes: t.estimated_duration_minutes,
+          trip_status:                t.trip_status,
+        })),
+      });
+    }
+
+    return roster;
+  }
+
+  /**
+   * Admin: Get monthly calendar of availability slots and trips for an individual driver.
+   */
+  async getDriverMonthlyCalendar(driverId: number, year: number, month: number): Promise<DriverCalendarMonth> {
+    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+    const lastDay = new Date(year, month, 0).getDate();
+    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+    // 1. Fetch driver profile
+    const driverRes = await pool.query<{
+      id: number;
+      user_id: number;
+      license_number: string | null;
+      name: string | null;
+      phone: string | null;
+      status: string;
+      address: any;
+    }>(`
+      SELECT d.id, d.user_id, d.status, d.license_number, u.name, u.phone, d.address
+        FROM drivers d
+        JOIN users u ON d.user_id = u.id
+       WHERE d.id = $1
+    `, [driverId]);
+
+    const driver = driverRes.rows[0];
+    if (!driver) {
+      throw new Error('Driver not found');
+    }
+
+    // 2. Fetch all slots in month
+    const slotsRes = await pool.query<{
+      id: number;
+      driver_id: number;
+      date: string;
+      start_time: string;
+      end_time: string;
+      status: string;
+      notes: string | null;
+    }>(`
+      SELECT id, driver_id, date::text as date, start_time::text as start_time, end_time::text as end_time,
+             status, notes
+        FROM driver_availability
+       WHERE driver_id = $1
+         AND date >= $2::date AND date <= $3::date
+       ORDER BY date ASC, start_time ASC
+    `, [driverId, startDate, endDate]);
+
+    // 3. Fetch all trips in month for this driver
+    const tripsRes = await pool.query<{
+      id: number;
+      trip_number: string;
+      trip_status: string;
+      start_time: string | null;
+      end_time: string | null;
+      estimated_duration_minutes: number | null;
+      order_number: string | null;
+      pickup_location: string | null;
+      drop_location: string | null;
+      scheduled_at: string | null;
+      requested_date: string | null;
+      requested_time: string | null;
+    }>(`
+      SELECT t.id, t.trip_number, t.status AS trip_status,
+             t.start_time::text as start_time, t.end_time::text as end_time,
+             t.estimated_duration_minutes,
+             o.order_number, o.pickup_location, o.drop_location,
+             o.scheduled_at::text as scheduled_at,
+             o.requested_date::text as requested_date,
+             o.requested_time::text as requested_time
+        FROM trips t
+        LEFT JOIN orders o ON t.order_id = o.id
+       WHERE t.driver_id = $1
+         AND t.status IN ('assigned', 'ongoing', 'completed')
+         AND (
+           (o.scheduled_at IS NOT NULL AND o.scheduled_at::date >= $2::date AND o.scheduled_at::date <= $3::date)
+           OR (o.scheduled_at IS NULL AND o.requested_date >= $2::date AND o.requested_date <= $3::date)
+           OR (t.start_time IS NOT NULL AND t.start_time::date >= $2::date AND t.start_time::date <= $3::date)
+         )
+       ORDER BY t.id DESC
+    `, [driverId, startDate, endDate]);
+
+    // Map by day date
+    const days: Record<string, DriverCalendarDay> = {};
+
+    for (let dayNum = 1; dayNum <= lastDay; dayNum++) {
+      const dStr = `${year}-${String(month).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      days[dStr] = {
+        date:             dStr,
+        day_number:       dayNum,
+        effective_status: 'off_duty',
+        status_label:     'Off Duty',
+        slots:            [],
+        trips:            [],
+      };
+    }
+
+    for (const slot of slotsRes.rows) {
+      if (days[slot.date]) {
+        days[slot.date].slots.push({
+          id:         slot.id,
+          start_time: slot.start_time.slice(0, 5),
+          end_time:   slot.end_time.slice(0, 5),
+          status:     slot.status,
+          notes:      slot.notes,
+        });
+      }
+    }
+
+    for (const tr of tripsRes.rows) {
+      const tripDate = tr.scheduled_at ? tr.scheduled_at.slice(0, 10) : (tr.requested_date || tr.start_time?.slice(0, 10));
+      if (tripDate && days[tripDate]) {
+        days[tripDate].trips.push({
+          id:                         tr.id,
+          trip_number:                tr.trip_number,
+          order_number:               tr.order_number,
+          pickup_location:            tr.pickup_location,
+          drop_location:              tr.drop_location,
+          scheduled_at:               tr.scheduled_at,
+          requested_time:             tr.requested_time ? tr.requested_time.slice(0, 5) : null,
+          estimated_duration_minutes: tr.estimated_duration_minutes,
+          trip_status:                tr.trip_status,
+        });
+      }
+    }
+
+    // Compute effective_status per day
+    for (const dStr of Object.keys(days)) {
+      const day = days[dStr];
+      if (day.trips.length > 0) {
+        day.effective_status = 'booked';
+        day.status_label = 'Booked';
+      } else if (day.slots.some(s => s.status === 'leave')) {
+        day.effective_status = 'leave';
+        day.status_label = 'On Leave';
+      } else if (day.slots.some(s => s.status === 'unavailable')) {
+        day.effective_status = 'unavailable';
+        day.status_label = 'Unavailable';
+      } else if (day.slots.some(s => s.status === 'available')) {
+        day.effective_status = 'available';
+        day.status_label = 'Available';
+      }
+    }
+
+    return {
+      driver: {
+        id:             driver.id,
+        user_id:        driver.user_id,
+        name:           driver.name || `Driver #${driver.id}`,
+        phone:          driver.phone || '',
+        license_number: driver.license_number,
+        status:         driver.status,
+      },
+      year,
+      month,
+      days: Object.values(days),
+    };
   }
 }
 
@@ -906,4 +1494,81 @@ export interface AssignableDriverRow {
   state?: string | null;
   pincode?: string | null;
   proximity_score?: number;   // 0=exact, 1=district, 2=state, 3=other
+  availability_status?: string; // 'available' | 'booked' | 'leave' | 'unavailable' | 'off_duty'
+  conflict_trip?: string | null;
+  shift_window?: string | null;
 }
+
+export interface DriverRosterItem {
+  driver_id: number;
+  user_id: number;
+  name: string;
+  phone: string;
+  license_number: string | null;
+  city: string | null;
+  district: string | null;
+  state: string | null;
+  pincode: string | null;
+  driver_status: string;
+  effective_status: 'available' | 'booked' | 'leave' | 'unavailable' | 'off_duty';
+  status_label: string;
+  status_summary: string;
+  shift?: {
+    id: number | string;
+    start_time: string;
+    end_time: string;
+    status: string;
+    notes?: string | null;
+  } | null;
+  trips: Array<{
+    id: number | string;
+    trip_number: string;
+    order_number: string | null;
+    pickup_location: string | null;
+    drop_location: string | null;
+    scheduled_at: string | null;
+    requested_time: string | null;
+    estimated_duration_minutes: number | null;
+    trip_status: string;
+  }>;
+}
+
+export interface DriverCalendarDay {
+  date: string;
+  day_number: number;
+  effective_status: 'available' | 'booked' | 'leave' | 'unavailable' | 'off_duty';
+  status_label: string;
+  slots: Array<{
+    id: number | string;
+    start_time: string;
+    end_time: string;
+    status: string;
+    notes?: string | null;
+  }>;
+  trips: Array<{
+    id: number | string;
+    trip_number: string;
+    order_number: string | null;
+    pickup_location: string | null;
+    drop_location: string | null;
+    scheduled_at: string | null;
+    requested_time: string | null;
+    estimated_duration_minutes: number | null;
+    trip_status: string;
+  }>;
+}
+
+export interface DriverCalendarMonth {
+  driver: {
+    id: number;
+    user_id: number;
+    name: string;
+    phone: string;
+    license_number: string | null;
+    status: string;
+  };
+  year: number;
+  month: number;
+  days: DriverCalendarDay[];
+}
+
