@@ -16,8 +16,8 @@ export const initialOrderValues: OrderValues = {
 // datetime-local values have no offset. Convert from the user's local time exactly once.
 export function localPickupDate(date: string, time: string): Date | null {
   if (!date || !time) return null;
-  const cleanDate = date.trim().slice(0, 10);
-  const cleanTime = time.trim().slice(0, 5);
+  const cleanDate = date.trim();
+  const cleanTime = time.trim();
 
   let year: number, month: number, day: number;
 

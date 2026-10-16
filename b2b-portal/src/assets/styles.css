@@ -294,7 +294,7 @@ input {
     border: 0;
     background: transparent;
     color: #f1f5f9;
-    font-size: 14px;
+    font-size: 16px;
     border-radius: 12px;
 }
 
@@ -315,8 +315,8 @@ input::placeholder {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-width: 42px;
-    min-height: 42px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 10px;
     border-radius: 8px;
     transition: color 0.15s ease;

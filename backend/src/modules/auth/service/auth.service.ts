@@ -1,6 +1,18 @@
-import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, Logger, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+  ForbiddenException,
+  Logger,
+  BadRequestException,
+  NotFoundException,
+  InternalServerErrorException,
+  Optional,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthRepository } from '../repository/auth.repository';
+import { CompaniesRepository } from '../../companies/repository/companies.repository';
+import { Company } from '../../companies/model/companies.model';
 import { OtpsService } from '../../otps/service/otps.service';
 import { MailService } from '../../../shared/mail/mail.service';
 import {
@@ -23,13 +35,17 @@ const config = jwtConfig();
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private readonly companiesRepo: CompaniesRepository;
 
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
     private readonly otpsService: OtpsService,
     private readonly mailService: MailService,
-  ) {}
+    @Optional() companiesRepository?: CompaniesRepository,
+  ) {
+    this.companiesRepo = companiesRepository || new CompaniesRepository();
+  }
 
   private sanitizeUser(user: any) {
     const result: any = {
@@ -489,15 +505,47 @@ export class AuthService {
 
   async companyForgotPassword(dto: CompanyForgotPasswordDto): Promise<{ message: string }> {
     const email = dto.email.trim().toLowerCase();
-    const user = await this.authRepository.findByEmail(email);
 
-    if (user) {
-      const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
-      await this.mailService.sendPasswordResetOtp(email, otpCode, user.name);
-      this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
-    } else {
-      this.logger.warn(`[Forgot Password] Requested for non-existing email: ${email}`);
+    let company: Company | null = null;
+    let user: any = null;
+
+    try {
+      // 1. Verify company in companies table using company model and database connection
+      company = await this.companiesRepo.findByEmail(email);
+
+      // 2. Also check if user exists in users table with role partner / company association
+      user = await this.authRepository.findByEmail(email);
+
+      // If company was not found by direct email, check if user belongs to an existing company
+      if (!company && user?.company_id) {
+        company = await this.companiesRepo.findById(user.company_id);
+      }
+    } catch (err: any) {
+      this.logger.error(`[Forgot Password] Database lookup error for ${email}: ${err?.message}`);
+      throw new InternalServerErrorException({
+        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+        message: 'A database error occurred while verifying the company. Please try again later.',
+      });
     }
+
+    // Check whether the entered email belongs to a registered company
+    const isRegisteredCompany = Boolean(company || (user && user.role === 'partner'));
+
+    if (!isRegisteredCompany) {
+      this.logger.warn(`[Forgot Password] No registered company found for email: ${email}`);
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'No registered company found with this email address.',
+      });
+    }
+
+    // Determine recipient name for the password reset email
+    const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
+
+    // Continue with the existing password reset process for registered companies
+    const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
+    await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
+    this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
 
     return {
       message: 'If an account with this email exists, an OTP code has been sent.',
