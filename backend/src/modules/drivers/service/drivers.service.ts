@@ -40,8 +40,8 @@ export class DriversService {
     @Optional() private readonly pushService?: PushNotificationService,
   ) {}
 
-  async getAllDrivers(): Promise<Driver[]> {
-    return this.driversRepository.findAll();
+  async getAllDrivers(status?: string, search?: string): Promise<any[]> {
+    return this.driversRepository.findAllFleet(status, search);
   }
 
   async getAssignableDrivers(
@@ -606,6 +606,34 @@ export class DriversService {
     }
 
     return result;
+  }
+
+  /**
+   * Admin: Block driver and immediately revoke active sessions
+   */
+  async blockDriver(driverId: number, reason?: string) {
+    const driver = await this.driversRepository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.updateDriverStatus(driverId, 'blocked', reason);
+  }
+
+  /**
+   * Admin: Allow / unblock driver
+   */
+  async allowDriver(driverId: number) {
+    const driver = await this.driversRepository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.updateDriverStatus(driverId, 'active');
   }
 
   /**

@@ -117,6 +117,8 @@ export class DriversController {
   @ApiQuery({ name: 'pickup_state',    required: false, description: 'Pickup state — fallback tier 3', example: 'Kerala' })
   @ApiQuery({ name: 'date',            required: false, description: 'Scheduled date (YYYY-MM-DD) to check availability', example: '2026-10-15' })
   @ApiQuery({ name: 'time',            required: false, description: 'Scheduled time (HH:mm) to check trip conflict', example: '10:00' })
+  @ApiQuery({ name: 'status',          required: false, description: 'Filter fleet by status: active, blocked, etc.', example: 'blocked' })
+  @ApiQuery({ name: 'search',          required: false, description: 'Search fleet by name, phone, email, license', example: 'Rohith' })
   @ApiResponse({ status: 200, description: 'Drivers retrieved and sorted by proximity with availability status' })
   async getAllDrivers(
     @Query('pickup_pincode')  pickupPincode?:  string,
@@ -124,14 +126,21 @@ export class DriversController {
     @Query('pickup_state')    pickupState?:    string,
     @Query('date')            date?:           string,
     @Query('time')            time?:           string,
+    @Query('status')          status?:         string,
+    @Query('search')          search?:         string,
   ) {
-    const data = await this.driversService.getAssignableDrivers(
-      pickupPincode,
-      pickupDistrict,
-      pickupState,
-      date,
-      time,
-    );
+    if (pickupPincode || pickupDistrict || pickupState || (date && time)) {
+      const data = await this.driversService.getAssignableDrivers(
+        pickupPincode,
+        pickupDistrict,
+        pickupState,
+        date,
+        time,
+      );
+      return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
+    }
+
+    const data = await this.driversService.getAllDrivers(status, search);
     return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
   }
 
@@ -624,6 +633,44 @@ export class DriversController {
     const data = await this.driversService.adminRejectKyc(id, admin.id, dto);
     return {
       message: 'Driver KYC rejected and feedback recorded',
+      data,
+    };
+  }
+
+  @Post(DRIVERS_ROUTES.BLOCK)
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Admin: Block / suspend driver',
+    description: 'Sets driver and user status to blocked, immediately revoking active refresh tokens and preventing dispatch.',
+  })
+  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
+  @ApiBody({ schema: { type: 'object', properties: { reason: { type: 'string' } } }, required: false })
+  @ApiResponse({ status: 200, description: 'Driver blocked and session terminated' })
+  @ApiResponse({ status: 404, description: 'Driver not found' })
+  async blockDriver(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body?: { reason?: string },
+  ) {
+    const data = await this.driversService.blockDriver(id, body?.reason);
+    return {
+      message: 'Driver blocked successfully and active sessions revoked',
+      data,
+    };
+  }
+
+  @Post([DRIVERS_ROUTES.ALLOW, DRIVERS_ROUTES.UNBLOCK])
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Admin: Allow / unblock driver',
+    description: 'Restores driver and user status to active, permitting them to login and accept trips.',
+  })
+  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
+  @ApiResponse({ status: 200, description: 'Driver restored to active status' })
+  @ApiResponse({ status: 404, description: 'Driver not found' })
+  async allowDriver(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.driversService.allowDriver(id);
+    return {
+      message: 'Driver successfully restored to active status',
       data,
     };
   }

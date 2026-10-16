@@ -26,6 +26,106 @@ export class DriversRepository {
     return res.rows;
   }
 
+  async findAllFleet(status?: string, search?: string): Promise<any[]> {
+    let query = `
+      SELECT
+        d.id,
+        d.user_id,
+        d.status,
+        d.license_number,
+        d.license_expiry,
+        d.license_types,
+        d.address,
+        d.date_of_birth,
+        d.rejection_reason,
+        d.submitted_at,
+        d.created_at,
+        d.updated_at,
+        u.name,
+        u.phone,
+        u.email,
+        u.status AS user_status
+      FROM drivers d
+      INNER JOIN users u ON u.id = d.user_id
+      WHERE 1=1
+    `;
+    const values: any[] = [];
+    let idx = 1;
+
+    if (status && status !== 'all') {
+      if (status === 'blocked') {
+        query += ` AND (d.status = 'blocked' OR d.status = 'suspended' OR u.status = 'blocked' OR u.status = 'suspended')`;
+      } else {
+        query += ` AND d.status = $${idx++}`;
+        values.push(status);
+      }
+    }
+
+    if (search && search.trim() !== '') {
+      query += ` AND (u.name ILIKE $${idx} OR u.phone ILIKE $${idx} OR d.license_number ILIKE $${idx} OR u.email ILIKE $${idx})`;
+      values.push(`%${search.trim()}%`);
+      idx++;
+    }
+
+    query += ' ORDER BY d.id DESC';
+    const res = await pool.query(query, values);
+    return res.rows;
+  }
+
+  async updateDriverStatus(
+    driverId: number,
+    status: 'active' | 'blocked' | 'suspended' | 'inactive',
+    reason?: string,
+  ): Promise<any> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const driverRes = await client.query(
+        `UPDATE drivers
+         SET status = $1,
+             rejection_reason = $2,
+             updated_at = NOW()
+         WHERE id = $3
+         RETURNING *`,
+        [status, reason || null, driverId],
+      );
+
+      const driver = driverRes.rows[0];
+      if (!driver) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      // Sync status in users table
+      await client.query(
+        `UPDATE users
+         SET status = $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [status, driver.user_id],
+      );
+
+      // If blocked, suspended, or inactive, revoke all active refresh tokens for this driver user
+      if (status === 'blocked' || status === 'suspended' || status === 'inactive') {
+        await client.query(
+          `UPDATE refresh_tokens
+           SET revoked = TRUE, updated_at = NOW()
+           WHERE user_id = $1`,
+          [driver.user_id],
+        );
+      }
+
+      await client.query('COMMIT');
+      return driver;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async findById(id: number): Promise<Driver | null> {
     const res = await pool.query<Driver>('SELECT * FROM drivers WHERE id = $1', [id]);
     return res.rows[0] || null;
@@ -780,7 +880,7 @@ export class DriversRepository {
         d.address
       FROM drivers d
       INNER JOIN users u ON u.id = d.user_id
-      WHERE d.status IN ('active', 'pending')
+      WHERE d.status = 'active'
       ORDER BY d.id ASC
     `);
 
@@ -864,8 +964,23 @@ export class DriversRepository {
           `SELECT driver_id, status, start_time::text, end_time::text FROM driver_availability WHERE date = $1::date`,
           [scheduledDate]
         );
-        const tripsRes = await pool.query<{ driver_id: number; trip_number: string }>(
-          `SELECT t.driver_id, t.trip_number
+        const tripsRes = await pool.query<{
+          driver_id: number;
+          trip_number: string;
+          start_time: string | null;
+          end_time: string | null;
+          estimated_duration_minutes: number | null;
+          order_scheduled_at: string | null;
+          order_requested_time: string | null;
+          order_duration: number | null;
+        }>(
+          `SELECT t.driver_id, t.trip_number,
+                  t.start_time::text as start_time,
+                  t.end_time::text as end_time,
+                  t.estimated_duration_minutes,
+                  o.scheduled_at::text as order_scheduled_at,
+                  o.requested_time::text as order_requested_time,
+                  o.estimated_duration_minutes as order_duration
              FROM trips t
              LEFT JOIN orders o ON t.order_id = o.id
             WHERE t.driver_id IS NOT NULL
@@ -878,9 +993,38 @@ export class DriversRepository {
           [scheduledDate]
         );
 
-        const tripByDriver: Record<number, string> = {};
+        const parseTimeToMinutes = (tStr?: string | null): number | null => {
+          if (!tStr) return null;
+          const match = tStr.match(/(\d{2}):(\d{2})/);
+          if (!match) return null;
+          const hours = parseInt(match[1], 10);
+          const minutes = parseInt(match[2], 10);
+          if (isNaN(hours) || isNaN(minutes)) return null;
+          return hours * 60 + minutes;
+        };
+
+        const reqStartMin = parseTimeToMinutes(scheduledTime);
+        const reqEndMin = reqStartMin !== null ? reqStartMin + 60 : null;
+
+        const conflictingTripByDriver: Record<number, string> = {};
         for (const tr of tripsRes.rows) {
-          tripByDriver[tr.driver_id] = tr.trip_number;
+          if (conflictingTripByDriver[tr.driver_id]) continue;
+
+          if (reqStartMin !== null && reqEndMin !== null) {
+            const tripStartMin = parseTimeToMinutes(tr.order_requested_time || tr.order_scheduled_at || tr.start_time);
+            if (tripStartMin !== null) {
+              const duration = tr.estimated_duration_minutes || tr.order_duration || 60;
+              const tripEndMin = tr.end_time ? (parseTimeToMinutes(tr.end_time) ?? (tripStartMin + duration)) : (tripStartMin + duration);
+              // Overlap condition: NOT (new_trip_end <= existing_trip_start OR new_trip_start >= existing_trip_end)
+              if (!(reqEndMin <= tripStartMin || reqStartMin >= tripEndMin)) {
+                conflictingTripByDriver[tr.driver_id] = tr.trip_number;
+              }
+            } else {
+              conflictingTripByDriver[tr.driver_id] = tr.trip_number;
+            }
+          } else {
+            conflictingTripByDriver[tr.driver_id] = tr.trip_number;
+          }
         }
 
         const slotByDriver: Record<number, { status: string; start_time: string; end_time: string }> = {};
@@ -889,7 +1033,7 @@ export class DriversRepository {
         }
 
         for (const d of parsed) {
-          const tripConf = tripByDriver[d.id];
+          const tripConf = conflictingTripByDriver[d.id];
           const slot = slotByDriver[d.id];
           if (tripConf) {
             availabilityMap[d.id] = { status: 'booked', conflictTrip: tripConf };
@@ -901,7 +1045,18 @@ export class DriversRepository {
             } else if (slot.status === 'available') {
               const startFormatted = slot.start_time.slice(0, 5);
               const endFormatted = slot.end_time.slice(0, 5);
-              availabilityMap[d.id] = { status: 'available', shiftWindow: `${startFormatted} – ${endFormatted}` };
+              if (scheduledTime) {
+                const reqTimeFormatted = scheduledTime.slice(0, 5);
+                if (reqTimeFormatted < startFormatted || reqTimeFormatted > endFormatted) {
+                  // Trip is outside driver's working hours
+                  availabilityMap[d.id] = { status: 'off_duty', shiftWindow: `${startFormatted} – ${endFormatted}` };
+                } else {
+                  // Trip falls squarely inside working hours
+                  availabilityMap[d.id] = { status: 'available', shiftWindow: `${startFormatted} – ${endFormatted}` };
+                }
+              } else {
+                availabilityMap[d.id] = { status: 'available', shiftWindow: `${startFormatted} – ${endFormatted}` };
+              }
             }
           } else {
             availabilityMap[d.id] = { status: 'off_duty' };
@@ -913,23 +1068,25 @@ export class DriversRepository {
     }
 
     // Score each driver
-    const scored: (AssignableDriverRow & { _score: number })[] = parsed.map(d => {
+    const scored: (AssignableDriverRow & { _proximityScore: number; _availScore: number })[] = parsed.map(d => {
       const cached = pincodeMap[d.pincode];
       const dDistrict = (cached?.district ?? d.district).toLowerCase().trim();
       const dState    = (cached?.state    ?? d.state).toLowerCase().trim();
       const pDistrict = resolvedPickupDistrict.toLowerCase().trim();
       const pState    = resolvedPickupState.toLowerCase().trim();
 
-      let score = 3;
+      let proximityScore = 3;
       if (pickupPincode && d.pincode && d.pincode === pickupPincode) {
-        score = 0;
+        proximityScore = 0;
       } else if (pDistrict && dDistrict && (dDistrict.includes(pDistrict) || pDistrict.includes(dDistrict))) {
-        score = 1;
+        proximityScore = 1;
       } else if (pState && dState && (dState.includes(pState) || pState.includes(dState))) {
-        score = 2;
+        proximityScore = 2;
       }
 
       const avail = availabilityMap[d.id];
+      // Available = 0, Off Duty = 1, Booked / Leave / Unavailable = 2
+      const availScore = avail?.status === 'available' ? 0 : avail?.status === 'off_duty' ? 1 : 2;
 
       return {
         id:                  d.id,
@@ -942,22 +1099,25 @@ export class DriversRepository {
         district:            (cached?.district ?? d.district) || null,
         state:               (cached?.state    ?? d.state)    || null,
         pincode:             d.pincode || null,
-        proximity_score:     score,
+        proximity_score:     proximityScore,
         availability_status: avail?.status || 'available',
         conflict_trip:       avail?.conflictTrip || null,
         shift_window:        avail?.shiftWindow || null,
-        _score:              score,
+        _proximityScore:     proximityScore,
+        _availScore:         availScore,
       };
     });
 
-    // Sort: score ASC, then name ASC within same tier
+    // Sort by: Availability first, then Proximity (Same area -> District -> State), then Name
     scored.sort((a, b) =>
-      a._score !== b._score
-        ? a._score - b._score
+      a._availScore !== b._availScore
+        ? a._availScore - b._availScore
+        : a._proximityScore !== b._proximityScore
+        ? a._proximityScore - b._proximityScore
         : (a.name ?? '').localeCompare(b.name ?? ''),
     );
 
-    return scored.map(({ _score, ...rest }) => rest);
+    return scored.map(({ _proximityScore, _availScore, ...rest }) => rest);
   }
 
   /**

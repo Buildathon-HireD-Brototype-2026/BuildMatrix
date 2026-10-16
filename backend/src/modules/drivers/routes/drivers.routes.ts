@@ -22,11 +22,14 @@ export const DRIVERS_ROUTES = {
   ROSTER: 'roster',
   ADMIN_DRIVER_CALENDAR: ':id/calendar',
 
-  // Admin KYC Review
+  // Admin KYC & Account Status Actions
   ADMIN_KYC_QUEUE: 'kyc/queue',
   ADMIN_KYC_DOSSIER: 'kyc/:id',
   ADMIN_KYC_APPROVE: 'kyc/:id/approve',
   ADMIN_KYC_REJECT: 'kyc/:id/reject',
+  BLOCK: ':id/block',
+  ALLOW: ':id/allow',
+  UNBLOCK: ':id/unblock',
 
   // Push Notifications
   PUSH_TOKEN: 'push-token',

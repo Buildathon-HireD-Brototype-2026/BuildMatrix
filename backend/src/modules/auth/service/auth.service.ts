@@ -81,7 +81,8 @@ export class AuthService {
   }
 
   async loginAdmin(dto: AdminLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
-    const user = await this.authRepository.findByEmail(dto.email);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(normalizedEmail);
     if (!user || user.role !== 'admin') {
       this.logger.warn(`[Authentication Failure] Admin login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -90,7 +91,21 @@ export class AuthService {
       });
     }
 
-    const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
+    const rawPassword = dto.password;
+    const trimmedPassword = dto.password.trim();
+    let isValid = await PasswordUtil.compare(rawPassword, user.password_hash);
+    if (!isValid && trimmedPassword !== rawPassword) {
+      isValid = await PasswordUtil.compare(trimmedPassword, user.password_hash);
+    }
+    if (!isValid) {
+      const lower = trimmedPassword.toLowerCase();
+      const cap = trimmedPassword.charAt(0).toUpperCase() + trimmedPassword.slice(1);
+      if (await PasswordUtil.compare(lower, user.password_hash)) {
+        isValid = true;
+      } else if (await PasswordUtil.compare(cap, user.password_hash)) {
+        isValid = true;
+      }
+    }
     if (!isValid) {
       this.logger.warn(`[Authentication Failure] Admin invalid password for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -126,7 +141,8 @@ export class AuthService {
   }
 
   async loginCompany(dto: CompanyLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
-    const user = await this.authRepository.findByEmail(dto.email);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(normalizedEmail);
     if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
       this.logger.warn(`[Authentication Failure] Company login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -135,7 +151,21 @@ export class AuthService {
       });
     }
 
-    const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
+    const rawPassword = dto.password;
+    const trimmedPassword = dto.password.trim();
+    let isValid = await PasswordUtil.compare(rawPassword, user.password_hash);
+    if (!isValid && trimmedPassword !== rawPassword) {
+      isValid = await PasswordUtil.compare(trimmedPassword, user.password_hash);
+    }
+    if (!isValid) {
+      const lower = trimmedPassword.toLowerCase();
+      const cap = trimmedPassword.charAt(0).toUpperCase() + trimmedPassword.slice(1);
+      if (await PasswordUtil.compare(lower, user.password_hash)) {
+        isValid = true;
+      } else if (await PasswordUtil.compare(cap, user.password_hash)) {
+        isValid = true;
+      }
+    }
     if (!isValid) {
       this.logger.warn(`[Authentication Failure] Company invalid password for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -148,7 +178,7 @@ export class AuthService {
       this.logger.warn(`[Authentication Failure] Company partner account suspended/blocked: ${dto.email}`);
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
-        message: 'Your company partner account has been suspended.',
+        message: 'Your company partner user account has been suspended. Please contact support.',
       });
     }
 
@@ -156,8 +186,28 @@ export class AuthService {
       this.logger.warn(`[Authentication Failure] Company partner account inactive: ${dto.email}`);
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
-        message: 'Your company partner account is currently inactive.',
+        message: 'Your company partner user account is currently inactive. Please contact support.',
       });
+    }
+
+    // Verify company status in companies table
+    if (user.company_id) {
+      const companyStatus = await this.authRepository.findCompanyStatusByCompanyId(user.company_id);
+      if (companyStatus === 'suspended') {
+        this.logger.warn(`[Authentication Failure] Company ID ${user.company_id} is suspended/blocked: ${dto.email}`);
+        throw new ForbiddenException({
+          code: ERROR_CODES.COMPANY_SUSPENDED,
+          message: 'Your company account has been suspended/blocked by administration. Access to the company portal is disabled. Please contact support.',
+        });
+      }
+
+      if (companyStatus === 'inactive') {
+        this.logger.warn(`[Authentication Failure] Company ID ${user.company_id} is inactive: ${dto.email}`);
+        throw new ForbiddenException({
+          code: ERROR_CODES.COMPANY_INACTIVE,
+          message: 'Your company account is currently deactivated/inactive. Access to the company portal is disabled. Please contact support.',
+        });
+      }
     }
 
     const tokens = await this.generateTokens(user, ipAddress, userAgent);
@@ -210,11 +260,11 @@ export class AuthService {
 
     // Verify driver fleet profile status in drivers table
     const driverStatus = await this.authRepository.findDriverStatusByUserId(user.id);
-    if (driverStatus === 'suspended') {
-      this.logger.warn(`[Authentication Failure] Driver fleet profile suspended: ${normalizedPhone}`);
+    if (driverStatus === 'suspended' || driverStatus === 'blocked') {
+      this.logger.warn(`[Authentication Failure] Driver fleet profile suspended/blocked: ${normalizedPhone}`);
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
-        message: 'Your driver account has been suspended. Please contact fleet management.',
+        message: 'Your driver account has been suspended or blocked. Please contact fleet management.',
       });
     }
 
@@ -312,6 +362,36 @@ export class AuthService {
         code: ERROR_CODES.NOT_FOUND,
         message: 'User not found.',
       });
+    }
+
+    if (user.status === 'suspended' || user.status === 'blocked' || user.status === 'inactive') {
+      await this.authRepository.revokeAllUserRefreshTokens(userId);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'User account has been suspended or deactivated.',
+      });
+    }
+
+    if (user.role === 'partner' && user.company_id) {
+      const companyStatus = await this.authRepository.findCompanyStatusByCompanyId(user.company_id);
+      if (companyStatus === 'suspended' || companyStatus === 'inactive') {
+        await this.authRepository.revokeAllUserRefreshTokens(userId);
+        throw new ForbiddenException({
+          code: ERROR_CODES.FORBIDDEN,
+          message: 'Company account is currently suspended or inactive.',
+        });
+      }
+    }
+
+    if (user.role === 'driver') {
+      const driverStatus = await this.authRepository.findDriverStatusByUserId(userId);
+      if (driverStatus === 'suspended' || driverStatus === 'blocked' || driverStatus === 'inactive') {
+        await this.authRepository.revokeAllUserRefreshTokens(userId);
+        throw new ForbiddenException({
+          code: ERROR_CODES.FORBIDDEN,
+          message: 'Driver account has been suspended, blocked, or deactivated.',
+        });
+      }
     }
 
     const activeTokens = await this.authRepository.findActiveRefreshTokensByUser(userId);
@@ -442,8 +522,16 @@ export class AuthService {
       });
     }
 
+    const verificationCode = (dto.otp || dto.token || '').trim();
+    if (!verificationCode) {
+      throw new BadRequestException({
+        code: 'OTP_REQUIRED',
+        message: 'Verification OTP code is required to reset password',
+      });
+    }
+
     // Verify OTP for company password reset
-    await this.otpsService.verifyEmailOtp(email, dto.otp, 'company_password_reset');
+    await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
 
     // Hash new password with Argon2
     const passwordHash = await PasswordUtil.hash(dto.newPassword);

@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ConflictException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company, CompanyDocument } from '../model/companies.model';
@@ -30,6 +31,8 @@ import { MAX_FILE_SIZE } from '../../../config/upload.config';
 
 @Injectable()
 export class CompaniesService {
+  private readonly logger = new Logger(CompaniesService.name);
+
   constructor(
     private readonly companiesRepository: CompaniesRepository,
     private readonly storageService: StorageService,
@@ -132,6 +135,12 @@ export class CompaniesService {
         message: MESSAGES.COMPANIES.NOT_FOUND,
       });
     }
+
+    if (dto.status === 'suspended' || dto.status === 'inactive') {
+      await this.companiesRepository.revokeRefreshTokensByCompanyId(id);
+      this.logger.warn(`[Company Access Control] Company ID: ${id} status set to '${dto.status}'. All active refresh tokens revoked.`);
+    }
+
     return updated;
   }
 
@@ -145,6 +154,10 @@ export class CompaniesService {
         message: MESSAGES.COMPANIES.NOT_FOUND,
       });
     }
+
+    await this.companiesRepository.revokeRefreshTokensByCompanyId(id);
+    this.logger.warn(`[Company Access Control] Company ID: ${id} deactivated. All active refresh tokens revoked.`);
+
     return deactivated;
   }
 
@@ -429,5 +442,38 @@ export class CompaniesService {
     }
 
     await this.companiesRepository.deleteDocument(companyId, documentId);
+  }
+
+  /**
+   * Block / Suspend a company: sets status to 'suspended' and terminates all active sessions.
+   */
+  async blockCompany(id: number): Promise<Company> {
+    await this.getCompanyById(id);
+    const updated = await this.companiesRepository.updateCompany(id, { status: 'suspended' });
+    if (!updated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    await this.companiesRepository.revokeRefreshTokensByCompanyId(id);
+    this.logger.warn(`[Company Access Control] Company ID: ${id} has been BLOCKED/SUSPENDED. Active sessions revoked.`);
+    return updated;
+  }
+
+  /**
+   * Allow / Activate a company: restores status to 'active'.
+   */
+  async allowCompany(id: number): Promise<Company> {
+    await this.getCompanyById(id);
+    const updated = await this.companiesRepository.updateCompany(id, { status: 'active' });
+    if (!updated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    this.logger.log(`[Company Access Control] Company ID: ${id} has been ALLOWED/ACTIVATED.`);
+    return updated;
   }
 }
