@@ -53,8 +53,15 @@ function ProfileContent({ user }: { user: CompanyUser }) {
       if (!controller.signal.aborted) setState(profile ? { status: 'ready', profile } : { status: 'empty' });
     }).catch(error => {
       if (controller.signal.aborted) return;
-      if (axios.isAxiosError(error) && error.response?.status === 404) setState({ status: 'empty' });
-      else setState({ status: 'error', message: profileError(error) });
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        setState({ status: 'empty' });
+        return;
+      }
+      const isUnauthorized =
+        (axios.isAxiosError(error) && error.response?.status === 401) ||
+        (error instanceof Error && (error.message.includes('Session expired') || error.message.toLowerCase().includes('unauthorized')));
+      if (isUnauthorized) return;
+      setState({ status: 'error', message: profileError(error) });
     });
     return () => controller.abort();
   }, [user, attempt]);

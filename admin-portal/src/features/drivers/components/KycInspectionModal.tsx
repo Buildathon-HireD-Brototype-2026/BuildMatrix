@@ -28,6 +28,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
   const [rejectionReason, setRejectionReason] = useState<string>('');
   const [rejectedFields, setRejectedFields] = useState<string[]>([]);
   const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
+  const [sendRejectAlert, setSendRejectAlert] = useState<boolean>(true);
   const [enlargedImage, setEnlargedImage] = useState<{ url: string; title: string } | null>(null);
 
   useEffect(() => {
@@ -140,8 +141,17 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
         rejected_fields: finalFields,
       });
       setShowRejectForm(false);
-      onActionComplete();
-      onClose();
+      setToastNotification({
+        message:
+          dossier.status === 'active'
+            ? `Driver ${dossier.name}'s verification was revoked. Driver removed from active fleet.`
+            : `Driver ${dossier.name} dossier rejected. Compliance feedback dispatched.`,
+        type: 'success',
+      });
+      setTimeout(() => {
+        onActionComplete();
+        onClose();
+      }, 1400);
     } catch (err: any) {
       setRejectError(`Rejection submission failed: ${err.message || 'Unknown error'}`);
     } finally {
@@ -177,7 +187,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                       : 'secondary'
                   }
                 >
-                  {dossier.status.toUpperCase()}
+                  {dossier.status === 'active' ? 'ACTIVE & COMPLIANT' : dossier.status.toUpperCase()}
                 </Badge>
               </div>
               <p className="text-xs text-on-surface-variant">
@@ -187,36 +197,182 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowRejectForm(true)}
-              className="border-error/40 text-error hover:bg-error/10"
-              leftIcon={<span className="material-symbols-outlined text-[16px]">close</span>}
-            >
-              Reject Dossier
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              isLoading={isApproving}
-              onClick={() => {
-                setApproveError(null);
-                setShowApproveModal(true);
-              }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
-              leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
-            >
-              Approve & Activate
-            </Button>
+            {dossier.status === 'blocked' || dossier.status === 'suspended' ? (
+              <>
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                  <span className="material-symbols-outlined text-[15px]">block</span>
+                  Blocked / Suspended
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await driverKycService.unblockDriver(driverId);
+                      setToastNotification({
+                        message: `Driver ${dossier.name} successfully unblocked and restored to active status!`,
+                        type: 'success',
+                      });
+                      setTimeout(() => {
+                        onActionComplete();
+                        onClose();
+                      }, 1200);
+                    } catch (err: any) {
+                      setApproveError(`Failed to unblock: ${err.message || 'Unknown error'}`);
+                    }
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                  leftIcon={<span className="material-symbols-outlined text-[15px]">lock_open</span>}
+                >
+                  Allow / Unblock Driver
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onClose}
+                  className="text-xs"
+                >
+                  Close
+                </Button>
+              </>
+            ) : dossier.status === 'active' ? (
+              <>
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="material-symbols-outlined text-[15px]">verified</span>
+                  Active Fleet Member
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    const reason = window.prompt(`Enter reason for blocking driver ${dossier.name}:`, 'Administrative block / safety violation');
+                    if (reason !== null) {
+                      try {
+                        await driverKycService.blockDriver(driverId, reason);
+                        setToastNotification({
+                          message: `Driver ${dossier.name} has been blocked and sessions revoked.`,
+                          type: 'success',
+                        });
+                        setTimeout(() => {
+                          onActionComplete();
+                          onClose();
+                        }, 1200);
+                      } catch (err: any) {
+                        setApproveError(`Failed to block driver: ${err.message || 'Unknown error'}`);
+                      }
+                    }
+                  }}
+                  className="border-error/40 text-error hover:bg-error/10 text-xs"
+                  leftIcon={<span className="material-symbols-outlined text-[15px]">block</span>}
+                >
+                  Block Driver
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onClose}
+                  className="text-xs"
+                >
+                  Close
+                </Button>
+              </>
+            ) : dossier.status === 'rejected' ? (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={isApproving}
+                  onClick={() => {
+                    setApproveError(null);
+                    setShowApproveModal(true);
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                  leftIcon={<span className="material-symbols-outlined text-[15px]">check_circle</span>}
+                >
+                  Re-evaluate &amp; Approve
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onClose}
+                  className="text-xs"
+                >
+                  Close
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setRejectError(null);
+                    setRejectionReason('');
+                    setRejectedFields([]);
+                    setIsManualReason(false);
+                    setShowRejectForm(true);
+                  }}
+                  className="border-error/40 text-error hover:bg-error/10"
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">close</span>}
+                >
+                  Reject Dossier
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={isApproving}
+                  onClick={() => {
+                    setApproveError(null);
+                    setShowApproveModal(true);
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
+                >
+                  Approve &amp; Activate
+                </Button>
+              </>
+            )}
             <button
               onClick={onClose}
-              className="p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-variant rounded-lg transition-colors ml-2"
+              className="p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-variant rounded-lg transition-colors ml-1 cursor-pointer"
+              aria-label="Close inspection modal"
             >
               <span className="material-symbols-outlined">close</span>
             </button>
           </div>
         </div>
+
+        {/* Active Driver Notice Banner */}
+        {dossier.status === 'active' && (
+          <div className="bg-emerald-500/10 border-b border-emerald-500/20 py-2.5 px-4 sm:px-6 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-medium">
+              <span className="material-symbols-outlined text-[18px]">verified</span>
+              <span>
+                <strong>KYC Verified &amp; Compliant:</strong> This driver has completed onboarding verification and is currently active in the fleet.
+              </span>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live Fleet
+            </span>
+          </div>
+        )}
+
+        {/* Blocked Driver Notice Banner */}
+        {(dossier.status === 'blocked' || dossier.status === 'suspended') && (
+          <div className="bg-rose-500/10 border-b border-rose-500/20 py-2.5 px-4 sm:px-6 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-medium">
+              <span className="material-symbols-outlined text-[18px]">block</span>
+              <span>
+                <strong>Account Blocked / Suspended:</strong> This driver has been blocked by fleet administration. Mobile app login and dispatch assignments are disabled.
+                {dossier.rejection_reason && ` Reason: "${dossier.rejection_reason}"`}
+              </span>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-500/15 px-2.5 py-0.5 rounded-full">
+              Access Revoked
+            </span>
+          </div>
+        )}
 
         {/* Existing Rejection Notice if any */}
         {dossier.rejection_reason && (
@@ -419,6 +575,43 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   <p><span className="font-semibold text-on-surface">Expiry Date:</span> {dl?.expiry_date ? dl.expiry_date.substring(0, 10) : 'Not specified'}</p>
                   <p><span className="font-semibold text-on-surface">Status:</span> {dl?.status || 'Pending'}</p>
                 </div>
+
+                {/* Licensed Vehicle Categories */}
+                {(() => {
+                  const cats: string[] = Array.isArray(dossier.license_types) && dossier.license_types.length > 0
+                    ? dossier.license_types
+                    : [];
+                  const META: Record<string, { label: string; code: string; emoji: string }> = {
+                    car:           { label: 'Car',           code: 'LMV',  emoji: '🚗' },
+                    bike:          { label: 'Bike',          code: 'MCWG', emoji: '🏍️' },
+                    heavy_vehicle: { label: 'Heavy Vehicle', code: 'HMV',  emoji: '🚛' },
+                    three_wheeler: { label: 'Three Wheeler', code: '3W',   emoji: '🛺' },
+                  };
+                  return (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold text-on-surface">Licensed Vehicle Categories</p>
+                      {cats.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {cats.map((c) => {
+                            const m = META[c] ?? { label: c.toUpperCase(), code: c.toUpperCase(), emoji: '🚙' };
+                            return (
+                              <span
+                                key={c}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/20"
+                              >
+                                <span>{m.emoji}</span>
+                                <span>{m.label}</span>
+                                <span className="ml-0.5 px-1 py-0.5 rounded text-[10px] font-bold bg-primary text-on-primary">{m.code}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-on-surface-variant italic">Not specified</p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   {dl?.front_view_url || dl?.document_url ? (
@@ -654,32 +847,87 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
           </Button>
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setRejectError(null);
-                setRejectionReason('');
-                setRejectedFields([]);
-                setIsManualReason(false);
-                setShowRejectForm(true);
-              }}
-              className="border-error/40 text-error hover:bg-error/10"
-            >
-              Reject Dossier
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              isLoading={isApproving}
-              onClick={() => {
-                setApproveError(null);
-                setShowApproveModal(true);
-              }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              Approve & Activate Driver
-            </Button>
+            {dossier.status === 'active' ? (
+              <>
+                <span className="hidden sm:flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium mr-1">
+                  <span className="material-symbols-outlined text-[17px]">verified</span>
+                  Already Approved &amp; Active
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setRejectError(null);
+                    setRejectionReason('');
+                    setRejectedFields([]);
+                    setIsManualReason(false);
+                    setShowRejectForm(true);
+                  }}
+                  className="border-error/40 text-error hover:bg-error/10 text-xs"
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">block</span>}
+                >
+                  Revoke KYC / Suspend
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={onClose}
+                  className="text-xs"
+                >
+                  Done
+                </Button>
+              </>
+            ) : dossier.status === 'rejected' ? (
+              <>
+                <span className="hidden sm:flex items-center gap-1.5 text-xs text-error font-medium mr-1">
+                  <span className="material-symbols-outlined text-[17px]">cancel</span>
+                  Application Rejected
+                </span>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={isApproving}
+                  onClick={() => {
+                    setApproveError(null);
+                    setShowApproveModal(true);
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
+                >
+                  Re-evaluate &amp; Approve Driver
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setRejectError(null);
+                    setRejectionReason('');
+                    setRejectedFields([]);
+                    setIsManualReason(false);
+                    setShowRejectForm(true);
+                  }}
+                  className="border-error/40 text-error hover:bg-error/10"
+                >
+                  Reject Dossier
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={isApproving}
+                  onClick={() => {
+                    setApproveError(null);
+                    setShowApproveModal(true);
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
+                >
+                  Approve &amp; Activate Driver
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -695,8 +943,14 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   <span className="material-symbols-outlined text-[20px]">cancel</span>
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-on-surface">Reject Driver Dossier</h3>
-                  <p className="text-[11px] text-on-surface-variant hidden sm:block">Notify driver with structured compliance feedback</p>
+                  <h3 className="text-base sm:text-lg font-bold text-on-surface">
+                    {dossier.status === 'active' ? 'Revoke KYC / Suspend Driver' : 'Reject Driver Dossier'}
+                  </h3>
+                  <p className="text-[11px] text-on-surface-variant hidden sm:block">
+                    {dossier.status === 'active'
+                      ? 'Suspend driver fleet privileges and require updated documentation'
+                      : 'Notify driver with structured compliance feedback'}
+                  </p>
                 </div>
               </div>
               <button
@@ -710,7 +964,9 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
             {/* Modal Body (Scrollable) */}
             <div className="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
               <p className="text-xs text-on-surface-variant leading-relaxed">
-                Provide a clear reason for rejecting this driver's application. The explanation and marked documents will be displayed directly on the driver's mobile app so they can make corrections and re-submit.
+                {dossier.status === 'active'
+                  ? "Provide a compliance reason for revoking this active driver's approval. The driver will be removed from active dispatch and instructed via app notification to re-submit valid credentials."
+                  : "Provide a clear reason for rejecting this driver's application. The explanation and marked documents will be displayed directly on the driver's mobile app so they can make corrections and re-submit."}
               </p>
 
               {/* Quick Reason Suggestions */}
@@ -719,12 +975,20 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                   Quick Reason Suggestions:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {[
-                    'Document scan is blurry or unreadable',
-                    'Document has expired',
-                    'Details mismatch with submitted info',
-                    'Incomplete document / missing back side',
-                  ].map((chip) => (
+                  {(dossier.status === 'active'
+                    ? [
+                        'Driver license expired or invalid',
+                        'Failed periodic compliance check',
+                        'Critical details mismatch reported',
+                        'Suspended due to safety or policy violation',
+                      ]
+                    : [
+                        'Document scan is blurry or unreadable',
+                        'Document has expired',
+                        'Details mismatch with submitted info',
+                        'Incomplete document / missing back side',
+                      ]
+                  ).map((chip) => (
                     <button
                       key={chip}
                       type="button"
@@ -752,7 +1016,7 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-on-surface flex items-center gap-2">
-                    <span>Rejection Explanation Note</span>
+                    <span>{dossier.status === 'active' ? 'Revocation Reason Note' : 'Rejection Explanation Note'}</span>
                     {rejectedFields.length > 0 && !isManualReason && (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold border border-emerald-500/20 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[12px]">auto_awesome</span>
@@ -832,6 +1096,53 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 </div>
               </div>
 
+              {/* Driver Notification Preview for Rejection */}
+              <div className="rounded-xl border border-error/30 bg-error/5 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-error text-[20px]">smartphone</span>
+                    <span className="text-xs font-bold text-on-surface uppercase tracking-wide">
+                      Driver Phone Notification Alert
+                    </span>
+                  </div>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-error/20 text-error font-medium">
+                    Push & SMS Alert
+                  </span>
+                </div>
+
+                {/* Notification Preview */}
+                <div className="bg-surface-container-highest/90 border border-border/80 rounded-xl p-3.5 shadow-md flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-error text-white flex items-center justify-center shrink-0 shadow">
+                    <span className="material-symbols-outlined text-[18px]">directions_car</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between text-[11px] text-on-surface-variant mb-0.5">
+                      <span className="font-semibold text-on-surface">HIRED Driver App</span>
+                      <span>Just now</span>
+                    </div>
+                    <p className="text-xs font-bold text-error">
+                      KYC Documents Need Attention ⚠️
+                    </p>
+                    <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed break-words">
+                      {rejectionReason.trim()
+                        ? `Hi ${dossier.name}, your KYC was not approved: ${rejectionReason.trim().slice(0, 100)}${rejectionReason.length > 100 ? '…' : ''} Please open the app to review and resubmit.`
+                        : `Hi ${dossier.name}, some of your KYC documents were not approved. Please open the app to review and resubmit.`}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Send alert toggle */}
+                <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={sendRejectAlert}
+                    onChange={(e) => setSendRejectAlert(e.target.checked)}
+                    className="rounded border-border w-4 h-4 cursor-pointer accent-error"
+                  />
+                  <span>Send Instant Push Alert & SMS to <strong className="font-mono">{dossier.phone}</strong></span>
+                </label>
+              </div>
+
               {/* Inline Error Message */}
               {rejectError && (
                 <div className="p-3 rounded-xl bg-error/10 border border-error/30 text-error text-xs flex items-center gap-2 animate-fade-in">
@@ -852,8 +1163,9 @@ export const KycInspectionModal: React.FC<KycInspectionModalProps> = ({
                 isLoading={isSubmittingReject}
                 onClick={handleConfirmReject}
                 className="bg-error hover:bg-error/90 text-white w-full sm:w-auto shadow-sm"
+                leftIcon={<span className="material-symbols-outlined text-[18px]">{dossier.status === 'active' ? 'block' : 'cancel'}</span>}
               >
-                Confirm Rejection & Send to Driver
+                {dossier.status === 'active' ? 'Confirm Revocation & Suspend' : 'Confirm Rejection & Send Alert'}
               </Button>
             </div>
           </div>

@@ -74,6 +74,224 @@ export class MailService {
     }
   }
 
+  async sendOrderRejectionEmail(
+    toEmail: string,
+    details: {
+      orderId: number;
+      companyName: string;
+      contactName?: string;
+      pickupLocation: string;
+      dropLocation: string;
+      requestedDate: string | Date;
+      requestedTime: string;
+      vehicleType?: string;
+      rejectionReason: string;
+    },
+  ): Promise<boolean> {
+    const fromName = process.env.SMTP_FROM || 'HireD Logistics <noreply@hired.com>';
+    const nameStr = details.contactName || details.companyName || 'Valued Partner';
+    const subject = `Order #${details.orderId} Declined — HireD Logistics`;
+    const formattedDate = details.requestedDate instanceof Date
+      ? details.requestedDate.toISOString().split('T')[0]
+      : String(details.requestedDate);
+
+    const textContent =
+      `Hello ${nameStr},\n\n` +
+      `Your freight order #${details.orderId} from ${details.companyName} has been declined by HireD dispatch.\n\n` +
+      `Reason for Rejection:\n` +
+      `"${details.rejectionReason}"\n\n` +
+      `Order Summary:\n` +
+      `- Order ID: #${details.orderId}\n` +
+      `- Route: ${details.pickupLocation} → ${details.dropLocation}\n` +
+      `- Schedule: ${formattedDate} at ${details.requestedTime}\n` +
+      `- Vehicle Type: ${details.vehicleType || 'Standard'}\n\n` +
+      `If you have questions or require alternative options, please reach out to dispatch or submit a revised order via the HireD Company Portal.\n\n` +
+      `Best regards,\nHireD Operations Team`;
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
+        <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
+          <h2 style="color: #e53e3e; margin: 0; font-size: 20px;">Order #${details.orderId} Declined</h2>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">HireD Freight Dispatch Notification</p>
+        </div>
+
+        <p style="font-size: 15px; line-height: 1.5; color: #4a5568;">
+          Hello <strong>${nameStr}</strong>,
+        </p>
+        <p style="font-size: 14px; line-height: 1.5; color: #4a5568;">
+          We regret to inform you that freight order <strong>#${details.orderId}</strong> placed by <strong>${details.companyName}</strong> could not be accepted by our dispatch team.
+        </p>
+
+        <div style="background-color: #fff5f5; border-left: 4px solid #e53e3e; padding: 14px 18px; border-radius: 6px; margin: 20px 0;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #c53030; margin-bottom: 4px;">
+            Reason for Rejection
+          </div>
+          <div style="font-size: 14px; color: #742a2a; font-weight: 600;">
+            ${details.rejectionReason}
+          </div>
+        </div>
+
+        <div style="background-color: #f7fafc; border: 1px solid #edf2f7; border-radius: 8px; padding: 16px; margin: 20px 0;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #718096; margin-bottom: 12px;">
+            Order Information
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr>
+              <td style="padding: 6px 0; color: #718096; width: 35%;">Order ID</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 600;">#${details.orderId}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096;">Pickup</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.pickupLocation}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096;">Drop-off</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.dropLocation}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096;">Requested Schedule</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.requestedDate} at ${details.requestedTime}</td>
+            </tr>
+            ${
+              details.vehicleType
+                ? `<tr>
+                    <td style="padding: 6px 0; color: #718096;">Vehicle Type</td>
+                    <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.vehicleType}</td>
+                  </tr>`
+                : ''
+            }
+          </table>
+        </div>
+
+        <p style="font-size: 13px; color: #718096; line-height: 1.5; margin-top: 20px;">
+          If you have questions or require assistance adjusting this request, please contact dispatch or submit a new order through the HireD Company Portal.
+        </p>
+
+        <hr style="border: 0; border-top: 1px solid #edf2f7; margin: 24px 0;" />
+        <p style="font-size: 12px; color: #a0aec0; margin: 0;">
+          This is an automated operational notification from HireD Logistics.
+        </p>
+      </div>
+    `;
+
+    if (this.transporter) {
+      try {
+        await this.transporter.sendMail({
+          from: fromName,
+          to: toEmail,
+          subject,
+          text: textContent,
+          html: htmlContent,
+        });
+        this.logger.log(`[MailService] Order rejection email sent successfully to ${toEmail} for Order #${details.orderId}`);
+        return true;
+      } catch (error: any) {
+        this.logger.error(`[MailService] Failed to send rejection email to ${toEmail}: ${error.message}`, error.stack);
+        this.logConsoleOrderRejection(toEmail, details);
+        return false;
+      }
+    } else {
+      this.logConsoleOrderRejection(toEmail, details);
+      return true;
+    }
+  }
+
+  async sendOrderAcceptanceEmail(
+    toEmail: string,
+    details: {
+      orderId: number;
+      tripId: number;
+      companyName: string;
+      contactName?: string;
+      pickupLocation: string;
+      dropLocation: string;
+      requestedDate: string | Date;
+      requestedTime: string;
+      vehicleType?: string;
+      tripAmount: number;
+    },
+  ): Promise<boolean> {
+    const fromName = process.env.SMTP_FROM || 'HireD Logistics <noreply@hired.com>';
+    const nameStr = details.contactName || details.companyName || 'Valued Partner';
+    const subject = `Order #${details.orderId} Accepted — Trip #${details.tripId} Created`;
+    const formattedDate = details.requestedDate instanceof Date
+      ? details.requestedDate.toISOString().split('T')[0]
+      : String(details.requestedDate);
+
+    const textContent =
+      `Hello ${nameStr},\n\n` +
+      `Great news! Your freight order #${details.orderId} has been accepted by HireD dispatch.\n\n` +
+      `Trip #${details.tripId} has been created with fare: ₹${details.tripAmount.toFixed(2)}.\n\n` +
+      `Route: ${details.pickupLocation} → ${details.dropLocation}\n` +
+      `Schedule: ${formattedDate} at ${details.requestedTime}\n\n` +
+      `You can track trip status in real-time through the HireD Company Portal.\n\n` +
+      `Best regards,\nHireD Operations Team`;
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
+        <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
+          <h2 style="color: #2b6cb0; margin: 0; font-size: 20px;">Order #${details.orderId} Accepted</h2>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">Trip #${details.tripId} Dispatched</p>
+        </div>
+
+        <p style="font-size: 15px; color: #4a5568;">Hello <strong>${nameStr}</strong>,</p>
+        <p style="font-size: 14px; color: #4a5568;">
+          Your freight order placed by <strong>${details.companyName}</strong> has been accepted and dispatched as <strong>Trip #${details.tripId}</strong>.
+        </p>
+
+        <div style="background-color: #ebf8ff; border-left: 4px solid #3182ce; padding: 14px 18px; border-radius: 6px; margin: 20px 0;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #2b6cb0; margin-bottom: 4px;">Agreed Fare</div>
+          <div style="font-size: 20px; font-weight: 700; color: #1a365d;">₹${details.tripAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        </div>
+
+        <div style="background-color: #f7fafc; border: 1px solid #edf2f7; border-radius: 8px; padding: 16px; margin: 20px 0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr>
+              <td style="padding: 6px 0; color: #718096; width: 35%;">Order / Trip</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 600;">Order #${details.orderId} → Trip #${details.tripId}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096;">Pickup</td>
+              <td style="padding: 6px 0; color: #1a202c;">${details.pickupLocation}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096;">Drop-off</td>
+              <td style="padding: 6px 0; color: #1a202c;">${details.dropLocation}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #718096;">Schedule</td>
+              <td style="padding: 6px 0; color: #1a202c;">${details.requestedDate} at ${details.requestedTime}</td>
+            </tr>
+          </table>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid #edf2f7; margin: 24px 0;" />
+        <p style="font-size: 12px; color: #a0aec0; margin: 0;">HireD Logistics Automated Notifications</p>
+      </div>
+    `;
+
+    if (this.transporter) {
+      try {
+        await this.transporter.sendMail({
+          from: fromName,
+          to: toEmail,
+          subject,
+          text: textContent,
+          html: htmlContent,
+        });
+        this.logger.log(`[MailService] Order acceptance email sent to ${toEmail} for Order #${details.orderId}`);
+        return true;
+      } catch (error: any) {
+        this.logger.error(`[MailService] Failed to send acceptance email: ${error.message}`);
+        this.logConsoleOrderAcceptance(toEmail, details);
+        return false;
+      }
+    } else {
+      this.logConsoleOrderAcceptance(toEmail, details);
+      return true;
+    }
+  }
+
   private logConsoleOtp(toEmail: string, otpCode: string) {
     this.logger.log(
       `\n===================================================\n` +
@@ -82,6 +300,31 @@ export class MailService {
         `Subject: HireD Password Reset Verification Code\n` +
         `OTP Code: ${otpCode}\n` +
         `Valid For: 10 minutes\n` +
+        `===================================================\n`,
+    );
+  }
+
+  private logConsoleOrderRejection(toEmail: string, details: any) {
+    this.logger.log(
+      `\n===================================================\n` +
+        `[DEV EMAIL NOTIFICATION - ORDER REJECTED]\n` +
+        `To: ${toEmail}\n` +
+        `Subject: Order #${details.orderId} Declined — HireD Logistics\n` +
+        `Company: ${details.companyName}\n` +
+        `Reason: "${details.rejectionReason}"\n` +
+        `Route: ${details.pickupLocation} → ${details.dropLocation}\n` +
+        `===================================================\n`,
+    );
+  }
+
+  private logConsoleOrderAcceptance(toEmail: string, details: any) {
+    this.logger.log(
+      `\n===================================================\n` +
+        `[DEV EMAIL NOTIFICATION - ORDER ACCEPTED]\n` +
+        `To: ${toEmail}\n` +
+        `Subject: Order #${details.orderId} Accepted — Trip #${details.tripId} Created\n` +
+        `Company: ${details.companyName}\n` +
+        `Trip Amount: ₹${details.tripAmount}\n` +
         `===================================================\n`,
     );
   }

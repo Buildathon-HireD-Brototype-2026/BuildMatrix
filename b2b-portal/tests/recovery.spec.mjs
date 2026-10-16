@@ -118,3 +118,53 @@ test('missing recovery endpoint never produces a success screen', async ({ page 
   await expect(page.getByRole('alert')).toHaveText('Password recovery is unavailable.');
   await expect(page.getByRole('link', { name: 'Continue to reset password' })).toHaveCount(0);
 });
+
+test('unregistered company email shows clear error message and prevents reset email', async ({ page }) => {
+  let requestSent = false;
+  await page.route('**/api/v1/company/forgot-password', route => {
+    requestSent = true;
+    return route.fulfill({
+      status: 404,
+      json: {
+        success: false,
+        error: {
+          code: 'NOT_FOUND',
+          message: 'No registered company found with this email address.',
+        },
+      },
+    });
+  });
+
+  await page.goto('/forgot-password');
+
+  // Verify that the "Already have an OTP or reset token?" link is completely removed
+  await expect(page.getByRole('link', { name: 'Already have an OTP or reset token?' })).toHaveCount(0);
+
+  // Verify "Back to login" link is present
+  await expect(page.getByRole('link', { name: 'Back to login' })).toBeVisible();
+
+  // Test empty email field
+  await page.getByRole('button', { name: 'Send reset instructions' }).click();
+  await expect(page.getByText('Enter your company email.')).toBeVisible();
+  expect(requestSent).toBe(false);
+
+  // Test invalid email format
+  await page.getByLabel('Company email').fill('invalid-email-format');
+  await page.getByRole('button', { name: 'Send reset instructions' }).click();
+  await expect(page.getByText('Enter a valid email address.')).toBeVisible();
+  expect(requestSent).toBe(false);
+
+  // Test unregistered company email
+  await page.getByLabel('Company email').fill('unregistered@company.com');
+  await page.getByRole('button', { name: 'Send reset instructions' }).click();
+
+  expect(requestSent).toBe(true);
+  await expect(page.getByRole('alert')).toHaveText('No registered company found with this email address.');
+  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Continue to reset password' })).toHaveCount(0);
+
+  // Verify "Back to login" still works
+  await page.getByRole('link', { name: 'Back to login' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+

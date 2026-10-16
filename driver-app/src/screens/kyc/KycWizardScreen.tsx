@@ -234,6 +234,9 @@ export default function KycWizardScreen() {
           setDlBackUrl(dl.back_document_url || null);
           setDlNumber(dl.document_number || "");
           setDlExpiry(dl.expiry_date ? formatToIndianDate(dl.expiry_date) : "");
+          if ((dl as any).license_types && (dl as any).license_types.length > 0) {
+            setDlCategories((dl as any).license_types);
+          }
         }
 
         const idDoc = d.documents?.find((doc) => doc.document_type === "identity_card");
@@ -689,10 +692,106 @@ export default function KycWizardScreen() {
         rf.includes("police_clearance"));
     const isS4Rejected = isRejected && rf.includes("nominee_details");
 
+    const completedCount = [s1Complete, s2Complete, s3Complete, s4Complete, s5Complete].filter(Boolean).length;
+    const progressPercent = (completedCount / 5) * 100;
+
+    const STEPS = [
+      {
+        num: 1,
+        icon: "👤",
+        title: "Personal Information",
+        meta: "Name, Phone, Email, DOB & Address",
+        complete: s1Complete,
+        rejected: isS1Rejected,
+        onPress: () => {
+          if (isUnderReview) {
+            Alert.alert("Dossier Under Review", "Your KYC submission is locked. View submitted records in Step 5.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+            ]);
+          } else {
+            setCurrentMode("step1");
+          }
+        },
+      },
+      {
+        num: 2,
+        icon: "🤳",
+        title: "Profile Live Selfie",
+        meta: "Clear frontal photo with lighting guidelines",
+        complete: s2Complete,
+        rejected: isS2Rejected,
+        onPress: () => {
+          if (isUnderReview) {
+            Alert.alert("Dossier Under Review", "Your KYC submission is locked. View submitted records in Step 5.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+            ]);
+          } else {
+            setCurrentMode("step2");
+          }
+        },
+      },
+      {
+        num: 3,
+        icon: "📋",
+        title: "Core Documents",
+        meta: "DL · Aadhaar/Voter · PAN · PCC",
+        complete: s3Complete,
+        rejected: isS3Rejected,
+        onPress: () => {
+          if (isUnderReview) {
+            Alert.alert("Dossier Under Review", "Your KYC submission is locked. View submitted records in Step 5.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+            ]);
+          } else {
+            setCurrentMode("step3");
+            setStep3Sub(1);
+          }
+        },
+      },
+      {
+        num: 4,
+        icon: "🛡️",
+        title: "Nominee & Emergency",
+        meta: "Emergency contact, relationship & ID proof",
+        complete: s4Complete,
+        rejected: isS4Rejected,
+        onPress: () => {
+          if (isUnderReview) {
+            Alert.alert("Dossier Under Review", "Your KYC submission is locked. View submitted records in Step 5.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "View Dossier", onPress: () => setCurrentMode("step5") },
+            ]);
+          } else {
+            setCurrentMode("step4");
+          }
+        },
+      },
+      {
+        num: 5,
+        icon: "✅",
+        title: "Review & Submit",
+        meta: isUnderReview
+          ? "Submitted · Under review by dispatch"
+          : isActive
+          ? "Verified & Approved"
+          : "Verify all details and transmit dossier",
+        complete: s5Complete,
+        rejected: false,
+        onPress: () => setCurrentMode("step5"),
+      },
+    ];
+
     return (
       <View style={[styles.safeArea, { backgroundColor: theme.surface, paddingTop: topInset }]}>
         <RNStatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={theme.surface} />
-        <View style={styles.topHeader}>
+
+        {/* App-wide branding header */}
+
+        {/* Back navigation + page title sub-bar */}
+        <View style={[styles.topHeader, { borderTopWidth: 0 }]}>
           <Pressable onPress={() => router.back()} style={styles.backIconButton}>
             <ArrowLeftIcon color={theme.textPrimary} size={22} />
           </Pressable>
@@ -706,386 +805,257 @@ export default function KycWizardScreen() {
           contentContainerStyle={[styles.scrollContent, { backgroundColor: theme.background }]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Rejection Alert Banner */}
-          {isRejected && (
-            <View
-              style={[
-                styles.rejectionBanner,
-                { backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2" },
-              ]}
-            >
-              <View style={styles.bannerRow}>
-                <AlertTriangleIcon color={theme.danger} size={22} />
-                <Text style={[styles.bannerTitle, { color: theme.danger }]}>
-                  Action Required: Dossier Rejected
+
+          {/* ── HERO CARD ── */}
+          <View
+            style={[
+              styles.overviewHeroCard,
+              {
+                backgroundColor: isActive
+                  ? isDark ? "rgba(16,185,129,0.12)" : "#ECFDF5"
+                  : isUnderReview
+                  ? isDark ? "rgba(245,158,11,0.12)" : "#FFFBEB"
+                  : isRejected
+                  ? isDark ? "rgba(239,68,68,0.12)" : "#FEF2F2"
+                  : isDark ? theme.surfaceElevated : "#F0F4FF",
+                borderColor: isActive
+                  ? isDark ? "rgba(16,185,129,0.35)" : "#6EE7B7"
+                  : isUnderReview
+                  ? isDark ? "rgba(245,158,11,0.35)" : "#FCD34D"
+                  : isRejected
+                  ? isDark ? "rgba(239,68,68,0.35)" : "#FCA5A5"
+                  : isDark ? theme.border : "#C7D7FE",
+              },
+            ]}
+          >
+            {/* Status chip row */}
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 20,
+                  backgroundColor: isActive
+                    ? "rgba(16,185,129,0.15)"
+                    : isUnderReview
+                    ? "rgba(245,158,11,0.15)"
+                    : isRejected
+                    ? "rgba(239,68,68,0.15)"
+                    : "rgba(99,102,241,0.12)",
+                }}
+              >
+                <Text style={{ fontSize: 13 }}>
+                  {isActive ? "✅" : isUnderReview ? "⏳" : isRejected ? "⚠️" : "📝"}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: "700",
+                    letterSpacing: 0.5,
+                    color: isActive
+                      ? theme.success
+                      : isUnderReview
+                      ? "#D97706"
+                      : isRejected
+                      ? theme.danger
+                      : theme.primary,
+                  }}
+                >
+                  {isActive ? "ACTIVE DRIVER" : isUnderReview ? "UNDER REVIEW" : isRejected ? "ACTION REQUIRED" : "IN PROGRESS"}
                 </Text>
               </View>
-              <Text style={[styles.bannerMessage, { color: theme.textPrimary }]}>
-                {kycData?.rejection_reason ||
-                  "Some details or documents did not pass verification. Please inspect the steps below, update the required items, and resubmit."}
+              <Text style={{ fontSize: 11, fontWeight: "600", color: theme.textMuted }}>
+                {completedCount}/5 steps
               </Text>
             </View>
-          )}
 
-          {/* Under Review Banner */}
-          {isUnderReview && (
-            <View
-              style={[
-                styles.rejectionBanner,
-                { backgroundColor: isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7" },
-              ]}
-            >
-              <View style={styles.bannerRow}>
-                <InfoCircleIcon color="#D97706" size={22} />
-                <Text style={[styles.bannerTitle, { color: "#D97706" }]}>
-                  Dossier Under Review
-                </Text>
-              </View>
-              <Text style={[styles.bannerMessage, { color: theme.textPrimary }]}>
-                All 5 verification steps and photos have been transmitted to admin dispatch. Your documents are undergoing compliance checks.
-              </Text>
-            </View>
-          )}
-
-          {/* Hero Explainer */}
-          <View style={styles.introCard}>
-            <Text style={[styles.introTitle, { color: theme.textPrimary }]}>
-              5-Step Fleet Onboarding
+            {/* Title */}
+            <Text style={[styles.introTitle, { color: theme.textPrimary, marginTop: 10 }]}>
+              {isActive ? "🎉 KYC Fully Approved!" : isUnderReview ? "Dossier Under Review" : isRejected ? "Dossier Needs Attention" : "5-Step Fleet Onboarding"}
             </Text>
-            <Text style={[styles.introDesc, { color: theme.textSecondary }]}>
+            <Text style={[styles.introDesc, { color: theme.textSecondary, marginTop: 4 }]}>
               {isUnderReview
-                ? "Your 5 onboarding verification steps are complete and undergoing review. You can inspect all submitted photos and records below."
+                ? "All 5 steps submitted and transmitted to admin dispatch. Documents are undergoing compliance checks."
                 : isActive
-                ? "Your KYC documents have been fully approved. You have active driver status."
-                : "To ensure compliance and passenger safety, complete all 5 steps to verify your identity and unlock active trip assignments."}
+                ? "Your identity and documents are verified. You are cleared for active trip assignments."
+                : isRejected
+                ? kycData?.rejection_reason || "Some details did not pass verification. Inspect the flagged steps below, correct them, and resubmit."
+                : "Complete all 5 steps to verify your identity and unlock active fleet assignments."}
             </Text>
+
+            {/* Progress bar */}
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: "600", color: theme.textMuted }}>Completion Progress</Text>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: isActive ? theme.success : theme.primary }}>
+                  {Math.round(progressPercent)}%
+                </Text>
+              </View>
+              <View
+                style={{
+                  height: 7,
+                  borderRadius: 4,
+                  backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",
+                  overflow: "hidden",
+                }}
+              >
+                <View
+                  style={{
+                    height: "100%",
+                    width: `${progressPercent}%`,
+                    borderRadius: 4,
+                    backgroundColor: isActive
+                      ? theme.success
+                      : isRejected
+                      ? theme.danger
+                      : theme.primary,
+                  }}
+                />
+              </View>
+            </View>
           </View>
 
-          {/* 5 Steps List */}
+          {/* ── STEP CARDS ── */}
           <View style={styles.stepsList}>
-            {/* Step 1 */}
-            <Pressable
-              onPress={() => {
-                if (isUnderReview) {
-                  Alert.alert(
-                    "Dossier Under Review",
-                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
-                    ]
-                  );
-                } else {
-                  setCurrentMode("step1");
-                }
-              }}
-              style={[
-                styles.stepCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: isS1Rejected ? theme.danger : theme.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.stepNumCircle,
-                  {
-                    backgroundColor: isS1Rejected
-                      ? theme.danger
-                      : s1Complete
-                      ? theme.success
-                      : theme.primary,
-                  },
-                ]}
-              >
-                {isS1Rejected ? (
-                  <AlertTriangleIcon color="#FFFFFF" size={14} />
-                ) : s1Complete ? (
-                  <CheckCircleIcon color="#FFFFFF" size={16} />
-                ) : (
-                  <Text style={styles.stepNumText}>1</Text>
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                    Personal Information
-                  </Text>
-                  {isS1Rejected && (
+            {STEPS.map((step, idx) => {
+              const isLast = idx === STEPS.length - 1;
+              const statusColor = step.rejected
+                ? theme.danger
+                : step.complete
+                ? theme.success
+                : theme.primary;
+
+              return (
+                <View key={step.num} style={{ position: "relative" }}>
+                  {/* Connector line between cards */}
+                  {!isLast && (
                     <View
                       style={{
-                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
-                        paddingHorizontal: 6,
-                        paddingVertical: 1.5,
-                        borderRadius: 6,
-                        borderWidth: 1,
-                        borderColor: theme.danger,
+                        position: "absolute",
+                        left: 28,
+                        top: 56,
+                        width: 2,
+                        height: 16,
+                        backgroundColor: step.complete
+                          ? isDark ? "rgba(16,185,129,0.4)" : "#A7F3D0"
+                          : isDark ? "rgba(255,255,255,0.07)" : "#E5E7EB",
+                        zIndex: 1,
                       }}
+                    />
+                  )}
+
+                  <Pressable
+                    onPress={step.onPress}
+                    style={({ pressed }) => [
+                      styles.stepCard,
+                      {
+                        backgroundColor: step.rejected
+                          ? isDark ? "rgba(239,68,68,0.08)" : "#FFF5F5"
+                          : step.complete
+                          ? isDark ? "rgba(16,185,129,0.07)" : "#F0FDF4"
+                          : theme.surface,
+                        borderColor: step.rejected
+                          ? isDark ? "rgba(239,68,68,0.4)" : "#FCA5A5"
+                          : step.complete
+                          ? isDark ? "rgba(16,185,129,0.3)" : "#86EFAC"
+                          : theme.border,
+                        opacity: pressed ? 0.85 : 1,
+                        transform: [{ scale: pressed ? 0.985 : 1 }],
+                      },
+                    ]}
+                  >
+                    {/* Step number circle */}
+                    <View
+                      style={[
+                        styles.stepNumCircle,
+                        {
+                          backgroundColor: step.rejected
+                            ? theme.danger
+                            : step.complete
+                            ? theme.success
+                            : isDark ? "rgba(99,102,241,0.15)" : "#EEF2FF",
+                          borderWidth: step.complete || step.rejected ? 0 : 1.5,
+                          borderColor: isDark ? "rgba(99,102,241,0.3)" : "#C7D2FE",
+                        },
+                      ]}
                     >
-                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
-                        NEEDS FIX
+                      {step.rejected ? (
+                        <AlertTriangleIcon color="#FFFFFF" size={14} />
+                      ) : step.complete ? (
+                        <CheckCircleIcon color="#FFFFFF" size={16} />
+                      ) : (
+                        <Text style={[styles.stepNumText, { color: isDark ? theme.primary : "#4F46E5" }]}>
+                          {step.num}
+                        </Text>
+                      )}
+                    </View>
+
+                    {/* Emoji icon */}
+                    <Text style={{ fontSize: 22, lineHeight: 28 }}>{step.icon}</Text>
+
+                    {/* Text content */}
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
+                          {step.title}
+                        </Text>
+                        {step.rejected && (
+                          <View
+                            style={{
+                              backgroundColor: isDark ? "rgba(239,68,68,0.2)" : "#FEE2E2",
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: 6,
+                              borderWidth: 1,
+                              borderColor: theme.danger,
+                            }}
+                          >
+                            <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "800", letterSpacing: 0.5 }}>
+                              FIX NEEDED
+                            </Text>
+                          </View>
+                        )}
+                        {step.complete && !step.rejected && (
+                          <View
+                            style={{
+                              backgroundColor: isDark ? "rgba(16,185,129,0.15)" : "#DCFCE7",
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <Text style={{ color: theme.success, fontSize: 9, fontWeight: "700" }}>DONE</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
+                        {step.meta}
                       </Text>
                     </View>
-                  )}
-                </View>
-                <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  Name, Locked Phone, Email, DOB & Address
-                </Text>
-              </View>
-              <ChevronRightIcon color={theme.textMuted} size={18} />
-            </Pressable>
 
-            {/* Step 2 */}
-            <Pressable
-              onPress={() => {
-                if (isUnderReview) {
-                  Alert.alert(
-                    "Dossier Under Review",
-                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
-                    ]
-                  );
-                } else {
-                  setCurrentMode("step2");
-                }
-              }}
-              style={[
-                styles.stepCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: isS2Rejected ? theme.danger : theme.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.stepNumCircle,
-                  {
-                    backgroundColor: isS2Rejected
-                      ? theme.danger
-                      : s2Complete
-                      ? theme.success
-                      : theme.primary,
-                  },
-                ]}
-              >
-                {isS2Rejected ? (
-                  <AlertTriangleIcon color="#FFFFFF" size={14} />
-                ) : s2Complete ? (
-                  <CheckCircleIcon color="#FFFFFF" size={16} />
-                ) : (
-                  <Text style={styles.stepNumText}>2</Text>
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                    Profile Live Selfie
-                  </Text>
-                  {isS2Rejected && (
+                    {/* Right arrow */}
                     <View
                       style={{
-                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
-                        paddingHorizontal: 6,
-                        paddingVertical: 1.5,
-                        borderRadius: 6,
-                        borderWidth: 1,
-                        borderColor: theme.danger,
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                        alignItems: "center",
+                        justifyContent: "center",
                       }}
                     >
-                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
-                        NEEDS FIX
-                      </Text>
+                      <ChevronRightIcon color={statusColor} size={15} />
                     </View>
-                  )}
+                  </Pressable>
                 </View>
-                <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  Clear frontal photo with lighting guidelines
-                </Text>
-              </View>
-              <ChevronRightIcon color={theme.textMuted} size={18} />
-            </Pressable>
-
-            {/* Step 3 */}
-            <Pressable
-              onPress={() => {
-                if (isUnderReview) {
-                  Alert.alert(
-                    "Dossier Under Review",
-                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
-                    ]
-                  );
-                } else {
-                  setCurrentMode("step3");
-                  setStep3Sub(1);
-                }
-              }}
-              style={[
-                styles.stepCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: isS3Rejected ? theme.danger : theme.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.stepNumCircle,
-                  {
-                    backgroundColor: isS3Rejected
-                      ? theme.danger
-                      : s3Complete
-                      ? theme.success
-                      : theme.primary,
-                  },
-                ]}
-              >
-                {isS3Rejected ? (
-                  <AlertTriangleIcon color="#FFFFFF" size={14} />
-                ) : s3Complete ? (
-                  <CheckCircleIcon color="#FFFFFF" size={16} />
-                ) : (
-                  <Text style={styles.stepNumText}>3</Text>
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                    Core Documents (4 Steps)
-                  </Text>
-                  {isS3Rejected && (
-                    <View
-                      style={{
-                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
-                        paddingHorizontal: 6,
-                        paddingVertical: 1.5,
-                        borderRadius: 6,
-                        borderWidth: 1,
-                        borderColor: theme.danger,
-                      }}
-                    >
-                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
-                        NEEDS FIX
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  Driving Licence, Aadhaar/Voter, PAN & PCC (Mandatory)
-                </Text>
-              </View>
-              <ChevronRightIcon color={theme.textMuted} size={18} />
-            </Pressable>
-
-            {/* Step 4 */}
-            <Pressable
-              onPress={() => {
-                if (isUnderReview) {
-                  Alert.alert(
-                    "Dossier Under Review",
-                    "Your KYC submission is currently locked under admin review. You can inspect your submitted records in Step 5.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "View Dossier", onPress: () => setCurrentMode("step5") },
-                    ]
-                  );
-                } else {
-                  setCurrentMode("step4");
-                }
-              }}
-              style={[
-                styles.stepCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: isS4Rejected ? theme.danger : theme.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.stepNumCircle,
-                  {
-                    backgroundColor: isS4Rejected
-                      ? theme.danger
-                      : s4Complete
-                      ? theme.success
-                      : theme.primary,
-                  },
-                ]}
-              >
-                {isS4Rejected ? (
-                  <AlertTriangleIcon color="#FFFFFF" size={14} />
-                ) : s4Complete ? (
-                  <CheckCircleIcon color="#FFFFFF" size={16} />
-                ) : (
-                  <Text style={styles.stepNumText}>4</Text>
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                    Nominee & Emergency Contact
-                  </Text>
-                  {isS4Rejected && (
-                    <View
-                      style={{
-                        backgroundColor: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
-                        paddingHorizontal: 6,
-                        paddingVertical: 1.5,
-                        borderRadius: 6,
-                        borderWidth: 1,
-                        borderColor: theme.danger,
-                      }}
-                    >
-                      <Text style={{ color: theme.danger, fontSize: 9, fontWeight: "700" }}>
-                        NEEDS FIX
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  Emergency mobile number, relationship & ID proof
-                </Text>
-              </View>
-              <ChevronRightIcon color={theme.textMuted} size={18} />
-            </Pressable>
-
-            {/* Step 5 */}
-            <Pressable
-              onPress={() => setCurrentMode("step5")}
-              style={[styles.stepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            >
-              <View
-                style={[
-                  styles.stepNumCircle,
-                  { backgroundColor: s5Complete ? theme.success : theme.primary },
-                ]}
-              >
-                {s5Complete ? <CheckCircleIcon color="#FFFFFF" size={16} /> : <Text style={styles.stepNumText}>5</Text>}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, { color: theme.textPrimary }]}>
-                  Review & Final Submission
-                </Text>
-                <Text style={[styles.stepMeta, { color: theme.textSecondary }]}>
-                  {isUnderReview
-                    ? "✓ Submitted • Under review by admin dispatch"
-                    : isActive
-                    ? "✓ Verified & Approved"
-                    : "Verify all entered details and transmit dossier"}
-                </Text>
-              </View>
-              <ChevronRightIcon color={theme.textMuted} size={18} />
-            </Pressable>
+              );
+            })}
           </View>
 
-          {/* Action CTAs: Start KYC vs Do Later */}
+          {/* ── PRIMARY CTA ── */}
           <View style={styles.gatewayActions}>
             <Pressable
               onPress={() => {
@@ -1104,21 +1074,35 @@ export default function KycWizardScreen() {
                   setCurrentMode("step5");
                 }
               }}
-              style={[
+              style={({ pressed }) => [
                 styles.primaryCtaBtn,
-                { backgroundColor: isUnderReview ? "#D97706" : theme.primary },
+                {
+                  backgroundColor: isActive
+                    ? theme.success
+                    : isUnderReview
+                    ? "#D97706"
+                    : isRejected
+                    ? theme.danger
+                    : theme.primary,
+                  opacity: pressed ? 0.88 : 1,
+                  shadowColor: isActive ? theme.success : theme.primary,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.3,
+                  shadowRadius: 8,
+                  elevation: 4,
+                },
               ]}
             >
-              <Text style={styles.primaryCtaText}>
+              <Text style={[styles.primaryCtaText, { fontSize: 15, fontWeight: "800" }]}>
                 {isRejected
-                  ? "Fix & Resubmit Dossier →"
+                  ? "⚠️  Fix & Resubmit Dossier"
                   : isUnderReview
-                  ? "View Submitted KYC Dossier →"
+                  ? "🔍  View Submitted Dossier"
                   : isActive
-                  ? "View Approved KYC Records →"
+                  ? "✅  View Approved KYC Records"
                   : s1Complete
-                  ? "Continue Verification →"
-                  : "Start KYC Process →"}
+                  ? "▶  Continue Verification"
+                  : "🚀  Start KYC Process"}
               </Text>
             </Pressable>
 
@@ -1127,7 +1111,7 @@ export default function KycWizardScreen() {
               style={[styles.secondaryCtaBtn, { borderColor: theme.border }]}
             >
               <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
-                {isUnderReview || isActive ? "Return to Dashboard" : "Do Later (Save Draft & Exit)"}
+                {isUnderReview || isActive ? "Return to Dashboard" : "Save Draft & Do Later"}
               </Text>
             </Pressable>
           </View>
@@ -1891,6 +1875,84 @@ export default function KycWizardScreen() {
                 }}
               />
 
+              {/* Licensed Vehicle Categories */}
+              <View style={styles.fieldGroup}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Licensed Vehicle Categories *</Text>
+                  <View style={[styles.genderPill, { backgroundColor: isDark ? "rgba(80,85,247,0.15)" : theme.primaryContainer, borderColor: theme.primary, paddingHorizontal: 8, paddingVertical: 3 }]}>
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: theme.primary }}>
+                      {dlCategories.length} of 4 Selected
+                    </Text>
+                  </View>
+                </View>
+                <Text style={[styles.cardSubheading, { color: theme.textSecondary, marginBottom: 12 }]}>
+                  Select all vehicle categories endorsed on your Driving Licence.
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                  {[
+                    { value: "car", label: "Car", code: "LMV", emoji: "🚗", description: "Light Motor Vehicle" },
+                    { value: "bike", label: "Bike", code: "MCWG", emoji: "🏍️", description: "Motorcycle with Gear" },
+                    { value: "heavy_vehicle", label: "Heavy Vehicle", code: "HMV", emoji: "🚛", description: "Commercial / Transport" },
+                    { value: "three_wheeler", label: "Three Wheeler", code: "3W", emoji: "🛺", description: "Auto Rickshaw / 3W" },
+                  ].map((cat) => {
+                    const isSelected = dlCategories.includes(cat.value);
+                    return (
+                      <Pressable
+                        key={cat.value}
+                        onPress={() => {
+                          if (isSelected) {
+                            if (dlCategories.length > 1) {
+                              setDlCategories(dlCategories.filter((c) => c !== cat.value));
+                            }
+                          } else {
+                            setDlCategories([...dlCategories, cat.value]);
+                          }
+                        }}
+                        style={[
+                          {
+                            width: "47%",
+                            borderRadius: 14,
+                            borderWidth: isSelected ? 2 : 1,
+                            borderColor: isSelected ? theme.primary : theme.border,
+                            backgroundColor: isSelected
+                              ? isDark ? "rgba(80,85,247,0.15)" : theme.primaryContainer
+                              : isDark ? theme.surfaceElevated : theme.surfaceContainer,
+                            padding: 12,
+                            position: "relative",
+                          },
+                        ]}
+                      >
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+                          <Text style={{ fontSize: 22 }}>{cat.emoji}</Text>
+                          <View style={[{
+                            paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
+                            backgroundColor: isSelected ? theme.primary : isDark ? "rgba(255,255,255,0.1)" : "#E2E8F0",
+                          }]}>
+                            <Text style={{ fontSize: 10, fontWeight: "700", color: isSelected ? "#FFFFFF" : theme.textSecondary }}>
+                              {cat.code}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={{ fontSize: 14, fontWeight: "700", color: isSelected ? theme.primary : theme.textPrimary, marginTop: 6 }}>
+                          {cat.label}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: theme.textSecondary, marginTop: 2 }}>{cat.description}</Text>
+                        {isSelected && (
+                          <View style={{
+                            position: "absolute", bottom: 10, right: 10,
+                            width: 20, height: 20, borderRadius: 10,
+                            backgroundColor: theme.primary,
+                            alignItems: "center", justifyContent: "center",
+                          }}>
+                            <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>✓</Text>
+                          </View>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
               <View style={styles.wizardNavRow}>
                 <Pressable
                   onPress={() => setCurrentMode("overview")}
@@ -2367,17 +2429,63 @@ export default function KycWizardScreen() {
           <View
             style={[
               styles.reviewBanner,
-              { backgroundColor: isDark ? "rgba(16, 185, 129, 0.15)" : "#D1FAE5", borderColor: theme.success, borderWidth: 1 },
+              {
+                backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#ECFDF5",
+                borderColor: isDark ? "rgba(16, 185, 129, 0.45)" : "#6EE7B7",
+                borderWidth: 1.5,
+              },
             ]}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 }}>
-              <CheckCircleIcon color={theme.success} size={20} />
-              <Text style={[styles.reviewBannerTitle, { color: theme.success }]}>
-                KYC Dossier Verified & Approved
-              </Text>
+            {/* Top accent bar */}
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 3,
+                borderTopLeftRadius: 16,
+                borderTopRightRadius: 16,
+                backgroundColor: theme.success,
+                opacity: 0.85,
+              }}
+            />
+            {/* Icon + Title row */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: isDark ? "rgba(16, 185, 129, 0.2)" : "rgba(16, 185, 129, 0.15)",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 1.5,
+                  borderColor: isDark ? "rgba(16, 185, 129, 0.4)" : "#6EE7B7",
+                }}
+              >
+                <CheckCircleIcon color={theme.success} size={24} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.reviewBannerTitle, { color: theme.success }]}>
+                  KYC Dossier Verified
+                </Text>
+                <Text style={{ fontSize: 11, fontWeight: "600", color: isDark ? "rgba(16,185,129,0.75)" : "#059669", marginTop: 1 }}>
+                  ✓ All 5 steps approved by dispatch
+                </Text>
+              </View>
             </View>
-            <Text style={[styles.reviewBannerSub, { color: theme.textPrimary }]}>
-              Your KYC records are approved. You may view and edit your personal details or documents anytime. If you modify documents and resubmit, your dossier will re-enter the under review stage for fleet verification.
+            {/* Divider */}
+            <View
+              style={{
+                height: 1,
+                backgroundColor: isDark ? "rgba(16, 185, 129, 0.2)" : "rgba(16, 185, 129, 0.25)",
+                marginVertical: 4,
+              }}
+            />
+            {/* Body text */}
+            <Text style={[styles.reviewBannerSub, { color: isDark ? "rgba(255,255,255,0.75)" : "#374151" }]}>
+              Your KYC records are approved and your account is active. You may view your personal details or documents anytime. If you modify and resubmit any document, your dossier will re-enter the under review stage for fleet verification.
             </Text>
           </View>
         ) : (
@@ -2983,50 +3091,59 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+  overviewHeroCard: {
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 20,
+    marginBottom: 4,
+  },
   introCard: {
     gap: 4,
   },
   introTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "800",
+    letterSpacing: -0.5,
   },
   introDesc: {
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   stepsList: {
-    gap: 10,
+    gap: 8,
   },
   stepCard: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 14,
-    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 16,
     borderWidth: 1,
-    gap: 12,
+    gap: 10,
   },
   stepNumCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
   },
   stepNumText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 13,
+    fontWeight: "800",
+    fontSize: 14,
   },
   stepTitle: {
     fontSize: 14,
     fontWeight: "700",
+    letterSpacing: -0.1,
   },
   stepMeta: {
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 2,
+    lineHeight: 16,
   },
   gatewayActions: {
-    marginTop: 10,
+    marginTop: 12,
     gap: 10,
   },
   primaryCtaBtn: {
@@ -3157,15 +3274,19 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   reviewBanner: {
-    gap: 4,
+    borderRadius: 16,
+    padding: 18,
+    gap: 10,
+    overflow: "hidden",
   },
   reviewBannerTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "800",
+    letterSpacing: -0.3,
   },
   reviewBannerSub: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 19,
   },
   reviewCard: {
     padding: 16,

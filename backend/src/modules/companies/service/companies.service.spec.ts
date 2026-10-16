@@ -63,6 +63,7 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       deleteCompany: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 1 ? { ...mockCompany, status: 'inactive' } : null);
       }),
+      revokeRefreshTokensByCompanyId: jest.fn().mockResolvedValue(undefined),
       findByType: jest.fn().mockImplementation(() => Promise.resolve(null)),
       findDocumentsByCompanyId: jest.fn().mockResolvedValue([mockDocument]),
       findDocumentById: jest.fn().mockImplementation((cId: number, dId: number) => {

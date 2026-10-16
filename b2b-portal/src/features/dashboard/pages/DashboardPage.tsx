@@ -1,10 +1,58 @@
 import { useState, useEffect } from 'react';
-import { ArrowRight, Plus, AlertCircle, Clock, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { ArrowRight, AlertCircle, Clock, CheckCircle2, ShieldAlert,
+         Package, Route, Receipt, Building2, FileText, TrendingUp } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { companyNavigation } from '../../../components/layout/navigation';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile, companyProfileService } from '../../profile/services/companyProfile.service';
 import type { CompanyProfile } from '../../profile/types';
+
+interface QuickCard {
+  label: string;
+  description: string;
+  icon: React.ElementType;
+  accent: string;
+  links: { label: string; path: string }[];
+}
+
+const quickCards: QuickCard[] = [
+  {
+    label: 'Orders',
+    description: 'Create and track transport orders.',
+    icon: Package,
+    accent: 'qcard-orders',
+    links: [{ label: 'My Orders', path: '/orders' }],
+  },
+  {
+    label: 'Trips',
+    description: 'View trips, details and reports.',
+    icon: Route,
+    accent: 'qcard-trips',
+    links: [
+      { label: 'My Trips', path: '/trips' },
+      { label: 'Trip Reports', path: '/trips/report' },
+    ],
+  },
+  {
+    label: 'Settlements',
+    description: 'Manage statements and invoices.',
+    icon: Receipt,
+    accent: 'qcard-billing',
+    links: [
+      { label: 'My Statements', path: '/billing/statements' },
+      { label: 'My Invoices', path: '/billing/invoices' },
+    ],
+  },
+  {
+    label: 'Account',
+    description: 'Company profile and documents.',
+    icon: Building2,
+    accent: 'qcard-account',
+    links: [
+      { label: 'Company Profile', path: '/profile' },
+      { label: 'Company Documents', path: '/documents' },
+    ],
+  },
+];
 
 export function DashboardPage() {
   const { session } = useAuth();
@@ -14,11 +62,8 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (session?.user && canAccessCompanyProfile(session.user)) {
-      companyProfileService.get(session.user).then((p) => {
-        if (p) setProfile(p);
-      }).catch((e) => {
-        console.error('[Dashboard profile load error]:', e);
-      });
+      companyProfileService.get(session.user).then(p => { if (p) setProfile(p); })
+        .catch(e => console.error('[Dashboard]', e));
     }
   }, [session]);
 
@@ -27,8 +72,10 @@ export function DashboardPage() {
   const isUnderReview = status === 'under_review';
   const isOnboarding = status === 'onboarding';
 
-  const handleCreateOrderClick = (e: React.MouseEvent) => {
-    if (!isVerified) {
+  const firstName = session?.user?.name?.split(' ')[0] || 'there';
+
+  const handleOrderLinkClick = (e: React.MouseEvent, path: string) => {
+    if (path === '/orders' && !isVerified) {
       e.preventDefault();
       setShowGateModal(true);
     }
@@ -36,105 +83,68 @@ export function DashboardPage() {
 
   return (
     <>
-      <div className="portal-page-heading">
-        <div>
-          <p className="portal-eyebrow">Dashboard</p>
-          <h1>Company Dashboard</h1>
-          <p className="portal-page-description">Your orders, trips, and billing in one place.</p>
+      {/* ── Hero heading ── */}
+      <div className="dash-hero">
+        <div className="dash-hero-text">
+          <p className="portal-eyebrow">
+            <TrendingUp size={12} aria-hidden="true" />
+            Company Dashboard
+          </p>
+          <h1>Welcome back, {firstName}</h1>
+          <p className="portal-page-description">
+            All your orders, trips, settlements and account — in one place.
+          </p>
         </div>
-        <Link
-          to="/orders/create"
-          className="portal-create-order"
-          onClick={handleCreateOrderClick}
-          style={!isVerified ? { opacity: 0.85, cursor: 'pointer' } : undefined}
-        >
-          <Plus size={18} aria-hidden="true" />
-          Create Order
-        </Link>
       </div>
 
-      {/* Onboarding & Verification Lifecycle Status Banner */}
+      {/* ── Status banner ── */}
       {isOnboarding && (
-        <div
-          className="doc-status-banner onboarding"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '24px' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <AlertCircle size={24} style={{ flexShrink: 0 }} />
-            <div>
-              <h3 style={{ margin: '0 0 2px' }}>Action Required: Account in Onboarding</h3>
-              <p style={{ margin: 0 }}>
-                Please upload statutory compliance documents to submit your account for verification and enable order booking.
-              </p>
-            </div>
+        <div className="dash-banner dash-banner--warning">
+          <span className="dash-banner__icon"><AlertCircle size={18} /></span>
+          <div className="dash-banner__body">
+            <strong>Action required: complete onboarding</strong>
+            <span>Upload statutory compliance documents to enable order booking.</span>
           </div>
-          <Link to="/documents" className="company-profile-button" style={{ whiteSpace: 'nowrap' }}>
-            Upload Documents
-          </Link>
+          <Link to="/documents" className="dash-banner__cta">Upload Documents</Link>
         </div>
       )}
-
       {isUnderReview && (
-        <div
-          className="doc-status-banner under_review"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '24px' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <Clock size={24} style={{ flexShrink: 0 }} />
-            <div>
-              <h3 style={{ margin: '0 0 2px' }}>Verification Under Review</h3>
-              <p style={{ margin: 0 }}>
-                Your compliance documents have been submitted and are under review. Order booking will be enabled once verified.
-              </p>
-            </div>
+        <div className="dash-banner dash-banner--info">
+          <span className="dash-banner__icon"><Clock size={18} /></span>
+          <div className="dash-banner__body">
+            <strong>Verification under review</strong>
+            <span>Your documents have been submitted. Order booking will be enabled once verified.</span>
           </div>
-          <Link to="/documents" className="company-profile-button secondary" style={{ whiteSpace: 'nowrap' }}>
-            View Documents
-          </Link>
+          <Link to="/documents" className="dash-banner__cta dash-banner__cta--ghost">View Documents</Link>
         </div>
       )}
-
       {isVerified && (
-        <div
-          className="doc-status-banner verified"
-          style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '24px' }}
-        >
-          <CheckCircle2 size={22} style={{ flexShrink: 0 }} />
-          <div>
-            <h3 style={{ margin: '0 0 2px' }}>Verified Enterprise Account</h3>
-            <p style={{ margin: 0 }}>Your compliance records are verified. Full order creation and fleet booking are enabled.</p>
+        <div className="dash-banner dash-banner--success">
+          <span className="dash-banner__icon"><CheckCircle2 size={18} /></span>
+          <div className="dash-banner__body">
+            <strong>Verified enterprise account</strong>
+            <span>Compliance verified. Full order creation and fleet booking enabled.</span>
           </div>
         </div>
       )}
 
-      <div className="portal-section-grid">
-        {companyNavigation.slice(1).map(({ label, icon: Icon, description, items }) => (
-          <section
-            key={label}
-            className={`portal-section-card portal-section-${label.toLowerCase()}`}
-            aria-label={label}
-          >
-            <div className="portal-section-intro">
-              <span className="portal-section-icon">
-                <Icon size={24} aria-hidden="true" />
-              </span>
-              <h2>{label}</h2>
-              <p>{description}</p>
+      {/* ── Quick-link cards ── */}
+      <div className="portal-qcard-grid">
+        {quickCards.map(({ label, description, icon: Icon, accent, links }) => (
+          <section key={label} className={`portal-qcard ${accent}`} aria-label={label}>
+            <div className="portal-qcard-header">
+              <span className="portal-qcard-icon" aria-hidden="true"><Icon size={18} /></span>
+              <div>
+                <h2>{label}</h2>
+                <p>{description}</p>
+              </div>
             </div>
-            <ul className="portal-section-links">
-              {items.map((item) => (
-                <li key={item.path}>
-                  <Link
-                    to={item.path}
-                    onClick={(e) => {
-                      if (item.path === '/orders/create' && !isVerified) {
-                        e.preventDefault();
-                        setShowGateModal(true);
-                      }
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    <ArrowRight size={16} aria-hidden="true" />
+            <ul className="portal-qcard-links">
+              {links.map(link => (
+                <li key={link.path}>
+                  <Link to={link.path} onClick={e => handleOrderLinkClick(e, link.path)}>
+                    <span>{link.label}</span>
+                    <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </li>
               ))}
@@ -143,58 +153,60 @@ export function DashboardPage() {
         ))}
       </div>
 
-      {/* Verification Gate Modal */}
+      {/* ── Quick actions strip ── */}
+      <div className="dash-quick-actions">
+        <p className="dash-quick-actions__label">Quick actions</p>
+        <div className="dash-quick-actions__row">
+          <Link to="/orders/create" className="dash-action-btn dash-action-btn--primary"
+            onClick={e => { if (!isVerified) { e.preventDefault(); setShowGateModal(true); } }}>
+            <Package size={16} aria-hidden="true" />
+            Create Order
+          </Link>
+          <Link to="/trips" className="dash-action-btn">
+            <Route size={16} aria-hidden="true" />
+            View Trips
+          </Link>
+          <Link to="/billing/statements" className="dash-action-btn">
+            <Receipt size={16} aria-hidden="true" />
+            Settlements
+          </Link>
+          <Link to="/billing/invoices" className="dash-action-btn">
+            <FileText size={16} aria-hidden="true" />
+            Invoices
+          </Link>
+          <Link to="/profile" className="dash-action-btn">
+            <Building2 size={16} aria-hidden="true" />
+            Company Profile
+          </Link>
+        </div>
+      </div>
+
+      {/* ── Gate modal ── */}
       {showGateModal && (
         <div className="doc-modal-overlay" role="dialog" aria-modal="true">
-          <div className="doc-modal-dialog" style={{ maxWidth: '480px' }}>
+          <div className="doc-modal-dialog" style={{ maxWidth: '460px' }}>
             <div className="doc-modal-header">
               <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <ShieldAlert size={20} color="#d97706" />
+                <ShieldAlert size={18} color="#d97706" />
                 Verification Required
               </h3>
             </div>
             <div className="doc-modal-body" style={{ textAlign: 'center', padding: '28px 24px' }}>
-              <div
-                style={{
-                  width: '60px',
-                  height: '60px',
-                  borderRadius: '50%',
-                  background: 'rgba(245, 158, 11, 0.15)',
-                  color: '#d97706',
-                  display: 'grid',
-                  placeItems: 'center',
-                  margin: '0 auto 16px',
-                }}
-              >
-                <Clock size={32} />
+              <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(245,158,11,.12)', color: '#d97706', display: 'grid', placeItems: 'center', margin: '0 auto 14px' }}>
+                <Clock size={28} />
               </div>
-              <h4 style={{ margin: '0 0 8px', fontSize: '18px', fontWeight: 700 }}>
+              <h4 style={{ margin: '0 0 8px', fontSize: '17px', fontWeight: 700 }}>
                 {isUnderReview ? 'Account Under Review' : 'Complete Onboarding First'}
               </h4>
-              <p style={{ margin: 0, fontSize: '14px', color: 'var(--on-surface-variant)', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--on-surface-variant)', lineHeight: 1.6 }}>
                 {isUnderReview
-                  ? 'Your compliance documents have been submitted and are currently being reviewed by our team. Orders can only be created once your company is verified.'
-                  : 'Company accounts must complete compliance document onboarding and verification before creating transport orders.'}
+                  ? 'Your compliance documents are currently being reviewed. Orders can be created once verified.'
+                  : 'Complete compliance onboarding and verification before creating transport orders.'}
               </p>
             </div>
             <div className="doc-modal-footer">
-              <button
-                type="button"
-                className="company-profile-button secondary"
-                onClick={() => setShowGateModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="company-profile-button"
-                onClick={() => {
-                  setShowGateModal(false);
-                  navigate('/documents');
-                }}
-              >
-                Go to Documents
-              </button>
+              <button type="button" className="company-profile-button secondary" onClick={() => setShowGateModal(false)}>Cancel</button>
+              <button type="button" className="company-profile-button" onClick={() => { setShowGateModal(false); navigate('/documents'); }}>Go to Documents</button>
             </div>
           </div>
         </div>

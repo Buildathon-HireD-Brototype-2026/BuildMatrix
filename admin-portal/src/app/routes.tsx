@@ -20,11 +20,20 @@ const CompanyDetailsPage = React.lazy(() =>
 const DriversPage = React.lazy(() =>
   import('../features/drivers/pages/DriversPage').then((m) => ({ default: m.DriversPage }))
 );
+const DriverRosterPage = React.lazy(() =>
+  import('../features/drivers/pages/DriverRosterPage').then((m) => ({ default: m.DriverRosterPage }))
+);
 const OrdersPage = React.lazy(() =>
   import('../features/orders/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
 );
+const OrderDetailsPage = React.lazy(() =>
+  import('../features/orders/pages/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage }))
+);
 const TripsPage = React.lazy(() =>
   import('../features/trips/pages/TripsPage').then((m) => ({ default: m.TripsPage }))
+);
+const TripDetailsPage = React.lazy(() =>
+  import('../features/trips/pages/TripDetailsPage').then((m) => ({ default: m.TripDetailsPage }))
 );
 const ExpensesPage = React.lazy(() =>
   import('../features/expenses/pages/ExpensesPage').then((m) => ({ default: m.ExpensesPage }))
@@ -163,12 +172,24 @@ export const router = createBrowserRouter([
             element: <LazyRoute component={DriversPage} />,
           },
           {
+            path: 'roster',
+            element: <LazyRoute component={DriverRosterPage} />,
+          },
+          {
             path: 'orders',
             element: <LazyRoute component={OrdersPage} />,
           },
           {
+            path: 'orders/:id',
+            element: <LazyRoute component={OrderDetailsPage} />,
+          },
+          {
             path: 'trips',
             element: <LazyRoute component={TripsPage} />,
+          },
+          {
+            path: 'trips/:id',
+            element: <LazyRoute component={TripDetailsPage} />,
           },
           {
             path: 'expenses',

@@ -138,6 +138,15 @@ export class CompaniesRepository {
     return res.rows[0] || null;
   }
 
+  async revokeRefreshTokensByCompanyId(companyId: number): Promise<void> {
+    await pool.query(
+      `UPDATE refresh_tokens 
+       SET revoked = TRUE, updated_at = NOW() 
+       WHERE user_id IN (SELECT id FROM users WHERE company_id = $1)`,
+      [companyId],
+    );
+  }
+
   async findDocumentsByCompanyId(companyId: number): Promise<CompanyDocument[]> {
     const query = `
       SELECT * FROM company_documents

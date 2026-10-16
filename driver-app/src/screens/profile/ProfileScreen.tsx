@@ -25,11 +25,9 @@ import {
 import {
   CalendarIcon,
   IdCardIcon,
-  EditPencilIcon,
   RefreshIcon,
   AlertCircleIcon,
 } from "../../components/profile/ProfileIcons";
-import { EditProfileModal } from "../../components/profile/EditProfileModal";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -41,7 +39,6 @@ export default function ProfileScreen() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
 
   const fetchProfile = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -75,10 +72,10 @@ export default function ProfileScreen() {
         msgStr.toLowerCase().includes("token");
 
       if (isAuthError) {
-        setErrorMessage("Your session has expired. Please sign in again to continue.");
-      } else {
-        setErrorMessage(msgStr);
+        handleLogout();
+        return;
       }
+      setErrorMessage(msgStr);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -96,17 +93,6 @@ export default function ProfileScreen() {
     } catch (err) {
       console.warn("Logout failed", err);
     }
-  };
-
-  const handleProfileUpdated = (updated: DriverProfile) => {
-    setProfile(updated);
-    if (updated.name) {
-      updateUser({ name: updated.name });
-    }
-    setSuccessMessage("Driver profile updated successfully!");
-    setTimeout(() => {
-      setSuccessMessage(null);
-    }, 4000);
   };
 
   const formatDate = (dateStr?: string | null): string => {
@@ -286,171 +272,113 @@ export default function ProfileScreen() {
         ) : (
           /* Profile Content */
           <>
-            {/* 1. Profile Hero Card */}
+            {/* ── HERO CARD ── */}
             <View
               style={[
                 styles.card,
                 styles.profileHeroCard,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
+                { backgroundColor: theme.surface, borderColor: theme.border },
               ]}
             >
-              <View style={styles.heroTopRow}>
-                {/* Avatar with dynamic initial & floating edit badge */}
-                <Pressable
-                  onPress={() => setIsEditModalOpen(true)}
-                  style={({ pressed }) => [
-                    styles.avatarWrapper,
-                    pressed && { opacity: 0.88, transform: [{ scale: 0.96 }] },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit profile details"
-                >
-                  <View
-                    style={[
-                      styles.avatarCircle,
-                      { backgroundColor: theme.primary },
-                    ]}
-                  >
-                    <Text style={[styles.avatarInitial, { color: theme.onPrimary }]}>
-                      {avatarLetter}
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.avatarEditBadge,
-                      {
-                        backgroundColor: theme.primary,
-                        borderColor: theme.surface,
-                      },
-                    ]}
-                  >
-                    <EditPencilIcon color={theme.onPrimary} size={11} />
-                  </View>
-                </Pressable>
-
-                {/* Edit Button */}
-                <Pressable
-                  onPress={() => setIsEditModalOpen(true)}
-                  style={({ pressed }) => [
-                    styles.editProfileBtn,
-                    {
-                      borderColor: theme.primary,
-                      backgroundColor: pressed
-                        ? isDark
-                          ? "rgba(80, 85, 247, 0.2)"
-                          : theme.primaryContainer
-                        : isDark
-                        ? theme.surfaceElevated
-                        : theme.surfaceContainer,
-                    },
+              {/* Top row: avatar + name/status side by side */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                {/* Avatar */}
+                <View
+                  style={[
+                    styles.avatarCircle,
+                    { backgroundColor: theme.primary },
                   ]}
                 >
-                  <EditPencilIcon color={theme.primary} size={14} />
-                  <Text style={[styles.editProfileBtnText, { color: theme.primary }]}>
-                    Edit Profile
+                  <Text style={[styles.avatarInitial, { color: theme.onPrimary }]}>
+                    {avatarLetter}
                   </Text>
-                </Pressable>
-              </View>
+                </View>
 
-              {/* Name & Phone */}
-              <View style={styles.heroDetails}>
-                <Text style={[styles.profileName, { color: theme.textPrimary }]}>
-                  {displayName}
-                </Text>
-                <Text style={[styles.profilePhone, { color: theme.textSecondary }]}>
-                  {displayPhone}
-                </Text>
-
-                {/* Badge Row */}
-                <View style={styles.badgeRow}>
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      {
-                        backgroundColor:
-                          displayStatus === "ACTIVE"
-                            ? isDark
-                              ? "rgba(5, 150, 105, 0.2)"
-                              : theme.tertiaryContainer
-                            : displayStatus === "REJECTED"
-                            ? isDark
-                              ? "rgba(239, 68, 68, 0.2)"
-                              : "#FEE2E2"
-                            : displayStatus === "UNDER_REVIEW"
-                            ? isDark
-                              ? "rgba(251, 191, 36, 0.2)"
-                              : theme.warningContainer
-                            : isDark
-                            ? "rgba(79, 70, 229, 0.2)"
-                            : "#EEF2FF",
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.statusBadgeText,
-                        {
-                          color:
-                            displayStatus === "ACTIVE"
-                              ? theme.tertiary
-                              : displayStatus === "REJECTED"
-                              ? theme.danger
-                              : displayStatus === "UNDER_REVIEW"
-                              ? theme.warning
-                              : theme.primary,
-                        },
-                      ]}
-                    >
-                      {displayStatus === "ACTIVE"
-                        ? "✓ ACTIVE DRIVER"
-                        : displayStatus === "REJECTED"
-                        ? "⚠️ REJECTED"
-                        : displayStatus === "UNDER_REVIEW"
-                        ? "⏳ UNDER REVIEW"
-                        : "📝 ONBOARDING"}
-                    </Text>
-                  </View>
-
-                  {profile?.driver_id ? (
+                {/* Name + phone + status */}
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.profileName, { color: theme.textPrimary }]}>
+                    {displayName}
+                  </Text>
+                  <Text style={[styles.profilePhone, { color: theme.textSecondary }]}>
+                    {displayPhone}
+                  </Text>
+                  <View style={[styles.badgeRow, { marginTop: 6 }]}>
                     <View
                       style={[
-                        styles.idBadge,
+                        styles.statusBadge,
                         {
-                          backgroundColor: isDark
-                            ? theme.surfaceElevated
-                            : theme.surfaceContainer,
-                          borderColor: theme.border,
+                          backgroundColor:
+                            displayStatus === "ACTIVE"
+                              ? isDark ? "rgba(5,150,105,0.2)" : theme.tertiaryContainer
+                              : displayStatus === "REJECTED"
+                              ? isDark ? "rgba(239,68,68,0.2)" : "#FEE2E2"
+                              : displayStatus === "UNDER_REVIEW"
+                              ? isDark ? "rgba(251,191,36,0.2)" : theme.warningContainer
+                              : isDark ? "rgba(79,70,229,0.2)" : "#EEF2FF",
                         },
                       ]}
                     >
-                      <Text style={[styles.idBadgeText, { color: theme.textSecondary }]}>
-                        ID #{profile.driver_id}
+                      <Text
+                        style={[
+                          styles.statusBadgeText,
+                          {
+                            color:
+                              displayStatus === "ACTIVE" ? theme.tertiary
+                              : displayStatus === "REJECTED" ? theme.danger
+                              : displayStatus === "UNDER_REVIEW" ? theme.warning
+                              : theme.primary,
+                          },
+                        ]}
+                      >
+                        {displayStatus === "ACTIVE" ? "✓ ACTIVE DRIVER"
+                          : displayStatus === "REJECTED" ? "⚠️ REJECTED"
+                          : displayStatus === "UNDER_REVIEW" ? "⏳ UNDER REVIEW"
+                          : "📝 ONBOARDING"}
                       </Text>
                     </View>
-                  ) : null}
-
-                  <View
-                    style={[
-                      styles.ratingBadge,
-                      {
-                        backgroundColor: isDark
-                          ? "rgba(251, 191, 36, 0.15)"
-                          : theme.warningContainer,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.ratingText, { color: theme.warning }]}>
-                      ⭐ 4.92 Rating
-                    </Text>
                   </View>
                 </View>
               </View>
+
+              {/* Stat strip: Driver ID · Rating · Status */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  marginTop: 16,
+                  borderRadius: 14,
+                  overflow: "hidden",
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                }}
+              >
+                {[
+                  { label: "Driver ID", value: profile?.driver_id ? `#${profile.driver_id}` : "—" },
+                  { label: "Rating", value: "⭐ 4.92" },
+                  { label: "Status", value: displayStatus === "ACTIVE" ? "Active" : displayStatus === "UNDER_REVIEW" ? "Review" : displayStatus === "REJECTED" ? "Rejected" : "Onboarding" },
+                ].map((stat, i, arr) => (
+                  <View
+                    key={stat.label}
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      paddingVertical: 10,
+                      borderRightWidth: i < arr.length - 1 ? 1 : 0,
+                      borderRightColor: theme.border,
+                      backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)",
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "800", color: theme.textPrimary }}>
+                      {stat.value}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: theme.textMuted, marginTop: 2, fontWeight: "500" }}>
+                      {stat.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
 
-            {/* KYC Verification Status Action Card */}
+            {/* ── KYC STATUS CARD ── */}
             <Pressable
               onPress={() => router.push("/kyc")}
               style={[
@@ -458,304 +386,170 @@ export default function ProfileScreen() {
                 {
                   backgroundColor: theme.surface,
                   borderColor:
-                    displayStatus === "ACTIVE"
-                      ? theme.tertiary
-                      : displayStatus === "UNDER_REVIEW"
-                      ? theme.warning
-                      : displayStatus === "REJECTED"
-                      ? theme.error
-                      : theme.primary,
-                  padding: 16,
-                  gap: 8,
+                    displayStatus === "ACTIVE" ? theme.tertiary
+                    : displayStatus === "UNDER_REVIEW" ? theme.warning
+                    : displayStatus === "REJECTED" ? theme.error
+                    : theme.primary,
+                  padding: 14,
                 },
               ]}
             >
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 8,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: "700",
-                    color: theme.textPrimary,
-                    flexShrink: 1,
-                  }}
-                >
-                  📋 5-Step KYC Verification
-                </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                {/* Left: icon circle */}
                 <View
                   style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderRadius: 10,
-                    alignSelf: "flex-start",
+                    width: 42,
+                    height: 42,
+                    borderRadius: 21,
+                    alignItems: "center",
+                    justifyContent: "center",
                     backgroundColor:
                       displayStatus === "ACTIVE"
-                        ? isDark ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5"
+                        ? isDark ? "rgba(16,185,129,0.15)" : "#ECFDF5"
                         : displayStatus === "UNDER_REVIEW"
-                        ? isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7"
+                        ? isDark ? "rgba(245,158,11,0.15)" : "#FEF3C7"
                         : displayStatus === "REJECTED"
-                        ? isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2"
-                        : isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF",
+                        ? isDark ? "rgba(239,68,68,0.15)" : "#FEE2E2"
+                        : isDark ? "rgba(79,70,229,0.15)" : "#EEF2FF",
                   }}
                 >
-                  <Text
+                  <Text style={{ fontSize: 20 }}>
+                    {displayStatus === "ACTIVE" ? "✅" : displayStatus === "UNDER_REVIEW" ? "⏳" : displayStatus === "REJECTED" ? "⚠️" : "📋"}
+                  </Text>
+                </View>
+
+                {/* Middle: text */}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: theme.textPrimary }}>
+                    5-Step KYC Verification
+                  </Text>
+                  <Text style={{ fontSize: 11, color: theme.textSecondary, marginTop: 2, lineHeight: 15 }}>
+                    {displayStatus === "ACTIVE"
+                      ? "Identity, DL, PAN, PCC & Nominee verified"
+                      : displayStatus === "UNDER_REVIEW"
+                      ? "Documents submitted · Under dispatch review"
+                      : displayStatus === "REJECTED"
+                      ? "Action needed — tap to fix & resubmit"
+                      : "Complete all 5 steps to unlock active trips"}
+                  </Text>
+                </View>
+
+                {/* Right: badge + arrow */}
+                <View style={{ alignItems: "flex-end", gap: 4 }}>
+                  <View
                     style={{
-                      fontSize: 11,
-                      fontWeight: "700",
-                      color:
-                        displayStatus === "ACTIVE"
-                          ? theme.tertiary
-                          : displayStatus === "UNDER_REVIEW"
-                          ? theme.warning
-                          : displayStatus === "REJECTED"
-                          ? theme.danger
-                          : theme.primary,
+                      paddingHorizontal: 7,
+                      paddingVertical: 3,
+                      borderRadius: 8,
+                      backgroundColor:
+                        displayStatus === "ACTIVE" ? isDark ? "rgba(16,185,129,0.2)" : "#DCFCE7"
+                        : displayStatus === "UNDER_REVIEW" ? isDark ? "rgba(245,158,11,0.2)" : "#FEF3C7"
+                        : displayStatus === "REJECTED" ? isDark ? "rgba(239,68,68,0.2)" : "#FEE2E2"
+                        : isDark ? "rgba(79,70,229,0.2)" : "#EEF2FF",
                     }}
                   >
-                    {displayStatus === "ACTIVE"
-                      ? "✓ VERIFIED"
-                      : displayStatus === "UNDER_REVIEW"
-                      ? "⏳ UNDER REVIEW"
-                      : displayStatus === "REJECTED"
-                      ? "⚠️ ACTION REQUIRED"
-                      : "VERIFICATION REQUIRED"}
-                  </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: "800",
+                        color:
+                          displayStatus === "ACTIVE" ? theme.tertiary
+                          : displayStatus === "UNDER_REVIEW" ? theme.warning
+                          : displayStatus === "REJECTED" ? theme.danger
+                          : theme.primary,
+                      }}
+                    >
+                      {displayStatus === "ACTIVE" ? "VERIFIED" : displayStatus === "UNDER_REVIEW" ? "REVIEW" : displayStatus === "REJECTED" ? "REJECTED" : "PENDING"}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 16, color: theme.textMuted }}>›</Text>
                 </View>
               </View>
-              <Text style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 16 }}>
-                {displayStatus === "ACTIVE"
-                  ? "Your driver identity, Driving Licence, PAN, PCC, and Nominee details are verified."
-                  : displayStatus === "UNDER_REVIEW"
-                  ? "Your 5-step KYC verification documents have been submitted and are under review by dispatch."
-                  : displayStatus === "REJECTED"
-                  ? "Some submitted documents were rejected by dispatch. Tap here to inspect reasons and submit corrections."
-                  : "Complete personal details, live selfie, 4 core documents, and nominee records to unlock active trips."}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "700",
-                  color:
-                    displayStatus === "UNDER_REVIEW"
-                      ? theme.warning
-                      : displayStatus === "REJECTED"
-                      ? theme.danger
-                      : theme.primary,
-                  marginTop: 4,
-                }}
-              >
-                {displayStatus === "ACTIVE"
-                  ? "View KYC Records →"
-                  : displayStatus === "UNDER_REVIEW"
-                  ? "View Submitted KYC Dossier →"
-                  : displayStatus === "REJECTED"
-                  ? "Fix & Resubmit Documents →"
-                  : "Continue KYC Verification →"}
-              </Text>
             </Pressable>
 
-            {/* 2. Personal Information Section */}
+            {/* ── FULL DETAIL SECTIONS ── */}
+            {/* Personal Information */}
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Personal Information
-              </Text>
-              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                Your contact and identity details
-              </Text>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Personal Information</Text>
+              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Your contact and identity details</Text>
             </View>
-
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              {/* Full Name */}
+            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.infoRow}>
                 <View style={styles.infoLabelGroup}>
-                  <UserIcon color={theme.textMuted} size={18} />
-                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
-                    Full Name
-                  </Text>
+                  <UserIcon color={theme.textMuted} size={16} />
+                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Full Name</Text>
                 </View>
-                <Text style={[styles.infoValue, { color: theme.textPrimary }]}>
-                  {displayName}
-                </Text>
+                <Text style={[styles.infoValue, { color: theme.textPrimary }]}>{displayName}</Text>
               </View>
-
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* Phone */}
               <View style={styles.infoRow}>
                 <View style={styles.infoLabelGroup}>
-                  <PhoneIcon color={theme.textMuted} size={18} />
-                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
-                    Phone Number
-                  </Text>
+                  <PhoneIcon color={theme.textMuted} size={16} />
+                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Phone</Text>
                 </View>
-                <Text style={[styles.infoValue, { color: theme.textPrimary }]}>
-                  {displayPhone}
-                </Text>
+                <Text style={[styles.infoValue, { color: theme.textPrimary }]}>{displayPhone}</Text>
               </View>
-
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* Email */}
               <View style={styles.infoRow}>
                 <View style={styles.infoLabelGroup}>
-                  <MailIcon color={theme.textMuted} size={18} />
-                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
-                    Email Address
-                  </Text>
+                  <MailIcon color={theme.textMuted} size={16} />
+                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Email</Text>
                 </View>
-                <Text style={[styles.infoValue, { color: theme.textPrimary }]}>
-                  {displayEmail}
-                </Text>
+                <Text style={[styles.infoValue, { color: theme.textPrimary }]} numberOfLines={1}>{displayEmail}</Text>
               </View>
-
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* Date of Birth */}
               <View style={styles.infoRow}>
                 <View style={styles.infoLabelGroup}>
-                  <CalendarIcon color={theme.textMuted} size={18} />
-                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
-                    Date of Birth
-                  </Text>
+                  <CalendarIcon color={theme.textMuted} size={16} />
+                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Date of Birth</Text>
                 </View>
-                <Text
-                  style={[
-                    styles.infoValue,
-                    {
-                      color: profile?.date_of_birth
-                        ? theme.textPrimary
-                        : theme.textMuted,
-                      fontStyle: profile?.date_of_birth ? "normal" : "italic",
-                    },
-                  ]}
-                >
+                <Text style={[styles.infoValue, { color: profile?.date_of_birth ? theme.textPrimary : theme.textMuted, fontStyle: profile?.date_of_birth ? "normal" : "italic" }]}>
                   {formatDate(profile?.date_of_birth)}
                 </Text>
               </View>
             </View>
 
-            {/* 3. Driver & License Information */}
+            {/* Driver & License Information */}
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Driver & License Information
-              </Text>
-              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                Authorized driving credentials on HireD
-              </Text>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Driver & License Information</Text>
+              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Authorized driving credentials on HireD</Text>
             </View>
-
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              {/* License Number */}
+            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={styles.infoRow}>
                 <View style={styles.infoLabelGroup}>
-                  <IdCardIcon color={theme.textMuted} size={18} />
-                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
-                    License Number
-                  </Text>
+                  <IdCardIcon color={theme.textMuted} size={16} />
+                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>License No.</Text>
                 </View>
-                <Text
-                  style={[
-                    styles.infoValue,
-                    {
-                      color: profile?.license_number
-                        ? theme.textPrimary
-                        : theme.textMuted,
-                      fontStyle: profile?.license_number ? "normal" : "italic",
-                    },
-                  ]}
-                >
+                <Text style={[styles.infoValue, { color: profile?.license_number ? theme.textPrimary : theme.textMuted, fontStyle: profile?.license_number ? "normal" : "italic" }]}>
                   {profile?.license_number || "Not provided"}
                 </Text>
               </View>
-
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* License Expiry */}
               <View style={styles.infoRow}>
                 <View style={styles.infoLabelGroup}>
-                  <CalendarIcon color={theme.textMuted} size={18} />
-                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>
-                    License Expiry
-                  </Text>
+                  <CalendarIcon color={theme.textMuted} size={16} />
+                  <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>Expiry</Text>
                 </View>
-                <Text
-                  style={[
-                    styles.infoValue,
-                    {
-                      color: profile?.license_expiry
-                        ? theme.textPrimary
-                        : theme.textMuted,
-                      fontStyle: profile?.license_expiry ? "normal" : "italic",
-                    },
-                  ]}
-                >
+                <Text style={[styles.infoValue, { color: profile?.license_expiry ? theme.textPrimary : theme.textMuted, fontStyle: profile?.license_expiry ? "normal" : "italic" }]}>
                   {formatDate(profile?.license_expiry)}
                 </Text>
               </View>
-
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* License Types Categories */}
               <View style={styles.categoryBlock}>
-                <Text style={[styles.categoryHeading, { color: theme.textSecondary }]}>
-                  Licensed Vehicle Types
-                </Text>
+                <Text style={[styles.categoryHeading, { color: theme.textSecondary }]}>Licensed Vehicle Types</Text>
                 <View style={styles.pillsRow}>
                   {profile?.license_types && profile.license_types.length > 0 ? (
                     profile.license_types.map((type) => {
                       const meta = getLicenseTypeLabel(type);
                       return (
-                        <View
-                          key={type}
-                          style={[
-                            styles.typePill,
-                            {
-                              backgroundColor: isDark
-                                ? "rgba(80, 85, 247, 0.15)"
-                                : theme.primaryContainer,
-                              borderColor: theme.primary,
-                            },
-                          ]}
-                        >
+                        <View key={type} style={[styles.typePill, { backgroundColor: isDark ? "rgba(80,85,247,0.15)" : theme.primaryContainer, borderColor: theme.primary }]}>
                           <Text style={styles.typePillEmoji}>{meta.emoji}</Text>
-                          <Text
-                            style={[
-                              styles.typePillText,
-                              { color: theme.primary },
-                            ]}
-                          >
-                            {meta.label}
-                          </Text>
+                          <Text style={[styles.typePillText, { color: theme.primary }]}>{meta.label}</Text>
                         </View>
                       );
                     })
                   ) : (
-                    <Text style={[styles.emptyText, { color: theme.textMuted }]}>
-                      No vehicle categories specified
-                    </Text>
+                    <Text style={[styles.emptyText, { color: theme.textMuted }]}>No vehicle categories specified</Text>
                   )}
                 </View>
               </View>
@@ -782,13 +576,6 @@ export default function ProfileScreen() {
         </Pressable>
       </ScrollView>
 
-      {/* Edit Profile Modal */}
-      <EditProfileModal
-        visible={isEditModalOpen}
-        profile={profile}
-        onClose={() => setIsEditModalOpen(false)}
-        onSuccess={handleProfileUpdated}
-      />
     </View>
   );
 }
@@ -798,8 +585,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 40,
   },
   bannerBox: {
@@ -818,14 +605,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    borderRadius: 20,
-    padding: 18,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
-    marginBottom: 24,
+    marginBottom: 12,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 8,
+    shadowRadius: 6,
     elevation: 2,
   },
   loadingCard: {
@@ -867,13 +654,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   profileHeroCard: {
-    padding: 20,
+    padding: 16,
   },
   heroTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 14,
   },
   avatarWrapper: {
     position: "relative",
@@ -890,33 +676,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  avatarEditBadge: {
-    position: "absolute",
-    bottom: -2,
-    right: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   avatarInitial: {
     fontSize: 28,
     fontWeight: "800",
-  },
-  editProfileBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1.2,
-  },
-  editProfileBtnText: {
-    fontSize: 12,
-    fontWeight: "700",
   },
   heroDetails: {
     gap: 3,
@@ -967,7 +729,8 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   sectionHeader: {
-    marginBottom: 12,
+    marginTop: 4,
+    marginBottom: 8,
   },
   sectionTitle: {
     fontSize: 17,

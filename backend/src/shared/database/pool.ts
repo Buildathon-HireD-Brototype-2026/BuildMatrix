@@ -1,6 +1,10 @@
 import 'dotenv/config';
-import { Pool, QueryResult } from 'pg';
+import { Pool, QueryResult, types } from 'pg';
 import { databaseConfig } from '../../config/database.config';
+
+// Force node-postgres to return DATE (OID 1082) as a plain YYYY-MM-DD string
+// instead of converting to a local Date object which shifts to UTC midnight.
+types.setTypeParser(1082, (val: string) => val);
 
 const config = databaseConfig();
 
@@ -39,6 +43,18 @@ class InMemoryDatabase {
         phone: '9999911111',
         password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
         role: 'admin',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+      {
+        id: 4,
+        company_id: 1,
+        name: 'Apex Partner Account',
+        email: 'partner@apexlogistics.com',
+        phone: '+91 9876543210',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
+        role: 'partner',
         status: 'active',
         created_at: new Date(),
         updated_at: new Date(),
@@ -184,8 +200,8 @@ class InMemoryDatabase {
       if (params.length > 0 && tableName) {
         if (upperText.includes('KEY = $1')) {
           filtered = records.filter((r) => r.key === params[0]);
-        } else if (upperText.includes('EMAIL = $1')) {
-          filtered = records.filter((r) => r.email === params[0]);
+        } else if (upperText.includes('EMAIL = $1') || upperText.includes('EMAIL) = $1') || upperText.includes('EMAIL)) = $1')) {
+          filtered = records.filter((r) => (r.email || '').toLowerCase().trim() === String(params[0] || '').toLowerCase().trim());
         } else if (upperText.includes('PHONE = $1')) {
           filtered = records.filter((r) => r.phone === params[0]);
         } else if (upperText.includes('PURPOSE = $1')) {
@@ -200,6 +216,8 @@ class InMemoryDatabase {
           filtered = records.filter((r) => r.trip_id === Number(params[0]));
         } else if (upperText.includes('USER_ID = $1')) {
           filtered = records.filter((r) => r.user_id === Number(params[0]));
+        } else if (upperText.includes('ORDER_ID = $1') || upperText.includes('ORDER_ID = $')) {
+          filtered = records.filter((r) => r.order_id === Number(params[0]));
         } else if (upperText.includes('PINCODE = $1')) {
           filtered = records.filter((r) => r.pincode === params[0]);
         }

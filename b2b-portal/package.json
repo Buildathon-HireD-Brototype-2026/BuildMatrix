@@ -9,7 +9,8 @@
     "pull:env": "infisical export --env=front --format=dotenv > .env",
     "build": "tsc --noEmit && vite build",
     "lint": "oxlint",
-    "test": "node tests/auth.mjs && node tests/profile.mjs",
+    "test": "node tests/auth.mjs && node tests/profile.mjs && node tests/orders.mjs",
+    "test:orders": "playwright test orders.spec.mjs orders-list.spec.mjs --output tmp/orders-playwright",
     "test:responsive": "playwright test",
     "preview": "vite preview --port 4174"
   },
