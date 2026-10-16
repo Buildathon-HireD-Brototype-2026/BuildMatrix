@@ -36,8 +36,8 @@
     "start": "expo start",
     "start:infisical": "infisical run --env=front -- expo start",
     "pull:env": "infisical export --env=front --format=dotenv > .env",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "web:infisical": "infisical run --env=front -- expo start --web"
   },
