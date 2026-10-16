@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef, useEffect } from "react";
 import { Tabs } from "expo-router";
 import { Platform } from "react-native";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
+
 import { useTheme } from "../../src/hooks/useTheme";
 import {
   HomeIcon,
