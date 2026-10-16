@@ -100,6 +100,7 @@ describe('Company portal order creation (COM-201 / COM-202)', () => {
               status: 'active',
             } : null),
             createRefreshToken: jest.fn().mockResolvedValue({ id: 1 }),
+            findCompanyStatusByCompanyId: jest.fn(async (_companyId: number) => companyStatus),
           },
         },
         { provide: OrdersRepository, useValue: ordersRepository },

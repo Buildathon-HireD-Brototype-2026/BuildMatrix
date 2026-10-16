@@ -147,6 +147,7 @@ export class RefreshTokenDto {
 export class CompanyForgotPasswordDto {
   @IsEmail({}, { message: 'Please provide a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   email: string;
 }
 
