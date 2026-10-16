@@ -21,6 +21,7 @@ export function CompanyLoginForm() {
     setError('');
     const credentials = validate(event.currentTarget);
     if (!credentials) return;
+    credentials.email = credentials.email.trim();
     setBusy(true);
     try {
       await login(credentials);
@@ -33,7 +34,7 @@ export function CompanyLoginForm() {
 
   const fillDemo = (email: string) => {
     setField('email', email);
-    setField('password', 'Password123');
+    setField('password', 'password123');
     setError('');
   };
 
