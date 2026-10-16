@@ -1,4 +1,4 @@
-export type DriverStatus = 'onboarding' | 'under_review' | 'rejected' | 'active' | 'suspended' | string;
+export type DriverStatus = 'onboarding' | 'under_review' | 'rejected' | 'active' | 'suspended' | 'blocked' | string;
 
 export interface Driver {
   id: number | string;
@@ -8,6 +8,7 @@ export interface Driver {
   email?: string;
   license_number?: string;
   status: DriverStatus;
+  rejection_reason?: string | null;
   rating?: number;
   totalTrips?: number;
   created_at?: string;

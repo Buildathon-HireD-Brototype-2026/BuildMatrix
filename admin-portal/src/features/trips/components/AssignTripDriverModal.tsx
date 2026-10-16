@@ -4,6 +4,7 @@ import { Button } from '../../../components/common/Button';
 import { tripsApi } from '../services/tripsApi';
 import { AdminTrip } from '../types';
 import { AssignableDriver } from '../services/tripsApi';
+import { DriverCalendarModal } from '../../drivers/components/DriverCalendarModal';
 
 interface AssignTripDriverModalProps {
   isOpen: boolean;
@@ -102,6 +103,8 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
   const [selectedDriverId, setSelectedDriverId] = useState<string>('');
   const [driverSearch, setDriverSearch] = useState('');
   const [proximityFilter, setProximityFilter] = useState<'all' | '0' | '1' | '2'>('all');
+  const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'available'>('all');
+  const [calendarDriver, setCalendarDriver] = useState<{ id: number; name: string } | null>(null);
   const [drivers, setDrivers] = useState<AssignableDriver[]>([]);
   const [isLoadingDrivers, setIsLoadingDrivers] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -118,6 +121,7 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
     setSelectedDriverId(trip?.driver_id ? String(trip.driver_id) : '');
     setDriverSearch('');
     setProximityFilter('all');
+    setAvailabilityFilter('all');
     setNotes(trip?.notes || '');
     setError(null);
 
@@ -141,6 +145,21 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
       .finally(() => setIsLoadingDrivers(false));
   }, [isOpen, trip, pickup]);
 
+  const countAvailable = useMemo(() => {
+    return drivers.filter((d) => d.availability_status === 'available').length;
+  }, [drivers]);
+
+  const tierCounts = useMemo(() => {
+    let exact = 0, district = 0, state = 0;
+    drivers.forEach((d) => {
+      const p = getDriverProximity(d, pickup);
+      if (p.score === 0) exact++;
+      else if (p.score === 1) district++;
+      else if (p.score === 2) state++;
+    });
+    return { exact, district, state };
+  }, [drivers, pickup]);
+
   const scoredDrivers = useMemo(() => {
     return drivers.map((d) => ({
       ...d,
@@ -150,6 +169,11 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
 
   const filteredDrivers = useMemo(() => {
     let list = scoredDrivers;
+
+    if (availabilityFilter === 'available') {
+      list = list.filter((d) => d.availability_status === 'available');
+    }
+
     if (proximityFilter !== 'all') {
       const targetScore = parseInt(proximityFilter, 10);
       list = list.filter((d) => d.proximity.score <= targetScore);
@@ -165,8 +189,27 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
           (d.district || '').toLowerCase().includes(q),
       );
     }
-    return list;
-  }, [scoredDrivers, proximityFilter, driverSearch]);
+
+    // Prioritize:
+    // Tier 1 (Top): Drivers with availability_status === 'available'
+    // Tier 2 (Middle): Drivers with availability_status === 'off_duty'
+    // Tier 3 (Bottom): Drivers with availability_status === 'booked' or 'leave' or 'unavailable'
+    const getAvailTier = (status?: string) => {
+      if (status === 'available') return 1;
+      if (status === 'off_duty') return 2;
+      return 3;
+    };
+
+    const sorted = [...list].sort((a, b) => {
+      const tierA = getAvailTier(a.availability_status);
+      const tierB = getAvailTier(b.availability_status);
+      if (tierA !== tierB) return tierA - tierB;
+      if (a.proximity.score !== b.proximity.score) return a.proximity.score - b.proximity.score;
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    return sorted;
+  }, [scoredDrivers, availabilityFilter, proximityFilter, driverSearch]);
 
   const selectedDriver = useMemo(
     () => scoredDrivers.find((d) => String(d.id) === selectedDriverId),
@@ -209,6 +252,7 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
   const tripRef = trip.trip_number || `TRP-${trip.id}`;
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -269,27 +313,66 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
               />
             </div>
             <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 shrink-0">
-              {(
-                [
-                  { id: 'all', label: 'All Drivers' },
-                  { id: '0', label: 'Same Area' },
-                  { id: '1', label: 'Same District' },
-                  { id: '2', label: 'Same State' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setProximityFilter(tab.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
-                    proximityFilter === tab.id
-                      ? 'bg-primary text-on-primary'
-                      : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant border border-border'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setAvailabilityFilter('all');
+                  setProximityFilter('all');
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  availabilityFilter === 'all' && proximityFilter === 'all'
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant border border-border'
+                }`}
+              >
+                All ({drivers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAvailabilityFilter((prev) => (prev === 'available' ? 'all' : 'available'));
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  availabilityFilter === 'available'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20'
+                }`}
+              >
+                🟢 Available ({countAvailable})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProximityFilter(proximityFilter === '0' ? 'all' : '0')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  proximityFilter === '0'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant border border-border'
+                }`}
+              >
+                Same Area ({tierCounts.exact})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProximityFilter(proximityFilter === '1' ? 'all' : '1')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  proximityFilter === '1'
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20'
+                }`}
+              >
+                Same District ({tierCounts.district})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProximityFilter(proximityFilter === '2' ? 'all' : '2')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  proximityFilter === '2'
+                    ? 'bg-sky-600 text-white'
+                    : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30 hover:bg-sky-500/20'
+                }`}
+              >
+                Same State ({tierCounts.state})
+              </button>
             </div>
           </div>
         </div>
@@ -309,6 +392,10 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
             filteredDrivers.map((driver) => {
               const isSelected = selectedDriverId === String(driver.id);
               const isCurrentlyAssigned = trip.driver_id && String(trip.driver_id) === String(driver.id);
+              const isTier3 =
+                driver.availability_status === 'booked' ||
+                driver.availability_status === 'leave' ||
+                driver.availability_status === 'unavailable';
 
               return (
                 <label
@@ -317,9 +404,9 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
                     isSelected
                       ? 'bg-primary/10 dark:bg-primary/20'
                       : 'hover:bg-surface-container/50'
-                  }`}
+                  } ${isTier3 && !isSelected ? 'opacity-60 hover:opacity-100' : ''}`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
                     <input
                       type="radio"
                       name="trip-driver"
@@ -332,7 +419,7 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
                       {getInitials(driver.name)}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs sm:text-sm font-semibold text-on-surface">
                           {driver.name || `Driver #${driver.id}`}
                         </span>
@@ -349,26 +436,31 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
 
                         {/* Availability Status Badge */}
                         {driver.availability_status === 'available' && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-semibold inline-flex items-center gap-1">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            {driver.shift_window ? `Available (${driver.shift_window})` : 'Available'}
+                            <span>● Available {driver.shift_window ? `(${driver.shift_window})` : ''}</span>
                           </span>
                         )}
                         {driver.availability_status === 'booked' && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 font-semibold inline-flex items-center gap-1">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                            Booked {driver.conflict_trip ? `(${driver.conflict_trip})` : ''}
+                            <span>● Booked {driver.conflict_trip ? `(${driver.conflict_trip})` : ''}</span>
                           </span>
                         )}
                         {driver.availability_status === 'leave' && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-semibold inline-flex items-center gap-1">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-bold inline-flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            On Leave
+                            <span>● On Leave</span>
                           </span>
                         )}
-                        {driver.availability_status === 'off_duty' && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant border border-border inline-flex items-center gap-1">
+                        {(driver.availability_status === 'off_duty' || !driver.availability_status) && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant border border-border font-medium inline-flex items-center">
                             Off Duty
+                          </span>
+                        )}
+                        {driver.availability_status === 'unavailable' && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant border border-border font-medium inline-flex items-center">
+                            Unavailable
                           </span>
                         )}
                       </div>
@@ -389,6 +481,21 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Monthly Availability Button */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      setCalendarDriver({ id: driver.id, name: driver.name || `Driver #${driver.id}` });
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/10 rounded-lg border border-primary/20 transition-all cursor-pointer shrink-0 ml-2"
+                    title="View driver's monthly shift & trip schedule"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">calendar_month</span>
+                    <span>Monthly</span>
+                  </button>
                 </label>
               );
             })
@@ -402,32 +509,62 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
               <span className="material-symbols-outlined text-[16px]">how_to_reg</span>
               Assigning {selectedDriver.name} to {tripRef}
             </span>
-            <span className="text-[11px] font-mono">{selectedDriver.phone}</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono">{selectedDriver.phone}</span>
+              <button
+                type="button"
+                onClick={() => setCalendarDriver({ id: selectedDriver.id, name: selectedDriver.name || `Driver #${selectedDriver.id}` })}
+                className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-500/20 hover:bg-emerald-500/30 rounded border border-emerald-500/40 transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[12px]">calendar_month</span>
+                <span>Schedule</span>
+              </button>
+            </div>
           </div>
         )}
 
         {/* Conflict & Leave Warnings */}
         {selectedDriver && selectedDriver.availability_status === 'booked' && (
-          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-300">
-            <span className="material-symbols-outlined text-[18px] text-rose-600 shrink-0 mt-0.5">warning</span>
-            <div>
-              <p className="font-bold">Schedule Conflict Warning:</p>
-              <p className="mt-0.5 text-rose-700 dark:text-rose-300">
-                {selectedDriver.name} is already assigned to trip{' '}
-                <span className="font-mono font-bold underline">{selectedDriver.conflict_trip}</span> on this date/time. Assigning this driver may create an overlapping conflict.
-              </p>
+          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-start justify-between gap-2.5 text-xs text-rose-800 dark:text-rose-300">
+            <div className="flex items-start gap-2.5">
+              <span className="material-symbols-outlined text-[18px] text-rose-600 shrink-0 mt-0.5">warning</span>
+              <div>
+                <p className="font-bold">Schedule Conflict Warning:</p>
+                <p className="mt-0.5">
+                  <strong>{selectedDriver.name}</strong> is already assigned to trip{' '}
+                  <span className="font-mono font-bold underline">{selectedDriver.conflict_trip}</span> on this date/time. Assigning this driver may create an overlapping conflict.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCalendarDriver({ id: selectedDriver.id, name: selectedDriver.name || `Driver #${selectedDriver.id}` })}
+                  className="mt-2 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-surface border border-rose-500/30 hover:bg-rose-500/10 text-rose-700 dark:text-rose-300 transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[14px]">calendar_month</span>
+                  <span>View Monthly Availability</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {selectedDriver && selectedDriver.availability_status === 'leave' && (
-          <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
-            <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">event_busy</span>
-            <div>
-              <p className="font-bold">Driver On Leave:</p>
-              <p className="mt-0.5 text-amber-700 dark:text-amber-300">
-                {selectedDriver.name} is recorded on leave for this scheduled date. Please verify driver availability before proceeding.
-              </p>
+          <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-start justify-between gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-start gap-2.5">
+              <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">event_busy</span>
+              <div>
+                <p className="font-bold">Driver On Leave:</p>
+                <p className="mt-0.5 text-amber-700 dark:text-amber-300">
+                  <strong>{selectedDriver.name}</strong> is recorded on leave for this scheduled date. Please verify driver availability before proceeding.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCalendarDriver({ id: selectedDriver.id, name: selectedDriver.name || `Driver #${selectedDriver.id}` })}
+                  className="mt-2 flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-surface border border-amber-500/30 hover:bg-amber-500/10 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[14px]">calendar_month</span>
+                  <span>View Monthly Availability</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -463,5 +600,13 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
         </div>
       </form>
     </Modal>
+
+    <DriverCalendarModal
+      isOpen={Boolean(calendarDriver)}
+      driverId={calendarDriver?.id ?? null}
+      driverName={calendarDriver?.name}
+      onClose={() => setCalendarDriver(null)}
+    />
+  </>
   );
 };

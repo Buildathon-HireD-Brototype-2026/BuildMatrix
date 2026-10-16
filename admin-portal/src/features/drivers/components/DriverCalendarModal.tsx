@@ -126,6 +126,7 @@ export const DriverCalendarModal: React.FC<DriverCalendarModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="5xl"
+      zIndex="z-[70]"
       title={`${driverName || calendarData?.driver?.name || 'Driver'} - Monthly Availability`}
       subtitle="Shift schedule, assigned trips, and leave records"
       titleIcon={

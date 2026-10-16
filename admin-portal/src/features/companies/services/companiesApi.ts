@@ -204,6 +204,30 @@ export class CompaniesApi {
     }
     return res as Company;
   }
+
+  /**
+   * Admin blocks / suspends company account
+   * Endpoint: POST /api/v1/admin/companies/:id/block
+   */
+  async block(id: number | string): Promise<Company> {
+    const res = await apiClient.post<ApiResponse<Company> | Company>(`/admin/companies/${id}/block`);
+    if ('data' in res && res.data) {
+      return res.data;
+    }
+    return res as Company;
+  }
+
+  /**
+   * Admin allows / activates company account
+   * Endpoint: POST /api/v1/admin/companies/:id/allow
+   */
+  async allow(id: number | string): Promise<Company> {
+    const res = await apiClient.post<ApiResponse<Company> | Company>(`/admin/companies/${id}/allow`);
+    if ('data' in res && res.data) {
+      return res.data;
+    }
+    return res as Company;
+  }
 }
 
 export const companiesApi = new CompaniesApi();

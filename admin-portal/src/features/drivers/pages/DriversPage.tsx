@@ -7,12 +7,14 @@ import { Pagination } from '../../../components/common/Pagination';
 import { driverKycService } from '../services/driverKyc.service';
 import type { KycQueueItem, AdminKycDossier, Driver } from '../types';
 import { KycInspectionModal } from '../components/KycInspectionModal';
+import { BlockDriverModal, DriverBlockAction } from '../components/BlockDriverModal';
 
 export const DriversPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'queue' | 'active'>('queue');
+  const [activeTab, setActiveTab] = useState<'queue' | 'active' | 'blocked'>('queue');
   const [queueItems, setQueueItems] = useState<KycQueueItem[]>([]);
   const [allDrivers, setAllDrivers] = useState<Driver[]>([]);
   const [activeDrivers, setActiveDrivers] = useState<Driver[]>([]);
+  const [blockedDrivers, setBlockedDrivers] = useState<Driver[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -20,11 +22,17 @@ export const DriversPage: React.FC = () => {
   const PAGE_SIZE = 5;
   const [queuePage, setQueuePage] = useState<number>(1);
   const [activePage, setActivePage] = useState<number>(1);
+  const [blockedPage, setBlockedPage] = useState<number>(1);
 
   // Inspection modal state
   const [selectedDossier, setSelectedDossier] = useState<AdminKycDossier | null>(null);
   const [isLoadingDossier, setIsLoadingDossier] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  // Block modal state
+  const [selectedDriverForBlock, setSelectedDriverForBlock] = useState<Driver | null>(null);
+  const [blockAction, setBlockAction] = useState<DriverBlockAction | null>(null);
+  const [isBlockModalOpen, setIsBlockModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (toastMessage) {
@@ -37,6 +45,7 @@ export const DriversPage: React.FC = () => {
   useEffect(() => {
     setQueuePage(1);
     setActivePage(1);
+    setBlockedPage(1);
   }, [searchQuery, activeTab]);
 
   const loadData = useCallback(async () => {
@@ -51,6 +60,9 @@ export const DriversPage: React.FC = () => {
       if (driversRes && driversRes.data) {
         setAllDrivers(driversRes.data || []);
         setActiveDrivers(driversRes.data.filter((d: Driver) => d.status === 'active') || []);
+        setBlockedDrivers(
+          driversRes.data.filter((d: Driver) => d.status === 'blocked' || d.status === 'suspended') || []
+        );
       }
     } catch (err) {
       console.error('Failed to load driver KYC queue:', err);
@@ -114,9 +126,22 @@ export const DriversPage: React.FC = () => {
     });
   }, [activeDrivers, searchQuery]);
 
+  // Filtered Blocked Drivers
+  const filteredBlocked = useMemo(() => {
+    return blockedDrivers.filter((d) => {
+      return (
+        (d.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (d.phone || '').includes(searchQuery) ||
+        (d.license_number || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (d.rejection_reason || '').toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    });
+  }, [blockedDrivers, searchQuery]);
+
   // Pagination calculations
   const queueTotalPages = Math.max(1, Math.ceil(filteredQueue.length / PAGE_SIZE));
   const activeTotalPages = Math.max(1, Math.ceil(filteredActive.length / PAGE_SIZE));
+  const blockedTotalPages = Math.max(1, Math.ceil(filteredBlocked.length / PAGE_SIZE));
 
   useEffect(() => {
     if (queuePage > queueTotalPages) setQueuePage(queueTotalPages);
@@ -125,6 +150,10 @@ export const DriversPage: React.FC = () => {
   useEffect(() => {
     if (activePage > activeTotalPages) setActivePage(activeTotalPages);
   }, [activePage, activeTotalPages]);
+
+  useEffect(() => {
+    if (blockedPage > blockedTotalPages) setBlockedPage(blockedTotalPages);
+  }, [blockedPage, blockedTotalPages]);
 
   const paginatedQueue = useMemo(() => {
     const start = (queuePage - 1) * PAGE_SIZE;
@@ -136,11 +165,16 @@ export const DriversPage: React.FC = () => {
     return filteredActive.slice(start, start + PAGE_SIZE);
   }, [filteredActive, activePage]);
 
+  const paginatedBlocked = useMemo(() => {
+    const start = (blockedPage - 1) * PAGE_SIZE;
+    return filteredBlocked.slice(start, start + PAGE_SIZE);
+  }, [filteredBlocked, blockedPage]);
+
   // Counters
   const countUnderReview = queueItems.filter((i) => i.status === 'under_review').length;
-  const countOnboarding = allDrivers.filter((i) => i.status === 'onboarding').length;
   const countRejected = allDrivers.filter((i) => i.status === 'rejected').length;
   const countActive = activeDrivers.length;
+  const countBlocked = blockedDrivers.length;
 
   const queueColumns: Column<KycQueueItem>[] = [
     {
@@ -291,14 +325,106 @@ export const DriversPage: React.FC = () => {
       header: 'Action',
       align: 'right',
       render: (item) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => handleInspect(Number(item.id))}
-          className="text-xs py-1"
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleInspect(Number(item.id))}
+            className="text-xs py-1"
+          >
+            Records
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSelectedDriverForBlock(item);
+              setBlockAction('block');
+              setIsBlockModalOpen(true);
+            }}
+            className="text-xs py-1 text-rose-600 border-rose-500/30 hover:bg-rose-500/10"
+            leftIcon={<span className="material-symbols-outlined text-[15px]">block</span>}
+          >
+            Block
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const blockedColumns: Column<Driver>[] = [
+    {
+      key: 'name',
+      header: 'Driver Name',
+      render: (item) => (
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-rose-500/10 text-rose-600 font-bold flex items-center justify-center text-xs">
+            {item.name ? item.name.charAt(0).toUpperCase() : 'D'}
+          </div>
+          <div>
+            <span className="font-semibold text-on-surface block">{item.name}</span>
+            <span className="text-[11px] text-on-surface-variant">ID #{item.id}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'phone',
+      header: 'Phone Number',
+      render: (item) => <span className="font-mono text-xs">{item.phone}</span>,
+    },
+    {
+      key: 'license_number',
+      header: 'Licence No',
+      render: (item) => <span className="font-mono text-xs">{item.license_number || '—'}</span>,
+    },
+    {
+      key: 'reason',
+      header: 'Block Reason / Notes',
+      render: (item) => (
+        <span
+          className="text-xs text-on-surface-variant max-w-[200px] truncate block"
+          title={item.rejection_reason || 'Administrative restriction'}
         >
-          View Records
-        </Button>
+          {item.rejection_reason || 'Administrative restriction'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (item) => (
+        <Badge variant="error">{item.status === 'suspended' ? 'SUSPENDED' : 'BLOCKED'}</Badge>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Action',
+      align: 'right',
+      render: (item) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => handleInspect(Number(item.id))}
+            className="text-xs py-1"
+          >
+            Records
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSelectedDriverForBlock(item);
+              setBlockAction('unblock');
+              setIsBlockModalOpen(true);
+            }}
+            className="text-xs py-1 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10"
+            leftIcon={<span className="material-symbols-outlined text-[15px]">lock_open</span>}
+          >
+            Allow Driver
+          </Button>
+        </div>
       ),
     },
   ];
@@ -361,21 +487,21 @@ export const DriversPage: React.FC = () => {
 
         <div className="bg-surface border border-border rounded-xl p-4 flex items-center justify-between">
           <div>
-            <span className="text-xs text-on-surface-variant block font-medium">In Onboarding</span>
-            <span className="text-2xl font-bold text-primary">{countOnboarding}</span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-            <span className="material-symbols-outlined">edit_note</span>
-          </div>
-        </div>
-
-        <div className="bg-surface border border-border rounded-xl p-4 flex items-center justify-between">
-          <div>
             <span className="text-xs text-on-surface-variant block font-medium">Active Fleet</span>
             <span className="text-2xl font-bold text-emerald-600">{countActive}</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
             <span className="material-symbols-outlined">check_circle</span>
+          </div>
+        </div>
+
+        <div className="bg-surface border border-border rounded-xl p-4 flex items-center justify-between">
+          <div>
+            <span className="text-xs text-on-surface-variant block font-medium">Blocked / Suspended</span>
+            <span className="text-2xl font-bold text-rose-600">{countBlocked}</span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+            <span className="material-symbols-outlined">block</span>
           </div>
         </div>
 
@@ -420,6 +546,25 @@ export const DriversPage: React.FC = () => {
             <span>Active Drivers</span>
             <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-surface-container text-on-surface-variant font-semibold">
               {countActive}
+            </span>
+          </button>
+          <button
+            onClick={() => setActiveTab('blocked')}
+            className={`px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === 'blocked'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-variant'
+            }`}
+          >
+            <span>Blocked / Suspended</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                activeTab === 'blocked'
+                  ? 'bg-white text-rose-600'
+                  : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {countBlocked}
             </span>
           </button>
         </div>
@@ -474,7 +619,7 @@ export const DriversPage: React.FC = () => {
               />
             )}
           </>
-        ) : (
+        ) : activeTab === 'active' ? (
           <>
             <DataTable<Driver>
               columns={activeColumns}
@@ -490,6 +635,26 @@ export const DriversPage: React.FC = () => {
                 totalItems={filteredActive.length}
                 pageSize={PAGE_SIZE}
                 onPageChange={setActivePage}
+                itemLabel="drivers"
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <DataTable<Driver>
+              columns={blockedColumns}
+              data={paginatedBlocked}
+              keyExtractor={(item) => String(item.id)}
+              isLoading={isLoading}
+              emptyMessage="No blocked or suspended drivers found"
+            />
+            {filteredBlocked.length > 0 && (
+              <Pagination
+                currentPage={blockedPage}
+                totalPages={blockedTotalPages}
+                totalItems={filteredBlocked.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setBlockedPage}
                 itemLabel="drivers"
               />
             )}
@@ -513,6 +678,30 @@ export const DriversPage: React.FC = () => {
           dossier={selectedDossier}
           onClose={() => setSelectedDossier(null)}
           onActionComplete={loadData}
+        />
+      )}
+
+      {/* Block / Unblock Driver Modal */}
+      {isBlockModalOpen && selectedDriverForBlock && (
+        <BlockDriverModal
+          isOpen={isBlockModalOpen}
+          driver={selectedDriverForBlock}
+          initialAction={blockAction}
+          onClose={() => {
+            setIsBlockModalOpen(false);
+            setSelectedDriverForBlock(null);
+            setBlockAction(null);
+          }}
+          onSuccess={() => {
+            setToastMessage({
+              message:
+                blockAction === 'block'
+                  ? `Driver ${selectedDriverForBlock.name} has been blocked and active sessions revoked.`
+                  : `Driver ${selectedDriverForBlock.name} has been restored to active status.`,
+              type: 'success',
+            });
+            loadData();
+          }}
         />
       )}
     </PageContainer>
