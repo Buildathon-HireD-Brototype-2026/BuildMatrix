@@ -37,3 +37,74 @@ export interface CompanyTrip {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface TripReportDriver {
+  id?: number | null;
+  name: string;
+  phone?: string | null;
+  license_number?: string | null;
+}
+
+export interface TripReportRoute {
+  pickup_location?: string | null;
+  drop_location?: string | null;
+  estimated_distance_km?: number | null;
+}
+
+export interface TripReportTimings {
+  scheduled_at?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  actual_duration_minutes?: number | null;
+}
+
+export interface TripReportFinancials {
+  agreed_fare: number;
+  total_expenses: number;
+  expenses?: Array<{
+    id: number;
+    expense_type: string;
+    amount: number;
+    description?: string | null;
+    receipt_url?: string | null;
+  }>;
+}
+
+export interface TripReportVerification {
+  start_selfie_url?: string | null;
+  closure_selfie_url?: string | null;
+  delivery_confirmed?: boolean;
+}
+
+export interface TripReportData {
+  trip_id: number | string;
+  trip_number: string;
+  order_id?: number;
+  order_number?: string | null;
+  company_id?: number | null;
+  company_name?: string | null;
+  status: string;
+  is_closed: boolean;
+  completed_at?: string | null;
+  driver?: TripReportDriver;
+  route?: TripReportRoute;
+  timings?: TripReportTimings;
+  financials?: TripReportFinancials;
+  verification?: TripReportVerification;
+  notes?: string | null;
+}
+
+export interface TripReportResponse {
+  trip_id: number | string;
+  trip_number: string;
+  status: string;
+  is_closed: boolean;
+  message?: string;
+  completed_at?: string | null;
+  driver?: TripReportDriver;
+  route?: TripReportRoute;
+  timings?: TripReportTimings;
+  financials?: TripReportFinancials;
+  verification?: TripReportVerification;
+  notes?: string | null;
+}

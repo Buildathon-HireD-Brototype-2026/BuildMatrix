@@ -8,11 +8,11 @@ interface TripStatusBadgeProps {
 export const TripStatusBadge: React.FC<TripStatusBadgeProps> = ({ status }) => {
   const norm = (status || '').toLowerCase();
 
-  if (norm === 'ongoing' || norm === 'on_time' || norm === 'at_risk') {
+  if (norm === 'ongoing' || norm === 'on_time' || norm === 'at_risk' || norm === 'in transit') {
     return (
       <span className="company-trip-badge is-ongoing">
         <span className="pulse-dot" />
-        In Transit
+        Ongoing
       </span>
     );
   }
@@ -21,7 +21,7 @@ export const TripStatusBadge: React.FC<TripStatusBadgeProps> = ({ status }) => {
     return (
       <span className="company-trip-badge is-assigned">
         <span className="pulse-dot" />
-        Scheduled
+        Assigned
       </span>
     );
   }
@@ -30,16 +30,16 @@ export const TripStatusBadge: React.FC<TripStatusBadgeProps> = ({ status }) => {
     return (
       <span className="company-trip-badge is-unassigned">
         <span className="pulse-dot" />
-        Pending Driver
+        Not assigned
       </span>
     );
   }
 
-  if (norm === 'completed') {
+  if (norm === 'completed' || norm === 'closed') {
     return (
       <span className="company-trip-badge is-completed">
         <span className="pulse-dot" />
-        Completed
+        Closed
       </span>
     );
   }

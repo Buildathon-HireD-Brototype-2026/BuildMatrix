@@ -1,5 +1,5 @@
 import { api } from '../../../services/api';
-import type { CompanyTrip } from '../types';
+import type { CompanyTrip, TripReportResponse } from '../types';
 
 export const companyTripsService = {
   /**
@@ -23,6 +23,18 @@ export const companyTripsService = {
    */
   async getById(id: string | number, signal?: AbortSignal): Promise<CompanyTrip> {
     const res = await api.get(`/company/trips/${id}`, { signal });
+    if (res.data && res.data.data) {
+      return res.data.data;
+    }
+    return res.data;
+  },
+
+  /**
+   * Fetch trip report when available after closure.
+   * Endpoint: GET /api/v1/company/trips/:id/report
+   */
+  async getReport(id: string | number, signal?: AbortSignal): Promise<TripReportResponse> {
+    const res = await api.get(`/company/trips/${id}/report`, { signal });
     if (res.data && res.data.data) {
       return res.data.data;
     }

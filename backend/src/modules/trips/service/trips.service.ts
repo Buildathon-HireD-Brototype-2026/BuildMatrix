@@ -175,4 +175,78 @@ export class TripsService {
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'cancelled'`);
     return cancelled!;
   }
+
+  /**
+   * COM-206: Trip report retrieval with ownership enforcement.
+   * If trip is closed, returns full operational & delivery closure report.
+   * If trip is not closed, returns pending status state.
+   */
+  async getTripReport(id: number | string, user?: any) {
+    const trip = await this.getTripById(id, user);
+    const isClosed = trip.status === 'completed';
+
+    if (!isClosed) {
+      return {
+        trip_id: trip.id,
+        trip_number: trip.trip_number || `TRP-${trip.id}`,
+        status: trip.status,
+        is_closed: false,
+        message: 'Trip report is available after closure.',
+        report: null,
+      };
+    }
+
+    let actualDurationMinutes: number | null = null;
+    if (trip.start_time && trip.end_time) {
+      const startMs = new Date(trip.start_time).getTime();
+      const endMs = new Date(trip.end_time).getTime();
+      if (!isNaN(startMs) && !isNaN(endMs) && endMs >= startMs) {
+        actualDurationMinutes = Math.round((endMs - startMs) / 60000);
+      }
+    }
+
+    const expenses = trip.expenses || [];
+    const totalExpenses = expenses.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+
+    return {
+      trip_id: trip.id,
+      trip_number: trip.trip_number || `TRP-${trip.id}`,
+      order_id: trip.order_id,
+      order_number: trip.order_number,
+      company_id: trip.company_id,
+      company_name: trip.company_name,
+      status: trip.status,
+      is_closed: true,
+      completed_at: trip.end_time,
+      driver: {
+        id: trip.driver_id,
+        name: trip.driver_name || 'Assigned Driver',
+        phone: trip.driver_phone,
+        license_number: trip.driver_license_number,
+      },
+      route: {
+        pickup_location: trip.pickup_location,
+        drop_location: trip.drop_location,
+        estimated_distance_km: trip.estimated_distance_km,
+      },
+      timings: {
+        scheduled_at: trip.scheduled_at,
+        start_time: trip.start_time,
+        end_time: trip.end_time,
+        actual_duration_minutes: actualDurationMinutes,
+      },
+      financials: {
+        agreed_fare: Number(trip.trip_amount || 0),
+        total_expenses: totalExpenses,
+        expenses,
+      },
+      verification: {
+        start_selfie_url: trip.start_selfie_url,
+        closure_selfie_url: trip.closure_selfie_url,
+        delivery_confirmed: true,
+      },
+      notes: trip.notes,
+    };
+  }
 }
+

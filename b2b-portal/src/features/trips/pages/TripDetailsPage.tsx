@@ -5,6 +5,7 @@ import {
   CircleAlert,
   Clock,
   ExternalLink,
+  FileText,
   LoaderCircle,
   MapPin,
   Navigation,
@@ -104,6 +105,7 @@ export function TripDetailsPage() {
     <TripDetailsContent
       key={`${session.user.id}:${session.user.company_id}:${tripId}:${session.accessToken}`}
       companyId={session.user.company_id}
+      companyName={(session.user as any)?.company_name || session.user?.name || 'Company Partner'}
       tripId={tripId}
     />
   );
@@ -111,17 +113,21 @@ export function TripDetailsPage() {
 
 function TripDetailsContent({
   companyId,
+  companyName,
   tripId,
 }: {
   companyId: number;
+  companyName: string;
   tripId: string;
 }) {
   const [state, setState] = useState<TripDetailsState>({ status: 'loading' });
+  const [report, setReport] = useState<import('../types').TripReportResponse | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: 'loading' });
+    setReport(null);
 
     companyTripsService
       .getById(tripId, controller.signal)
@@ -132,6 +138,20 @@ function TripDetailsContent({
           return;
         }
         setState({ status: 'ready', trip });
+
+        const norm = (trip.status || '').toLowerCase();
+        if (norm === 'completed' || norm === 'closed') {
+          companyTripsService
+            .getReport(tripId, controller.signal)
+            .then((rep) => {
+              if (!controller.signal.aborted && rep) {
+                setReport(rep);
+              }
+            })
+            .catch(() => {
+              // Gracefully handle report fetch error
+            });
+        }
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -250,7 +270,7 @@ function TripDetailsContent({
           <div className="order-details-meta-row">
             {orderRef && (
               <Link to={`/orders/${orderRef}`} className="trip-order-link">
-                Linked Order: #{orderRef}
+                Order #{orderRef} · {trip.company_name || companyName}
                 <ExternalLink size={13} />
               </Link>
             )}
@@ -399,18 +419,36 @@ function TripDetailsContent({
             ) : (
               <div
                 style={{
-                  padding: '24px',
+                  padding: '20px',
                   borderRadius: '12px',
                   background: 'color-mix(in srgb, #f59e0b 8%, var(--surface-container))',
                   border: '1px solid color-mix(in srgb, #f59e0b 25%, transparent)',
-                  textAlign: 'center',
                   marginTop: '14px',
                 }}
               >
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#f59e0b' }}>
-                  Driver Matching in Progress
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div
+                    className="trip-driver-avatar"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      fontSize: '13px',
+                      background: 'color-mix(in srgb, #f59e0b 15%, var(--surface-container-high))',
+                      color: '#f59e0b',
+                    }}
+                  >
+                    NA
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--on-surface)' }}>
+                      Not assigned
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#f59e0b', fontWeight: 600, marginTop: '2px' }}>
+                      Driver Matching in Progress
+                    </div>
+                  </div>
                 </div>
-                <p style={{ fontSize: '13px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--on-surface-variant)', lineHeight: 1.5, margin: '10px 0 0 0' }}>
                   Our automated dispatch system is assigning the best-suited verified driver in your corridor. You will be notified once confirmed.
                 </p>
               </div>
@@ -495,12 +533,130 @@ function TripDetailsContent({
             >
               <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>Agreed Total Fare</div>
               <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'monospace', color: 'var(--on-surface)', marginTop: '4px' }}>
-                ₹{fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {fare > 0 ? `₹${fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '₹ —'}
               </div>
               <div style={{ fontSize: '11px', color: '#10b981', fontWeight: 600, marginTop: '4px' }}>
                 Fixed agreed corporate rate
               </div>
             </div>
+          </section>
+
+          {/* Trip Report Card */}
+          <section className="order-details-card" aria-labelledby="report-heading">
+            <h2 id="report-heading" className="order-card-title">
+              <FileText size={18} aria-hidden="true" />
+              Trip Report
+            </h2>
+
+            {isCompleted ? (
+              <div
+                style={{
+                  padding: '16px',
+                  borderRadius: '12px',
+                  background: 'var(--surface-container-high)',
+                  border: '1px solid var(--border)',
+                  marginTop: '12px',
+                  display: 'grid',
+                  gap: '14px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--on-surface)' }}>Delivery Report</span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: 'color-mix(in srgb, #10b981 15%, transparent)',
+                      color: '#10b981',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <CheckCircle2 size={12} />
+                    Delivered & Closed
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>Closed At</div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>
+                      {formatScheduleDate(report?.completed_at || trip.end_time)}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>Transit Duration</div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>
+                      {formatDuration(report?.timings?.actual_duration_minutes) || formatDuration(trip.estimated_duration_minutes) || 'Completed'}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px', fontSize: '13px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--on-surface-variant)' }}>Confirmed Fare:</span>
+                    <span style={{ fontWeight: 600, fontFamily: 'monospace' }}>
+                      ₹{fare.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  {report?.financials && report.financials.total_expenses > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span style={{ color: 'var(--on-surface-variant)' }}>Logged Route Expenses:</span>
+                      <span style={{ fontWeight: 600, fontFamily: 'monospace' }}>
+                        ₹{report.financials.total_expenses.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {(report?.verification?.closure_selfie_url || trip.closure_selfie_url) && (
+                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)', marginBottom: '4px' }}>Closure Verification Proof</div>
+                    <a
+                      href={report?.verification?.closure_selfie_url || trip.closure_selfie_url || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ fontSize: '12px', color: 'var(--primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <ExternalLink size={13} />
+                      View Delivery Proof Image
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                style={{
+                  padding: '16px',
+                  borderRadius: '12px',
+                  background: 'var(--surface-container-high)',
+                  border: '1px solid var(--border)',
+                  marginTop: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--on-surface)' }}>Report Dossier</span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: 'color-mix(in srgb, #f59e0b 15%, transparent)',
+                      color: '#f59e0b',
+                    }}
+                  >
+                    Available after closure
+                  </span>
+                </div>
+                <p style={{ fontSize: '13px', color: 'var(--on-surface-variant)', lineHeight: 1.5, margin: 0 }}>
+                  Detailed delivery report including arrival confirmation timestamps, verified transit duration, and delivery closure proof will be available once the trip is completed.
+                </p>
+              </div>
+            )}
           </section>
 
           {/* Linked Order Summary */}

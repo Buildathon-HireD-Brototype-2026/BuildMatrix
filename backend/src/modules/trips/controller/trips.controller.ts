@@ -45,6 +45,15 @@ export class TripsController {
     };
   }
 
+  @Get(TRIPS_ROUTES.REPORT)
+  async getTripReport(@Param('id') id: string, @Req() req: any) {
+    const data = await this.tripsService.getTripReport(id, req?.user);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
   @Post()
   async createTrip(@Body() dto: CreateTripDto) {
     const data = await this.tripsService.createTrip(dto);

@@ -212,4 +212,60 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(result.closure_selfie_url).toBe('https://storage.hired.com/selfies/close_101.jpg');
     });
   });
+
+  describe('Company Trip Details & Report (COM-206)', () => {
+    it('should deny company access to trip belonging to another company', async () => {
+      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
+        ...mockTrip,
+        company_id: 99,
+        status: 'assigned',
+      });
+
+      await expect(
+        service.getTripById(101, { id: 2, role: 'partner', company_id: 5 })
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should allow company to access trip belonging to their company', async () => {
+      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
+        ...mockTrip,
+        company_id: 5,
+        status: 'assigned',
+      });
+
+      const trip = await service.getTripById(101, { id: 2, role: 'partner', company_id: 5 });
+      expect(trip.id).toBe(101);
+      expect(trip.company_id).toBe(5);
+    });
+
+    it('should return pending report message when trip is not completed', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        company_id: 5,
+        status: 'ongoing',
+      });
+
+      const report = await service.getTripReport(101, { id: 2, role: 'partner', company_id: 5 });
+      expect(report.is_closed).toBe(false);
+      expect(report.status).toBe('ongoing');
+      expect(report.message).toBe('Trip report is available after closure.');
+    });
+
+    it('should return full closure dossier report when trip is completed', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        company_id: 5,
+        status: 'completed',
+        driver_name: 'Fathah',
+        start_time: new Date('2026-10-15T10:00:00Z'),
+        end_time: new Date('2026-10-15T12:30:00Z'),
+      });
+
+      const report = await service.getTripReport(101, { id: 2, role: 'partner', company_id: 5 });
+      expect(report.is_closed).toBe(true);
+      expect(report.status).toBe('completed');
+      expect(report.driver?.name).toBe('Fathah');
+      expect(report.timings?.actual_duration_minutes).toBe(150);
+    });
+  });
 });
