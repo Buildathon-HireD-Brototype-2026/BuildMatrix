@@ -1,7 +1,6 @@
-import { ConflictException, UnauthorizedException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthRepository } from '../repository/auth.repository';
-import { CompaniesRepository } from '../../companies/repository/companies.repository';
 import { JwtService } from '@nestjs/jwt';
 import { OtpsService } from '../../otps/service/otps.service';
 import { MailService } from '../../../shared/mail/mail.service';
@@ -11,7 +10,6 @@ import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 describe('AuthService - Strict Uniqueness Validation', () => {
   let authService: AuthService;
   let mockAuthRepo: Partial<AuthRepository>;
-  let mockCompaniesRepo: Partial<CompaniesRepository>;
   let mockJwtService: Partial<JwtService>;
   let mockOtpsService: Partial<OtpsService>;
   let mockMailService: Partial<MailService>;
@@ -64,34 +62,6 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       }),
       createRefreshToken: jest.fn().mockResolvedValue({ id: 1 }),
       findDriverStatusByUserId: jest.fn().mockResolvedValue('active'),
-      findCompanyStatusByCompanyId: jest.fn().mockResolvedValue('active'),
-    };
-
-    mockCompaniesRepo = {
-      findByEmail: jest.fn().mockImplementation((email: string) => {
-        if (email.toLowerCase() === 'partner@apexlogistics.com') {
-          return Promise.resolve({
-            id: 1,
-            name: 'Apex Logistics Ltd',
-            contact_name: 'John Doe',
-            email: 'partner@apexlogistics.com',
-            status: 'active',
-          } as any);
-        }
-        return Promise.resolve(null);
-      }),
-      findById: jest.fn().mockImplementation((id: number) => {
-        if (id === 1) {
-          return Promise.resolve({
-            id: 1,
-            name: 'Apex Logistics Ltd',
-            contact_name: 'John Doe',
-            email: 'partner@apexlogistics.com',
-            status: 'active',
-          } as any);
-        }
-        return Promise.resolve(null);
-      }),
     };
 
     mockJwtService = {
@@ -101,8 +71,6 @@ describe('AuthService - Strict Uniqueness Validation', () => {
     mockOtpsService = {
       sendPhoneOtp: jest.fn().mockResolvedValue({ otpCode: '123456' }),
       verifyPhoneOtp: jest.fn().mockResolvedValue(true),
-      sendEmailOtp: jest.fn().mockResolvedValue({ otpCode: '654321' }),
-      verifyEmailOtp: jest.fn().mockResolvedValue(true),
     };
 
     mockMailService = {
@@ -114,7 +82,6 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       mockJwtService as JwtService,
       mockOtpsService as OtpsService,
       mockMailService as MailService,
-      mockCompaniesRepo as CompaniesRepository,
     );
   });
 
@@ -305,56 +272,6 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       const result = await authService.loginCompany(dto);
       expect(result.user.email).toBe('partner@apexlogistics.com');
       expect(result.user.role).toBe('partner');
-    });
-  });
-
-  describe('Company Forgot Password Flow', () => {
-    it('should successfully send reset instructions for a registered company email', async () => {
-      const dto = { email: 'partner@apexlogistics.com' };
-
-      const result = await authService.companyForgotPassword(dto as any);
-      expect(result.message).toBe('If an account with this email exists, an OTP code has been sent.');
-      expect(mockOtpsService.sendEmailOtp).toHaveBeenCalledWith('partner@apexlogistics.com', 'company_password_reset');
-      expect(mockMailService.sendPasswordResetOtp).toHaveBeenCalledWith(
-        'partner@apexlogistics.com',
-        '654321',
-        'Partner User',
-      );
-    });
-
-    it('should throw NotFoundException with clear error message if company email is not registered', async () => {
-      const dto = { email: 'notregistered@unknowncompany.com' };
-
-      await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(
-        new NotFoundException({
-          code: 'NOT_FOUND',
-          message: 'No registered company found with this email address.',
-        }),
-      );
-      expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
-      expect(mockMailService.sendPasswordResetOtp).not.toHaveBeenCalled();
-    });
-
-    it('should throw NotFoundException if entered email belongs to a driver (not a company)', async () => {
-      const dto = { email: 'driver1@hired.com' };
-
-      await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(
-        new NotFoundException({
-          code: 'NOT_FOUND',
-          message: 'No registered company found with this email address.',
-        }),
-      );
-      expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
-      expect(mockMailService.sendPasswordResetOtp).not.toHaveBeenCalled();
-    });
-
-    it('should handle database errors gracefully and throw InternalServerErrorException', async () => {
-      (mockCompaniesRepo.findByEmail as jest.Mock).mockRejectedValueOnce(new Error('DB Connection Timeout'));
-
-      const dto = { email: 'partner@apexlogistics.com' };
-
-      await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(InternalServerErrorException);
-      expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
     });
   });
 });

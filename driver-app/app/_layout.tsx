@@ -27,7 +27,6 @@ function RootNavigation() {
         <Stack.Screen name="signup-details" options={{ headerShown: false }} />
         <Stack.Screen name="kyc" options={{ headerShown: false }} />
         <Stack.Screen name="availability" options={{ headerShown: false }} />
-        <Stack.Screen name="trip/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
       </Stack>
     </>

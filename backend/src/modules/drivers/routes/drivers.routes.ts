@@ -19,19 +19,11 @@ export const DRIVERS_ROUTES = {
   // Driver Availability & Shift Calendar
   AVAILABILITY: 'availability',
   AVAILABILITY_BY_ID: 'availability/:id',
-  ROSTER: 'roster',
-  ADMIN_DRIVER_CALENDAR: ':id/calendar',
 
-  // Admin KYC & Account Status Actions
+  // Admin KYC Review
   ADMIN_KYC_QUEUE: 'kyc/queue',
   ADMIN_KYC_DOSSIER: 'kyc/:id',
   ADMIN_KYC_APPROVE: 'kyc/:id/approve',
   ADMIN_KYC_REJECT: 'kyc/:id/reject',
-  BLOCK: ':id/block',
-  ALLOW: ':id/allow',
-  UNBLOCK: ':id/unblock',
-
-  // Push Notifications
-  PUSH_TOKEN: 'push-token',
 } as const;
 

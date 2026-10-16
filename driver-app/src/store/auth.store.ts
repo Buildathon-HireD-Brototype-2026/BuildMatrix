@@ -142,18 +142,21 @@ export const useAuthStore = create<AuthState>((set) => ({
 setAuthTokenGetter(() => useAuthStore.getState().accessToken);
 setTokenRefreshHandler((token) => useAuthStore.getState().setAccessToken(token));
 setAuthFailedHandler(async () => {
+  const wasAuthenticated = useAuthStore.getState().isAuthenticated;
   await useAuthStore.getState().logout();
-  try {
-    const isAlreadyOnAuthScreen =
-      typeof window !== "undefined" &&
-      window.location &&
-      (window.location.pathname.includes("login") ||
-        window.location.pathname.includes("signup"));
+  if (wasAuthenticated) {
+    try {
+      const isAlreadyOnAuthScreen =
+        typeof window !== "undefined" &&
+        window.location &&
+        (window.location.pathname.includes("login") ||
+          window.location.pathname.includes("signup"));
 
-    if (!isAlreadyOnAuthScreen) {
-      router.replace("/login");
+      if (!isAlreadyOnAuthScreen) {
+        router.replace("/login");
+      }
+    } catch (err) {
+      console.warn("Auto-redirect to /login failed:", err);
     }
-  } catch (err) {
-    console.warn("Auto-redirect to /login failed:", err);
   }
 });

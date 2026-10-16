@@ -91,11 +91,6 @@ api.interceptors.response.use(
       originalRequest?._retry ||
       isAuthEndpoint
     ) {
-      if (error.response?.status === 401 && originalRequest?._retry && !isAuthEndpoint) {
-        if (onAuthFailed) {
-          await onAuthFailed();
-        }
-      }
       return Promise.reject(error);
     }
 

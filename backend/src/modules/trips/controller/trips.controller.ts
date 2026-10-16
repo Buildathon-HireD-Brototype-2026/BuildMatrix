@@ -1,28 +1,21 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, ParseIntPipe, Req } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
 import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
-import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { MESSAGES } from '../../../shared/constants/messages';
 import { TRIPS_ROUTES } from '../routes/trips.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT, 'company/trips'])
+@Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT])
 export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
   @Get()
   async getAllTrips(@Req() req: any) {
     if (req?.user?.role === 'driver') {
-      const data = await this.tripsService.getDriverTrips(req.user.id);
-      return {
-        message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-        data,
-      };
-    }
-
-    if (req?.user?.role === 'partner' && req?.user?.company_id) {
-      const data = await this.tripsService.getCompanyTrips(req.user.company_id);
+      const driverId = req.user.driver_id || req.user.id;
+      const data = await this.tripsService.getDriverTrips(driverId);
       return {
         message: MESSAGES.SUCCESS.DATA_RETRIEVED,
         data,
@@ -37,8 +30,8 @@ export class TripsController {
   }
 
   @Get(TRIPS_ROUTES.BY_ID)
-  async getTripById(@Param('id') id: string, @Req() req: any) {
-    const data = await this.tripsService.getTripById(id, req?.user);
+  async getTripById(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.tripsService.getTripById(id);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,
@@ -56,7 +49,7 @@ export class TripsController {
 
   @Patch(TRIPS_ROUTES.ASSIGN)
   async assignDriver(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: AssignDriverDto,
   ) {
     const data = await this.tripsService.assignDriver(id, dto);
@@ -68,11 +61,10 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.START)
   async startTrip(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: StartTripDto,
-    @Req() req: any,
   ) {
-    const data = await this.tripsService.startTrip(id, dto, req?.user);
+    const data = await this.tripsService.startTrip(id, dto);
     return {
       message: MESSAGES.TRIPS.STARTED,
       data,
@@ -81,24 +73,12 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.CLOSE)
   async closeTrip(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() dto: CloseTripDto,
   ) {
     const data = await this.tripsService.closeTrip(id, dto);
     return {
       message: MESSAGES.TRIPS.CLOSED_SUCCESSFULLY,
-      data,
-    };
-  }
-
-  @Patch(':id/cancel')
-  async cancelTrip(
-    @Param('id') id: string,
-    @Body() body: { reason?: string },
-  ) {
-    const data = await this.tripsService.cancelTrip(id, body?.reason);
-    return {
-      message: 'Trip cancelled successfully',
       data,
     };
   }

@@ -29,18 +29,6 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   });
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const listener = (e: MediaQueryListEvent) => {
-      const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
-      if (!savedTheme) {
-        setThemeState(e.matches ? 'dark' : 'light');
-      }
-    };
-    media.addEventListener('change', listener);
-    return () => media.removeEventListener('change', listener);
-  }, []);
-
-  useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
       root.classList.add('dark');
@@ -53,18 +41,14 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
       root.setAttribute('data-theme', 'light');
       root.dataset.theme = 'light';
     }
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
   }, [theme]);
 
   const toggleTheme = () => {
-    setThemeState((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem(STORAGE_KEYS.THEME, next);
-      return next;
-    });
+    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
   const setTheme = (newTheme: ThemeMode) => {
-    localStorage.setItem(STORAGE_KEYS.THEME, newTheme);
     setThemeState(newTheme);
   };
 
