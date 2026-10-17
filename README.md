@@ -382,7 +382,7 @@ Database migrations are tracked in [`backend/src/shared/database/migrations`](ba
 | `010_system_settings.sql` | Dynamic driver signup OTP bypass toggle & demo OTP code |
 | `011_driver_nominee_phone.sql` | Nominee contact fields on driver profiles |
 | `012_driver_push_token.sql` | Expo push notification device token registry |
-| `013_orders_company_enhancements.sql` | Expanded transport cargo & scheduling fields |
+| `013_orders_company_enhancements.sql` | Company order scheduling, delivery notes, and cancellation tracking |
 | `014_trip_driver_snapshot.sql` | Immutable driver credential snapshot at assignment |
 | `015_public_reference_codes.sql` | Public alphanumeric identifiers (`ORD-`, `TRP-`) |
 | `016_trip_company_snapshot_and_shares.sql` | Immutable company snapshot, revenue split rights & auto-payout |

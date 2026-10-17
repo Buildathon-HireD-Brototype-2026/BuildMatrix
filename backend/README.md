@@ -205,7 +205,7 @@ npm run db:seed
 | `011` | `010_system_settings.sql` | Dynamic driver signup OTP bypass toggle & demo OTP settings |
 | `012` | `011_driver_nominee_phone.sql` | Nominee contact fields on driver profiles |
 | `013` | `012_driver_push_token.sql` | Push notification device token storage |
-| `014` | `013_orders_company_enhancements.sql` | Cargo weight, passenger count, and scheduling fields |
+| `014` | `013_orders_company_enhancements.sql` | Company order scheduling, delivery notes, and cancellation tracking |
 | `015` | `014_trip_driver_snapshot.sql` | Immutable driver credential snapshot at assignment time |
 | `016` | `015_public_reference_codes.sql` | Public alphanumeric identifiers (`ORD-1001`, `TRP-2001`) |
 | `017` | `016_trip_company_snapshot_and_shares.sql` | Immutable company snapshot, revenue split rights & auto-wallet payout |
