@@ -313,7 +313,7 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       const dto = { email: 'partner@apexlogistics.com' };
 
       const result = await authService.companyForgotPassword(dto as any);
-      expect(result.message).toBe('If an account with this email exists, an OTP code has been sent.');
+      expect(result.message).toBe('If an account exists for this email, you will receive an OTP or reset link.');
       expect(mockOtpsService.sendEmailOtp).toHaveBeenCalledWith('partner@apexlogistics.com', 'company_password_reset');
       expect(mockMailService.sendPasswordResetOtp).toHaveBeenCalledWith(
         'partner@apexlogistics.com',
@@ -322,28 +322,20 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       );
     });
 
-    it('should throw NotFoundException with clear error message if company email is not registered', async () => {
+    it('should return generic success message and not send email if company email is not registered (prevent account enumeration)', async () => {
       const dto = { email: 'notregistered@unknowncompany.com' };
 
-      await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(
-        new NotFoundException({
-          code: 'NOT_FOUND',
-          message: 'No registered company found with this email address.',
-        }),
-      );
+      const result = await authService.companyForgotPassword(dto as any);
+      expect(result.message).toBe('If an account exists for this email, you will receive an OTP or reset link.');
       expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
       expect(mockMailService.sendPasswordResetOtp).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException if entered email belongs to a driver (not a company)', async () => {
+    it('should return generic success message and not send email if entered email belongs to a driver (prevent account enumeration)', async () => {
       const dto = { email: 'driver1@hired.com' };
 
-      await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(
-        new NotFoundException({
-          code: 'NOT_FOUND',
-          message: 'No registered company found with this email address.',
-        }),
-      );
+      const result = await authService.companyForgotPassword(dto as any);
+      expect(result.message).toBe('If an account exists for this email, you will receive an OTP or reset link.');
       expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
       expect(mockMailService.sendPasswordResetOtp).not.toHaveBeenCalled();
     });

@@ -531,24 +531,20 @@ export class AuthService {
     // Check whether the entered email belongs to a registered company
     const isRegisteredCompany = Boolean(company || (user && user.role === 'partner'));
 
-    if (!isRegisteredCompany) {
+    if (isRegisteredCompany) {
+      // Determine recipient name for the password reset email
+      const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
+
+      // Continue with the password reset process only for registered companies
+      const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
+      await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
+      this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
+    } else {
       this.logger.warn(`[Forgot Password] No registered company found for email: ${email}`);
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: 'No registered company found with this email address.',
-      });
     }
 
-    // Determine recipient name for the password reset email
-    const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
-
-    // Continue with the existing password reset process for registered companies
-    const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
-    await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
-    this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
-
     return {
-      message: 'If an account with this email exists, an OTP code has been sent.',
+      message: 'If an account exists for this email, you will receive an OTP or reset link.',
     };
   }
 

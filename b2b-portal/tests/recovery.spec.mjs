@@ -119,17 +119,17 @@ test('missing recovery endpoint never produces a success screen', async ({ page 
   await expect(page.getByRole('link', { name: 'Continue to reset password' })).toHaveCount(0);
 });
 
-test('unregistered company email shows clear error message and prevents reset email', async ({ page }) => {
+test('unregistered company email returns generic success to prevent account enumeration', async ({ page }) => {
   let requestSent = false;
   await page.route('**/api/v1/company/forgot-password', route => {
     requestSent = true;
     return route.fulfill({
-      status: 404,
+      status: 200,
       json: {
-        success: false,
-        error: {
-          code: 'NOT_FOUND',
-          message: 'No registered company found with this email address.',
+        success: true,
+        message: 'If an account exists for this email, you will receive an OTP or reset link.',
+        data: {
+          message: 'If an account exists for this email, you will receive an OTP or reset link.',
         },
       },
     });
@@ -159,9 +159,9 @@ test('unregistered company email shows clear error message and prevents reset em
   await page.getByRole('button', { name: 'Send reset instructions' }).click();
 
   expect(requestSent).toBe(true);
-  await expect(page.getByRole('alert')).toHaveText('No registered company found with this email address.');
-  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Continue to reset password' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('If an account exists for this email, you will receive an OTP or reset link.');
+  await expect(page.getByRole('link', { name: 'Continue to reset password' })).toBeVisible();
 
   // Verify "Back to login" still works
   await page.getByRole('link', { name: 'Back to login' }).click();

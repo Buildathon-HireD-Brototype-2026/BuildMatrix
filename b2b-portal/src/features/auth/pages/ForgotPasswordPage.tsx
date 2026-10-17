@@ -45,7 +45,7 @@ export function ForgotPasswordPage() {
       {sent ? (
         <>
           <div className="alert success" role="status">
-            If an account exists for this email, you will receive an OTP or reset link. Check your spam folder too.
+            If an account exists for this email, you will receive an OTP or reset link.
           </div>
           <Link to="/reset-password" state={{ email: values.email }} className="primary-button">
             Continue to reset password
