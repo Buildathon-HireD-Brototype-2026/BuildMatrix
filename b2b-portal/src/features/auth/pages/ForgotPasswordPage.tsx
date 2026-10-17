@@ -10,7 +10,8 @@ import { useZodForm } from '../../../hooks/useZodForm';
 import { forgotPasswordSchema } from '../auth.schema';
 
 export function ForgotPasswordPage() {
-  const { values, errors, setField, validate } = useZodForm(forgotPasswordSchema, { email: '' });
+  const [initialEmail] = useState(() => (typeof window !== 'undefined' ? sessionStorage.getItem('hired_recovery_email') || '' : ''));
+  const { values, errors, setField, validate } = useZodForm(forgotPasswordSchema, { email: initialEmail });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
@@ -27,6 +28,7 @@ export function ForgotPasswordPage() {
       setField('email', data.email);
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('hired_recovery_email', data.email);
+        sessionStorage.setItem('hired_from_forgot_password', 'true');
       }
       setSent(true);
     } catch (err) {
@@ -50,7 +52,7 @@ export function ForgotPasswordPage() {
           <div className="alert success" role="status">
             If an account exists for this email, you will receive an OTP or reset link.
           </div>
-          <Link to="/reset-password" state={{ email: values.email }} className="primary-button">
+          <Link to="/reset-password" state={{ email: values.email, fromForgotPassword: true }} className="primary-button">
             Continue to reset password
           </Link>
           <button type="button" className="text-button" onClick={() => setSent(false)}>

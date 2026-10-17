@@ -549,6 +549,50 @@ export class AuthService {
   }
 
   async companyResetPassword(dto: CompanyResetPasswordDto): Promise<{ message: string }> {
+    const email = (dto.email || '').trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Email address is required',
+      });
+    }
+
+    const verificationCode = (dto.otp || dto.token || '').trim();
+    if (!verificationCode) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
+
+    if (!dto.newPassword || dto.newPassword.length < 8) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password must be at least 8 characters long',
+      });
+    }
+
+    if (dto.newPassword.length > 100) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password cannot exceed 100 characters',
+      });
+    }
+
+    if (!dto.newPassword.trim()) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password cannot contain only spaces',
+      });
+    }
+
+    if (!dto.confirmPassword) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Confirm password is required',
+      });
+    }
+
     if (dto.newPassword !== dto.confirmPassword) {
       throw new BadRequestException({
         code: 'PASSWORDS_DO_NOT_MATCH',
@@ -556,18 +600,9 @@ export class AuthService {
       });
     }
 
-    const email = dto.email.trim().toLowerCase();
     const user = await this.authRepository.findByEmail(email);
 
     if (!user) {
-      throw new BadRequestException({
-        code: ERROR_CODES.INVALID_OTP,
-        message: 'Invalid or expired OTP code.',
-      });
-    }
-
-    const verificationCode = (dto.otp || dto.token || '').trim();
-    if (!verificationCode) {
       throw new BadRequestException({
         code: ERROR_CODES.INVALID_OTP,
         message: 'Invalid or expired OTP code.',

@@ -38,17 +38,26 @@ export function ResetPasswordPage() {
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState('');
 
+  const isAllowed = Boolean(
+    location.state?.fromForgotPassword ||
+    (typeof window !== 'undefined' && sessionStorage.getItem('hired_from_forgot_password') === 'true')
+  );
+
   useEffect(() => {
-    // If no recovery email is found, redirect to request reset instructions first.
-    if (!values.email) {
+    // Only allow access through the Forgot password page
+    if (!isAllowed || !values.email) {
       navigate('/forgot-password', { replace: true });
       return;
     }
     // Clean URL query parameters once captured into memory/session
     if (location.search) {
-      navigate('/reset-password', { replace: true, state: { email: values.email } });
+      navigate('/reset-password', { replace: true, state: { email: values.email, fromForgotPassword: true } });
     }
-  }, [location.search, navigate, values.email]);
+  }, [isAllowed, location.search, navigate, values.email]);
+
+  if (!isAllowed || !values.email) {
+    return null;
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,6 +70,7 @@ export function ResetPasswordPage() {
       await authService.resetPassword(data);
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('hired_recovery_email');
+        sessionStorage.removeItem('hired_from_forgot_password');
       }
       setField('verificationCode', '');
       setField('newPassword', '');
@@ -119,7 +129,6 @@ export function ResetPasswordPage() {
               value={values.newPassword}
               onChange={(e) => setField('newPassword', e.target.value)}
               error={errors.newPassword}
-              hint="Use 8–100 characters."
               placeholder="Create a new password"
               required
               disabled={busy}
@@ -140,7 +149,7 @@ export function ResetPasswordPage() {
             </Button>
           </form>
           <Link to="/forgot-password" className="back-link">
-            Expired code or link? Request a new one
+            Resend OTP
           </Link>
           <Link to="/login" className="back-link">
             <ArrowLeft size={16} aria-hidden="true" />
