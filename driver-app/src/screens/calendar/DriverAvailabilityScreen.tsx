@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
+import { AppHeader } from "../../components/common/AppHeader";
 import {
   CalendarIcon,
   ClockIcon,
@@ -384,40 +385,9 @@ export default function DriverAvailabilityScreen() {
   const todayStr = today.toISOString().split("T")[0];
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
-      {/* 1. Header Bar */}
-      <View style={[styles.navHeader, { borderBottomColor: theme.border }]}>
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-        >
-          <ChevronLeftIcon color={theme.textPrimary} size={24} />
-        </Pressable>
-
-        <View style={styles.headerTitleCol}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-            Availability Calendar
-          </Text>
-          <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-            {isVerifiedActive
-              ? "Intelligent Dispatch & Shift Slots"
-              : "Verification status and shift eligibility"}
-          </Text>
-        </View>
-
-        {isVerifiedActive && (
-          <Pressable
-            onPress={handleJumpToToday}
-            style={({ pressed }) => [
-              styles.todayBtn,
-              { backgroundColor: isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF" },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.todayBtnText, { color: theme.primary }]}>Today</Text>
-          </Pressable>
-        )}
-      </View>
+    <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      {/* Unified Static Header (Branding & Global Controls) */}
+      <AppHeader />
 
       <ScrollView
         contentContainerStyle={[styles.scrollBody, { backgroundColor: theme.background }]}
@@ -431,6 +401,69 @@ export default function DriverAvailabilityScreen() {
           />
         }
       >
+        {/* Page Title Section matching My Trips / HireD standard */}
+        <View style={styles.headerRow}>
+          <View style={styles.titleWithIcon}>
+            {router.canGoBack() && (
+              <Pressable
+                onPress={() => router.back()}
+                style={({ pressed }) => [
+                  styles.backBtn,
+                  { backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#F1F5F9" },
+                  pressed && styles.pressed,
+                ]}
+                hitSlop={8}
+                accessibilityLabel="Go back"
+              >
+                <ChevronLeftIcon color={theme.textPrimary} size={20} />
+              </Pressable>
+            )}
+            <View
+              style={[
+                styles.titleIconBadge,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(79, 70, 229, 0.18)"
+                    : "#EEF2FF",
+                },
+              ]}
+            >
+              <CalendarIcon color={theme.primary} size={22} />
+            </View>
+            <View style={styles.titleTextCol}>
+              <Text style={[styles.pageTitle, { color: theme.textPrimary }]}>
+                Availability Calendar
+              </Text>
+              <Text style={[styles.pageSubtitle, { color: theme.textSecondary }]}>
+                {isVerifiedActive
+                  ? "Intelligent Dispatch & Shift Slots"
+                  : "Verification status and shift eligibility"}
+              </Text>
+            </View>
+          </View>
+
+          {isVerifiedActive && (
+            <Pressable
+              onPress={handleJumpToToday}
+              style={({ pressed }) => [
+                styles.todayBtn,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(79, 70, 229, 0.2)"
+                    : "#EEF2FF",
+                  borderColor: isDark
+                    ? "rgba(129, 140, 248, 0.3)"
+                    : "rgba(79, 70, 229, 0.2)",
+                  borderWidth: 1,
+                },
+                pressed && styles.pressed,
+              ]}
+              hitSlop={6}
+            >
+              <Text style={[styles.todayBtnText, { color: theme.primary }]}>Today</Text>
+            </Pressable>
+          )}
+        </View>
         {!isVerifiedActive ? (
           <VerificationStatusGate
             pageType="calendar"
@@ -895,7 +928,7 @@ export default function DriverAvailabilityScreen() {
         </View>
       </Modal>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -903,39 +936,49 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  navHeader: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    marginBottom: 16,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  titleWithIcon: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  titleIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
-  headerTitleCol: {
+  titleTextCol: {
     flex: 1,
-    marginLeft: 8,
   },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    letterSpacing: -0.2,
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.5,
   },
-  headerSubtitle: {
-    fontSize: 11,
+  pageSubtitle: {
+    fontSize: 13,
     fontWeight: "500",
-    marginTop: 1,
+    marginTop: 2,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
   },
   todayBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
   todayBtnText: {
     fontSize: 12,

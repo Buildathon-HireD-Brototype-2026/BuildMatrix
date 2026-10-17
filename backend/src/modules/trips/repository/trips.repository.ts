@@ -21,7 +21,8 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name
+              c.name AS company_name,
+              c.phone AS company_phone
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
@@ -46,7 +47,8 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name
+              c.name AS company_name,
+              c.phone AS company_phone
          FROM trips t
          JOIN orders o ON t.order_id = o.id
          JOIN companies c ON o.company_id = c.id
@@ -75,7 +77,8 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name
+              c.name AS company_name,
+              c.phone AS company_phone
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
@@ -310,7 +313,8 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name
+              c.name AS company_name,
+              c.phone AS company_phone
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
