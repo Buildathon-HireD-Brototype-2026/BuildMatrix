@@ -1,462 +1,459 @@
 # 🚚 HireD — Enterprise Transportation Management System (TMS)
 
-HireD is an enterprise-grade B2B Transportation Management System (TMS) designed to digitize and automate end-to-end logistics operations, transport execution, driver compliance, payout settlements, and corporate billing workflows.
+HireD is an enterprise-grade Transportation Management System (TMS) designed to digitize and automate end-to-end commercial logistics workflows, transport order dispatch, driver compliance and KYC onboarding, trip execution, digital wallet payouts, and corporate billing.
 
 ---
 
 ## 📑 Table of Contents
 
-1. [System Architecture & Ecosystem](#-system-architecture--ecosystem)
-2. [Applications & Ports](#-applications--ports)
-3. [Prerequisites](#-prerequisites)
-4. [Running the System: Normal Mode (Local `.env`)](#-running-the-system-normal-mode-local-env)
-5. [Running the System: Infisical Mode (Centralized Secrets)](#-running-the-system-infisical-mode-centralized-secrets)
-6. [Database Schema & Migrations](#-database-schema--migrations)
-7. [Comprehensive REST API Documentation](#-comprehensive-rest-api-documentation)
-8. [Demo Accounts & Credentials](#-demo-accounts--credentials)
-9. [Testing & Verification](#-testing--verification)
+- [01. Project Overview](#01-project-overview)
+- [02. Features & Ecosystem](#02-features--ecosystem)
+- [03. System Architecture](#03-system-architecture)
+- [04. Technology Stack](#04-technology-stack)
+- [05. Repository Structure](#05-repository-structure)
+- [06. Prerequisites](#06-prerequisites)
+- [07. Quick Start: Local Setup](#07-quick-start-local-setup)
+- [08. Environment & Secrets](#08-environment--secrets)
+- [09. Hosted Environments & Ports](#09-hosted-environments--ports)
+- [10. Database & Seed Data](#10-database--seed-data)
+- [11. API Conventions](#11-api-conventions)
+- [12. Testing & Verification](#12-testing--verification)
+- [13. Demo Accounts & Development Credentials](#13-demo-accounts--development-credentials)
+- [14. Detailed Documentation & Contribution](#14-detailed-documentation--contribution)
 
 ---
 
-## 🏛️ System Architecture & Ecosystem
+## 01. Project Overview
+
+Modern logistics networks frequently suffer from fragmented communication between enterprise shippers, fleet dispatchers, and individual drivers. HireD provides a unified digital operational backbone that replaces manual paperwork, disjointed spreadsheets, and insecure messaging channels with a single connected platform:
+
+1. **HireD Backend API**: A NestJS modular monolith powering RESTful services, role-based access control (RBAC), database transactions, automated wallet credits, and audit logging.
+2. **Admin Portal**: An operations command center for fleet dispatchers and administrators to inspect driver KYC compliance, accept and assign orders, monitor active trips, and sign off on invoices.
+3. **B2B Company Portal**: A corporate partner portal enabling enterprise clients to book transport orders with real-time address validation, track active dispatches, view trip completion OTPs, and download itemized monthly statements.
+4. **Driver App**: A cross-platform mobile application (Android, iOS, Web) enabling commercial drivers to submit KYC documents, review assigned dispatches, verify pre-trip identity selfies, enter client completion OTPs, and track wallet balances.
+
+---
+
+## 02. Features & Ecosystem
+
+### Core Order-to-Trip Lifecycle
 
 ```text
-                               ┌──────────────────────────────────────────────┐
-                               │             PostgreSQL (Neon / Local)        │
-                               │          + Built-in In-Memory Fallback       │
-                               └──────────────────────▲───────────────────────┘
-                                                      │
-                                                      │ (SQL Pool)
-                                                      ▼
-                                       ┌──────────────────────────────┐
-                                       │        HireD Backend         │
-                                       │    NestJS Modular Monolith   │
-                                       │    Port 5000 | API: /api/v1  │
-                                       │    Swagger: /api/docs        │
-                                       └──────▲────────▲────────▲─────┘
-                                              │        │        │
-                     ┌────────────────────────┘        │        └────────────────────────┐
-                     │ (REST / JWT)                    │ (REST / JWT)                    │ (REST / JWT)
-                     ▼                                 ▼                                 ▼
-       ┌───────────────────────────┐     ┌───────────────────────────┐     ┌───────────────────────────┐
-       │       Admin Portal        │     │        B2B Portal         │     │        Driver App         │
-       │  React 19 + Vite + Tailwind│    │  React 19 + Vite + Tailwind│    │ React Native (Expo 57)    │
-       │  Fleet & Compliance Mgmt  │     │   Enterprise Client Orders│     │  Trips, Selfies & Wallet  │
-       │  Port: 5173               │     │   Port: 5174              │     │  Port: 8081 / Mobile      │
-       └───────────────────────────┘     └───────────────────────────┘     └───────────────────────────┘
+[Corporate Partner]         [Admin Dispatcher]           [Fleet Driver]           [Client Receiver]
+        │                            │                          │                         │
+ 1. Submits Order                    │                          │                         │
+ (Pickup, Drop, Cargo)               │                          │                         │
+        │                            │                          │                         │
+        ▼                            │                          │                         │
+ [Order Intake] ───────────────────► │                          │                         │
+                               2. Reviews & Assigns             │                         │
+                               (Freezes Company Snapshot)       │                         │
+                                     │                          │                         │
+                                     ▼                          │                         │
+                              [Trip Generated] ───────────────► │                         │
+                                                         3. Accepts Trip                  │
+                                                         & Takes Start Selfie             │
+                                                                │                         │
+                                                                ▼                         │
+                                                         [In Transit]                     │
+                                                                │                         │
+                                                                ▼                         │
+                                                         4. Arrives at Destination        │
+                                                         Requests Completion OTP ───────► │
+                                                                │                   5. Hands over OTP
+                                                                ◄─────────────────────────┘
+                                                         6. Submits OTP
+                                                         & Closure Selfie
+                                                                │
+                                                                ▼
+                                                        [Trip Completed]
+                                                                │
+                                                ┌───────────────┴───────────────┐
+                                                ▼                               ▼
+                                    Driver Wallet Credited           Invoice Audit Recorded
+                                    (Driver Share: e.g. 30%)         (Corporate Fare: e.g. 100%)
+```
+
+- **Immutable Company Snapshots & Split Rights**: At trip creation, company credentials and revenue shares (e.g. 30% driver / 70% company) are snapshotted in JSONB to ensure historical reporting remains tamper-proof.
+- **Driver Payout Isolation**: The Driver App displays only the driver's payout share, keeping corporate pricing and partner margins strictly confidential.
+- **Dual-Admin Verification**: Monthly corporate invoices require independent sign-off from two distinct administrators before final settlement.
+- **Multi-Step Driver KYC**: Drivers progress through personal info, driving license, Aadhaar, PAN, and nominee verification with real-time postal pincode resolution.
+- **Dynamic OTP Bypass**: Admins can toggle between strict live SMS verification and test bypass mode with a configurable demo OTP.
+
+---
+
+## 03. System Architecture
+
+```text
+                             ┌──────────────────────────────────────────────┐
+                             │          PostgreSQL 14+ (Neon / Local)       │
+                             │          + Built-in In-Memory Fallback       │
+                             └──────────────────────▲───────────────────────┘
+                                                    │
+                                                    │ (SQL Pool / Migrations 001-016)
+                                                    ▼
+                                     ┌──────────────────────────────┐
+                                     │        HireD Backend         │
+                                     │    NestJS Modular Monolith   │
+                                     │    Port 5000 | API: /api/v1  │
+                                     │    Swagger: /api/docs        │
+                                     └──────▲────────▲────────▲─────┘
+                                            │        │        │
+                   ┌────────────────────────┘        │        └────────────────────────┐
+                   │ (REST / JWT)                    │ (REST / JWT)                    │ (REST / JWT)
+                   ▼                                 ▼                                 ▼
+     ┌───────────────────────────┐     ┌───────────────────────────┐     ┌───────────────────────────┐
+     │       Admin Portal        │     │        B2B Portal         │     │        Driver App         │
+     │  React 19 + Vite + Tailwind│    │  React 19 + Vite + Tokens  │    │ React Native (Expo 57)    │
+     │  Fleet & Compliance Mgmt  │     │   Enterprise Client Orders│     │  Trips, Selfies & Wallet  │
+     │  Port: 5173               │     │   Port: 5174              │     │  Port: 8081 / Web / Native│
+     └───────────────────────────┘     └───────────────────────────┘     └───────────────────────────┘
 ```
 
 ---
 
-## 🌐 Applications & Ports
+## 04. Technology Stack
 
-| Application | Technology | Default Port | Local URL | Description |
-|---|---|---|---|---|
-| **Backend API** | NestJS 10, TypeScript | `5000` | `http://localhost:5000` | Central REST API server & business logic |
-| **Swagger API Docs** | OpenAPI 3.0 | `5000` | `http://localhost:5000/api/docs` | Interactive API explorer & tester |
-| **Admin Portal** | React 19, Vite, TailwindCSS | `5173` | `http://localhost:5173` | Command center for fleet admins |
-| **B2B Portal** | React 19, Vite, TailwindCSS | `5174` | `http://localhost:5174` | Corporate partner booking portal |
-| **Driver App** | React Native, Expo 57 | `8081` | `http://localhost:8081` | Mobile application for drivers (Web/Native) |
-
----
-
-## ⚙️ Prerequisites
-
-Before getting started, make sure you have the following installed:
-
-- **Node.js**: `v18.x`, `v20.x`, or `v22.x` LTS
-- **npm**: `v9.x` or higher (comes with Node.js)
-- **PostgreSQL**: `v14.x` or higher (Optional: backend includes automatic in-memory SQL fallback if local PostgreSQL is offline)
-- **Infisical CLI**: Required **only** if you run using Infisical mode (`infisical run`)
+| Component | Layer | Primary Technologies | Key Libraries |
+|---|---|---|---|
+| **Backend** | API & Business Logic | NestJS 10, TypeScript 5.3+, Node.js 20+ | `@nestjs/jwt`, `passport`, `class-validator`, `argon2`, `pg` |
+| **Database** | Persistence | PostgreSQL 14+ (Local or Neon Serverless) | Custom migration runner (001–016 SQL scripts), built-in in-memory fallback |
+| **Admin Portal** | Web Frontend | React 19, Vite 8, TypeScript | `@tailwindcss/vite`, `react-router-dom` v7, `lucide-react`, `zod` |
+| **B2B Portal** | Web Frontend | React 19, Vite 8, TypeScript | CSS Design Tokens, `react-router-dom` v7, `axios`, `lucide-react`, `zod` |
+| **Driver App** | Mobile / Web | React Native 0.86, Expo SDK 57 | `expo-router`, `zustand`, `react-hook-form`, `expo-camera`, `expo-notifications` |
+| **Storage & Media**| Object Storage | Cloudflare R2 / AWS S3 API | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` |
+| **Secrets Mgmt** | Centralized Vault | Infisical CLI / SDK | `.infisical.json`, runtime injection mode |
 
 ---
 
-## 🚀 Running the System: Normal Mode (Local `.env`)
+## 05. Repository Structure
 
-### Step 1: Clone the Repository & Install Dependencies
+```text
+BuildMatrix/
+├── backend/                       # NestJS Modular Monolith API
+│   ├── src/                       # Application source code
+│   │   ├── config/                # App, DB, JWT & mailer configs
+│   │   ├── modules/               # Domain feature modules (auth, companies, drivers, orders, trips, wallet...)
+│   │   └── shared/                # DB pool, migrations (001-016), seeders, guards, interceptors
+│   ├── package.json
+│   └── README.md                  # Detailed backend documentation
+│
+├── admin-portal/                  # Fleet & Compliance Management Portal
+│   ├── src/                       # React 19 SPA source (features: auth, drivers, orders, trips, settings)
+│   ├── public/
+│   ├── package.json
+│   └── README.md                  # Detailed Admin Portal documentation
+│
+├── b2b-portal/                    # Corporate Client Booking Portal
+│   ├── src/                       # React 19 SPA source (features: dashboard, orders, trips, billing, profile)
+│   ├── tests/                     # Playwright & smoke tests
+│   ├── package.json
+│   └── README.md                  # Detailed B2B Portal documentation
+│
+├── driver-app/                    # Driver Mobile Application
+│   ├── app/                       # Expo Router tab layout and screens
+│   ├── src/                       # Screens (KYC, trips, wallet), store (Zustand), services
+│   ├── package.json
+│   └── README.md                  # Detailed Driver App documentation
+│
+├── docs/                          # Architecture guidelines, API blueprints & PRDs
+├── .infisical.json                # Infisical project mapping configuration
+└── README.md                      # Root onboarding entry point (this file)
+```
+
+---
+
+## 06. Prerequisites
+
+Ensure your development environment meets the following specifications:
+
+- **Node.js**: `v20.x` LTS or `v22.x` (v18.x+ supported). Verify via `node -v`.
+- **npm**: `v9.x` or `v10.x`. Verify via `npm -v`.
+- **Git**: Installed and configured. Verify via `git --version`.
+- **PostgreSQL**: `v14.x` or higher running locally on port `5432` OR a hosted Neon PostgreSQL connection string.  
+  *(Note: The backend includes an automated in-memory SQL fallback that safely activates if no local PostgreSQL server is reachable).*
+- **Infisical CLI** *(Optional)*: Required only if choosing Infisical mode instead of local `.env` files. Installation guide: [https://infisical.com/docs/cli/overview](https://infisical.com/docs/cli/overview).
+
+---
+
+## 07. Quick Start: Local Setup
+
+### Step 1: Clone the Repository
 
 ```bash
-# Clone the repository
 git clone https://github.com/Buildathon-HireD-Brototype-2026/BuildMatrix.git
 cd BuildMatrix
+```
 
-# Install backend dependencies
+### Step 2: Install Dependencies
+
+Install dependencies for all workspaces:
+
+```bash
+# Backend
 cd backend && npm install
 
-# Install admin-portal dependencies
+# Admin Portal
 cd ../admin-portal && npm install
 
-# Install b2b-portal dependencies
+# B2B Portal
 cd ../b2b-portal && npm install
 
-# Install driver-app dependencies
+# Driver Mobile App
 cd ../driver-app && npm install
 cd ..
 ```
 
 ---
 
-### Step 2: Configure Environment Files (`.env`)
+### Step 3: Choose Configuration Mode
 
-Create `.env` files in each subproject directory:
+#### Option A: Local `.env` Mode (Recommended for Local Dev)
 
-#### 1. Backend (`backend/.env`)
-```env
-PORT=5000
-NODE_ENV=development
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/hired_db
-JWT_SECRET=super_secret_jwt_key_hired_2026
-JWT_EXPIRES_IN=24h
-CORS_ORIGIN=http://localhost:5173,http://localhost:5174,http://localhost:8081
-```
-
-#### 2. Admin Portal (`admin-portal/.env`)
-```env
-VITE_API_BASE_URL=http://localhost:5000/api/v1
-```
-
-#### 3. B2B Portal (`b2b-portal/.env`)
-```env
-VITE_API_BASE_URL=http://localhost:5000/api/v1
-```
-
-#### 4. Driver App (`driver-app/.env`)
-```env
-EXPO_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1
-```
-
----
-
-### Step 3: Run Database Migrations & Seeds
+Copy each example file to `.env`:
 
 ```bash
-cd backend
+# Backend
+cp backend/.env.example backend/.env
 
-# Execute database migrations (001 - 010)
-npm run db:migrate
+# Admin Portal
+cp admin-portal/.env.example admin-portal/.env
 
-# Seed demo users, companies, and drivers
-npm run db:seed
+# B2B Portal
+cp b2b-portal/.env.example b2b-portal/.env
+
+# Driver App
+cp driver-app/.env.example driver-app/.env
 ```
 
-> **Note:** The backend automatically runs all pending schema migrations on bootstrap (`npm run start:dev`), so manual migration execution is optional!
+Review `backend/.env` to confirm your `DATABASE_URL` (default: `postgresql://postgres:postgres@localhost:5432/hired_db`).
 
----
+#### Option B: Centralized Secrets via Infisical
 
-### Step 4: Start the Applications (Normal Mode)
-
-Open separate terminal windows for each application:
-
-```bash
-# Terminal 1: Backend API Server
-cd backend
-npm run start:dev
-# Running at http://localhost:5000 (Swagger docs: http://localhost:5000/api/docs)
-
-# Terminal 2: Admin Portal
-cd admin-portal
-npm run dev
-# Running at http://localhost:5173
-
-# Terminal 3: B2B Corporate Portal
-cd b2b-portal
-npm run dev
-# Running at http://localhost:5174
-
-# Terminal 4: Driver Mobile Application
-cd driver-app
-npm run web
-# Running at http://localhost:8081 (Or 'npm start' for Expo Go QR code on iOS/Android)
-```
-
----
-
-## 🔐 Running the System: Infisical Mode (Centralized Secrets)
-
-[Infisical](https://infisical.com) is the open-source SecretOps platform used to securely inject credentials and environment variables across environments without committing sensitive `.env` files.
-
-### Step 1: Install the Infisical CLI
-
-Choose the installation command for your operating system:
-
-- **Windows (Scoop)**:
-  ```powershell
-  scoop bucket add infisical https://github.com/Infisical/scoop-infisical.git
-  scoop install infisical
-  ```
-- **Windows (npm global fallback)**:
-  ```powershell
-  npm install -g @infisical/cli
-  ```
-- **macOS (Homebrew)**:
-  ```bash
-  brew install infisical/get-cli/infisical
-  ```
-- **Linux (Debian/Ubuntu)**:
-  ```bash
-  curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
-  sudo apt-get update && sudo apt-get install -y infisical
-  ```
-
----
-
-### Step 2: Authenticate with Infisical
-
-Login to your Infisical account via browser:
+If your team uses Infisical, log in once:
 
 ```bash
 infisical login
 ```
 
-The repository already includes `.infisical.json` project configuration linking workspace `b289696d-a97c-4a5a-8a52-f9f41ab4929c`.
+Then either export secrets into `.env` files:
+
+```bash
+cd backend && npm run env:pull
+cd ../admin-portal && npm run pull:env
+cd ../b2b-portal && npm run pull:env
+cd ../driver-app && npm run pull:env
+cd ..
+```
+
+Or run applications directly with memory-injected secrets (e.g., `npm run dev:infisical`).
 
 ---
 
-### Step 3: Running with Infisical
+### Step 4: Run Database Migrations & Seed Data
 
-You can use Infisical in either of two ways:
-
-#### Option A: Direct Runtime Secret Injection (Zero Local `.env` Required)
-
-Run applications directly with live secrets injected into the process memory:
+In the `backend` directory, apply the 16 SQL migrations and seed demo data:
 
 ```bash
-# 1. Backend (NestJS with live Infisical secrets)
 cd backend
-npm run dev:infisical
-# Executes: infisical run -- npm run start:dev
 
-# 2. Admin Portal
-cd admin-portal
-npm run dev:infisical
-# Executes: infisical run --env=front -- vite
+# Run schema migrations (001 - 016)
+npm run db:migrate
 
-# 3. B2B Portal
-cd b2b-portal
-npm run dev:infisical
-# Executes: infisical run --env=front -- vite --port 5174
+# Seed demo users, companies, vehicles, and active drivers
+npm run db:seed
 
-# 4. Driver App (Web)
-cd driver-app
-npm run web:infisical
-# Executes: infisical run --env=front -- expo start --web
+cd ..
 ```
-
-#### Option B: Export / Pull Secrets to Local `.env` Files
-
-If you prefer having local `.env` files generated automatically from Infisical:
-
-```bash
-# Backend
-cd backend
-npm run env:pull
-
-# Admin Portal
-cd admin-portal
-npm run pull:env
-
-# B2B Portal
-cd b2b-portal
-npm run pull:env
-
-# Driver App
-cd driver-app
-npm run pull:env
-```
-
-Once exported, you can run the applications using the standard `npm run dev` commands!
 
 ---
 
-## 🗄️ Database Schema & Migrations
+### Step 5: Start All Applications
 
-The database layer utilizes PostgreSQL with connection pooling and an automated schema migrator. Schema migrations are in `backend/src/shared/database/migrations/`:
+Open separate terminal windows for each service:
 
-| Migration File | Description |
+```bash
+# Terminal 1 — Backend API Server (Port 5000)
+cd backend
+npm run start:dev
+
+# Terminal 2 — Admin Control Portal (Port 5173)
+cd admin-portal
+npm run dev
+
+# Terminal 3 — B2B Corporate Portal (Port 5174)
+cd b2b-portal
+npm run dev
+
+# Terminal 4 — Driver App in Web Mode (Port 8081)
+cd driver-app
+npm run web
+```
+
+---
+
+### Step 6: Verify the Setup
+
+1. **Backend Health Check**: Open [http://localhost:5000/api/v1/health](http://localhost:5000/api/v1/health) (Expected: `{"success": true, "data": {"status": "ok"}}`).
+2. **Interactive Swagger Docs**: Open [http://localhost:5000/api/docs](http://localhost:5000/api/docs).
+3. **Admin Portal**: Open [http://localhost:5173](http://localhost:5173) and log in with admin demo credentials.
+4. **B2B Portal**: Open [http://localhost:5174](http://localhost:5174) and log in with partner demo credentials.
+5. **Driver App**: Open [http://localhost:8081](http://localhost:8081) in your browser or scan the QR code with Expo Go on a mobile device.
+
+---
+
+## 08. Environment & Secrets
+
+### Summary of Environment Variables
+
+| Service | File | Key Variables | Description |
+|---|---|---|---|
+| **Backend** | `backend/.env` | `PORT=5000`<br>`DATABASE_URL`<br>`JWT_ACCESS_SECRET`<br>`JWT_REFRESH_SECRET`<br>`GOOGLE_MAPS_API_KEY` | Server port, DB connection pool, token signing secrets, Google Maps autocomplete proxy |
+| **Admin Portal** | `admin-portal/.env` | `VITE_API_BASE_URL=http://localhost:5000/api/v1`<br>`VITE_APP_ENV=development` | Backend API URL and environment mode |
+| **B2B Portal** | `b2b-portal/.env` | `VITE_API_BASE_URL=http://localhost:5000/api/v1`<br>`VITE_APP_ENV=development` | Backend API URL and environment mode |
+| **Driver App** | `driver-app/.env` | `EXPO_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1`<br>`EXPO_PUBLIC_APP_ENV=development` | Backend API URL for mobile runtime |
+
+> [!TIP]
+> **Mobile Device Networking**: When running the Driver App on a physical mobile device via Expo Go, replace `localhost` in `driver-app/.env` with your computer's local Wi-Fi IP address (e.g., `http://192.168.1.15:5000/api/v1`).
+
+---
+
+## 09. Hosted Environments & Ports
+
+| Application | Environment | Port | Access URL | Notes |
+|---|---|---|---|---|
+| **Backend REST API** | Local | `5000` | `http://localhost:5000` | Base endpoint: `/api/v1` |
+| **Interactive Swagger Docs** | Local | `5000` | `http://localhost:5000/api/docs` | OpenAPI 3.0 Explorer |
+| **Admin Control Portal** | Local | `5173` | `http://localhost:5173` | Fleet dispatch, KYC inspection, settings |
+| **B2B Corporate Portal** | Local | `5174` | `http://localhost:5174` | Transport orders, live tracking, billing |
+| **Driver Mobile App (Web)** | Local | `8081` | `http://localhost:8081` | Driver dashboard, trips, wallet |
+
+---
+
+## 10. Database & Seed Data
+
+### Migrations Architecture
+
+Database migrations are tracked in [`backend/src/shared/database/migrations`](backend/src/shared/database/migrations) and run sequentially via `npm run db:migrate`.
+
+| Script | Purpose |
 |---|---|
-| `001_initial_schema.sql` | Core domain tables (`users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll`) |
-| `002_driver_documents_upload_metadata.sql` | Driver compliance document upload tracking & status verification |
-| `003_be004_financial_schema.sql` | Atomic financial ledger and settlement transaction definitions |
-| `004_auth_strict_uniqueness_validation.sql` | Phone uniqueness for drivers and email uniqueness for admin/partners |
-| `004_review_feedback_schema_enhancements.sql` | Trip selfie verification, rejection feedback, and driver availability calendar |
-| `005_company_documents.sql` | Company registration compliance certificates and tax document storage |
-| `006_company_documents_constraints.sql` | Unique constraint enforcing single document type per company |
-| `007_driver_kyc_onboarding_schema.sql` | Driver multi-step KYC dossier state tracking & verification reviews |
-| `008_postal_pincode_cache.sql` | Pincode cache table for instant postal validation & district resolution |
-| `009_company_lifecycle_status.sql` | Company onboarding lifecycle states (`draft`, `under_review`, `active`, `suspended`) |
-| `010_system_settings.sql` | Platform system settings (Driver signup OTP verification toggle & demo OTP code) |
+| `001_initial_schema.sql` | Baseline tables (`users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll`) |
+| `002_driver_documents_upload_metadata.sql` | Document upload metadata & storage tracking |
+| `003_be004_financial_schema.sql` | Financial ledger and settlement transaction definitions |
+| `004_auth_strict_uniqueness_validation.sql` | Strict phone and email uniqueness constraints |
+| `004_review_feedback_schema_enhancements.sql` | Trip selfie verification, rejection notes, driver calendar |
+| `005_company_documents.sql` | B2B enterprise document storage |
+| `006_company_documents_constraints.sql` | Company document uniqueness constraints |
+| `007_driver_kyc_onboarding_schema.sql` | Multi-step driver KYC dossier tracking |
+| `008_postal_pincode_cache.sql` | Postal pincode lookup cache table |
+| `009_company_lifecycle_status.sql` | Company onboarding status (`under_review`, `active`, `suspended`) |
+| `010_system_settings.sql` | Dynamic driver signup OTP bypass toggle & demo OTP code |
+| `011_driver_nominee_phone.sql` | Nominee contact fields on driver profiles |
+| `012_driver_push_token.sql` | Expo push notification device token registry |
+| `013_orders_company_enhancements.sql` | Expanded transport cargo & scheduling fields |
+| `014_trip_driver_snapshot.sql` | Immutable driver credential snapshot at assignment |
+| `015_public_reference_codes.sql` | Public alphanumeric identifiers (`ORD-`, `TRP-`) |
+| `016_trip_company_snapshot_and_shares.sql` | Immutable company snapshot, revenue split rights & auto-payout |
+
+### Seeding Command
+
+```bash
+cd backend
+npm run db:seed
+```
+
+This populates sample corporate partners (`Apex Logistics Ltd`), test administrators, active verified drivers, and wallet accounts.
 
 ---
 
-## 📖 Comprehensive REST API Documentation
+## 11. API Conventions
 
-### 🔗 Interactive Swagger UI
-The backend provides full interactive API documentation powered by OpenAPI / Swagger:
-👉 **[http://localhost:5000/api/docs](http://localhost:5000/api/docs)**
+All endpoints are versioned under the `/api/v1` namespace.
 
----
-
-### Standard Response Envelope Format
-
-All API responses follow a uniform JSON structure:
+### Standard Success Response
 
 ```json
-// Success Response
 {
   "success": true,
   "message": "Operation completed successfully",
-  "data": { ... }
-}
-
-// Error Response
-{
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Must be a valid phone number"
+  "data": {
+    "trip_id": 101,
+    "status": "ongoing",
+    "driver_share_amount": 3000.00
   }
 }
 ```
 
----
+### Standard Error Response
 
-### 1. Authentication & Onboarding APIs
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request data: phone number must be 10 digits"
+  }
+}
+```
 
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `POST` | `/api/v1/auth/admin/login` | Public | Admin portal credentials login | `{"email": "admin1@hired.com", "password": "password123"}` |
-| `POST` | `/api/v1/auth/company/login` | Public | B2B partner client login | `{"email": "partner@apexlogistics.com", "password": "password123"}` |
-| `POST` | `/api/v1/auth/driver/login` | Public | Driver password login | `{"phone": "9888877777", "password": "Password@123"}` |
-| `POST` | `/api/v1/driver/send-otp` | Public | Request SMS OTP for mobile signup (dynamic bypass support) | `{"phone": "9888877777"}` |
-| `POST` | `/api/v1/driver/verify-otp` | Public | Verify 6-digit OTP code (accepts demo OTP if bypass is active) | `{"phone": "9888877777", "otp_code": "123456"}` |
-| `POST` | `/api/v1/driver/register` | Public | Complete driver registration profile | `{"name": "John Doe", "email": "john@driver.com", "phone": "9888877777", "password": "Password@123"}` |
-| `GET` | `/api/v1/driver/auth-settings` | Public | Driver app discovery endpoint (checks if OTP verification is bypassed) | *None* |
-| `POST` | `/api/v1/auth/refresh-token` | Public | Refresh expired JWT access token | `{"refreshToken": "..."}` |
-| `POST` | `/api/v1/auth/logout` | Bearer | Invalidate active session & tokens | *None* |
+### Authentication Header
 
-> 💡 **Driver OTP Dynamic Bypass Mode:**
-> When Admin disables OTP verification from the Admin Settings tab:
-> - `POST /api/v1/driver/send-otp` skips SMS sending and returns `{ bypass: true, demoOtp: "123456", otpVerificationEnabled: false }`.
-> - The Driver Mobile App surfaces the Admin OTP at the top of the screen with a one-tap fill button.
-> - When Strict Mode is active, no demo code or button is exposed; drivers must enter a valid SMS OTP.
+Protected endpoints require a JSON Web Token sent in the HTTP Authorization header:
 
----
-
-### 2. Platform & System Settings APIs
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `GET` | `/api/v1/admin/settings` | Admin (JWT) | Fetch global platform settings, current OTP verification status & demo code | *None* |
-| `PATCH` | `/api/v1/admin/settings/driver-auth` | Admin (JWT) | Toggle Driver OTP verification (Strict vs Bypass Mode) & configure custom demo OTP | `{"otpVerificationEnabled": false, "demoOtp": "123456"}` |
-
----
-
-### 3. Driver KYC & Compliance APIs
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `GET` | `/api/v1/drivers/me` | Driver (JWT) | Fetch logged-in driver's profile, KYC status, and document dossier | *None* |
-| `POST` | `/api/v1/drivers/documents/upload` | Driver (JWT) | Upload compliance document (License, Aadhaar, PAN) with presigned storage | `FormData: { file, document_type: "license" }` |
-| `GET` | `/api/v1/admin/drivers/kyc/queue` | Admin (JWT) | Paginated list of drivers awaiting KYC verification | Query: `?page=1&limit=20` |
-| `GET` | `/api/v1/admin/drivers/kyc/:id` | Admin (JWT) | View complete driver dossier with presigned document URLs | *None* |
-| `POST` | `/api/v1/admin/drivers/kyc/:id/approve` | Admin (JWT) | Approve driver KYC dossier (activates driver fleet status) | *None* |
-| `POST` | `/api/v1/admin/drivers/kyc/:id/reject` | Admin (JWT) | Reject KYC submission with explanation reasons | `{"reason": "Blurry Aadhaar image", "rejected_fields": ["aadhaar"]}` |
-
----
-
-### 4. B2B Corporate Companies & Revenue Splits
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `GET` | `/api/v1/companies` | Admin / Partner | List registered B2B partner companies | *None* |
-| `POST` | `/api/v1/companies` | Admin (JWT) | Onboard new B2B corporate company account | `{"name": "Apex Logistics", "email": "corp@apex.com", "phone": "9876543210"}` |
-| `PATCH` | `/api/v1/companies/:id/split` | Admin (JWT) | Update revenue split ratio (`driver_share_percent` vs `company_share_percent`) | `{"driver_share_percent": 75.0, "company_share_percent": 25.0}` |
-
----
-
-### 5. Transport Orders & Dispatch Lifecycle
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `POST` | `/api/v1/orders` | Admin / Partner | Create new transport service order | `{"company_id": 1, "pickup_address": "Dock 4, Port", "dropoff_address": "Hub 2", "vehicle_type": "truck"}` |
-| `GET` | `/api/v1/orders` | Admin / Partner | List orders with status filters (`pending`, `assigned`, `in_progress`, `completed`) | Query: `?status=pending` |
-| `GET` | `/api/v1/orders/:id` | Admin / Partner | Get detailed order summary with route estimates | *None* |
-| `PATCH` | `/api/v1/orders/:id/assign` | Admin (JWT) | Assign verified driver to order and generate trip | `{"driver_id": 4}` |
-| `POST` | `/api/v1/orders/:id/cancel` | Admin / Partner | Cancel pending order | `{"reason": "Schedule rescheduled"}` |
-
----
-
-### 6. Trips Execution & Verification APIs
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `GET` | `/api/v1/trips/active` | Driver (JWT) | Get driver's active assigned trip | *None* |
-| `POST` | `/api/v1/trips/:id/selfie` | Driver (JWT) | Upload mandatory pre-trip verification selfie | `FormData: { selfie: File }` |
-| `POST` | `/api/v1/trips/:id/start` | Driver (JWT) | Initiate trip execution (validates pre-trip selfie) | *None* |
-| `POST` | `/api/v1/trips/:id/complete` | Driver (JWT) | Complete trip using 6-digit closing OTP received from client | `{"closing_otp": "654321"}` |
-| `POST` | `/api/v1/trips/:id/expenses` | Driver (JWT) | Log trip expense (toll, fuel, parking) | `{"expense_type": "toll", "amount": 150.0, "receipt_url": "..."}` |
-
----
-
-### 7. Invoices & Two-Person Verification Sign-Off
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `GET` | `/api/v1/invoices` | Admin / Partner | List monthly corporate billing statements | Query: `?company_id=1&status=verified` |
-| `GET` | `/api/v1/invoices/:id` | Admin / Partner | View itemized invoice line items | *None* |
-| `POST` | `/api/v1/invoices/:id/verify` | Admin (JWT) | Dual-admin sign-off (Admin 1 or Admin 2 verified signature) | `{"verification_note": "Audited trip tolls and fuel surcharge"}` |
-
----
-
-### 8. Driver Digital Wallet & Payout Settlement
-
-| Method | Endpoint | Auth | Description | Request Body Example |
-|---|---|---|---|---|
-| `GET` | `/api/v1/wallet/balance` | Driver (JWT) | View real-time digital wallet balance | *None* |
-| `GET` | `/api/v1/wallet/transactions` | Driver (JWT) | Detailed ledger history of trip credits and payouts | Query: `?page=1&limit=25` |
-
----
-
-## 👥 Demo Accounts & Credentials
-
-Initial seed accounts are available for evaluation:
-
-| Role | Email / Phone | Password | Portal Access | Notes |
-|---|---|---|---|---|
-| **Fleet Admin 1** | `admin1@hired.com` | `password123` | [Admin Portal](http://localhost:5173) | Primary Operational Admin & Invoice Verifier 1 |
-| **Fleet Admin 2** | `admin2@hired.com` | `password123` | [Admin Portal](http://localhost:5173) | Financial Controller & Invoice Verifier 2 |
-| **B2B Partner 1** | `partner@apexlogistics.com` | `password123` | [B2B Portal](http://localhost:5174) | Apex Logistics Enterprise Client |
-| **B2B Partner 2** | `partner@starimports.com` | `password123` | [B2B Portal](http://localhost:5174) | Star Imports Enterprise Client |
-| **Fleet Driver 1** | Phone: `9888877777` | `Password@123` | [Driver Mobile App](http://localhost:8081) | Verified Fleet Driver Account |
-
----
-
-## 🧪 Testing & Verification
-
-Run automated test suites across the entire repository:
-
-```bash
-# 1. Backend Unit, Integration & Controller Tests
-cd backend
-npm test
-
-# 2. Admin Portal TypeScript & Bundle Verification
-cd ../admin-portal
-npm run build
-
-# 3. B2B Portal Automated Tests & Bundle Build
-cd ../b2b-portal
-npm test
-npm run build
-
-# 4. Driver App TypeScript Verification
-cd ../driver-app
-npx tsc --noEmit
+```http
+Authorization: Bearer <your_jwt_access_token>
 ```
 
 ---
 
-## 📄 License & Team
+## 12. Testing & Verification
 
-Developed by **BuildMatrix** for the 2026 HireD Transportation Management System Buildathon.
-Licensed under the [MIT License](LICENSE).
+Each application maintains its own dedicated test and build validation scripts:
+
+```bash
+# 1. Backend Automated Unit & Integration Tests (13 test suites / 162 tests)
+cd backend && npm test
+
+# 2. Admin Portal Production Build & Typecheck
+cd ../admin-portal && npm run build
+
+# 3. B2B Portal Production Build & Unit Tests
+cd ../b2b-portal && npm run build && npm test
+
+# 4. Driver App TypeScript Verification
+cd ../driver-app && npx tsc --noEmit
+```
+
+---
+
+## 13. Demo Accounts & Development Credentials
+
+> [!CAUTION]
+> **DEVELOPMENT ONLY**: The following credentials are provided solely for testing, demonstration, and evaluation in local development. Never use default passwords in staging or production.
+
+| Role | Portal / App | Email / Phone | Password / OTP | Purpose |
+|---|---|---|---|---|
+| **Admin** | Admin Portal (`:5173`) | `admin1@hired.com` | `Password123` | Full administrative command & KYC review |
+| **Admin 2** | Admin Portal (`:5173`) | `admin2@hired.com` | `Password123` | Secondary signer for dual-admin invoice signoff |
+| **Corporate Partner** | B2B Portal (`:5174`) | `partner@apexlogistics.com` | `Password123` | Order creation & statement audits |
+| **Fleet Driver** | Driver App (`:8081`) | `9888877777` | `Password123` | Active verified driver for trip execution |
+| **Driver OTP** | Driver App (`:8081`) | *(Any valid phone)* | `123456` | Default demo OTP when bypass mode is active |
+
+---
+
+## 14. Detailed Documentation & Contribution
+
+For deep-dive implementation details, refer to the focused READMEs inside each package:
+
+- 📖 **[Backend API Server Documentation](backend/README.md)**: Architectural patterns, database configuration, complete migration reference, API endpoints catalogue, and troubleshooting.
+- 📖 **[Admin Portal Documentation](admin-portal/README.md)**: Feature slices, routing guards, KYC inspection modal, settings toggle, and build steps.
+- 📖 **[B2B Company Portal Documentation](b2b-portal/README.md)**: Self-service order intake, route estimates, live trip tracking, theme tokens, and Playwright tests.
+- 📖 **[Driver Mobile App Documentation](driver-app/README.md)**: Expo router setup, Zustand stores, pre-trip selfie verification, mobile Wi-Fi networking, and push notifications.
+
+### Git Contribution Workflow
+
+1. Always branch from `dev` (`git checkout -b feature/your-feature-name`).
+2. Verify all test suites pass locally before submitting changes (`npm test` in backend, builds in portals).
+3. Open a Pull Request targeting the `dev` branch with a clear description of changes.
+4. `main` is protected and updated strictly through reviewed pull requests.

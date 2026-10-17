@@ -2,196 +2,194 @@
 
 The **HireD B2B Portal** is an enterprise self-service web application designed for corporate partner clients to request commercial transport services, monitor ongoing dispatches in real time, view trip closure OTP codes, audit itemized expenses, and access verified monthly billing statements.
 
-Built with **React 19**, **Vite**, **TypeScript**, and **TailwindCSS**.
+Built with **React 19**, **Vite 8**, **TypeScript**, and **CSS Design System Tokens**.
 
 ---
 
 ## 📑 Table of Contents
 
-1. [Overview & Tech Stack](#-overview--tech-stack)
-2. [Quick Start: Normal Mode (Local `.env`)](#-quick-start-normal-mode-local-env)
-3. [Quick Start: Infisical Mode (Centralized Secrets)](#-quick-start-infisical-mode-centralized-secrets)
-4. [Environment Configuration](#-environment-configuration)
-5. [Key Capabilities & Workflows](#-key-capabilities--workflows)
-6. [Folder & Feature Slice Structure](#-folder--feature-slice-structure)
-7. [API Integration & Endpoints Consumed](#-api-integration--endpoints-consumed)
-8. [Automated Testing & Build Verification](#-automated-testing--build-verification)
+- [1. Purpose & Core Responsibilities](#1-purpose--core-responsibilities)
+- [2. Technology Stack](#2-technology-stack)
+- [3. Internal Folder Structure](#3-internal-folder-structure)
+- [4. Prerequisites](#4-prerequisites)
+- [5. Environment Configuration](#5-environment-configuration)
+- [6. Installation & Development](#6-installation--development)
+- [7. Build, Lint & Quality Assurance](#7-build-lint--quality-assurance)
+- [8. Integration & Key Workflows](#8-integration--key-workflows)
+- [9. Troubleshooting & Common Issues](#9-troubleshooting--common-issues)
+- [10. Related Documentation](#10-related-documentation)
 
 ---
 
-## 🛠️ Overview & Tech Stack
+## 1. Purpose & Core Responsibilities
 
-| Layer | Technology |
-|---|---|
-| **Framework** | React 19 (Functional Components & Hooks) |
-| **Build Tool** | Vite 8 (Port `5174`) |
-| **Language** | TypeScript (~6.0) |
-| **Styling** | TailwindCSS 4, Design System Theme Tokens (`theme.css`) |
-| **Icons** | Lucide React |
-| **Routing** | React Router v7 (`createBrowserRouter`, Protected Route Guards) |
-| **State & Context** | React Context (`AuthContext`, `ThemeContext`) |
-| **Validation** | Zod schemas |
-| **Testing** | Playwright (E2E & Responsive Checks), Node Test Runner |
+The B2B Portal provides a secure, streamlined digital portal for corporate logistics partners:
+
+- **Self-Service Order Intake**: Creating commercial transport requests with mandatory pickup/delivery addresses, scheduled departure dates/times, vehicle preference classes, passenger counts, and cargo notes.
+- **Real-Time Address Resolution**: Server-proxied address autocomplete that queries Google Places via the NestJS backend to keep API keys secure.
+- **Automated Route & Fare Estimation**: Automatic calculation of estimated duration, distance (km), and corporate fare before order dispatch.
+- **Live Dispatch & Milestone Tracking**: Tracking assigned vehicles and drivers through departure, in-transit progress, and final destination arrival.
+- **Client Closing OTP Access**: Viewing the 6-digit numeric closure OTP on the trip details screen to hand over to the driver upon delivery.
+- **Corporate Account & Document Verification**: Viewing company profile details, uploading required registration documents, and tracking onboarding approval status.
+- **Billing Statements & Invoices**: Auditing monthly statement summaries with itemized trip breakdowns and corporate rate verification.
 
 ---
 
-## ⚡ Quick Start: Normal Mode (Local `.env`)
+## 2. Technology Stack
 
-### 1. Install Dependencies
-```bash
-cd b2b-portal
-npm install
-```
-
-### 2. Configure Local Environment (`.env`)
-Create a `.env` file in `b2b-portal/`:
-```env
-VITE_API_BASE_URL=http://localhost:5000/api/v1
-```
-
-### 3. Start Local Development Server
-```bash
-npm run dev
-```
-The B2B Portal runs at: **[http://localhost:5174](http://localhost:5174)**
-
----
-
-## 🔐 Quick Start: Infisical Mode (Centralized Secrets)
-
-The B2B Portal supports zero-config secret injection via [Infisical](https://infisical.com). The repository contains `.infisical.json` linking workspace `b289696d-a97c-4a5a-8a52-f9f41ab4929c` (environment: `front`).
-
-### Option A: Direct Runtime Injection
-Start Vite directly with secrets dynamically injected:
-```bash
-npm run dev:infisical
-# Executes: infisical run --env=front -- vite --port 5174
-```
-
-### Option B: Pull Secrets to Local `.env`
-Export current secrets from the Infisical vault:
-```bash
-npm run pull:env
-# Executes: infisical export --env=front --format=dotenv > .env
-
-# Then start standard dev
-npm run dev
-```
-
----
-
-## ⚙️ Environment Configuration
-
-| Variable | Type | Default | Description |
+| Layer | Technology | Version | Purpose |
 |---|---|---|---|
-| `VITE_API_BASE_URL` | String | `http://localhost:5000/api/v1` | URL of the HireD Backend NestJS API |
+| **Framework** | React | `^19.2.8` | Component-driven frontend architecture |
+| **Build Tool** | Vite | `^8.3.0` | Development server bound to port `5174` & production bundler |
+| **Language** | TypeScript | `~6.0.2` | Strict compile-time typing |
+| **Styling** | CSS Design Tokens & TailwindCSS | `^4.3.3` | Fluid responsive design with CSS variables (`portal.css`, `theme.css`) |
+| **Icons** | Lucide React | `^1.52.0` | Clean vector iconography |
+| **Routing** | React Router | `^7.18.4` | Route management and protected partner authentication guards |
+| **HTTP Client** | Axios | `^1.12.0` | REST API communication with automated token management |
+| **Validation** | Zod | `^4.6.5` | Type-safe form validation schemas |
+| **Testing** | Playwright & Node Test Runner | `^1.63.0` | Responsive layout checks and end-to-end testing |
 
 ---
 
-## 🔑 Key Capabilities & Workflows
-
-### 1. 📦 Self-Service Transport Order Intake (`/orders`)
-- Active or verified corporate partners can create an order at `/orders/create` with required pickup/delivery addresses and a future pickup date and time.
-- Optional fields include vehicle preference, passenger count, pickup contact, receiver phone, and notes. Labels, inline validation, pending submission feedback, and Cancel are provided.
-- Pickup time uses the time zone shown beside the form and is sent as an ISO UTC `scheduled_at`. Empty optional fields are omitted; company ownership comes from the login token.
-- Successful creation navigates to `/orders`, confirms the order number, and reloads the company's paginated order list. Failed requests preserve the form; an uncertain network result directs users to check My Orders before retrying.
-
-### 2. 🚖 Live Trip Tracking & 6-Digit Closing OTP (`/trips`)
-- Monitor live trip statuses from dispatch to arrival.
-- **6-Digit Closure OTP**: The portal generates and displays a secure 6-digit trip closure OTP. The partner hands this code to the driver upon delivery to authenticate completion.
-
-### 3. 🧾 Itemized Expense Audits & Trip History
-- Complete historical record of all completed dispatches.
-- Itemized logs of tolls, fuel surcharges, and parking expenses incurred during execution.
-
-### 4. 📄 Verified Monthly Invoices & Billing Statements (`/billing`)
-- Corporate billing statements generated at month-end.
-- **Two-Person Verification Safeguard**: Statements become available for download **only** after two distinct platform administrators have formally approved the audit.
-
-### 5. 🏢 Company Profile & Preferences (`/profile`)
-- Manage corporate contact person, official email, phone, and billing addresses.
-- View assigned account revenue share parameters and billing terms.
-
----
-
-## 📂 Folder & Feature Slice Structure
+## 3. Internal Folder Structure
 
 ```text
 b2b-portal/
-├── public/                    # Static assets & brand icons
 ├── src/
-│   ├── app/                   # App routes & root providers
-│   │   ├── config.ts          # Route definitions & constants
-│   │   └── routes.tsx         # BrowserRouter & ProtectedRoute guards
+│   ├── assets/                    # Design System stylesheets
+│   │   ├── portal.css             # Shell layout, navbar, sidebar, and drawer tokens
+│   │   ├── theme.css              # Dark/light mode theme variables
+│   │   └── styles.css             # Form controls, inputs, and button components
 │   │
-│   ├── assets/                # Branding logos & color variables
-│   │   ├── logo/              # HireD logo assets
-│   │   └── theme.css          # Design system color tokens matching Admin Portal
+│   ├── components/                # Layout & Shared UI
+│   │   ├── common/                # HireD brand logo, empty states, placeholder views
+│   │   ├── layout/                # CompanyLayout, Navbar (with breadcrumbs), Sidebar, navigation
+│   │   └── ui/                    # Modals, form fields, password inputs
 │   │
-│   ├── components/            # Reusable UI component library
-│   │   ├── common/            # Shared buttons, inputs, tables, badges
-│   │   ├── layout/            # Responsive Navbar, Sidebar, PageContainer
-│   │   └── ui/                # Core design primitives
+│   ├── features/                  # Domain Feature Modules
+│   │   ├── auth/                  # Partner login, forgot password, reset flow, context
+│   │   ├── dashboard/             # Corporate dashboard overview, metric cards, action shortcuts
+│   │   ├── orders/                # Order creation wizard, validation schemas, orders table
+│   │   ├── trips/                 # Live trip tracking, driver milestones, closing OTP display
+│   │   └── profile/               # Company profile inspection & document verification
 │   │
-│   ├── context/               # React Context Providers
-│   │   ├── AuthContext.tsx    # Corporate user session & JWT management
-│   │   └── ThemeContext.tsx   # Light/dark mode preference
-│   │
-│   ├── features/              # Feature Domain Slices
-│   │   ├── auth/              # B2B client login & password recovery
-│   │   ├── billing/           # Monthly corporate statements & invoices
-│   │   ├── dashboard/         # Corporate partner overview KPIs & metrics
-│   │   ├── drivers/           # Assigned driver profiles & vehicle data
-│   │   ├── orders/            # Self-service order booking & tracking
-│   │   ├── profile/           # Company profile & preferences
-│   │   ├── reports/           # Logistics cost reports & analytics
-│   │   └── trips/             # Live trip tracking & closing OTP access
-│   │
-│   ├── hooks/                 # Custom React hooks (useAuth, useTheme)
-│   ├── services/              # Axios API clients & interceptors
-│   │   ├── api.ts             # Central Axios instance with authorization headers
-│   │   └── auth.ts            # Authentication & session services
-│   │
-│   └── utils/                 # Data formatters & validation helpers
+│   ├── hooks/                     # Custom React hooks (useTheme, useZodForm)
+│   ├── services/                  # Global Axios client (`api.ts`) with Bearer token injection
+│   ├── utils/                     # Error handling, constants, and date formatting utilities
+│   └── app/                       # Application entry point & router definitions
 │
-├── package.json               # Dependencies & build scripts
-├── tsconfig.json              # TypeScript compilation configuration
-└── vite.config.ts             # Vite bundler & proxy configuration
+├── tests/                         # Automated smoke, responsive, and Playwright tests
+├── public/                        # Static brand assets
+├── package.json
+└── vite.config.ts
 ```
 
 ---
 
-## 🌐 API Integration & Endpoints Consumed
+## 4. Prerequisites
 
-| Domain | Method | Endpoint | Description |
-|---|---|---|---|
-| **Auth** | `POST` | `/api/v1/auth/company/login` | Corporate partner account login |
-| **Profile** | `GET` | `/api/v1/company/profile` | Retrieve authenticated company profile |
-| **Profile** | `PATCH` | `/api/v1/company/profile` | Update contact person, phone, and address |
-| **Orders** | `POST` | `/api/v1/company/orders` | Create transport order for the authenticated company |
-| **Orders** | `GET` | `/api/v1/company/orders?page=1&limit=20` | List authenticated company's orders, newest first |
-| **Trips** | `GET` | `/api/v1/trips` | Real-time status of ongoing dispatches |
-| **Trips** | `GET` | `/api/v1/trips/:id` | View specific trip details & 6-digit closing OTP |
-| **Billing** | `GET` | `/api/v1/invoices` | Access dual-verified monthly billing statements |
+- **Node.js**: `v20.x` LTS or `v22.x` (v18+ supported).
+- **npm**: `v9.x` or higher.
+- **HireD Backend API**: Running on port `5000` (see [Backend README](../backend/README.md)).
 
 ---
 
-## 🧪 Automated Testing & Build Verification
+## 5. Environment Configuration
+
+Copy the example file to `.env`:
 
 ```bash
-# 1. Run unit & contract tests (Mocked API validation)
-npm test
+cp .env.example .env
+```
 
-# 2. Run Playwright responsive & browser checks
-npm run test:responsive
+### Environment Variables
 
-# Focused COM-201 / COM-202 browser checks (mocked API)
-npm run test:orders
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `VITE_API_BASE_URL` | String | `http://localhost:5000/api/v1` | URL of the HireD Backend REST API |
+| `VITE_APP_ENV` | String | `development` | Application environment mode |
 
-# 3. Check code style with Oxlint
+> [!NOTE]
+> **No Google Maps API Key Needed in Frontend**: The B2B Portal delegates address autocomplete to the backend's server-side proxy endpoint (`GET /api/v1/geo/places/autocomplete`). The Google Maps key resides safely in `backend/.env`.
+
+---
+
+## 6. Installation & Development
+
+### 1. Install Dependencies
+
+```bash
+npm install
+```
+
+### 2. Start Development Server
+
+```bash
+# Standard development mode (bound to port 5174)
+npm run dev
+
+# Development mode with Infisical secrets injection
+npm run dev:infisical
+```
+
+Open your browser at: **[http://localhost:5174](http://localhost:5174)**.
+
+---
+
+## 7. Build, Lint & Quality Assurance
+
+```bash
+# Typecheck and create production bundle in dist/
+npm run build
+
+# Run fast code linting via Oxlint
 npm run lint
 
-# 4. Compile TypeScript & create production bundle
-npm run build
+# Run unit and integration tests
+npm test
+
+# Run Playwright responsive tests
+npm run test:responsive
+
+# Preview production build locally
+npm run preview
 ```
-Production assets are output to `dist/`, ready to be deployed to any modern web hosting CDN (Vercel, Netlify, CloudFront).
+
+---
+
+## 8. Integration & Key Workflows
+
+### 1. Order Creation Wizard (`/orders/create`)
+- Partners input pickup address, drop-off destination, scheduled pickup date/time, vehicle category, passenger count, and cargo details.
+- Validates that pickup times are scheduled in the future and automatically converts local time to UTC.
+- On submission, navigates to `/orders` and displays the generated order reference code (e.g. `ORD-1001`).
+
+### 2. Live Trip Oversight & Closing OTP (`/trips/:id`)
+- Corporate partners monitor their dispatches from assignment through departure and transit.
+- Displays the client's **6-Digit Closure OTP** prominently on the trip details screen. The delivery receiver shares this code with the driver upon arrival to authorize trip completion.
+- Displays the agreed corporate fare alongside a transparent breakdown of the driver share and company split.
+
+### 3. Account Enumeration Protection
+- The password recovery flow at `/forgot-password` always returns a generic success confirmation to prevent malicious scanning of registered enterprise emails.
+
+---
+
+## 9. Troubleshooting & Common Issues
+
+### 1. Port 5174 in Use
+The B2B Portal is configured to use port `5174` so it does not conflict with the Admin Portal on `5173`. If port 5174 is blocked, you can pass another port:
+```bash
+npx vite --port 5175
+```
+
+### 2. "Account Under Review" Gate Modal
+If your company profile status is `onboarding` or `under_review`, order creation will be restricted until an administrator verifies the account. You can log in as Admin at `http://localhost:5173` to activate the company.
+
+---
+
+## 10. Related Documentation
+
+- 📖 **[Root Documentation](../README.md)**: System architecture and demo accounts.
+- 📖 **[Backend API Server Documentation](../backend/README.md)**: REST API routes and database schema.
+- 📖 **[Admin Portal Documentation](../admin-portal/README.md)**: Admin control portal.
+- 📖 **[Driver App Documentation](../driver-app/README.md)**: Driver mobile application.
