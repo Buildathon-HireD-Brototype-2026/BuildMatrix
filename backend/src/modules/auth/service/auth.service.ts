@@ -531,28 +531,68 @@ export class AuthService {
     // Check whether the entered email belongs to a registered company
     const isRegisteredCompany = Boolean(company || (user && user.role === 'partner'));
 
-    if (!isRegisteredCompany) {
+    if (isRegisteredCompany) {
+      // Determine recipient name for the password reset email
+      const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
+
+      // Continue with the password reset process only for registered companies
+      const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
+      await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
+      this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
+    } else {
       this.logger.warn(`[Forgot Password] No registered company found for email: ${email}`);
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: 'No registered company found with this email address.',
-      });
     }
 
-    // Determine recipient name for the password reset email
-    const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
-
-    // Continue with the existing password reset process for registered companies
-    const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
-    await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
-    this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
-
     return {
-      message: 'If an account with this email exists, an OTP code has been sent.',
+      message: 'If an account exists for this email, you will receive an OTP or reset link.',
     };
   }
 
   async companyResetPassword(dto: CompanyResetPasswordDto): Promise<{ message: string }> {
+    const email = (dto.email || '').trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Email address is required',
+      });
+    }
+
+    const verificationCode = (dto.otp || dto.token || '').trim();
+    if (!verificationCode) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
+
+    if (!dto.newPassword || dto.newPassword.length < 8) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password must be at least 8 characters long',
+      });
+    }
+
+    if (dto.newPassword.length > 100) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password cannot exceed 100 characters',
+      });
+    }
+
+    if (!dto.newPassword.trim()) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password cannot contain only spaces',
+      });
+    }
+
+    if (!dto.confirmPassword) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Confirm password is required',
+      });
+    }
+
     if (dto.newPassword !== dto.confirmPassword) {
       throw new BadRequestException({
         code: 'PASSWORDS_DO_NOT_MATCH',
@@ -560,26 +600,24 @@ export class AuthService {
       });
     }
 
-    const email = dto.email.trim().toLowerCase();
     const user = await this.authRepository.findByEmail(email);
 
-    if (!user) {
+    if (!user || user.role !== 'partner') {
       throw new BadRequestException({
-        code: 'USER_NOT_FOUND',
-        message: 'Invalid email address or user not found',
-      });
-    }
-
-    const verificationCode = (dto.otp || dto.token || '').trim();
-    if (!verificationCode) {
-      throw new BadRequestException({
-        code: 'OTP_REQUIRED',
-        message: 'Verification OTP code is required to reset password',
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
       });
     }
 
     // Verify OTP for company password reset
-    await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
+    try {
+      await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
+    } catch (err: any) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
 
     // Hash new password with Argon2
     const passwordHash = await PasswordUtil.hash(dto.newPassword);
