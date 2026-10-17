@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound } from 'lucide-react';
+import { ArrowLeft, KeyRound, Mail } from 'lucide-react';
 import { AuthLayout } from '../../../components/layout/AuthLayout';
 import { Button } from '../../../components/common/Button';
 import { PasswordField } from '../../../components/common/PasswordField';
@@ -23,11 +23,11 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const [initialValues] = useState<ResetPasswordValues>(() => {
     const params = new URLSearchParams(location.search);
-    const code = params.get('otp') || params.get('token') || '';
+    const code = params.get('otp')?.trim() || params.get('token')?.trim() || '';
     const email =
-      params.get('email') ||
-      (typeof location.state?.email === 'string' ? location.state.email : '') ||
-      (typeof window !== 'undefined' ? sessionStorage.getItem('hired_recovery_email') || '' : '');
+      params.get('email')?.trim() ||
+      (typeof location.state?.email === 'string' ? location.state.email.trim() : '') ||
+      (typeof window !== 'undefined' ? (sessionStorage.getItem('hired_recovery_email') || '').trim() : '');
 
     if (email && typeof window !== 'undefined') {
       sessionStorage.setItem('hired_recovery_email', email);
@@ -49,17 +49,34 @@ export function ResetPasswordPage() {
   const [resending, setResending] = useState(false);
   const [resendStatus, setResendStatus] = useState('');
 
-  const isAllowed = Boolean(
+  const searchParams = new URLSearchParams(location.search);
+  const urlEmail = searchParams.get('email')?.trim() || '';
+  const urlCode = searchParams.get('otp')?.trim() || searchParams.get('token')?.trim() || '';
+
+  const hasValidResetUrl = Boolean(
+    (urlEmail && urlEmail.includes('@')) ||
+    urlCode
+  );
+
+  const isFromForgotPassword = Boolean(
     location.state?.fromForgotPassword ||
     (typeof window !== 'undefined' && sessionStorage.getItem('hired_from_forgot_password') === 'true')
   );
 
+  const isAllowed = Boolean(hasValidResetUrl || isFromForgotPassword);
+
   useEffect(() => {
-    // Only allow access through the Forgot password page
-    if (!isAllowed || !values.email) {
+    // Only allow access through a valid reset URL or the Forgot password flow
+    if (!isAllowed) {
       navigate('/forgot-password', { replace: true });
       return;
     }
+
+    if (typeof window !== 'undefined' && values.email) {
+      sessionStorage.setItem('hired_recovery_email', values.email);
+      sessionStorage.setItem('hired_from_forgot_password', 'true');
+    }
+
     // Clean URL query parameters once captured into memory/session
     if (location.search) {
       navigate('/reset-password', { replace: true, state: { email: values.email, fromForgotPassword: true } });
@@ -80,7 +97,7 @@ export function ResetPasswordPage() {
     return () => clearInterval(interval);
   }, [cooldown]);
 
-  if (!isAllowed || !values.email) {
+  if (!isAllowed) {
     return null;
   }
 
@@ -158,7 +175,25 @@ export function ResetPasswordPage() {
                 {error}
               </div>
             )}
-            <input type="hidden" name="email" value={values.email} />
+            {values.email ? (
+              <input type="hidden" name="email" value={values.email} />
+            ) : (
+              <Field
+                label="Company email"
+                icon={<Mail size={18} />}
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={values.email}
+                onChange={(e) => setField('email', e.target.value)}
+                error={errors.email}
+                placeholder="company@gmail.com"
+                required
+                disabled={busy}
+              />
+            )}
             <Field
               label="Email OTP"
               icon={<KeyRound size={18} />}

@@ -93,10 +93,6 @@ test('emailed code is captured, removed from the URL, and submitted', async ({ p
     expect(route.request().postDataJSON()).toEqual({ email: 'company@example.com', otp: '123456', newPassword: 'New-password-123', confirmPassword: 'New-password-123' });
     return route.fulfill({ json: { success: true, data: null } });
   });
-  await page.addInitScript(() => {
-    sessionStorage.setItem('hired_from_forgot_password', 'true');
-    sessionStorage.setItem('hired_recovery_email', 'company@example.com');
-  });
   await page.goto('/reset-password?otp=123456&email=company%40example.com');
   await expect(page).toHaveURL(/\/reset-password$/);
   await expect(page.locator('input[name="verificationCode"]')).toHaveValue('123456');
@@ -122,10 +118,6 @@ test('expired OTP stays an error and offers a fresh recovery request with 1-minu
   await page.route('**/api/v1/company/reset-password', route =>
     route.fulfill({ status: 400, json: { success: false, error: { message: 'Invalid or expired OTP code.' } } }),
   );
-  await page.addInitScript(() => {
-    sessionStorage.setItem('hired_from_forgot_password', 'true');
-    sessionStorage.setItem('hired_recovery_email', 'company@example.com');
-  });
   await page.goto('/reset-password?email=company%40example.com');
   await page.locator('input[name="verificationCode"]').fill('123456');
   await page.getByLabel('New password', { exact: true }).fill('New-password-123');
@@ -163,6 +155,17 @@ test('reloading reset-password preserves active 1-minute OTP cooldown', async ({
 test('direct access to reset password without going through forgot password redirects to forgot password', async ({ page }) => {
   await page.goto('/reset-password');
   await expect(page).toHaveURL(/\/forgot-password$/);
+});
+
+test('direct access via valid reset URL opens reset-password while preserving forgot password flow', async ({ page }) => {
+  await page.goto('/reset-password?email=partner%40apexlogistics.com');
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await expect(page.getByRole('heading', { name: 'Reset password' })).toBeVisible();
+  await expect(page.locator('input[name="email"]')).toHaveValue('partner@apexlogistics.com');
+  await expect(page.getByLabel('Email OTP')).toBeVisible();
+  await expect(page.getByLabel('New password', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Confirm password', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reset password', exact: true })).toBeVisible();
 });
 
 test('missing recovery endpoint never produces a success screen', async ({ page }) => {
