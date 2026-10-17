@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Mail } from 'lucide-react';
+import { ArrowLeft, KeyRound } from 'lucide-react';
 import { AuthLayout } from '../../../components/layout/AuthLayout';
 import { Button } from '../../../components/common/Button';
 import { PasswordField } from '../../../components/common/PasswordField';
@@ -16,7 +16,15 @@ export function ResetPasswordPage() {
   const [initialValues] = useState<ResetPasswordValues>(() => {
     const params = new URLSearchParams(location.search);
     const code = params.get('otp') || params.get('token') || '';
-    const email = params.get('email') || (typeof location.state?.email === 'string' ? location.state.email : '');
+    const email =
+      params.get('email') ||
+      (typeof location.state?.email === 'string' ? location.state.email : '') ||
+      (typeof window !== 'undefined' ? sessionStorage.getItem('hired_recovery_email') || '' : '');
+
+    if (email && typeof window !== 'undefined') {
+      sessionStorage.setItem('hired_recovery_email', email);
+    }
+
     return {
       email,
       verificationMethod: 'otp',
@@ -31,9 +39,16 @@ export function ResetPasswordPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    // Capture emailed credentials in memory, then remove them from browser history.
-    if (location.search) navigate('/reset-password', { replace: true, state: null });
-  }, [location.search, navigate]);
+    // If no recovery email is found, redirect to request reset instructions first.
+    if (!values.email) {
+      navigate('/forgot-password', { replace: true });
+      return;
+    }
+    // Clean URL query parameters once captured into memory/session
+    if (location.search) {
+      navigate('/reset-password', { replace: true, state: { email: values.email } });
+    }
+  }, [location.search, navigate, values.email]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,6 +59,9 @@ export function ResetPasswordPage() {
     setBusy(true);
     try {
       await authService.resetPassword(data);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('hired_recovery_email');
+      }
       setField('verificationCode', '');
       setField('newPassword', '');
       setField('confirmPassword', '');
@@ -77,21 +95,7 @@ export function ResetPasswordPage() {
                 {error}
               </div>
             )}
-            <Field
-              label="Company email"
-              icon={<Mail size={18} />}
-              name="email"
-              type="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={values.email}
-              onChange={(e) => setField('email', e.target.value)}
-              error={errors.email}
-              placeholder="company@gmail.com"
-              required
-              disabled={busy}
-            />
+            <input type="hidden" name="email" value={values.email} />
             <Field
               label="Email OTP"
               icon={<KeyRound size={18} />}

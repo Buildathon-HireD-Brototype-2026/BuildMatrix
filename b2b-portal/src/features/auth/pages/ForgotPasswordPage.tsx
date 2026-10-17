@@ -25,6 +25,9 @@ export function ForgotPasswordPage() {
     try {
       await authService.forgotPassword(data.email);
       setField('email', data.email);
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('hired_recovery_email', data.email);
+      }
       setSent(true);
     } catch (err) {
       setError(errorMessage(err));

@@ -38,7 +38,7 @@ test('forgot password validates, handles backend failure, and passes email to OT
   await page.getByRole('button', { name: 'Send reset instructions' }).click();
   await expect(page.getByRole('status')).toContainText('If an account exists');
   await page.getByRole('link', { name: 'Continue to reset password' }).click();
-  await expect(page.getByLabel('Company email')).toHaveValue('company@example.com');
+  await expect(page.locator('input[name="email"]')).toHaveValue('company@example.com');
   await expect(page.getByRole('textbox', { name: 'Email OTP' })).toBeVisible();
 });
 
@@ -52,8 +52,7 @@ test('OTP reset blocks invalid code and password mismatch, then submits once and
     await resetPending;
     await route.fulfill({ json: { success: true, data: null } });
   });
-  await page.goto('/reset-password');
-  await page.getByLabel('Company email').fill('company@example.com');
+  await page.goto('/reset-password?email=company%40example.com');
   await page.getByRole('textbox', { name: 'Email OTP', exact: true }).fill('abc123');
   await page.getByLabel('New password', { exact: true }).fill('short');
   await page.getByLabel('Confirm password', { exact: true }).fill('different');
@@ -87,7 +86,7 @@ test('emailed code is captured, removed from the URL, and submitted', async ({ p
   await page.goto('/reset-password?otp=123456&email=company%40example.com');
   await expect(page).toHaveURL(/\/reset-password$/);
   await expect(page.locator('input[name="verificationCode"]')).toHaveValue('123456');
-  await expect(page.getByLabel('Company email')).toHaveValue('company@example.com');
+  await expect(page.locator('input[name="email"]')).toHaveValue('company@example.com');
   await page.getByLabel('New password', { exact: true }).fill('New-password-123');
   await page.getByLabel('Confirm password', { exact: true }).fill('New-password-123');
   await page.getByRole('button', { name: 'Reset password', exact: true }).click();
@@ -96,8 +95,7 @@ test('emailed code is captured, removed from the URL, and submitted', async ({ p
 
 test('expired OTP stays an error and offers a fresh recovery request', async ({ page }) => {
   await page.route('**/api/v1/company/reset-password', route => route.fulfill({ status: 400, json: { success: false, error: { message: 'Invalid or expired OTP code.' } } }));
-  await page.goto('/reset-password');
-  await page.getByLabel('Company email').fill('company@example.com');
+  await page.goto('/reset-password?email=company%40example.com');
   await page.locator('input[name="verificationCode"]').fill('123456');
   await page.getByLabel('New password', { exact: true }).fill('New-password-123');
   await page.getByLabel('Confirm password', { exact: true }).fill('New-password-123');
