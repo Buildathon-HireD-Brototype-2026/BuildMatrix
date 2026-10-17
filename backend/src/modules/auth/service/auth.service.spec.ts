@@ -462,5 +462,85 @@ describe('AuthService - Strict Uniqueness Validation', () => {
         }),
       );
     });
+
+    it('should throw BadRequestException when email is missing', async () => {
+      const dto = {
+        email: '',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'Email address is required',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException when new password is shorter than 8 characters', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'short',
+        confirmPassword: 'short',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'New password must be at least 8 characters long',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException when new password exceeds 100 characters', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'A'.repeat(101),
+        confirmPassword: 'A'.repeat(101),
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'New password cannot exceed 100 characters',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException when new password contains only whitespace', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: '        ',
+        confirmPassword: '        ',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'Password cannot contain only spaces',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException when confirm password is empty', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: '',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'Confirm password is required',
+        }),
+      );
+    });
   });
 });

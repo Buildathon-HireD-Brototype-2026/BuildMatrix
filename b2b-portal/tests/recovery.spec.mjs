@@ -58,6 +58,11 @@ test('OTP reset blocks invalid code and password mismatch, then submits once and
     sessionStorage.setItem('hired_recovery_email', 'company@example.com');
   });
   await page.goto('/reset-password?email=company%40example.com');
+  // Verify that visible Company email field, radio method selector, and password length hint are completely absent
+  await expect(page.getByLabel('Company email')).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByText('Use 8–100 characters.')).toHaveCount(0);
+
   await page.getByRole('textbox', { name: 'Email OTP', exact: true }).fill('abc123');
   await page.getByLabel('New password', { exact: true }).fill('short');
   await page.getByLabel('Confirm password', { exact: true }).fill('different');
