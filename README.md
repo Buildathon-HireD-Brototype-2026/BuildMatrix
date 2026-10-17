@@ -230,23 +230,54 @@ Review `backend/.env` to confirm your `DATABASE_URL` (default: `postgresql://pos
 
 #### Option B: Centralized Secrets via Infisical
 
-If your team uses Infisical, log in once:
+##### 1. Install the Infisical CLI
+
+Install the Infisical CLI for your operating system:
+
+- **Windows (winget)**:
+  ```powershell
+  winget install Infisical.CLI
+  ```
+- **Windows (Scoop)**:
+  ```powershell
+  scoop bucket add infisical https://github.com/Infisical/scoop-infisical.git
+  scoop install infisical
+  ```
+- **macOS (Homebrew)**:
+  ```bash
+  brew install infisical/get-cli/infisical
+  ```
+- **Linux (Debian/Ubuntu)**:
+  ```bash
+  curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
+  sudo apt-get update && sudo apt-get install -y infisical
+  ```
+
+##### 2. Authenticate with Infisical
+
+Log in once to link your local CLI session:
 
 ```bash
 infisical login
 ```
 
-Then either export secrets into `.env` files:
+##### 3. Run Applications with Direct Runtime Secrets
+
+Run each application directly with secrets injected into process memory at runtime (no local `.env` files needed):
 
 ```bash
-cd backend && npm run env:pull
-cd ../admin-portal && npm run pull:env
-cd ../b2b-portal && npm run pull:env
-cd ../driver-app && npm run pull:env
-cd ..
-```
+# Terminal 1 — Backend (Port 5000)
+cd backend && npm run dev:infisical
 
-Or run applications directly with memory-injected secrets (e.g., `npm run dev:infisical`).
+# Terminal 2 — Admin Control Portal (Port 5173)
+cd admin-portal && npm run dev:infisical
+
+# Terminal 3 — B2B Corporate Portal (Port 5174)
+cd b2b-portal && npm run dev:infisical
+
+# Terminal 4 — Driver App in Web Mode (Port 8081)
+cd driver-app && npm run web:infisical
+```
 
 ---
 
