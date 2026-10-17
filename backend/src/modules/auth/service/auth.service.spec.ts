@@ -389,6 +389,47 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
     });
 
+    it('should return Invalid or expired OTP code when entered email belongs to a driver', async () => {
+      (mockAuthRepo.findByEmail as jest.Mock).mockResolvedValueOnce(mockDriver);
+
+      const dto = {
+        email: 'driver1@hired.com',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: 'INVALID_OTP',
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should return unified Invalid or expired OTP code error when OTP verification fails', async () => {
+      (mockAuthRepo.findByEmail as jest.Mock).mockResolvedValueOnce(mockPartner);
+      (mockOtpsService.verifyEmailOtp as jest.Mock).mockRejectedValueOnce(
+        new BadRequestException({ code: 'INVALID_OTP', message: 'Invalid OTP code' }),
+      );
+
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '999999',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: 'INVALID_OTP',
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException when new and confirm passwords do not match', async () => {
       const dto = {
         email: 'partner@apexlogistics.com',

@@ -602,7 +602,7 @@ export class AuthService {
 
     const user = await this.authRepository.findByEmail(email);
 
-    if (!user) {
+    if (!user || user.role !== 'partner') {
       throw new BadRequestException({
         code: ERROR_CODES.INVALID_OTP,
         message: 'Invalid or expired OTP code.',
@@ -610,7 +610,14 @@ export class AuthService {
     }
 
     // Verify OTP for company password reset
-    await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
+    try {
+      await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
+    } catch (err: any) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
 
     // Hash new password with Argon2
     const passwordHash = await PasswordUtil.hash(dto.newPassword);
