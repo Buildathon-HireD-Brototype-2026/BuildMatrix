@@ -47,6 +47,13 @@ export interface Trip {
   company_id?: number | null;
   company_name?: string | null;
   company_phone?: string | null;
+  company_email?: string | null;
+  company_address?: string | null;
+  driver_share_percent?: number | null;
+  company_share_percent?: number | null;
+  driver_share_amount?: number | null;
+  company_share_amount?: number | null;
+  company_snapshot?: Record<string, any> | null;
   expenses?: TripExpense[];
   created_at?: string;
   updated_at?: string;

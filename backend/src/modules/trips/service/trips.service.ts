@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
+import { WalletService } from '../../wallet/service/wallet.service';
 import { Trip } from '../model/trips.model';
 import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
@@ -12,6 +13,7 @@ export class TripsService {
   constructor(
     private readonly tripsRepository: TripsRepository,
     private readonly otpsService: OtpsService,
+    @Optional() private readonly walletService?: WalletService,
   ) {}
 
   async getAllTrips(): Promise<Trip[]> {
@@ -159,6 +161,28 @@ export class TripsService {
 
     const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url);
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
+
+    // Credit driver's wallet with their designated share
+    if (this.walletService && completed?.driver_id) {
+      try {
+        const driverShare = completed.driver_share_amount != null
+          ? Number(completed.driver_share_amount)
+          : Math.round(((Number(completed.trip_amount) || 0) * (Number(completed.driver_share_percent) || 30)) / 100 * 100) / 100;
+
+        if (driverShare > 0) {
+          await this.walletService.creditWallet({
+            driver_id: completed.driver_id,
+            amount: driverShare,
+            trip_id: completed.id,
+            description: `Trip earnings for #${completed.trip_number || completed.id} (${completed.driver_share_percent || 30}% driver share)`,
+          });
+          this.logger.log(`[Trip Payout] Credited ₹${driverShare} to Driver ${completed.driver_id} for Trip ${completed.id}`);
+        }
+      } catch (err: any) {
+        this.logger.error(`[Trip Payout Error] Failed to credit wallet for Trip ${completed.id}: ${err.message}`, err.stack);
+      }
+    }
+
     return completed!;
   }
 

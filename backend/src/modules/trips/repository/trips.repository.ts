@@ -21,8 +21,10 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name,
-              c.phone AS company_phone
+              COALESCE(t.company_name, c.name) AS company_name,
+              COALESCE(t.company_phone, c.phone) AS company_phone,
+              COALESCE(t.company_email, c.email) AS company_email,
+              COALESCE(t.company_address, c.address) AS company_address
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
@@ -47,8 +49,10 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name,
-              c.phone AS company_phone
+              COALESCE(t.company_name, c.name) AS company_name,
+              COALESCE(t.company_phone, c.phone) AS company_phone,
+              COALESCE(t.company_email, c.email) AS company_email,
+              COALESCE(t.company_address, c.address) AS company_address
          FROM trips t
          JOIN orders o ON t.order_id = o.id
          JOIN companies c ON o.company_id = c.id
@@ -77,8 +81,10 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name,
-              c.phone AS company_phone
+              COALESCE(t.company_name, c.name) AS company_name,
+              COALESCE(t.company_phone, c.phone) AS company_phone,
+              COALESCE(t.company_email, c.email) AS company_email,
+              COALESCE(t.company_address, c.address) AS company_address
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
@@ -199,6 +205,76 @@ export class TripsRepository {
     };
   }
 
+  /**
+   * Helper to retrieve and format company snapshot and revenue share metadata for an order at trip creation.
+   */
+  async getCompanySnapshotForOrder(orderId: number, tripAmount?: number): Promise<{
+    company_id: number;
+    name: string;
+    contact_name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    driver_share_percent: number;
+    company_share_percent: number;
+    driver_share_amount: number;
+    company_share_amount: number;
+    snapshot: Record<string, any>;
+  } | null> {
+    const res = await pool.query(
+      `SELECT c.id AS company_id,
+              c.name,
+              c.contact_name,
+              c.email,
+              c.phone,
+              c.address,
+              COALESCE(c.driver_share_percent, 30.00) AS driver_share_percent,
+              COALESCE(c.company_share_percent, 70.00) AS company_share_percent
+         FROM orders o
+         JOIN companies c ON o.company_id = c.id
+        WHERE o.id = $1`,
+      [orderId]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+
+    const totalFare = Number(tripAmount) || 0;
+    const driverPercent = Number(row.driver_share_percent) || 30;
+    const companyPercent = Number(row.company_share_percent) || (100 - driverPercent);
+
+    const driverShare = Math.round((totalFare * driverPercent) / 100 * 100) / 100;
+    const companyShare = Math.round((totalFare - driverShare) * 100) / 100;
+
+    const snapshot = {
+      company_id: row.company_id,
+      name: row.name,
+      contact_name: row.contact_name,
+      email: row.email,
+      phone: row.phone,
+      address: row.address,
+      driver_share_percent: driverPercent,
+      company_share_percent: companyPercent,
+      total_trip_amount: totalFare,
+      driver_share_amount: driverShare,
+      company_share_amount: companyShare,
+      snapshot_at: new Date().toISOString(),
+    };
+
+    return {
+      company_id: row.company_id,
+      name: row.name,
+      contact_name: row.contact_name,
+      email: row.email,
+      phone: row.phone,
+      address: row.address,
+      driver_share_percent: driverPercent,
+      company_share_percent: companyPercent,
+      driver_share_amount: driverShare,
+      company_share_amount: companyShare,
+      snapshot,
+    };
+  }
+
   async findByOrderIdWithDriver(orderIdOrNumber: number | string): Promise<(Trip & {
     driver_name?: string | null;
     driver_phone?: string | null;
@@ -313,8 +389,10 @@ export class TripsRepository {
               o.receiver_phone,
               o.notes AS order_notes,
               c.id AS company_id,
-              c.name AS company_name,
-              c.phone AS company_phone
+              COALESCE(t.company_name, c.name) AS company_name,
+              COALESCE(t.company_phone, c.phone) AS company_phone,
+              COALESCE(t.company_email, c.email) AS company_email,
+              COALESCE(t.company_address, c.address) AS company_address
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
@@ -347,6 +425,38 @@ export class TripsRepository {
       }
     }
 
+    let companyName = data.company_name || null;
+    let companyPhone = data.company_phone || null;
+    let companyEmail = data.company_email || null;
+    let companyAddress = data.company_address || null;
+    let driverSharePercent = data.driver_share_percent != null ? Number(data.driver_share_percent) : null;
+    let companySharePercent = data.company_share_percent != null ? Number(data.company_share_percent) : null;
+    let driverShareAmount = data.driver_share_amount != null ? Number(data.driver_share_amount) : null;
+    let companyShareAmount = data.company_share_amount != null ? Number(data.company_share_amount) : null;
+    let companySnapshot = data.company_snapshot || null;
+
+    if (data.order_id && (!companyName || !companySnapshot || driverShareAmount == null)) {
+      const cSnap = await this.getCompanySnapshotForOrder(data.order_id, data.trip_amount);
+      if (cSnap) {
+        if (!companyName) companyName = cSnap.name;
+        if (!companyPhone) companyPhone = cSnap.phone || null;
+        if (!companyEmail) companyEmail = cSnap.email || null;
+        if (!companyAddress) companyAddress = cSnap.address || null;
+        if (driverSharePercent == null) driverSharePercent = cSnap.driver_share_percent;
+        if (companySharePercent == null) companySharePercent = cSnap.company_share_percent;
+        if (driverShareAmount == null) driverShareAmount = cSnap.driver_share_amount;
+        if (companyShareAmount == null) companyShareAmount = cSnap.company_share_amount;
+        if (!companySnapshot) companySnapshot = cSnap.snapshot;
+      }
+    }
+
+    if (driverSharePercent == null) driverSharePercent = 30.00;
+    if (companySharePercent == null) companySharePercent = 70.00;
+    if (driverShareAmount == null && data.trip_amount != null) {
+      driverShareAmount = Math.round((Number(data.trip_amount) * driverSharePercent) / 100 * 100) / 100;
+      companyShareAmount = Math.round((Number(data.trip_amount) - driverShareAmount) * 100) / 100;
+    }
+
     const tripNumber = data.trip_number || generateReferenceCode('TRP');
     const query = `
       INSERT INTO trips (
@@ -364,9 +474,18 @@ export class TripsRepository {
         driver_license_number,
         driver_license_expiry,
         driver_address,
-        driver_snapshot
+        driver_snapshot,
+        company_name,
+        company_phone,
+        company_email,
+        company_address,
+        driver_share_percent,
+        company_share_percent,
+        driver_share_amount,
+        company_share_amount,
+        company_snapshot
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
       RETURNING *
     `;
     const res = await pool.query<Trip>(query, [
@@ -385,6 +504,15 @@ export class TripsRepository {
       driverExpiry,
       driverAddress,
       driverSnapshot ? JSON.stringify(driverSnapshot) : null,
+      companyName,
+      companyPhone,
+      companyEmail,
+      companyAddress,
+      driverSharePercent,
+      companySharePercent,
+      driverShareAmount,
+      companyShareAmount,
+      companySnapshot ? JSON.stringify(companySnapshot) : null,
     ]);
     return res.rows[0];
   }

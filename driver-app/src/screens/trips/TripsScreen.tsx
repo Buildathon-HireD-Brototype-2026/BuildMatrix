@@ -408,28 +408,36 @@ export default function TripsScreen() {
                   ]}
                 />
 
-                <View style={styles.cardFooter}>
-                  <View>
-                    <Text
-                      style={[
-                        styles.fareLabel,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      Trip Payout
-                    </Text>
-                    <Text
-                      style={[styles.tapHint, { color: theme.textMuted }]}
-                    >
-                      Tap to view details & route →
-                    </Text>
-                  </View>
-                  <Text
-                    style={[styles.fareValue, { color: theme.textPrimary }]}
-                  >
-                    ₹{Number(trip.trip_amount || 0).toLocaleString("en-IN")}
-                  </Text>
-                </View>
+                {(() => {
+                  const driverPayout = trip.driver_share_amount != null
+                    ? Number(trip.driver_share_amount)
+                    : Math.round((Number(trip.trip_amount || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100;
+
+                  return (
+                    <View style={styles.cardFooter}>
+                      <View>
+                        <Text
+                          style={[
+                            styles.fareLabel,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Trip Payout
+                        </Text>
+                        <Text
+                          style={[styles.tapHint, { color: theme.textMuted }]}
+                        >
+                          Tap to view details & route →
+                        </Text>
+                      </View>
+                      <Text
+                        style={[styles.fareValue, { color: theme.textPrimary }]}
+                      >
+                        ₹{Number(driverPayout || 0).toLocaleString("en-IN")}
+                      </Text>
+                    </View>
+                  );
+                })()}
               </Pressable>
             );
           })

@@ -622,33 +622,42 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
           </View>
 
           {/* Trip Payout / Amount */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <View style={styles.fareRow}>
-              <View>
-                <Text
-                  style={[styles.fareLabel, { color: theme.textSecondary }]}
-                >
-                  Trip Compensation / Payout
-                </Text>
-                <Text
-                  style={[styles.fareSubtext, { color: theme.textMuted }]}
-                >
-                  Guaranteed driver fare for this assignment
-                </Text>
+          {(() => {
+            const driverPayout = trip.driver_share_amount != null
+              ? Number(trip.driver_share_amount)
+              : Math.round((Number(trip.trip_amount || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100;
+            const sharePercent = trip.driver_share_percent || 30;
+
+            return (
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <View style={styles.fareRow}>
+                  <View>
+                    <Text
+                      style={[styles.fareLabel, { color: theme.textSecondary }]}
+                    >
+                      Trip Compensation / Payout
+                    </Text>
+                    <Text
+                      style={[styles.fareSubtext, { color: theme.textMuted }]}
+                    >
+                      Guaranteed driver payout ({sharePercent}% share)
+                    </Text>
+                  </View>
+                  <Text style={[styles.fareValue, { color: theme.primary }]}>
+                    ₹{Number(driverPayout || 0).toLocaleString("en-IN")}
+                  </Text>
+                </View>
               </View>
-              <Text style={[styles.fareValue, { color: theme.primary }]}>
-                ₹{Number(trip.trip_amount || 0).toLocaleString("en-IN")}
-              </Text>
-            </View>
-          </View>
+            );
+          })()}
 
           {/* Expenses Section */}
           <View

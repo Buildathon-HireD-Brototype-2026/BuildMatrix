@@ -495,13 +495,41 @@ export const TripDetailsPage: React.FC = () => {
               <h3 className="font-title-md font-bold text-on-surface">Trip Fare & Billing</h3>
             </div>
 
-            <div className="p-4 rounded-xl bg-surface-container/60 dark:bg-surface-container/30 border border-border space-y-1">
-              <span className="text-xs text-on-surface-variant">Total Trip Fare</span>
-              <div className="text-2xl font-bold font-mono text-on-surface">
-                ₹{fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <div className="p-4 rounded-xl bg-surface-container/60 dark:bg-surface-container/30 border border-border space-y-3">
+              <div>
+                <span className="text-xs text-on-surface-variant">Total Trip Fare</span>
+                <div className="text-2xl font-bold font-mono text-on-surface">
+                  ₹{fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                  Fixed agreed corporate fare
+                </div>
               </div>
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                Fixed agreed corporate fare
+
+              {/* Revenue Split Rights */}
+              <div className="pt-3 border-t border-dashed border-border grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-on-surface-variant text-[11px] block">
+                    Driver Share ({trip.driver_share_percent ?? 30}%)
+                  </span>
+                  <span className="font-mono font-bold text-on-surface text-sm">
+                    ₹{(trip.driver_share_amount != null
+                      ? Number(trip.driver_share_amount)
+                      : Math.round((fare * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100
+                    ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-on-surface-variant text-[11px] block">
+                    Company Share ({trip.company_share_percent ?? 70}%)
+                  </span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                    ₹{(trip.company_share_amount != null
+                      ? Number(trip.company_share_amount)
+                      : Math.round((fare - (fare * (Number(trip.driver_share_percent) || 30)) / 100) * 100) / 100
+                    ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
               </div>
             </div>
 

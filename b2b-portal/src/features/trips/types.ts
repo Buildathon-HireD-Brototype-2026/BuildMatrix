@@ -19,6 +19,14 @@ export interface CompanyTrip {
   driver_license_number?: string | null;
   notes?: string | null;
   trip_amount?: number | string | null;
+  driver_share_percent?: number | null;
+  company_share_percent?: number | null;
+  driver_share_amount?: number | null;
+  company_share_amount?: number | null;
+  company_phone?: string | null;
+  company_email?: string | null;
+  company_address?: string | null;
+  company_snapshot?: Record<string, any> | null;
   status: TripStatus;
   pickup_location?: string | null;
   drop_location?: string | null;
