@@ -112,7 +112,7 @@ cp .env.example .env
 | `EXPO_PUBLIC_APP_ENV` | String | `development` | Application environment label |
 
 > [!IMPORTANT]
-> **Physical Mobile Device Setup**: When testing on a real phone via Expo Go over Wi-Fi, change `localhost` in `.env` to your PC's local Wi-Fi IP address (e.g., `http://192.168.1.15:5000/api/v1`). Both your PC and phone must be on the same local network.
+> **Physical Mobile Device Setup**: When testing on a real phone via Expo Go over Wi-Fi, change `localhost` in `.env` to your PC's local Wi-Fi IP address (e.g., `http://<YOUR_LOCAL_IP>:5000/api/v1`). Both your PC and phone must be on the same local network.
 
 ---
 
@@ -191,7 +191,7 @@ npx tsc --noEmit
 - Verify your computer's firewall is not blocking incoming connections on port `5000`.
 - Update `EXPO_PUBLIC_API_BASE_URL` in `driver-app/.env` with your PC's LAN IP address:
   ```env
-  EXPO_PUBLIC_API_BASE_URL=http://192.168.1.15:5000/api/v1
+  EXPO_PUBLIC_API_BASE_URL=http://<YOUR_LOCAL_IP>:5000/api/v1
   ```
 
 ### 2. Android Emulator Connection

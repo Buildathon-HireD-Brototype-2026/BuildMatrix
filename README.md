@@ -345,7 +345,7 @@ npm run web
 | **Driver App** | `driver-app/.env` | `EXPO_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1`<br>`EXPO_PUBLIC_APP_ENV=development` | Backend API URL for mobile runtime |
 
 > [!TIP]
-> **Mobile Device Networking**: When running the Driver App on a physical mobile device via Expo Go, replace `localhost` in `driver-app/.env` with your computer's local Wi-Fi IP address (e.g., `http://192.168.1.15:5000/api/v1`).
+> **Mobile Device Networking**: When running the Driver App on a physical mobile device via Expo Go, replace `localhost` in `driver-app/.env` with your computer's local Wi-Fi IP address (e.g., `http://<YOUR_LOCAL_IP>:5000/api/v1`).
 
 ---
 
