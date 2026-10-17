@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ─── Reset & shell ──────────────────────────────────────────────────────── */
-.portal-shell { min-height: 100vh; font-family: var(--font-body-md); color: var(--on-surface); background: var(--background); }
+.portal-shell { min-height: 100vh; font-family: var(--font-body-md); color: var(--on-surface); background: var(--background); overflow-wrap: anywhere; }
 .portal-shell svg { flex-shrink: 0; }
 .portal-shell a:hover { text-decoration: none; }
 .portal-shell button, .portal-shell a { -webkit-tap-highlight-color: transparent; }
@@ -220,21 +220,21 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MAIN CONTENT
    ═══════════════════════════════════════════════════════════════════════════ */
-.portal-main { padding: clamp(20px, 3vw, 40px); max-width: 1400px; margin: 0 auto; min-width: 0; outline: none; }
+.portal-main { padding: clamp(20px, 3vw, 40px); max-width: 1400px; margin: 0 auto; min-width: 0; outline: none; overflow-wrap: anywhere; }
 
 /* Page heading */
 .portal-page-heading { margin-bottom: 28px; }
 .portal-eyebrow { display: inline-flex; align-items: center; gap: 5px; text-transform: uppercase; letter-spacing: 1.2px; font-size: 10px; font-weight: 700; color: var(--primary); margin: 0 0 10px; opacity: .85; }
-.portal-page-heading h1 { font-family: var(--font-headline-lg); font-size: clamp(20px, 2vw, 26px); font-weight: 800; margin: 0; letter-spacing: -.3px; line-height: 1.2; }
-.portal-page-description { color: var(--on-surface-variant); font-size: 13px; line-height: 1.7; margin: 6px 0 0; }
+.portal-page-heading h1 { font-family: var(--font-headline-lg); font-size: clamp(20px, 2vw, 26px); font-weight: 800; margin: 0; letter-spacing: -.3px; line-height: 1.2; overflow-wrap: anywhere; word-break: break-word; }
+.portal-page-description { color: var(--on-surface-variant); font-size: 13px; line-height: 1.7; margin: 6px 0 0; overflow-wrap: anywhere; word-break: break-word; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    DASHBOARD — HERO
    ═══════════════════════════════════════════════════════════════════════════ */
 .dash-hero { margin-bottom: 24px; }
-.dash-hero-text { }
+.dash-hero-text { min-width: 0; overflow-wrap: anywhere; }
 .dash-hero-text .portal-eyebrow { margin-bottom: 8px; }
-.dash-hero-text h1 { font-family: var(--font-headline-lg); font-size: clamp(22px, 2.2vw, 30px); font-weight: 800; margin: 0 0 6px; letter-spacing: -.4px; line-height: 1.15; }
+.dash-hero-text h1 { font-family: var(--font-headline-lg); font-size: clamp(22px, 2.2vw, 30px); font-weight: 800; margin: 0 0 6px; letter-spacing: -.4px; line-height: 1.15; overflow-wrap: anywhere; word-break: break-word; }
 .dash-hero-text .portal-page-description { margin: 0; }
 
 /* ═══════════════════════════════════════════════════════════════════════════

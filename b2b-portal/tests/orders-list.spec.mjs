@@ -17,8 +17,12 @@ function listResponse(orders, page = 1, total = orders.length) {
 async function setup(page, getOrders) {
   await page.addInitScript(account => {
     localStorage.setItem('hired_company_token', 'orders-list-test-token');
+    localStorage.setItem('hired_company_refresh_token', 'orders-list-test-refresh');
     localStorage.setItem('hired_company_user', JSON.stringify(account));
   }, user);
+  await page.route('**/api/v1/company/refresh', route => route.fulfill({ json: {
+    success: true, data: { accessToken: 'orders-list-test-token', refreshToken: 'orders-list-test-refresh', user },
+  } }));
   await page.route('**/api/v1/company/profile', route => route.fulfill({ json: {
     success: true, data: { id: 7, name: 'Acme Transport', status: 'verified' },
   } }));

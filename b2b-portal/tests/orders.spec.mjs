@@ -40,6 +40,12 @@ async function mockApi(page, { profile = company, getProfile, postOrder, getOrde
   await page.route('**/api/v1/company/profile', route => getProfile
     ? getProfile(route)
     : route.fulfill({ json: { success: true, data: profile } }));
+  await page.route('**/api/v1/geo/**', route => {
+    if (route.request().url().includes('estimate-route')) {
+      return route.fulfill({ json: { success: true, data: { distance_km: 15, duration_minutes: 30, source: 'osrm' } } });
+    }
+    return route.fulfill({ json: { success: true, data: [] } });
+  });
   await page.route(/\/api\/v1\/company\/orders(?:\?.*)?$/, async route => {
     const request = route.request();
     requests.push({ method: request.method(), body: request.postDataJSON(), headers: request.headers(), url: request.url() });
