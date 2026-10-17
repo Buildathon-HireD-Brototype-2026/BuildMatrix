@@ -42,7 +42,7 @@ export function CompanyLoginForm() {
     <form onSubmit={submit} className="auth-form" noValidate>
       {error && <div className="alert error" role="alert">{error}</div>}
       <Field
-        label="Email"
+        label="Company email"
         icon={<Mail size={18} />}
         name="email"
         type="email"
@@ -70,7 +70,7 @@ export function CompanyLoginForm() {
       <div className="form-links">
         <Link to="/forgot-password">Forgot password?</Link>
       </div>
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} aria-label={busy ? 'Signing in…' : 'Sign in to Company Portal'}>
         {busy ? 'Signing in…' : 'Sign In'}
         {!busy && <ArrowRight size={17} aria-hidden="true" />}
       </Button>

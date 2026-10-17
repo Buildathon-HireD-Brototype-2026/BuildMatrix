@@ -28,8 +28,12 @@ const testOrder = {
 async function setupAuth(page) {
   await page.addInitScript(account => {
     localStorage.setItem('hired_company_token', 'order-details-test-token');
+    localStorage.setItem('hired_company_refresh_token', 'order-details-test-refresh');
     localStorage.setItem('hired_company_user', JSON.stringify(account));
   }, user);
+  await page.route('**/api/v1/company/refresh', route => route.fulfill({
+    json: { success: true, data: { accessToken: 'order-details-test-token', refreshToken: 'order-details-test-refresh', user } },
+  }));
   await page.route('**/api/v1/company/profile', route => route.fulfill({
     json: { success: true, data: { id: 7, name: 'Acme Transport', status: 'verified' } },
   }));

@@ -4,6 +4,7 @@
 
 body {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 button,
@@ -49,8 +50,56 @@ a:hover {
     padding: 32px 20px;
     position: relative;
     background: radial-gradient(circle at 50% 15%, #182038 0%, #0c111e 60%, #080b14 100%);
+    color: var(--on-surface);
     overflow: hidden;
     isolation: isolate;
+    transition: background 0.25s ease, color 0.25s ease;
+}
+
+:root[data-theme="light"] .auth-page,
+:root:not([data-theme="dark"]) .auth-page {
+    background: radial-gradient(circle at 50% 15%, #f8fafc 0%, #f1f5f9 55%, #e2e8f0 100%);
+}
+
+.auth-theme-toggle {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 20;
+}
+
+.auth-theme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transition: all 0.18s ease;
+}
+
+.auth-theme-btn:hover {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    border-color: var(--outline-variant);
+    transform: translateY(-1px);
+}
+
+:root[data-theme="light"] .glow-primary,
+:root:not([data-theme="dark"]) .glow-primary {
+    background: #6366f1;
+    opacity: 0.10;
+}
+
+:root[data-theme="light"] .glow-green,
+:root:not([data-theme="dark"]) .glow-green {
+    background: #38bdf8;
+    opacity: 0.08;
 }
 
 .auth-decoration {
@@ -104,6 +153,17 @@ a:hover {
     flex-direction: column;
     gap: 20px;
     overflow-wrap: anywhere;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+:root[data-theme="light"] .auth-card,
+:root:not([data-theme="dark"]) .auth-card {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(203, 213, 225, 0.8);
+    box-shadow: 
+        0 20px 48px -10px rgba(15, 23, 42, 0.12),
+        0 4px 12px -2px rgba(15, 23, 42, 0.06),
+        0 0 0 1px rgba(255, 255, 255, 0.8) inset;
 }
 
 .auth-card>*,
@@ -161,7 +221,7 @@ header.auth-header h1,
 h1 {
     font: 700 22px/1.3 var(--font-headline-sm);
     margin: 0 0 6px;
-    color: #f8fafc;
+    color: var(--on-surface);
     letter-spacing: -0.02em;
 }
 
@@ -170,7 +230,7 @@ header p {
     font-size: 13px;
     line-height: 1.5;
     margin: 0;
-    color: #94a3b8;
+    color: var(--on-surface-variant);
 }
 
 .auth-form {
@@ -183,7 +243,7 @@ header p {
     display: block;
     font-size: 13px;
     font-weight: 500;
-    color: #cbd5e1;
+    color: var(--on-surface);
     margin-bottom: 7px;
 }
 
@@ -259,31 +319,31 @@ header p {
 .input-wrap {
     display: flex;
     align-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--outline-variant);
     border-radius: 12px;
-    background: rgba(11, 15, 26, 0.65);
+    background: var(--surface-container-lowest);
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .input-wrap:hover {
-    border-color: rgba(255, 255, 255, 0.18);
+    border-color: var(--outline);
 }
 
 .input-wrap:focus-within {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
-    background: rgba(16, 21, 36, 0.9);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+    background: var(--surface-container-lowest);
 }
 
 .input-icon {
     padding-left: 14px;
     display: flex;
     flex-shrink: 0;
-    color: #64748b;
+    color: var(--outline);
 }
 
 .input-wrap:focus-within .input-icon {
-    color: #818cf8;
+    color: var(--primary);
 }
 
 input {
@@ -293,9 +353,10 @@ input {
     padding: 12px 14px;
     border: 0;
     background: transparent;
-    color: #f1f5f9;
-    font-size: 14px;
+    color: var(--on-surface);
+    font-size: 16px;
     border-radius: 12px;
+    color-scheme: inherit;
 }
 
 input:focus {
@@ -303,27 +364,27 @@ input:focus {
 }
 
 input::placeholder {
-    color: #64748b;
+    color: var(--outline);
     font-size: 13px;
 }
 
 .icon-button {
     border: 0;
     background: transparent;
-    color: #94a3b8;
+    color: var(--outline);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-width: 42px;
-    min-height: 42px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 10px;
     border-radius: 8px;
     transition: color 0.15s ease;
 }
 
 .icon-button:hover {
-    color: #f1f5f9;
+    color: var(--on-surface);
 }
 
 .form-links {
@@ -334,14 +395,14 @@ input::placeholder {
 
 .form-links a {
     font-size: 12px;
-    color: #818cf8;
+    color: var(--primary);
     font-weight: 500;
     min-height: auto;
     transition: color 0.15s ease;
 }
 
 .form-links a:hover {
-    color: #a5b4fc;
+    color: var(--primary);
     text-decoration: underline;
 }
 
@@ -444,6 +505,34 @@ footer {
     min-height: 44px;
 }
 
+button.back-link,
+.back-link.resend-otp-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #818cf8;
+    cursor: pointer;
+    transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+button.back-link:hover:not(:disabled),
+.back-link.resend-otp-btn:hover:not(:disabled) {
+    color: #a5b4fc;
+    text-decoration: underline;
+}
+
+button.back-link:disabled,
+.back-link.resend-otp-btn:disabled {
+    color: var(--outline, #64748b);
+    cursor: not-allowed;
+    opacity: 0.65;
+    text-decoration: none;
+}
+
 .account-details {
     background: var(--surface-container-low);
     border-radius: 12px;
@@ -500,12 +589,12 @@ footer {
     gap: 8px;
     padding-top: 14px;
     margin-top: 2px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    border-top: 1px solid var(--border);
 }
 
 .demo-pills-label {
     font-size: 11px;
-    color: #64748b;
+    color: var(--on-surface-variant);
     font-weight: 500;
 }
 
@@ -520,9 +609,9 @@ footer {
     align-items: center;
     padding: 5px 12px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    color: #94a3b8;
+    background: var(--surface-container-high);
+    border: 1px solid var(--border);
+    color: var(--on-surface-variant);
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
@@ -530,9 +619,9 @@ footer {
 }
 
 .demo-pill:hover {
-    background: rgba(99, 102, 241, 0.14);
-    border-color: rgba(99, 102, 241, 0.35);
-    color: #c7d2fe;
+    background: var(--primary-container);
+    border-color: var(--primary);
+    color: var(--on-primary-container);
 }
 
 .demo-pill:active {

@@ -63,10 +63,11 @@ export class AuthApi {
     const validated = resetPasswordSchema.parse(values);
     const payload: ResetPasswordRequest & { otp?: string; token?: string } = {
       email: validated.email,
+      ...(validated.verificationMethod === 'otp'
+        ? { otp: validated.verificationCode }
+        : { token: validated.verificationCode }),
       newPassword: validated.newPassword,
       confirmPassword: validated.confirmPassword,
-      otp: validated.verificationCode,
-      token: validated.verificationCode,
     };
     const { data } = await api.post<ApiResponse<null>>('/company/reset-password', payload);
     if (data?.success !== true) {

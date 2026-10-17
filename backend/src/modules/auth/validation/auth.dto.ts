@@ -147,10 +147,12 @@ export class RefreshTokenDto {
 export class CompanyForgotPasswordDto {
   @IsEmail({}, { message: 'Please provide a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   email: string;
 }
 
 export class CompanyResetPasswordDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: 'Please provide a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
   email: string;
@@ -165,7 +167,8 @@ export class CompanyResetPasswordDto {
 
   @IsString()
   @IsNotEmpty({ message: 'New password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters long' })
+  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MaxLength(100, { message: 'New password must not exceed 100 characters' })
   newPassword: string;
 
   @IsString()

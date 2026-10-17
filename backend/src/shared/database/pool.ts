@@ -47,6 +47,18 @@ class InMemoryDatabase {
         created_at: new Date(),
         updated_at: new Date(),
       },
+      {
+        id: 4,
+        company_id: 1,
+        name: 'Apex Partner Account',
+        email: 'partner@apexlogistics.com',
+        phone: '+91 9876543210',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
+        role: 'partner',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
     ],
     drivers: [
       { id: 1, user_id: 1, license_number: 'DL-1420110012345', license_types: ['car', 'heavy'], status: 'active', created_at: new Date(), updated_at: new Date() },
@@ -188,8 +200,8 @@ class InMemoryDatabase {
       if (params.length > 0 && tableName) {
         if (upperText.includes('KEY = $1')) {
           filtered = records.filter((r) => r.key === params[0]);
-        } else if (upperText.includes('EMAIL = $1')) {
-          filtered = records.filter((r) => r.email === params[0]);
+        } else if (upperText.includes('EMAIL = $1') || upperText.includes('EMAIL) = $1') || upperText.includes('EMAIL)) = $1')) {
+          filtered = records.filter((r) => (r.email || '').toLowerCase().trim() === String(params[0] || '').toLowerCase().trim());
         } else if (upperText.includes('PHONE = $1')) {
           filtered = records.filter((r) => r.phone === params[0]);
         } else if (upperText.includes('PURPOSE = $1')) {

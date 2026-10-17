@@ -68,7 +68,7 @@ export function OrderDetailsPage() {
     );
   }
 
-  const isValidId = Boolean(orderId && orderId.trim().length > 0);
+  const isValidId = Boolean(orderId && /^\d+$/.test(orderId.trim()) && Number.isSafeInteger(Number(orderId.trim())) && Number(orderId.trim()) > 0);
 
   if (!isValidId) {
     return (
@@ -275,10 +275,10 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
           <div>
             <div className="status-banner-title-row">
               <h3>
-                {isReceived && 'Order Received · Under Review'}
-                {isAccepted && 'Order Accepted · Dispatch Scheduled'}
-                {isRejected && 'Order Declined by Operations'}
-                {isCancelled && 'Order Cancelled'}
+                {isReceived && <><span>Order Received</span> <span className="status-sub">· Under Review</span></>}
+                {isAccepted && <><span>Order Accepted</span> <span className="status-sub">· Dispatch Scheduled</span></>}
+                {isRejected && <><span>Order Rejected</span> <span className="status-sub">· Declined by Operations</span></>}
+                {isCancelled && <span>Order Cancelled</span>}
               </h3>
             </div>
             <p>
@@ -336,9 +336,9 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               <div className="journey-pill-wrap">
                 <div className="journey-telemetry-pill">
                   <Route size={13} aria-hidden="true" />
-                  {order.estimated_distance_km && <span>{order.estimated_distance_km} km</span>}
+                  {order.estimated_distance_km && <span>Distance: {order.estimated_distance_km} km</span>}
                   {order.estimated_distance_km && order.estimated_duration_minutes && <span className="telemetry-sep">·</span>}
-                  {order.estimated_duration_minutes && <span>{formatDuration(order.estimated_duration_minutes)}</span>}
+                  {order.estimated_duration_minutes && <span>Est. Duration: {order.estimated_duration_minutes} mins</span>}
                 </div>
               </div>
             )}
@@ -395,7 +395,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               {order.estimated_amount !== undefined && order.estimated_amount !== null && (
                 <div className="vehicle-spec-chip fare-chip">
                   <IndianRupee size={14} aria-hidden="true" />
-                  <span>Est. ₹{Number(order.estimated_amount).toFixed(2)}</span>
+                  <span>Est. <span>₹{Number(order.estimated_amount).toFixed(2)}</span></span>
                 </div>
               )}
             </div>
@@ -532,13 +532,4 @@ function formatDateTime(isoOrDate: string): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(d);
-}
-
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  if (h > 0) {
-    return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  }
-  return `${m} mins`;
 }

@@ -260,13 +260,10 @@ function TripDetailsContent({
       </div>
 
       {/* Main Header */}
-      <header className="order-details-header">
-        <div className="order-details-header-main">
-          <div className="order-details-title-row">
-            <h1>Trip #{tripRef}</h1>
-            <TripStatusBadge status={trip.status} />
-          </div>
-
+      <div className="portal-page-heading order-details-heading">
+        <div>
+          <p className="portal-eyebrow">Fleet Operations</p>
+          <h1>Trip #{tripRef}</h1>
           <div className="order-details-meta-row">
             {orderRef && (
               <Link to={`/orders/${orderRef}`} className="trip-order-link">
@@ -279,13 +276,14 @@ function TripDetailsContent({
           </div>
         </div>
 
-        <div className="order-details-header-actions">
+        <div className="order-details-header-badge">
+          <TripStatusBadge status={trip.status} />
           <button type="button" className="company-orders-button" onClick={refresh}>
             <RefreshCw size={16} aria-hidden="true" />
             Refresh Status
           </button>
         </div>
-      </header>
+      </div>
 
       {/* 2-Column Content Layout */}
       <div className="order-details-layout">
@@ -519,7 +517,7 @@ function TripDetailsContent({
           {/* Agreed Fare */}
           <section className="order-details-card" aria-labelledby="fare-heading">
             <h2 id="fare-heading" className="order-card-title">
-              Corporate Fare
+              Corporate Fare & Split Rights
             </h2>
 
             <div
@@ -531,12 +529,48 @@ function TripDetailsContent({
                 marginTop: '12px',
               }}
             >
-              <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>Agreed Total Fare</div>
+              <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>Agreed Total Corporate Fare</div>
               <div style={{ fontSize: '24px', fontWeight: 700, fontFamily: 'monospace', color: 'var(--on-surface)', marginTop: '4px' }}>
                 {fare > 0 ? `₹${fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '₹ —'}
               </div>
               <div style={{ fontSize: '11px', color: '#10b981', fontWeight: 600, marginTop: '4px' }}>
                 Fixed agreed corporate rate
+              </div>
+
+              {/* Shares Breakdown */}
+              <div
+                style={{
+                  marginTop: '14px',
+                  paddingTop: '12px',
+                  borderTop: '1px dashed var(--border)',
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '12px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
+                    Driver Share ({trip.driver_share_percent ?? 30}%)
+                  </div>
+                  <div style={{ fontSize: '14px', fontWeight: 700, fontFamily: 'monospace', color: 'var(--on-surface)', marginTop: '2px' }}>
+                    ₹{(trip.driver_share_amount != null
+                      ? Number(trip.driver_share_amount)
+                      : Math.round((fare * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100
+                    ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
+                    Company Share ({trip.company_share_percent ?? 70}%)
+                  </div>
+                  <div style={{ fontSize: '14px', fontWeight: 700, fontFamily: 'monospace', color: '#10b981', marginTop: '2px' }}>
+                    ₹{(trip.company_share_amount != null
+                      ? Number(trip.company_share_amount)
+                      : Math.round((fare - (fare * (Number(trip.driver_share_percent) || 30)) / 100) * 100) / 100
+                    ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </div>
               </div>
             </div>
           </section>

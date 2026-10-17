@@ -37,6 +37,11 @@ type EtaState =
 export function CreateOrderPage() {
   const { session } = useAuth();
   return <>
+    <nav className="portal-page-breadcrumb" aria-label="Breadcrumb">
+      <Link to="/orders" className="portal-page-breadcrumb-link">Orders</Link>
+      <span className="portal-page-breadcrumb-sep" aria-hidden="true">/</span>
+      <span className="portal-page-breadcrumb-current" aria-current="page">Create Order</span>
+    </nav>
     <div className="portal-page-heading">
       <div>
         <p className="portal-eyebrow">Transport orders</p>
@@ -49,7 +54,7 @@ export function CreateOrderPage() {
           <CircleAlert size={32} aria-hidden="true" /><h2>Company account required</h2>
           <p>Sign in with an account linked to your company to create an order.</p>
         </section>
-      : <VerifiedOrderForm key={`${session.user.id}:${session.user.company_id}:${session.accessToken}`} user={session.user} />}
+      : <VerifiedOrderForm key={`${session.user.id}:${session.user.company_id}`} user={session.user} />}
   </>;
 }
 
@@ -59,12 +64,11 @@ function VerifiedOrderForm({ user }: { user: CompanyUser }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: 'loading' });
     companyProfileService.get(user, controller.signal)
       .then(profile => { if (!controller.signal.aborted) setState({ status: 'ready', profile }); })
       .catch(error  => { if (!controller.signal.aborted) setState({ status: 'error', message: errorMessage(error) }); });
     return () => controller.abort();
-  }, [user, attempt]);
+  }, [user.id, user.company_id, attempt]);
 
   if (state.status === 'loading') return (
     <section className="company-profile-state" aria-busy="true">
@@ -402,27 +406,37 @@ function OrderForm({ companyId }: { companyId: number }) {
           </div>
 
           <div className="field">
-            <label htmlFor="order-vehicle">Vehicle model name *</label>
-            <div className="input-wrap">
-              <input
-                id="order-vehicle" name="vehicle_type" type="text" required
-                placeholder="e.g. Toyota Innova, Honda City, Swift Dzire, Tata Ace…" maxLength={100}
-                value={values.vehicle_type} onChange={e => setField('vehicle_type', e.target.value)}
-                aria-invalid={Boolean(errors.vehicle_type)}
-                aria-describedby={errors.vehicle_type ? 'order-vehicle-error' : undefined}
-              />
-            </div>
+            <label htmlFor="order-vehicle">Vehicle type</label>
+            <select
+              id="order-vehicle"
+              name="vehicle_type"
+              value={values.vehicle_type}
+              onChange={e => setField('vehicle_type', e.target.value)}
+              aria-invalid={Boolean(errors.vehicle_type)}
+              aria-describedby={errors.vehicle_type ? 'order-vehicle-error' : undefined}
+            >
+              <option value="">No preference</option>
+              <option value="sedan">Sedan</option>
+              <option value="suv">SUV</option>
+              <option value="van">Van</option>
+              <option value="bus">Bus</option>
+              <option value="truck">Truck</option>
+            </select>
             {errors.vehicle_type && <p id="order-vehicle-error" className="field-error" role="alert">{errors.vehicle_type}</p>}
           </div>
 
           <div className="field">
-            <label htmlFor="order-passengers">Passenger count *</label>
+            <label htmlFor="order-passengers">Passenger count</label>
             <div className="input-wrap">
               <input
-                id="order-passengers" name="passenger_count" type="number" min={1} max={50} required
-                placeholder="Number of passengers (min 1)"
-                value={values.passenger_count}
-                onChange={e => setField('passenger_count', e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value, 10) || 1))}
+                id="order-passengers"
+                name="passenger_count"
+                type="number"
+                min={1}
+                max={50}
+                placeholder="Number of passengers (optional)"
+                value={values.passenger_count ?? ''}
+                onChange={e => setField('passenger_count', e.target.value)}
                 aria-invalid={Boolean(errors.passenger_count)}
                 aria-describedby={errors.passenger_count ? 'order-passengers-error' : undefined}
               />
@@ -455,6 +469,17 @@ function OrderForm({ companyId }: { companyId: number }) {
             value={values.contact_phone}
             onChange={e => setField('contact_phone', e.target.value)}
             error={errors.contact_phone}
+          />
+
+          <Field
+            label="Receiver phone"
+            name="receiver_phone"
+            icon={<Phone size={18} />}
+            type="tel"
+            placeholder="e.g. 9876543211"
+            value={values.receiver_phone || ''}
+            onChange={e => setField('receiver_phone', e.target.value)}
+            error={errors.receiver_phone}
           />
 
           <div className="field order-wide">

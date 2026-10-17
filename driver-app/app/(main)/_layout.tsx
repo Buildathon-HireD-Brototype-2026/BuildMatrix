@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef, useEffect } from "react";
 import { Tabs } from "expo-router";
 import { Platform } from "react-native";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
+
 import { useTheme } from "../../src/hooks/useTheme";
 import {
   HomeIcon,
@@ -25,28 +26,34 @@ export default function MainLayout() {
     );
 
     // Listen for notifications received while app is foregrounded
-    notificationListener.current = Notifications.addNotificationReceivedListener(
-      (notification) => {
-        console.log("[Push] Notification received in foreground:", notification.request.content.title);
-      }
-    );
-
-    // Handle tap on a notification — navigate to the right screen
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        const data = response.notification.request.content.data as Record<string, string>;
-        const type = data?.type;
-
-        if (type === "kyc_approved" || type === "kyc_rejected") {
-          // Navigate to the KYC screen so driver sees current status
-          router.push("/kyc");
+    try {
+      notificationListener.current = Notifications.addNotificationReceivedListener?.(
+        (notification) => {
+          console.log("[Push] Notification received in foreground:", notification.request.content.title);
         }
-      }
-    );
+      ) ?? null;
+
+      // Handle tap on a notification — navigate to the right screen
+      responseListener.current = Notifications.addNotificationResponseReceivedListener?.(
+        (response) => {
+          const data = response.notification.request.content.data as Record<string, string>;
+          const type = data?.type;
+
+          if (type === "kyc_approved" || type === "kyc_rejected") {
+            // Navigate to the KYC screen so driver sees current status
+            router.push("/kyc");
+          }
+        }
+      ) ?? null;
+    } catch (err) {
+      console.warn("[Push] Failed to register notification listeners:", err);
+    }
 
     return () => {
-      notificationListener.current?.remove();
-      responseListener.current?.remove();
+      try {
+        notificationListener.current?.remove();
+        responseListener.current?.remove();
+      } catch (_) {}
     };
   }, []);
 

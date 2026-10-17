@@ -20,7 +20,10 @@ const quickCards: QuickCard[] = [
     description: 'Create and track transport orders.',
     icon: Package,
     accent: 'qcard-orders',
-    links: [{ label: 'My Orders', path: '/orders' }],
+    links: [
+      { label: 'My Orders', path: '/orders' },
+      { label: 'Create Order', path: '/orders/create' },
+    ],
   },
   {
     label: 'Trips',
@@ -75,7 +78,7 @@ export function DashboardPage() {
   const firstName = session?.user?.name?.split(' ')[0] || 'there';
 
   const handleOrderLinkClick = (e: React.MouseEvent, path: string) => {
-    if (path === '/orders' && !isVerified) {
+    if ((path === '/orders' || path === '/orders/create') && !isVerified) {
       e.preventDefault();
       setShowGateModal(true);
     }
@@ -88,11 +91,11 @@ export function DashboardPage() {
         <div className="dash-hero-text">
           <p className="portal-eyebrow">
             <TrendingUp size={12} aria-hidden="true" />
-            Company Dashboard
+            Overview
           </p>
-          <h1>Welcome back, {firstName}</h1>
+          <h1>Company Dashboard</h1>
           <p className="portal-page-description">
-            All your orders, trips, settlements and account — in one place.
+            Welcome back, {firstName}. All your orders, trips, settlements and account — in one place.
           </p>
         </div>
       </div>

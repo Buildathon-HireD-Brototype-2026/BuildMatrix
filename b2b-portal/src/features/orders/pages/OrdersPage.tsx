@@ -14,12 +14,11 @@ type OrdersState =
   | { status: 'ready'; result: CompanyOrderList }
   | { status: 'error'; message: string };
 
-function Heading({ canCreate = false }: { canCreate?: boolean }) {
+function Heading() {
   return <div className="portal-page-heading">
     <div><p className="portal-eyebrow">Company orders</p><h1>My Orders</h1>
       <p className="portal-page-description">Keep track of your transport requests and their latest status.</p>
     </div>
-    {canCreate && <Link to="/orders/create" className="portal-create-order"><Plus size={17} aria-hidden="true" />Create Order</Link>}
   </div>;
 }
 
@@ -35,18 +34,32 @@ export function OrdersPage() {
   return <OrdersContent key={`${session.user.id}:${session.user.company_id}:${session.accessToken}`} companyId={session.user.company_id} />;
 }
 
+function getPageNumbers(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  if (currentPage <= 4) {
+    return [1, 2, 3, 4, 5, 'ellipsis', totalPages];
+  }
+  if (currentPage >= totalPages - 3) {
+    return [1, 'ellipsis', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+  }
+  return [1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages];
+}
+
 function OrdersContent({ companyId }: { companyId: number }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [state, setState] = useState<OrdersState>({ status: 'loading' });
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(5);
   const [attempt, setAttempt] = useState(0);
   const createdOrderId = readCreatedOrderId(location.state, companyId);
 
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: 'loading' });
-    companyOrdersService.list(page, controller.signal).then(result => {
+    companyOrdersService.list(page, limit, controller.signal).then(result => {
       if (controller.signal.aborted) return;
       if (result.orders.some(order => order.company_id !== companyId)) {
         throw new Error('The server returned orders for a different company. Please sign in again.');
@@ -66,7 +79,7 @@ function OrdersContent({ companyId }: { companyId: number }) {
       setState({ status: 'error', message: ordersError(error) });
     });
     return () => controller.abort();
-  }, [page, attempt, companyId]);
+  }, [page, limit, attempt, companyId]);
 
   function refresh() {
     setState({ status: 'loading' });
@@ -76,6 +89,12 @@ function OrdersContent({ companyId }: { companyId: number }) {
   function changePage(nextPage: number) {
     setState({ status: 'loading' });
     setPage(nextPage);
+  }
+
+  function changeLimit(nextLimit: number) {
+    setState({ status: 'loading' });
+    setLimit(nextLimit);
+    setPage(1);
   }
 
   function dismissNotice() {
@@ -90,7 +109,7 @@ function OrdersContent({ companyId }: { companyId: number }) {
   const createdOrderVisible = state.status === 'ready' && state.result.orders.some(order => order.id === createdOrderId || (order.order_number && order.order_number === createdOrderId));
 
   return <>
-    <Heading canCreate />
+    <Heading />
     {createdOrderId !== null && <div className="alert success company-orders-notice">
       <CheckCircle2 size={20} aria-hidden="true" />
       <div role="status"><strong>Order #{createdOrderId} created successfully.</strong>
@@ -134,11 +153,68 @@ function OrdersContent({ companyId }: { companyId: number }) {
       </section> : <ul className="company-orders-list" aria-label="Your company orders">
         {state.result.orders.map(order => <li key={order.id}><OrderCard order={order} isNew={order.id === createdOrderId} /></li>)}
       </ul>}
-      {state.result.totalPages > 1 && <nav className="company-orders-pagination" aria-label="Order list pagination">
-        <button type="button" className="company-orders-button" disabled={page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={16} aria-hidden="true" />Previous</button>
-        <p>Page {page} of {state.result.totalPages}</p>
-        <button type="button" className="company-orders-button" disabled={page >= state.result.totalPages} onClick={() => changePage(page + 1)}>Next<ChevronRight size={16} aria-hidden="true" /></button>
-      </nav>}
+      {state.result.total > 0 && (
+        <nav className="company-orders-pagination" aria-label="Order list pagination">
+          <p className="company-orders-pagination-info">
+            Showing <strong>{(page - 1) * limit + 1}</strong>–<strong>{Math.min(page * limit, state.result.total)}</strong> of <strong>{state.result.total}</strong> {state.result.total === 1 ? 'order' : 'orders'}
+          </p>
+
+          <div className="company-orders-pagination-controls">
+            <button
+              type="button"
+              className="company-orders-button"
+              disabled={page <= 1}
+              onClick={() => changePage(page - 1)}
+              aria-label="Previous page"
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+              <span>Previous</span>
+            </button>
+
+            <div className="company-orders-pagination-pages">
+              {getPageNumbers(page, Math.max(1, state.result.totalPages)).map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span key={`ellipsis-${idx}`} className="company-orders-page-num is-ellipsis">…</span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    className={`company-orders-page-num${item === page ? ' is-active' : ''}`}
+                    onClick={() => item !== page && changePage(item)}
+                    aria-current={item === page ? 'page' : undefined}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="company-orders-button"
+              disabled={page >= state.result.totalPages}
+              onClick={() => changePage(page + 1)}
+              aria-label="Next page"
+            >
+              <span>Next</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+
+            <label className="company-orders-per-page">
+              <span>Per page:</span>
+              <select
+                value={limit}
+                onChange={e => changeLimit(Number(e.target.value))}
+                aria-label="Orders per page"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+              </select>
+            </label>
+          </div>
+        </nav>
+      )}
     </>}
   </>;
 }

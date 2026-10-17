@@ -7,17 +7,18 @@ export const initialOrderValues: OrderValues = {
   requested_date: '',
   requested_time: '',
   vehicle_type: '',
-  passenger_count: 1,
+  passenger_count: '',
   contact_person: '',
   contact_phone: '',
+  receiver_phone: '',
   notes: '',
 };
 
 // datetime-local values have no offset. Convert from the user's local time exactly once.
 export function localPickupDate(date: string, time: string): Date | null {
   if (!date || !time) return null;
-  const cleanDate = date.trim().slice(0, 10);
-  const cleanTime = time.trim().slice(0, 5);
+  const cleanDate = date.trim();
+  const cleanTime = time.trim();
 
   let year: number, month: number, day: number;
 
@@ -59,20 +60,27 @@ export const orderSchema = z.object({
   drop_location: z.string().trim().min(1, 'Enter a drop location.').max(500, 'Use 500 characters or fewer for the drop location.'),
   requested_date: z.string().min(1, 'Choose a pickup date.').refine(value => !value || localPickupDate(value, '12:00') !== null, 'Enter a valid pickup date.'),
   requested_time: z.string().min(1, 'Choose a pickup time.').refine(value => !value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value.slice(0, 5)), 'Enter a valid pickup time.'),
-  vehicle_type: z.string().trim().min(1, 'Enter a vehicle model name.').max(100, 'Use 100 characters or fewer for vehicle model name.'),
+  vehicle_type: z.enum(['sedan', 'suv', 'van', 'bus', 'truck']).or(z.literal('')).optional().default(''),
   passenger_count: z.union([
-    z.number().int().min(1, 'At least 1 passenger is required.'),
+    z.number().int().min(1, 'At least 1 passenger is required.').max(2147483647, 'Maximum passenger count is 2147483647.'),
     z.string().transform((val, ctx) => {
-      const num = parseInt(val, 10);
-      if (isNaN(num) || num < 1) {
+      if (!val || !val.trim()) return undefined;
+      const clean = val.trim();
+      if (!/^\d+$/.test(clean)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid passenger count (minimum 1).' });
+        return z.NEVER;
+      }
+      const num = Number(clean);
+      if (!Number.isSafeInteger(num) || num < 1 || num > 2147483647) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid passenger count (minimum 1).' });
         return z.NEVER;
       }
       return num;
     }),
-  ]).optional().default(1),
+  ]).optional(),
   contact_person: z.string().trim().max(255, 'Use 255 characters or fewer.').optional().default(''),
   contact_phone: z.string().trim().max(20, 'Use 20 characters or fewer.').optional().default(''),
+  receiver_phone: z.string().trim().max(20, 'Use 20 characters or fewer.').optional().default(''),
   notes: z.string().trim().max(1000, 'Use 1000 characters or fewer for the notes.').optional().default(''),
 }).superRefine((values, context) => {
   if (!values.requested_date || !values.requested_time) return;
@@ -90,14 +98,13 @@ export function toOrderRequest(
   const body: CreateCompanyOrderRequest = {
     pickup_location: valid.pickup_location,
     drop_location: valid.drop_location,
-    requested_date: valid.requested_date,
-    requested_time: valid.requested_time,
     scheduled_at: localPickupDate(valid.requested_date, valid.requested_time)!.toISOString(),
   };
   if (valid.vehicle_type) body.vehicle_type = valid.vehicle_type;
   if (valid.passenger_count) body.passenger_count = valid.passenger_count;
   if (valid.contact_person) body.contact_person = valid.contact_person;
   if (valid.contact_phone) body.contact_phone = valid.contact_phone;
+  if (valid.receiver_phone) body.receiver_phone = valid.receiver_phone;
   if (valid.notes) body.notes = valid.notes;
 
   // Pass read-only estimates — admin can override on the accept screen
