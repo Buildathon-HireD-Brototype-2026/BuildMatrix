@@ -40,6 +40,7 @@ test('forgot password validates, handles backend failure, and passes email to OT
   await page.getByRole('link', { name: 'Continue to reset password' }).click();
   await expect(page.locator('input[name="email"]')).toHaveValue('company@example.com');
   await expect(page.getByRole('textbox', { name: 'Email OTP' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Resend OTP in \d+s/ })).toBeDisabled();
 });
 
 test('OTP reset blocks invalid code and password mismatch, then submits once and returns to login', async ({ page }) => {
@@ -101,8 +102,21 @@ test('emailed code is captured, removed from the URL, and submitted', async ({ p
   await expect(page.getByRole('status')).toContainText('reset successfully');
 });
 
-test('expired OTP stays an error and offers a fresh recovery request', async ({ page }) => {
-  await page.route('**/api/v1/company/reset-password', route => route.fulfill({ status: 400, json: { success: false, error: { message: 'Invalid or expired OTP code.' } } }));
+test('expired OTP stays an error and offers a fresh recovery request with 1-minute cooldown', async ({ page }) => {
+  let forgotPasswordCalls = 0;
+  await page.route('**/api/v1/company/forgot-password', route => {
+    forgotPasswordCalls++;
+    expect(route.request().postDataJSON()).toEqual({ email: 'company@example.com' });
+    return route.fulfill({
+      json: {
+        success: true,
+        data: { message: 'If an account exists for this email, you will receive an OTP or reset link.' },
+      },
+    });
+  });
+  await page.route('**/api/v1/company/reset-password', route =>
+    route.fulfill({ status: 400, json: { success: false, error: { message: 'Invalid or expired OTP code.' } } }),
+  );
   await page.addInitScript(() => {
     sessionStorage.setItem('hired_from_forgot_password', 'true');
     sessionStorage.setItem('hired_recovery_email', 'company@example.com');
@@ -114,8 +128,31 @@ test('expired OTP stays an error and offers a fresh recovery request', async ({ 
   await page.getByRole('button', { name: 'Reset password', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Invalid or expired OTP code.');
   await expect(page.getByRole('link', { name: 'Sign in with new password' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Resend OTP' }).click();
-  await expect(page.getByRole('heading', { name: 'Forgot password?' })).toBeVisible();
+
+  // When cooldown is 0, Resend OTP button is enabled
+  const resendBtn = page.getByRole('button', { name: 'Resend OTP' });
+  await expect(resendBtn).toBeEnabled();
+  await resendBtn.click();
+  expect(forgotPasswordCalls).toBe(1);
+
+  // Success message is displayed and OTP code input is cleared
+  await expect(page.getByRole('status')).toContainText('If an account exists');
+  await expect(page.locator('input[name="verificationCode"]')).toHaveValue('');
+
+  // 1-minute cooldown is immediately enforced
+  await expect(page.getByRole('button', { name: /Resend OTP in (5\d|60)s/ })).toBeDisabled();
+});
+
+test('reloading reset-password preserves active 1-minute OTP cooldown', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('hired_from_forgot_password', 'true');
+    sessionStorage.setItem('hired_recovery_email', 'company@example.com');
+    sessionStorage.setItem('hired_otp_resend_until', String(Date.now() + 45000));
+  });
+  await page.goto('/reset-password');
+  await expect(page.getByRole('button', { name: /Resend OTP in (4[3-5])s/ })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Resend OTP in (4[2-5])s/ })).toBeDisabled();
 });
 
 test('direct access to reset password without going through forgot password redirects to forgot password', async ({ page }) => {

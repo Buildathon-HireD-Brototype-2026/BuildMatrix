@@ -29,6 +29,7 @@ export function ForgotPasswordPage() {
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('hired_recovery_email', data.email);
         sessionStorage.setItem('hired_from_forgot_password', 'true');
+        sessionStorage.setItem('hired_otp_resend_until', String(Date.now() + 60000));
       }
       setSent(true);
     } catch (err) {

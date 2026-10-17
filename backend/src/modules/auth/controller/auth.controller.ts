@@ -123,6 +123,7 @@ export class CompanyAuthController {
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request company password reset OTP (POST /api/v1/company/forgot-password)' })

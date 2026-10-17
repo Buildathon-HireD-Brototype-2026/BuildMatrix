@@ -10,6 +10,14 @@ import { resetPasswordSchema, type ResetPasswordValues } from '../auth.schema';
 import { authService } from '../services/authApi';
 import { errorMessage } from '../../../utils/errors';
 
+function getResendCooldownRemaining(): number {
+  if (typeof window === 'undefined') return 0;
+  const raw = sessionStorage.getItem('hired_otp_resend_until');
+  if (!raw) return 0;
+  const diff = Math.ceil((Number(raw) - Date.now()) / 1000);
+  return diff > 0 ? Math.min(diff, 60) : 0;
+}
+
 export function ResetPasswordPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -37,6 +45,9 @@ export function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState('');
+  const [cooldown, setCooldown] = useState<number>(() => getResendCooldownRemaining());
+  const [resending, setResending] = useState(false);
+  const [resendStatus, setResendStatus] = useState('');
 
   const isAllowed = Boolean(
     location.state?.fromForgotPassword ||
@@ -55,14 +66,50 @@ export function ResetPasswordPage() {
     }
   }, [isAllowed, location.search, navigate, values.email]);
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+
+    const interval = setInterval(() => {
+      const remaining = getResendCooldownRemaining();
+      setCooldown(remaining);
+      if (remaining <= 0) {
+        clearInterval(interval);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [cooldown]);
+
   if (!isAllowed || !values.email) {
     return null;
+  }
+
+  async function handleResendOtp() {
+    if (cooldown > 0 || resending || !values.email) return;
+    setResending(true);
+    setError('');
+    setResendStatus('');
+    try {
+      await authService.forgotPassword(values.email);
+      const resendUntil = Date.now() + 60000;
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('hired_otp_resend_until', String(resendUntil));
+      }
+      setCooldown(60);
+      setResendStatus('If an account exists for this email, you will receive an OTP or reset link.');
+      setField('verificationCode', '');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setResending(false);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setError('');
+    setResendStatus('');
     const data = validate(event.currentTarget);
     if (!data) return;
     setBusy(true);
@@ -71,6 +118,7 @@ export function ResetPasswordPage() {
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('hired_recovery_email');
         sessionStorage.removeItem('hired_from_forgot_password');
+        sessionStorage.removeItem('hired_otp_resend_until');
       }
       setField('verificationCode', '');
       setField('newPassword', '');
@@ -100,6 +148,11 @@ export function ResetPasswordPage() {
       ) : (
         <>
           <form onSubmit={submit} className="auth-form" noValidate>
+            {resendStatus && (
+              <div className="alert success" role="status">
+                {resendStatus}
+              </div>
+            )}
             {error && (
               <div className="alert error" role="alert">
                 {error}
@@ -148,9 +201,19 @@ export function ResetPasswordPage() {
               {busy ? 'Resetting password…' : 'Reset password'}
             </Button>
           </form>
-          <Link to="/forgot-password" className="back-link">
-            Resend OTP
-          </Link>
+          <button
+            type="button"
+            className="back-link resend-otp-btn"
+            disabled={cooldown > 0 || resending}
+            onClick={handleResendOtp}
+            aria-disabled={cooldown > 0 || resending}
+          >
+            {resending
+              ? 'Sending OTP…'
+              : cooldown > 0
+              ? `Resend OTP in ${cooldown}s`
+              : 'Resend OTP'}
+          </button>
           <Link to="/login" className="back-link">
             <ArrowLeft size={16} aria-hidden="true" />
             Back to login

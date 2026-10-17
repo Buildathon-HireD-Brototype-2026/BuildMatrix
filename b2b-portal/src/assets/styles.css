@@ -444,6 +444,34 @@ footer {
     min-height: 44px;
 }
 
+button.back-link,
+.back-link.resend-otp-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #818cf8;
+    cursor: pointer;
+    transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+button.back-link:hover:not(:disabled),
+.back-link.resend-otp-btn:hover:not(:disabled) {
+    color: #a5b4fc;
+    text-decoration: underline;
+}
+
+button.back-link:disabled,
+.back-link.resend-otp-btn:disabled {
+    color: var(--outline, #64748b);
+    cursor: not-allowed;
+    opacity: 0.65;
+    text-decoration: none;
+}
+
 .account-details {
     background: var(--surface-container-low);
     border-radius: 12px;
