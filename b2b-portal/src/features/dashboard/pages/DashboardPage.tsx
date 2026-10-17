@@ -20,7 +20,10 @@ const quickCards: QuickCard[] = [
     description: 'Create and track transport orders.',
     icon: Package,
     accent: 'qcard-orders',
-    links: [{ label: 'My Orders', path: '/orders' }],
+    links: [
+      { label: 'My Orders', path: '/orders' },
+      { label: 'Create Order', path: '/orders/create' },
+    ],
   },
   {
     label: 'Trips',
@@ -75,7 +78,7 @@ export function DashboardPage() {
   const firstName = session?.user?.name?.split(' ')[0] || 'there';
 
   const handleOrderLinkClick = (e: React.MouseEvent, path: string) => {
-    if (path === '/orders' && !isVerified) {
+    if ((path === '/orders' || path === '/orders/create') && !isVerified) {
       e.preventDefault();
       setShowGateModal(true);
     }

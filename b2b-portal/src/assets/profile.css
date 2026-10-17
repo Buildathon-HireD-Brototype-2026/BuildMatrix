@@ -19,8 +19,8 @@
 .company-profile-details { margin: 0; padding: 28px; }
 .company-profile-details > div, .company-profile-fields > div { min-width: 0; }
 .company-profile-wide { grid-column: 1 / -1; }
-.company-profile-details dt { display: flex; align-items: center; gap: 8px; color: var(--on-surface-variant); font-size: 12px; }
-.company-profile-details dd { margin: 10px 0 0 24px; font-size: 14px; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.company-profile-details dt { display: flex; align-items: center; gap: 8px; color: var(--on-surface-variant); font-size: clamp(12.5px, 0.8vw, 13.5px); font-weight: 500; }
+.company-profile-details dd { margin: 10px 0 0 24px; font-size: clamp(14px, 0.95vw, 15.5px); line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 .company-profile-details dd.company-profile-missing { color: var(--outline); }
 .company-profile-footnote { margin: 0; padding: 18px 28px; border-top: 1px solid var(--border); background: var(--surface-container-low); color: var(--on-surface-variant); font-size: 12px; line-height: 1.7; }
 .company-profile-form { padding: 28px; }

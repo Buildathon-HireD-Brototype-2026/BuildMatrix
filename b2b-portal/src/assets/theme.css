@@ -1,7 +1,11 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
-  :root {
+  :root,
+  .dark,
+  :root[data-theme="dark"] {
     color-scheme: dark;
 
     /* Base canvas & surfaces */
@@ -67,6 +71,7 @@
     --on-error-container: #ffdad6;
   }
 
+  .light,
   :root[data-theme="light"] {
     color-scheme: light;
     --background: #f8fafc;

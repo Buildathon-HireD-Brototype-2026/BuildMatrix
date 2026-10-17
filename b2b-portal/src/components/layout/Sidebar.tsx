@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
-import { Building2, Files, LayoutDashboard, ListChecks, LoaderCircle, LogOut, Moon, Package, Receipt, Route, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Building2, Files, LayoutDashboard, ListChecks, LoaderCircle, LogOut, Moon, Package, Plus, Receipt, Route, Sun, X } from 'lucide-react';
 import { HireDLogo } from '../common/HireDLogo';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -39,13 +39,34 @@ export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarP
       {/* ── Brand ── */}
       <div className="portal-sidebar-brand">
         <Link to="/" className="portal-brand" onClick={onNavigate} aria-label="HireD Company Portal home">
-          <HireDLogo size="md" badge="B2B" />
+          <HireDLogo size="md" badge="B2B" showBadge />
         </Link>
         {onClose && (
           <button type="button" className="portal-icon-button" onClick={onClose} aria-label="Close navigation">
             <X size={20} />
           </button>
         )}
+      </div>
+
+      {/* ── Primary Action CTA (Option 1) ── */}
+      <div className="portal-sidebar-action">
+        <Link
+          to="/orders/create"
+          onClick={onNavigate}
+          className="portal-sidebar-create-btn"
+          aria-label="Create transport order"
+        >
+          <span className="portal-sidebar-create-icon-badge" aria-hidden="true">
+            <Plus size={16} strokeWidth={2.8} />
+          </span>
+          <span className="portal-sidebar-create-text">
+            <span className="portal-sidebar-create-title">Create Order</span>
+            <span className="portal-sidebar-create-sub">Transport Request</span>
+          </span>
+          <span className="portal-sidebar-create-arrow" aria-hidden="true">
+            <ArrowUpRight size={15} strokeWidth={2.4} />
+          </span>
+        </Link>
       </div>
 
       {/* ── Navigation ── */}

@@ -24,6 +24,87 @@ export const companyNavigation: NavigationGroup[] = [
   ] },
 ];
 
+export interface BreadcrumbItem {
+  label: string;
+  path?: string;
+}
+
+export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
+  const path = pathname.replace(/\/+$/, '') || '/';
+
+  if (path === '/') {
+    return []; // No breadcrumbs on dashboard (clean top bar)
+  }
+
+  // Orders hierarchy
+  if (path === '/orders') {
+    return [{ label: 'Orders' }];
+  }
+  if (path === '/orders/create') {
+    return [
+      { label: 'Orders', path: '/orders' },
+      { label: 'Create Order' },
+    ];
+  }
+  if (/^\/orders\/[^/]+\/edit$/.test(path)) {
+    return [
+      { label: 'Orders', path: '/orders' },
+      { label: 'Edit Order' },
+    ];
+  }
+  if (/^\/orders\/[^/]+$/.test(path)) {
+    return [
+      { label: 'Orders', path: '/orders' },
+      { label: 'Order Details' },
+    ];
+  }
+
+  // Trips hierarchy
+  if (path === '/trips') {
+    return [{ label: 'Trips' }];
+  }
+  if (path === '/trips/report') {
+    return [
+      { label: 'Trips', path: '/trips' },
+      { label: 'Trip Reports' },
+    ];
+  }
+  if (/^\/trips\/[^/]+$/.test(path)) {
+    return [
+      { label: 'Trips', path: '/trips' },
+      { label: 'Trip Details' },
+    ];
+  }
+
+  // Billing
+  if (path === '/billing/statements') {
+    return [{ label: 'Settlements' }];
+  }
+  if (path === '/billing/invoices') {
+    return [{ label: 'My Invoices' }];
+  }
+
+  // Profile & Documents (NO "Account" prefix)
+  if (path === '/profile') {
+    return [{ label: 'Company Profile' }];
+  }
+  if (path === '/documents') {
+    return [{ label: 'Company Documents' }];
+  }
+
+  // Dynamic fallback for any nested subroutes
+  const parts = path.split('/').filter(Boolean);
+  return parts.map((part, index) => {
+    const isLast = index === parts.length - 1;
+    const label = part
+      .split('-')
+      .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    const subpath = '/' + parts.slice(0, index + 1).join('/');
+    return isLast ? { label } : { label, path: subpath };
+  });
+}
+
 export function getNavigationEntry(path: string) {
   const group = companyNavigation.find(section => section.items.some(item => item.path === path)) || companyNavigation[0];
   return { group, item: group.items.find(item => item.path === path) || group.items[0] };

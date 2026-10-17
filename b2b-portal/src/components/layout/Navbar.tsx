@@ -1,9 +1,8 @@
-import { ChevronDown, ChevronRight, LoaderCircle, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
+import { ChevronDown, LoaderCircle, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
-import { getNavigationEntry } from './navigation';
 
 interface NavbarProps {
   onOpenMenu: () => void;
@@ -19,14 +18,8 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
-  const { group, item } = getNavigationEntry(pathname);
   const name = session?.user.name || 'Company';
   const initials = name.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
-
-  const isHome = pathname === '/';
-  // Show group segment only when it meaningfully differs from item (e.g. Trips › Trip Reports)
-  const showGroup = !isHome && group.label !== item.label;
-  const pageLabel = isHome ? 'Dashboard' : item.label;
 
   useEffect(() => { setProfileOpen(false); }, [pathname]);
 
@@ -60,27 +53,11 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
         <Menu size={20} />
       </button>
 
-      {/* Breadcrumb */}
-      <nav className="portal-breadcrumb" aria-label="Breadcrumb">
-        {showGroup && (
-          <>
-            <span className="portal-breadcrumb-group">{group.label}</span>
-            <ChevronRight size={13} className="portal-breadcrumb-sep" aria-hidden="true" />
-          </>
-        )}
-        <span className="portal-breadcrumb-page" aria-current="page">{pageLabel}</span>
-      </nav>
-
       {/* Spacer */}
       <div className="portal-navbar-spacer" />
 
       {/* Right actions */}
       <div className="portal-navbar-actions">
-        <Link to="/orders/create" className="portal-navbar-create-order">
-          <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-          <span>Create Order</span>
-        </Link>
-
         <div className="portal-profile" ref={profileRef}>
           <button
             ref={profileButtonRef}
