@@ -1,4 +1,4 @@
-import { ConflictException, UnauthorizedException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthRepository } from '../repository/auth.repository';
 import { CompaniesRepository } from '../../companies/repository/companies.repository';
@@ -65,6 +65,8 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       createRefreshToken: jest.fn().mockResolvedValue({ id: 1 }),
       findDriverStatusByUserId: jest.fn().mockResolvedValue('active'),
       findCompanyStatusByCompanyId: jest.fn().mockResolvedValue('active'),
+      updatePassword: jest.fn().mockResolvedValue(true),
+      revokeAllUserRefreshTokens: jest.fn().mockResolvedValue(true),
     };
 
     mockCompaniesRepo = {
@@ -347,6 +349,77 @@ describe('AuthService - Strict Uniqueness Validation', () => {
 
       await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(InternalServerErrorException);
       expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Company Reset Password Flow', () => {
+    it('should successfully reset password when valid OTP and registered user are provided', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+
+      const result = await authService.companyResetPassword(dto as any);
+      expect(result.message).toContain('Password has been reset successfully');
+      expect(mockOtpsService.verifyEmailOtp).toHaveBeenCalledWith(
+        'partner@apexlogistics.com',
+        '123456',
+        'company_password_reset',
+      );
+      expect(mockAuthRepo.updatePassword).toHaveBeenCalled();
+      expect(mockAuthRepo.revokeAllUserRefreshTokens).toHaveBeenCalledWith(mockPartner.id);
+    });
+
+    it('should return Invalid or expired OTP code when user does not exist to prevent account enumeration', async () => {
+      const dto = {
+        email: 'nonexistent@unknown.com',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: 'INVALID_OTP',
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when new and confirm passwords do not match', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'PasswordOne123!',
+        confirmPassword: 'PasswordTwo456!',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: 'PASSWORDS_DO_NOT_MATCH',
+          message: 'New password and confirm password do not match',
+        }),
+      );
+    });
+
+    it('should throw Invalid or expired OTP code when verification code is missing', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '',
+        token: '',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+
+      await expect(authService.companyResetPassword(dto as any)).rejects.toThrow(
+        new BadRequestException({
+          code: 'INVALID_OTP',
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
     });
   });
 });

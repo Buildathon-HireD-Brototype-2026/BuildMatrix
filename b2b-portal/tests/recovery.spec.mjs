@@ -39,7 +39,7 @@ test('forgot password validates, handles backend failure, and passes email to OT
   await expect(page.getByRole('status')).toContainText('If an account exists');
   await page.getByRole('link', { name: 'Continue to reset password' }).click();
   await expect(page.getByLabel('Company email')).toHaveValue('company@example.com');
-  await expect(page.getByRole('radio', { name: 'Email OTP' })).toBeChecked();
+  await expect(page.getByRole('textbox', { name: 'Email OTP' })).toBeVisible();
 });
 
 test('OTP reset blocks invalid code and password mismatch, then submits once and returns to login', async ({ page }) => {
@@ -79,15 +79,14 @@ test('OTP reset blocks invalid code and password mismatch, then submits once and
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 });
 
-test('emailed token is captured, removed from the URL, and sent without an OTP', async ({ page }) => {
+test('emailed code is captured, removed from the URL, and submitted', async ({ page }) => {
   await page.route('**/api/v1/company/reset-password', route => {
-    expect(route.request().postDataJSON()).toEqual({ email: 'company@example.com', token: 'emailed-token', newPassword: 'New-password-123', confirmPassword: 'New-password-123' });
+    expect(route.request().postDataJSON()).toEqual({ email: 'company@example.com', otp: '123456', newPassword: 'New-password-123', confirmPassword: 'New-password-123' });
     return route.fulfill({ json: { success: true, data: null } });
   });
-  await page.goto('/reset-password?token=emailed-token&email=company%40example.com');
+  await page.goto('/reset-password?otp=123456&email=company%40example.com');
   await expect(page).toHaveURL(/\/reset-password$/);
-  await expect(page.getByRole('radio', { name: 'Reset token' })).toBeChecked();
-  await expect(page.locator('input[name="verificationCode"]')).toHaveValue('emailed-token');
+  await expect(page.locator('input[name="verificationCode"]')).toHaveValue('123456');
   await expect(page.getByLabel('Company email')).toHaveValue('company@example.com');
   await page.getByLabel('New password', { exact: true }).fill('New-password-123');
   await page.getByLabel('Confirm password', { exact: true }).fill('New-password-123');
@@ -95,16 +94,15 @@ test('emailed token is captured, removed from the URL, and sent without an OTP',
   await expect(page.getByRole('status')).toContainText('reset successfully');
 });
 
-test('expired reset token stays an error and offers a fresh recovery request', async ({ page }) => {
-  await page.route('**/api/v1/company/reset-password', route => route.fulfill({ status: 400, json: { success: false, error: { message: 'Reset token is invalid or expired.' } } }));
+test('expired OTP stays an error and offers a fresh recovery request', async ({ page }) => {
+  await page.route('**/api/v1/company/reset-password', route => route.fulfill({ status: 400, json: { success: false, error: { message: 'Invalid or expired OTP code.' } } }));
   await page.goto('/reset-password');
   await page.getByLabel('Company email').fill('company@example.com');
-  await page.getByRole('radio', { name: 'Reset token' }).check();
-  await page.locator('input[name="verificationCode"]').fill('expired-token');
+  await page.locator('input[name="verificationCode"]').fill('123456');
   await page.getByLabel('New password', { exact: true }).fill('New-password-123');
   await page.getByLabel('Confirm password', { exact: true }).fill('New-password-123');
   await page.getByRole('button', { name: 'Reset password', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Reset token is invalid or expired.');
+  await expect(page.getByRole('alert')).toHaveText('Invalid or expired OTP code.');
   await expect(page.getByRole('link', { name: 'Sign in with new password' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Expired code or link? Request a new one' }).click();
   await expect(page.getByRole('heading', { name: 'Forgot password?' })).toBeVisible();

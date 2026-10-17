@@ -561,16 +561,16 @@ export class AuthService {
 
     if (!user) {
       throw new BadRequestException({
-        code: 'USER_NOT_FOUND',
-        message: 'Invalid email address or user not found',
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
       });
     }
 
     const verificationCode = (dto.otp || dto.token || '').trim();
     if (!verificationCode) {
       throw new BadRequestException({
-        code: 'OTP_REQUIRED',
-        message: 'Verification OTP code is required to reset password',
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
       });
     }
 

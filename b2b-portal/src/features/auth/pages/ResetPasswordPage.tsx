@@ -15,12 +15,12 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const [initialValues] = useState<ResetPasswordValues>(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token') || '';
+    const code = params.get('otp') || params.get('token') || '';
     const email = params.get('email') || (typeof location.state?.email === 'string' ? location.state.email : '');
     return {
       email,
-      verificationMethod: token ? 'token' : 'otp',
-      verificationCode: token,
+      verificationMethod: 'otp',
+      verificationCode: code,
       newPassword: '',
       confirmPassword: '',
     };
@@ -92,39 +92,19 @@ export function ResetPasswordPage() {
               required
               disabled={busy}
             />
-            <fieldset className="verification-method" disabled={busy}>
-              <legend>Verify using</legend>
-              <div className="verification-options">
-                {(['otp', 'token'] as const).map((method) => (
-                  <label key={method}>
-                    <input
-                      type="radio"
-                      name="verificationMethod"
-                      value={method}
-                      checked={values.verificationMethod === method}
-                      onChange={() => {
-                        setField('verificationMethod', method);
-                        setField('verificationCode', '');
-                      }}
-                    />
-                    <span>{method === 'otp' ? 'Email OTP' : 'Reset token'}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <Field
-              label={values.verificationMethod === 'otp' ? 'Email OTP' : 'Reset token'}
+              label="Email OTP"
               icon={<KeyRound size={18} />}
               name="verificationCode"
-              type={values.verificationMethod === 'otp' ? 'text' : 'password'}
-              inputMode={values.verificationMethod === 'otp' ? 'numeric' : 'text'}
-              autoComplete={values.verificationMethod === 'otp' ? 'one-time-code' : 'off'}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               autoCapitalize="none"
               spellCheck={false}
               value={values.verificationCode}
               onChange={(e) => setField('verificationCode', e.target.value)}
               error={errors.verificationCode}
-              placeholder={values.verificationMethod === 'otp' ? '6-digit code' : 'Paste the token from your email'}
+              placeholder="6-digit code"
               required
               disabled={busy}
             />
