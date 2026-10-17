@@ -549,7 +549,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                     { color: theme.textPrimary },
                   ]}
                 >
-                  {trip.contact_phone || trip.receiver_phone || trip.company_phone || "+91 9876543210"}
+                  {trip.contact_phone || trip.company_phone || "+91 9876543210"}
                 </Text>
               </View>
 
@@ -557,7 +557,6 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                 onPress={() =>
                   handleCall(
                     trip.contact_phone ||
-                      trip.receiver_phone ||
                       trip.company_phone ||
                       "+91 9876543210"
                   )
@@ -577,54 +576,9 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
               </Pressable>
             </View>
 
-            {/* Secondary / Receiver Contact (if provided and distinct) */}
-            {trip.receiver_phone && trip.receiver_phone !== trip.contact_phone && (
-              <View
-                style={[
-                  styles.secondaryContactRow,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(2, 132, 199, 0.08)"
-                      : "#F0F9FF",
-                    borderColor: isDark
-                      ? "rgba(2, 132, 199, 0.25)"
-                      : "rgba(2, 132, 199, 0.2)",
-                  },
-                ]}
-              >
-                <View style={styles.secondaryContactTextCol}>
-                  <Text style={[styles.secondaryContactLabel, { color: theme.textMuted }]}>
-                    DROP-OFF RECEIVER
-                  </Text>
-                  <Text style={[styles.secondaryContactValue, { color: theme.textPrimary }]}>
-                    {trip.receiver_phone}
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={() => handleCall(trip.receiver_phone)}
-                  style={({ pressed }) => [
-                    styles.secondaryCallBtn,
-                    {
-                      backgroundColor: isDark ? "rgba(2, 132, 199, 0.2)" : "#E0F2FE",
-                      borderColor: theme.secondary,
-                    },
-                    pressed && { opacity: 0.75 },
-                  ]}
-                  hitSlop={6}
-                >
-                  <PhoneIcon color={theme.secondary} size={15} />
-                  <Text style={[styles.secondaryCallBtnText, { color: theme.secondary }]}>
-                    Call Receiver
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-
             {/* Dispatcher / Company Phone (if available and different) */}
             {trip.company_phone &&
-              trip.company_phone !== trip.contact_phone &&
-              trip.company_phone !== trip.receiver_phone && (
+              trip.company_phone !== trip.contact_phone && (
                 <View style={styles.dispatchContactRow}>
                   <Text style={[styles.dispatchContactLabel, { color: theme.textMuted }]}>
                     Fleet Dispatch: {trip.company_name || "Assigning Partner"}
