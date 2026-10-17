@@ -117,8 +117,8 @@ export const companyOrdersService = {
 
     throw new UncertainOrderCreationError('We could not confirm the order response. Check My Orders before submitting again.');
   },
-  async list(page = 1, signal?: AbortSignal): Promise<CompanyOrderList> {
-    const { data } = await api.get<unknown>('/company/orders', { params: { page, limit: 20 }, signal });
+  async list(page = 1, limit = 5, signal?: AbortSignal): Promise<CompanyOrderList> {
+    const { data } = await api.get<unknown>('/company/orders', { params: { page, limit }, signal });
     const result = listResponseSchema.safeParse(data);
     if (!result.success) throw new Error('The order list response was invalid. Please try again.');
     return result.data.data;

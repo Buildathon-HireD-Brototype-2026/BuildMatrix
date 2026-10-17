@@ -240,13 +240,10 @@ function TripDetailsContent({
       </div>
 
       {/* Main Header */}
-      <header className="order-details-header">
-        <div className="order-details-header-main">
-          <div className="order-details-title-row">
-            <h1>Trip #{tripRef}</h1>
-            <TripStatusBadge status={trip.status} />
-          </div>
-
+      <div className="portal-page-heading order-details-heading">
+        <div>
+          <p className="portal-eyebrow">Fleet Operations</p>
+          <h1>Trip #{tripRef}</h1>
           <div className="order-details-meta-row">
             {orderRef && (
               <Link to={`/orders/${orderRef}`} className="trip-order-link">
@@ -259,13 +256,14 @@ function TripDetailsContent({
           </div>
         </div>
 
-        <div className="order-details-header-actions">
+        <div className="order-details-header-badge">
+          <TripStatusBadge status={trip.status} />
           <button type="button" className="company-orders-button" onClick={refresh}>
             <RefreshCw size={16} aria-hidden="true" />
             Refresh Status
           </button>
         </div>
-      </header>
+      </div>
 
       {/* 2-Column Content Layout */}
       <div className="order-details-layout">

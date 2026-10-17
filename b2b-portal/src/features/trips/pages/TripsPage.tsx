@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   MapPin,
   Navigation,
-  Plus,
   RefreshCw,
   Route,
   Search,
@@ -61,7 +60,7 @@ function getInitials(name?: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-function Heading({ canCreate = false }: { canCreate?: boolean }) {
+function Heading() {
   return (
     <div className="portal-page-heading">
       <div>
@@ -71,12 +70,6 @@ function Heading({ canCreate = false }: { canCreate?: boolean }) {
           Monitor real-time route execution, assigned driver details, vehicle tracking, and milestone completions.
         </p>
       </div>
-      {canCreate && (
-        <Link to="/orders/create" className="portal-create-order">
-          <Plus size={17} aria-hidden="true" />
-          Create Order
-        </Link>
-      )}
     </div>
   );
 }
@@ -225,7 +218,7 @@ function TripsContent({ companyId }: { companyId: number }) {
 
   return (
     <>
-      <Heading canCreate />
+      <Heading />
 
       {/* KPI Cards Row */}
       <div className="trips-kpi-grid">
@@ -359,9 +352,9 @@ function TripsContent({ companyId }: { companyId: number }) {
               <p>
                 {searchQuery || statusFilter !== 'all'
                   ? 'No trips matched your search and filter criteria.'
-                  : 'You have no trips scheduled or in transit yet. Create an order to get started.'}
+                  : 'You have no trips scheduled or in transit yet.'}
               </p>
-              {searchQuery || statusFilter !== 'all' ? (
+              {(searchQuery || statusFilter !== 'all') && (
                 <button
                   type="button"
                   className="company-orders-button"
@@ -372,11 +365,6 @@ function TripsContent({ companyId }: { companyId: number }) {
                 >
                   Clear Filters
                 </button>
-              ) : (
-                <Link to="/orders/create" className="portal-create-order">
-                  <Plus size={17} aria-hidden="true" />
-                  Create Order
-                </Link>
               )}
             </section>
           ) : (

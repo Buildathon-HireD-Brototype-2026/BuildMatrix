@@ -33,14 +33,20 @@
 .order-details-heading {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 16px;
   margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.order-details-heading > div:first-child {
+  flex: 1;
+  min-width: min(100%, 460px);
 }
 
 .order-details-heading h1 {
   color: var(--on-surface);
-  font-size: 28px;
+  font-size: clamp(24px, 2vw + 0.3rem, 30px);
   font-weight: 800;
   letter-spacing: -0.02em;
   margin: 0 0 6px;
@@ -61,12 +67,43 @@
   margin: 0;
 }
 
+.order-details-meta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--on-surface-variant);
+  font-size: 13.5px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
 .order-details-header-badge {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
-  padding-top: 4px;
+  margin-bottom: 4px;
+}
+
+.order-details-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1.15fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.order-details-left,
+.order-details-right {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .order-details-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .order-header-edit-btn {
