@@ -6,15 +6,19 @@ import { api } from "./api";
 /**
  * Configure how notifications appear when the app is in the foreground
  */
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+} catch (err) {
+  // Gracefully ignored on platforms without native notification handlers
+}
 
 /**
  * Set up the Android notification channel for KYC alerts.
@@ -22,16 +26,20 @@ Notifications.setNotificationHandler({
  */
 async function setupAndroidChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
-  await Notifications.setNotificationChannelAsync("kyc-alerts", {
-    name: "KYC Status Alerts",
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#5055F7",
-    sound: "default",
-    enableVibrate: true,
-    showBadge: true,
-    description: "Notifications for KYC approval and rejection status updates",
-  });
+  try {
+    await Notifications.setNotificationChannelAsync("kyc-alerts", {
+      name: "KYC Status Alerts",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#5055F7",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      description: "Notifications for KYC approval and rejection status updates",
+    });
+  } catch (err) {
+    console.warn("[Push] Android channel setup skipped:", err);
+  }
 }
 
 /**
@@ -39,9 +47,8 @@ async function setupAndroidChannel(): Promise<void> {
  * Returns null if the device doesn't support push or permission is denied.
  */
 export async function registerForPushNotifications(): Promise<string | null> {
-  // Expo Go / simulators don't support real push tokens
-  if (!Device.isDevice) {
-    console.log("[Push] Skipping — not a physical device");
+  // Push notifications require service workers/VAPID on web and physical devices for native
+  if (Platform.OS === "web" || !Device.isDevice) {
     return null;
   }
 
