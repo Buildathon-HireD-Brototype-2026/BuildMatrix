@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ─── Reset & shell ──────────────────────────────────────────────────────── */
-.portal-shell { min-height: 100vh; font-family: var(--font-body-md); color: var(--on-surface); background: var(--background); }
+.portal-shell { min-height: 100vh; font-family: var(--font-body-md); color: var(--on-surface); background: var(--background); overflow-wrap: anywhere; }
 .portal-shell svg { flex-shrink: 0; }
 .portal-shell a:hover { text-decoration: none; }
 .portal-shell button, .portal-shell a { -webkit-tap-highlight-color: transparent; }
@@ -436,13 +436,13 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MAIN CONTENT
    ═══════════════════════════════════════════════════════════════════════════ */
-.portal-main { padding: clamp(20px, 3vw, 40px); max-width: 1440px; margin: 0 auto; min-width: 0; outline: none; }
+.portal-main { padding: clamp(20px, 3vw, 40px); max-width: 1440px; margin: 0 auto; min-width: 0; outline: none; overflow-wrap: anywhere; }
 
 /* Page heading */
 .portal-page-heading { margin-bottom: clamp(24px, 2.5vw, 36px); }
 .portal-eyebrow { display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 1.3px; font-size: clamp(11px, 0.75vw, 12.5px); font-weight: 700; color: var(--primary); margin: 0 0 10px; opacity: .9; }
-.portal-page-heading h1 { font-family: var(--font-headline-lg); font-size: clamp(22px, 1.8vw + 0.4rem, 32px); font-weight: 800; margin: 0; letter-spacing: -.4px; line-height: 1.25; }
-.portal-page-description { color: var(--on-surface-variant); font-size: clamp(13.5px, 0.85vw + 0.2rem, 15.5px); line-height: 1.65; margin: 8px 0 0; }
+.portal-page-heading h1 { font-family: var(--font-headline-lg); font-size: clamp(22px, 1.8vw + 0.4rem, 32px); font-weight: 800; margin: 0; letter-spacing: -.4px; line-height: 1.25; overflow-wrap: anywhere; word-break: break-word; }
+.portal-page-description { color: var(--on-surface-variant); font-size: clamp(13.5px, 0.85vw + 0.2rem, 15.5px); line-height: 1.65; margin: 8px 0 0; overflow-wrap: anywhere; word-break: break-word; }
 
 /* Page heading with actions aligned to right */
 .portal-page-heading--split {
@@ -497,9 +497,10 @@
    DASHBOARD — HERO
    ═══════════════════════════════════════════════════════════════════════════ */
 .dash-hero { margin-bottom: clamp(22px, 2.5vw, 32px); }
+.dash-hero-text { min-width: 0; overflow-wrap: anywhere; }
 .dash-hero-text .portal-eyebrow { margin-bottom: 8px; }
-.dash-hero-text h1 { font-family: var(--font-headline-lg); font-size: clamp(24px, 2.2vw + 0.5rem, 36px); font-weight: 800; margin: 0 0 8px; letter-spacing: -.5px; line-height: 1.2; }
-.dash-hero-text .portal-page-description { font-size: clamp(14px, 0.9vw + 0.25rem, 16px); line-height: 1.6; margin: 0; }
+.dash-hero-text h1 { font-family: var(--font-headline-lg); font-size: clamp(24px, 2.2vw + 0.5rem, 36px); font-weight: 800; margin: 0 0 8px; letter-spacing: -.5px; line-height: 1.2; overflow-wrap: anywhere; word-break: break-word; }
+.dash-hero-text .portal-page-description { font-size: clamp(14px, 0.9vw + 0.25rem, 16px); line-height: 1.6; margin: 0; overflow-wrap: anywhere; word-break: break-word; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    DASHBOARD — STATUS BANNERS

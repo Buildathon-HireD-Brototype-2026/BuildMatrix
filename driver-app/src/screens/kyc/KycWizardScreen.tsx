@@ -91,21 +91,25 @@ export default function KycWizardScreen() {
   const [dobIndian, setDobIndian] = useState<string>("");
   const [gender, setGender] = useState<"male" | "female" | "other">("male");
 
-  // Location Fields: PIN Code First + Hybrid State & District
+  // Location Fields: PIN Code First + Hybrid State & District & City
   const [pincode, setPincode] = useState<string>("");
   const [selectedState, setSelectedState] = useState<string>("");
   const [selectedDistrict, setSelectedDistrict] = useState<string>("");
+  const [selectedCity, setSelectedCity] = useState<string>("");
+  const [availableCities, setAvailableCities] = useState<string[]>([]);
 
   // PIN Code Auto-Detection State
   const [isDetectingLocation, setIsDetectingLocation] = useState<boolean>(false);
   const [locationLookupError, setLocationLookupError] = useState<string | null>(null);
   const [pincodeVerified, setPincodeVerified] = useState<boolean>(false);
 
-  // Modals for State & District selection (fallback / manual override)
+  // Modals for State, District & City selection (fallback / manual override)
   const [isStateModalVisible, setIsStateModalVisible] = useState<boolean>(false);
   const [isDistrictModalVisible, setIsDistrictModalVisible] = useState<boolean>(false);
+  const [isCityModalVisible, setIsCityModalVisible] = useState<boolean>(false);
   const [stateSearch, setStateSearch] = useState<string>("");
   const [districtSearch, setDistrictSearch] = useState<string>("");
+  const [citySearch, setCitySearch] = useState<string>("");
 
   const [isSavingPersonal, setIsSavingPersonal] = useState<boolean>(false);
 
@@ -124,20 +128,30 @@ export default function KycWizardScreen() {
           if (result.district) {
             setSelectedDistrict(result.district);
           }
+          if (result.localities && result.localities.length > 0) {
+            setAvailableCities(result.localities);
+            setSelectedCity(result.localities[0]);
+          } else {
+            const fallbackCities = result.district ? [result.district] : [];
+            setAvailableCities(fallbackCities);
+            setSelectedCity(result.district || "");
+          }
           setPincodeVerified(true);
         } else {
           setPincodeVerified(false);
-          setLocationLookupError("Could not auto-detect location. Please pick State & District manually below.");
+          setLocationLookupError("Could not auto-detect location. Please pick State, District & City manually below.");
         }
       } catch {
         setPincodeVerified(false);
-        setLocationLookupError("Could not auto-detect location. Please pick State & District manually below.");
+        setLocationLookupError("Could not auto-detect location. Please pick State, District & City manually below.");
       } finally {
         setIsDetectingLocation(false);
       }
     } else {
       setPincodeVerified(false);
       setLocationLookupError(null);
+      setAvailableCities([]);
+      setSelectedCity("");
     }
   };
 
@@ -218,9 +232,15 @@ export default function KycWizardScreen() {
           const parsed = parseStoredAddress(d.address);
           if (parsed.state) setSelectedState(parsed.state);
           if (parsed.district) setSelectedDistrict(parsed.district);
+          if (parsed.city) setSelectedCity(parsed.city);
           if (parsed.pincode) {
             setPincode(parsed.pincode);
             setPincodeVerified(true);
+            lookupPincodeHybrid(parsed.pincode).then((res) => {
+              if (res?.localities && res.localities.length > 0) {
+                setAvailableCities(res.localities);
+              }
+            }).catch(() => {});
           }
         }
 
@@ -317,17 +337,22 @@ export default function KycWizardScreen() {
       return;
     }
     if (!selectedDistrict.trim()) {
-      Alert.alert("District Required", "Please select or verify your District / City.");
+      Alert.alert("District Required", "Please select or verify your District.");
+      return;
+    }
+    if (!selectedCity.trim() && !selectedDistrict.trim()) {
+      Alert.alert("City / Town Required", "Please select or enter your City / Town / Locality.");
       return;
     }
 
     const isoDob = parseIndianDateToIso(dobIndian);
+    const cityVal = selectedCity.trim() || selectedDistrict.trim();
     const addressObj = {
       district: selectedDistrict.trim(),
-      city: selectedDistrict.trim(),
+      city: cityVal,
       state: selectedState.trim(),
       pincode: pincode.trim(),
-      formatted: `${selectedDistrict.trim()}, ${selectedState.trim()} - ${pincode.trim()}`,
+      formatted: `${cityVal && cityVal !== selectedDistrict.trim() ? cityVal + ", " : ""}${selectedDistrict.trim()}, ${selectedState.trim()} - ${pincode.trim()}`,
     };
 
     setIsSavingPersonal(true);
@@ -1405,11 +1430,11 @@ export default function KycWizardScreen() {
                   ]}
                 />
                 {/* Auto-detected pill banner or fallback notice */}
-                {pincodeVerified && selectedDistrict && selectedState ? (
+                {pincodeVerified && (selectedDistrict || selectedCity) && selectedState ? (
                   <View style={[styles.detectedLocationBanner, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#F0FDF4", borderColor: "#10B981" }]}>
                     <CheckCircleIcon color="#10B981" size={16} />
                     <Text style={[styles.detectedLocationText, { color: isDark ? "#34D399" : "#047857" }]}>
-                      Auto-detected: {selectedDistrict}, {selectedState}
+                      Auto-detected: {[selectedCity && selectedCity !== selectedDistrict ? selectedCity : null, selectedDistrict, selectedState].filter(Boolean).join(", ")}
                     </Text>
                   </View>
                 ) : null}
@@ -1449,7 +1474,7 @@ export default function KycWizardScreen() {
                 {/* District Dropdown */}
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.fieldSubLabel, { color: theme.textPrimary }]}>
-                    District / City <Text style={{ color: theme.danger }}>*</Text>
+                    District <Text style={{ color: theme.danger }}>*</Text>
                   </Text>
                   <Pressable
                     onPress={() => {
@@ -1473,8 +1498,37 @@ export default function KycWizardScreen() {
                 </View>
               </View>
 
-              {/* 3. Real-time Location Preview Card */}
-              {(selectedDistrict || selectedState || pincode) && (
+              {/* 3. City / Town / Locality Dropdown */}
+              <View style={{ marginTop: 12 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <Text style={[styles.fieldSubLabel, { color: theme.textPrimary, marginBottom: 0 }]}>
+                    City / Town / Locality <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  {availableCities.length > 0 && (
+                    <Text style={{ fontSize: 11, color: theme.primary, fontWeight: "600" }}>
+                      {availableCities.length} {availableCities.length === 1 ? "locality" : "localities"} found
+                    </Text>
+                  )}
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setCitySearch("");
+                    setIsCityModalVisible(true);
+                  }}
+                  style={[styles.dropdownSelector, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.dropdownSelectorText, { color: selectedCity ? theme.textPrimary : theme.textMuted }]}
+                  >
+                    {selectedCity || (availableCities.length > 0 ? "Select City / Locality" : "Select or type City / Town")}
+                  </Text>
+                  <ChevronDownIcon color={theme.textMuted} size={16} />
+                </Pressable>
+              </View>
+
+              {/* 4. Real-time Location Preview Card */}
+              {(selectedCity || selectedDistrict || selectedState || pincode) && (
                 <View style={[styles.addressPreviewCard, { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "#F8FAFC", borderColor: theme.border }]}>
                   <View style={styles.previewHeaderRow}>
                     <Text style={[styles.previewHeading, { color: theme.textMuted }]}>
@@ -1487,7 +1541,7 @@ export default function KycWizardScreen() {
                     ) : null}
                   </View>
                   <Text style={[styles.previewContentText, { color: theme.textPrimary }]}>
-                    {[selectedDistrict, selectedState].filter(Boolean).join(", ") || "Select District & State"}
+                    {[selectedCity && selectedCity !== selectedDistrict ? selectedCity : null, selectedDistrict, selectedState].filter(Boolean).join(", ") || "Select District & State"}
                   </Text>
                 </View>
               )}
@@ -1562,6 +1616,8 @@ export default function KycWizardScreen() {
                     onPress={() => {
                       setSelectedState(s);
                       setSelectedDistrict("");
+                      setSelectedCity("");
+                      setAvailableCities([]);
                       setIsStateModalVisible(false);
                     }}
                     style={[
@@ -1588,6 +1644,8 @@ export default function KycWizardScreen() {
                     onPress={() => {
                       setSelectedState(item.state);
                       setSelectedDistrict("");
+                      setSelectedCity("");
+                      setAvailableCities([]);
                       setIsStateModalVisible(false);
                     }}
                     style={[styles.modalListItem, { borderBottomColor: theme.border }]}
@@ -1647,6 +1705,9 @@ export default function KycWizardScreen() {
                       key={dist}
                       onPress={() => {
                         setSelectedDistrict(dist);
+                        if (!selectedCity) {
+                          setSelectedCity(dist);
+                        }
                         setIsDistrictModalVisible(false);
                       }}
                       style={[styles.modalListItem, { borderBottomColor: theme.border }]}
@@ -1667,13 +1728,122 @@ export default function KycWizardScreen() {
                 {districtSearch.trim().length > 0 && (
                   <Pressable
                     onPress={() => {
-                      setSelectedDistrict(districtSearch.trim());
+                      const d = districtSearch.trim();
+                      setSelectedDistrict(d);
+                      if (!selectedCity) {
+                        setSelectedCity(d);
+                      }
                       setIsDistrictModalVisible(false);
                     }}
                     style={[styles.modalListItem, { borderBottomColor: theme.border, backgroundColor: isDark ? "rgba(79, 70, 229, 0.1)" : "#EEF2FF" }]}
                   >
                     <Text style={[styles.modalListItemText, { color: theme.primary, fontWeight: "600" }]}>
                       Use "{districtSearch.trim()}" as custom city/district
+                    </Text>
+                    <CheckCircleIcon color={theme.primary} size={16} />
+                  </Pressable>
+                )}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* City / Locality Selection Modal */}
+        <Modal
+          visible={isCityModalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setIsCityModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContainer, { backgroundColor: theme.surface }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                    Select City / Town / Locality
+                  </Text>
+                  <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 2 }}>
+                    {pincode ? `PIN: ${pincode}` : ""} {selectedDistrict ? `• ${selectedDistrict}` : ""}
+                  </Text>
+                </View>
+                <Pressable onPress={() => setIsCityModalVisible(false)} hitSlop={12}>
+                  <XCloseIcon color={theme.textMuted} size={20} />
+                </Pressable>
+              </View>
+
+              {/* Search Bar */}
+              <View style={[styles.modalSearchBox, { backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F1F5F9", borderColor: theme.border }]}>
+                <SearchIcon color={theme.textMuted} size={16} />
+                <TextInput
+                  value={citySearch}
+                  onChangeText={setCitySearch}
+                  placeholder="Search or enter city/town/locality..."
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.modalSearchInput, { color: theme.textPrimary }]}
+                />
+              </View>
+
+              {/* Localities List */}
+              <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+                {(() => {
+                  const combined = Array.from(new Set([
+                    ...availableCities,
+                    ...(selectedDistrict ? [selectedDistrict] : []),
+                  ])).filter(Boolean);
+
+                  const filtered = combined.filter((c) =>
+                    c.toLowerCase().includes(citySearch.toLowerCase())
+                  );
+
+                  return (
+                    <>
+                      {filtered.map((c) => (
+                        <Pressable
+                          key={c}
+                          onPress={() => {
+                            setSelectedCity(c);
+                            setIsCityModalVisible(false);
+                          }}
+                          style={[styles.modalListItem, { borderBottomColor: theme.border }]}
+                        >
+                          <Text style={[
+                            styles.modalListItemText,
+                            { color: selectedCity === c ? theme.primary : theme.textPrimary, fontWeight: selectedCity === c ? "700" : "500" }
+                          ]}>
+                            {c}
+                          </Text>
+                          {selectedCity === c && (
+                            <CheckCircleIcon color={theme.primary} size={18} />
+                          )}
+                        </Pressable>
+                      ))}
+
+                      {filtered.length === 0 && availableCities.length === 0 && (
+                        <View style={{ paddingVertical: 20, alignItems: "center" }}>
+                          <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: "center" }}>
+                            No postal localities pre-loaded.{"\n"}Type your city / town name above to set it.
+                          </Text>
+                        </View>
+                      )}
+                    </>
+                  );
+                })()}
+
+                {/* Custom city option */}
+                {citySearch.trim().length > 0 && (
+                  <Pressable
+                    onPress={() => {
+                      const typed = citySearch.trim();
+                      setSelectedCity(typed);
+                      if (!availableCities.includes(typed)) {
+                        setAvailableCities((prev) => [typed, ...prev]);
+                      }
+                      setIsCityModalVisible(false);
+                    }}
+                    style={[styles.modalListItem, { borderBottomColor: theme.border, backgroundColor: isDark ? "rgba(79, 70, 229, 0.1)" : "#EEF2FF" }]}
+                  >
+                    <Text style={[styles.modalListItemText, { color: theme.primary, fontWeight: "600" }]}>
+                      Use "{citySearch.trim()}" as custom city/locality
                     </Text>
                     <CheckCircleIcon color={theme.primary} size={16} />
                   </Pressable>
@@ -2528,7 +2698,7 @@ export default function KycWizardScreen() {
             </Text>
             <Text style={[styles.reviewKey, { color: theme.textMuted }]}>Location / Address:</Text>
             <Text style={[styles.reviewVal, { color: theme.textPrimary }]}>
-              {[selectedDistrict, selectedState].filter(Boolean).join(", ") + (pincode ? ` - ${pincode}` : "") || "—"}
+              {[selectedCity && selectedCity !== selectedDistrict ? selectedCity : null, selectedDistrict, selectedState].filter(Boolean).join(", ") + (pincode ? ` - ${pincode}` : "") || "—"}
             </Text>
           </View>
         </View>

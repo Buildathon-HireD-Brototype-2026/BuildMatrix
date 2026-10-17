@@ -1,6 +1,6 @@
-import { ChevronDown, LoaderCircle, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { Building2, ChevronDown, LoaderCircle, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -63,7 +63,7 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
             ref={profileButtonRef}
             type="button"
             className="portal-profile-trigger"
-            aria-label="Open account menu"
+            aria-label="Open profile settings"
             aria-expanded={profileOpen}
             aria-controls="portal-profile-panel"
             onClick={() => setProfileOpen(o => !o)}
@@ -77,13 +77,34 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
           </button>
 
           {profileOpen && (
-            <section id="portal-profile-panel" className="portal-profile-panel" aria-label="Account settings">
+            <section id="portal-profile-panel" className="portal-profile-panel" aria-label="Profile settings">
               <div className="portal-profile-summary">
                 <span className="portal-avatar portal-avatar-lg" aria-hidden="true">{initials}</span>
                 <div className="portal-profile-summary-text">
                   <strong title={name}>{name}</strong>
                   <span>Company account</span>
                 </div>
+              </div>
+
+              <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <Link
+                  to="/profile"
+                  className="portal-profile-link"
+                  onClick={() => setProfileOpen(false)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--on-surface)', textDecoration: 'none', fontSize: '13px', fontWeight: 500, padding: '4px 0' }}
+                >
+                  <Building2 size={15} aria-hidden="true" />
+                  <span>Company Profile</span>
+                </Link>
+                <Link
+                  to="/profile"
+                  className="portal-profile-link"
+                  onClick={() => setProfileOpen(false)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--on-surface)', textDecoration: 'none', fontSize: '13px', fontWeight: 500, padding: '4px 0' }}
+                >
+                  <Building2 size={15} aria-hidden="true" />
+                  <span>Profile Settings</span>
+                </Link>
               </div>
 
               <div className="portal-profile-theme">
@@ -98,7 +119,7 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
                   type="button"
                   className="portal-theme-switch"
                   role="switch"
-                  aria-label="Toggle dark theme"
+                  aria-label="Dark theme"
                   aria-checked={theme === 'dark'}
                   onClick={toggleTheme}
                 >

@@ -46,6 +46,7 @@ export interface Trip {
   order_notes?: string | null;
   company_id?: number | null;
   company_name?: string | null;
+  company_phone?: string | null;
   expenses?: TripExpense[];
   created_at?: string;
   updated_at?: string;

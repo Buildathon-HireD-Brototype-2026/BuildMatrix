@@ -91,11 +91,11 @@ export function DashboardPage() {
         <div className="dash-hero-text">
           <p className="portal-eyebrow">
             <TrendingUp size={12} aria-hidden="true" />
-            Company Dashboard
+            Overview
           </p>
-          <h1>Welcome back, {firstName}</h1>
+          <h1>Company Dashboard</h1>
           <p className="portal-page-description">
-            All your orders, trips, settlements and account — in one place.
+            Welcome back, {firstName}. All your orders, trips, settlements and account — in one place.
           </p>
         </div>
       </div>

@@ -24,16 +24,16 @@ const numericField = z.union([
 ]);
 
 const orderResponseSchema = z.object({
-  id: z.union([z.number().int().positive(), z.string().transform(val => Number(val))]),
+  id: z.number().int().positive(),
   order_number: z.string().nullish(),
-  company_id: z.union([z.number().int().positive(), z.string().transform(val => Number(val))]),
+  company_id: z.number().int().positive(),
   pickup_location: z.string(),
   drop_location: z.string(),
   requested_date: z.string(),
   requested_time: z.string(),
   scheduled_at: z.string().nullish(),
   vehicle_type: z.string().nullish(),
-  passenger_count: numericField.nullish(),
+  passenger_count: z.number().int().positive().nullish(),
   contact_person: z.string().nullish(),
   contact_phone: z.string().nullish(),
   receiver_phone: z.string().nullish(),
@@ -67,18 +67,30 @@ export const companyOrdersService = {
     }
 
     // Resilient fallback for successful HTTP 201/200:
-    // If the server answered 201 Created, the order was stored in the database.
-    // Never treat a valid order creation as a failure just because a field failed strict parsing.
+    // If the server answered 201 Created with success: true, the order was stored in the database.
+    // Never treat a valid order creation as a failure just because a field like numeric decimal failed strict parsing.
+    const isSuccessEnvelope = Boolean(
+      response.data &&
+      typeof response.data === 'object' &&
+      'success' in response.data &&
+      (response.data as any).success === true,
+    );
+
+    if (!isSuccessEnvelope) {
+      throw new UncertainOrderCreationError('We could not confirm the order response. Check My Orders before submitting again.');
+    }
+
     const rawData = response.data && typeof response.data === 'object' && 'data' in response.data
       ? (response.data as { data: any }).data
       : response.data;
-    const rawId = rawData && typeof rawData === 'object' && 'id' in rawData ? Number(rawData.id) : null;
-    const rawCompanyId = rawData && typeof rawData === 'object' && 'company_id' in rawData ? Number(rawData.company_id) : null;
+    const rawId = rawData && typeof rawData === 'object' && typeof rawData.id === 'number' ? rawData.id : null;
+    const rawCompanyId = rawData && typeof rawData === 'object' && typeof rawData.company_id === 'number' ? rawData.company_id : null;
 
     const hasValidId = Boolean(rawId && Number.isSafeInteger(rawId) && rawId > 0);
     const hasValidCompanyId = Boolean(rawCompanyId && Number.isSafeInteger(rawCompanyId) && rawCompanyId > 0);
+    const hasValidStatus = Boolean(rawData && typeof rawData === 'object' && ['received', 'accepted', 'rejected', 'cancelled'].includes(rawData.status));
 
-    if (hasValidId && hasValidCompanyId) {
+    if (hasValidId && hasValidCompanyId && hasValidStatus) {
       return {
         id: rawId!,
         order_number: rawData.order_number || undefined,
@@ -94,7 +106,7 @@ export const companyOrdersService = {
         contact_phone: rawData.contact_phone || null,
         receiver_phone: rawData.receiver_phone || null,
         notes: rawData.notes || values.notes || null,
-        status: (['received', 'accepted', 'rejected', 'cancelled'].includes(rawData.status) ? rawData.status : 'received'),
+        status: rawData.status,
         estimated_amount: rawData.estimated_amount != null ? Number(rawData.estimated_amount) : null,
         estimated_duration_minutes: rawData.estimated_duration_minutes != null ? Number(rawData.estimated_duration_minutes) : null,
         estimated_distance_km: rawData.estimated_distance_km != null ? Number(rawData.estimated_distance_km) : null,

@@ -4,9 +4,10 @@ export interface OrderValues {
   requested_date: string;
   requested_time: string;
   vehicle_type: string;
-  passenger_count: number | string;
+  passenger_count?: number | string;
   contact_person: string;
   contact_phone: string;
+  receiver_phone?: string;
   notes: string;
 }
 
@@ -22,6 +23,7 @@ export interface CreateCompanyOrderRequest {
   passenger_count?: number;
   contact_person?: string;
   contact_phone?: string;
+  receiver_phone?: string;
   notes?: string;
   estimated_distance_km?: number;
   estimated_duration_minutes?: number;

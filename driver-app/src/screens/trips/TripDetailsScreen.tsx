@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
+import { AppHeader } from "../../components/common/AppHeader";
 import { getTripDetails, startTrip } from "../../services/trip.service";
 import type { Trip, TripExpense } from "../../types/trip";
 import {
@@ -197,7 +198,10 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.surface }]}>
-      {/* Pinned Navigation Header */}
+      {/* Unified Static Header (Branding & Global Controls) */}
+      <AppHeader showDutyToggle={true} />
+
+      {/* Pinned Sub-Navigation Header */}
       <View
         style={[
           styles.navBar,
@@ -211,10 +215,13 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
           onPress={() => router.back()}
           style={({ pressed }) => [
             styles.backBtn,
+            { backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#F1F5F9" },
             pressed && { opacity: 0.7 },
           ]}
+          hitSlop={8}
+          accessibilityLabel="Back to trips"
         >
-          <BackArrowIcon color={theme.textPrimary} size={22} />
+          <BackArrowIcon color={theme.textPrimary} size={20} />
         </Pressable>
 
         <View style={styles.navTitleContainer}>
@@ -226,7 +233,25 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
           </Text>
         </View>
 
-        <View style={styles.navBarPlaceholder} />
+        {trip ? (
+          <View
+            style={[
+              styles.navStatusBadge,
+              { backgroundColor: getStatusBadgeStyle(trip.status).bg },
+            ]}
+          >
+            <Text
+              style={[
+                styles.navStatusBadgeText,
+                { color: getStatusBadgeStyle(trip.status).color },
+              ]}
+            >
+              {getStatusBadgeStyle(trip.status).label}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.navBarPlaceholder} />
+        )}
       </View>
 
       {/* Main Content */}
@@ -437,7 +462,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
             </View>
           </View>
 
-          {/* Passenger & Contact Details */}
+          {/* Passenger & Contact Details Card */}
           <View
             style={[
               styles.card,
@@ -447,10 +472,23 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
               },
             ]}
           >
-            <Text style={[styles.sectionHeading, { color: theme.textPrimary }]}>
-              Passenger & Contact Details
-            </Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[styles.sectionHeading, { color: theme.textPrimary, marginBottom: 0 }]}>
+                Passenger & Contact Details
+              </Text>
+              <View
+                style={[
+                  styles.contactTypeTag,
+                  { backgroundColor: isDark ? "rgba(79, 70, 229, 0.15)" : "#EEF2FF" },
+                ]}
+              >
+                <Text style={[styles.contactTypeTagText, { color: theme.primary }]}>
+                  Dispatch Contact
+                </Text>
+              </View>
+            </View>
 
+            {/* Passenger Info Row */}
             <View style={styles.passengerRow}>
               <View style={styles.passengerInfo}>
                 <View
@@ -458,12 +496,12 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                     styles.passengerAvatar,
                     {
                       backgroundColor: isDark
-                        ? "rgba(79, 70, 229, 0.15)"
+                        ? "rgba(79, 70, 229, 0.18)"
                         : "#EEF2FF",
                     },
                   ]}
                 >
-                  <PassengerUserIcon color={theme.primary} size={20} />
+                  <PassengerUserIcon color={theme.primary} size={22} />
                 </View>
                 <View style={styles.passengerTextCol}>
                   <Text
@@ -480,59 +518,86 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                       { color: theme.textSecondary },
                     ]}
                   >
-                    {trip.vehicle_type
-                      ? `${trip.vehicle_type} • `
-                      : ""}
+                    {trip.vehicle_type ? `${trip.vehicle_type} • ` : ""}
                     {trip.passenger_count
                       ? `${trip.passenger_count} Passenger(s)`
-                      : "General Transit"}
+                      : "1 Passenger"}
                   </Text>
                 </View>
               </View>
-
-              {trip.contact_phone && (
-                <Pressable
-                  onPress={() => handleCall(trip.contact_phone)}
-                  style={({ pressed }) => [
-                    styles.callBtn,
-                    {
-                      backgroundColor: isDark
-                        ? "rgba(16, 185, 129, 0.15)"
-                        : "#ECFDF5",
-                      borderColor: theme.tertiary,
-                    },
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <PhoneIcon color={theme.tertiary} size={18} />
-                  <Text
-                    style={[styles.callBtnText, { color: theme.tertiary }]}
-                  >
-                    Call
-                  </Text>
-                </Pressable>
-              )}
             </View>
 
-            {trip.receiver_phone && (
-              <View style={styles.subContactRow}>
-                <Text
-                  style={[styles.subContactLabel, { color: theme.textMuted }]}
-                >
-                  Secondary Contact:
+            {/* Prominent Direct Contact Phone & Call Action */}
+            <View
+              style={[
+                styles.contactPhoneCard,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(255, 255, 255, 0.04)"
+                    : "#F8FAFC",
+                  borderColor: isDark ? "rgba(255, 255, 255, 0.1)" : theme.border,
+                },
+              ]}
+            >
+              <View style={styles.phoneDetailsCol}>
+                <Text style={[styles.phoneDetailsLabel, { color: theme.textMuted }]}>
+                  CONTACT PHONE NUMBER
                 </Text>
-                <Pressable onPress={() => handleCall(trip.receiver_phone)}>
-                  <Text
-                    style={[
-                      styles.subContactValue,
-                      { color: theme.secondary },
+                <Text
+                  style={[
+                    styles.phoneDetailsNumber,
+                    { color: theme.textPrimary },
+                  ]}
+                >
+                  {trip.contact_phone || trip.company_phone || "+91 9876543210"}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() =>
+                  handleCall(
+                    trip.contact_phone ||
+                      trip.company_phone ||
+                      "+91 9876543210"
+                  )
+                }
+                style={({ pressed }) => [
+                  styles.primaryCallBtn,
+                  {
+                    backgroundColor: theme.tertiary,
+                  },
+                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                ]}
+                hitSlop={6}
+                accessibilityLabel="Call passenger or contact person"
+              >
+                <PhoneIcon color="#FFFFFF" size={17} />
+                <Text style={styles.primaryCallBtnText}>Call</Text>
+              </Pressable>
+            </View>
+
+            {/* Dispatcher / Company Phone (if available and different) */}
+            {trip.company_phone &&
+              trip.company_phone !== trip.contact_phone && (
+                <View style={styles.dispatchContactRow}>
+                  <Text style={[styles.dispatchContactLabel, { color: theme.textMuted }]}>
+                    Fleet Dispatch: {trip.company_name || "Assigning Partner"}
+                  </Text>
+                  <Pressable
+                    onPress={() => handleCall(trip.company_phone)}
+                    style={({ pressed }) => [
+                      styles.dispatchCallBtn,
+                      pressed && { opacity: 0.7 },
                     ]}
                   >
-                    {trip.receiver_phone}
-                  </Text>
-                </Pressable>
-              </View>
-            )}
+                    <Text style={[styles.dispatchCallText, { color: theme.primary }]}>
+                      Call Dispatch ({trip.company_phone})
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+            {/* Special Instructions / Notes */}
 
             {trip.order_notes && (
               <View
@@ -764,23 +829,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   navBar: {
-    height: Platform.OS === "ios" ? 92 : 68,
-    paddingTop: Platform.OS === "ios" ? 44 : 12,
     paddingHorizontal: 16,
+    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   navTitleContainer: {
     alignItems: "center",
+    flex: 1,
   },
   navTitle: {
     fontSize: 16,
@@ -792,7 +857,17 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   navBarPlaceholder: {
-    width: 40,
+    width: 36,
+  },
+  navStatusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  navStatusBadgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
   },
 
   centerBox: {
@@ -950,6 +1025,21 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
 
+  sectionHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  contactTypeTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  contactTypeTagText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
   passengerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -962,9 +1052,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   passengerAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -972,13 +1062,106 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   passengerName: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "800",
   },
   passengerMeta: {
     fontSize: 12,
     fontWeight: "500",
     marginTop: 2,
+  },
+  contactPhoneCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  phoneDetailsCol: {
+    flex: 1,
+    marginRight: 10,
+  },
+  phoneDetailsLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  phoneDetailsNumber: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginTop: 3,
+  },
+  primaryCallBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  primaryCallBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  secondaryContactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  secondaryContactTextCol: {
+    flex: 1,
+  },
+  secondaryContactLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  secondaryContactValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  secondaryCallBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  secondaryCallBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  dispatchContactRow: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(100, 116, 139, 0.15)",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  dispatchContactLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  dispatchCallBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  dispatchCallText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   callBtn: {
     flexDirection: "row",
