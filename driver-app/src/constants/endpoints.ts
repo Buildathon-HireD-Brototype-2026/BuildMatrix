@@ -43,6 +43,7 @@ export const ENDPOINTS = {
   },
   GEO: {
     PINCODE: (pincode: string) => `/geo/pincode/${pincode}`,
+    ESTIMATE_ROUTE: "/geo/estimate-route",
   },
   AVAILABILITY: {
     LIST: "/drivers/availability",

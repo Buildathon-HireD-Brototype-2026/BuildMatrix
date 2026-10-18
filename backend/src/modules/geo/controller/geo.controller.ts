@@ -82,7 +82,7 @@ export class GeoController {
    */
   @Post(GEO_ROUTES.ESTIMATE_ROUTE)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'manager', 'partner')
+  @Roles('admin', 'manager', 'partner', 'driver')
   @Throttle({ default: { ttl: 60000, limit: 30 } })
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({

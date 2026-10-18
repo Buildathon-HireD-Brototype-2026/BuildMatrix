@@ -72,3 +72,22 @@ export interface TripDetailResponse {
 export interface StartTripPayload {
   start_selfie_url?: string;
 }
+
+export interface RouteEstimate {
+  pickup_resolved: string;
+  drop_resolved: string;
+  distance_km: number;
+  duration_minutes: number;
+  duration_formatted: string;
+  source: 'osrm' | 'haversine_fallback';
+  cached: boolean;
+  pickup_coords?: { lat: number; lon: number } | null;
+  drop_coords?: { lat: number; lon: number } | null;
+  polyline?: [number, number][];
+}
+
+export interface RouteEstimateResponse {
+  success: boolean;
+  message?: string;
+  data: RouteEstimate;
+}

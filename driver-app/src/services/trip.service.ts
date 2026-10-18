@@ -4,6 +4,7 @@ import type {
   TripsResponse,
   TripDetailResponse,
   StartTripPayload,
+  RouteEstimateResponse,
 } from "../types/trip";
 
 /**
@@ -44,3 +45,22 @@ export const startTrip = async (
   );
   return response.data;
 };
+
+/**
+ * Fetch route estimation (distance, duration, coordinates, polyline) via backend proxy.
+ * Endpoint: POST /api/v1/geo/estimate-route
+ */
+export const estimateTripRoute = async (
+  pickup_location: string,
+  drop_location: string
+): Promise<RouteEstimateResponse> => {
+  const response = await api.post<RouteEstimateResponse>(
+    ENDPOINTS.GEO.ESTIMATE_ROUTE,
+    {
+      pickup_location,
+      drop_location,
+    }
+  );
+  return response.data;
+};
+

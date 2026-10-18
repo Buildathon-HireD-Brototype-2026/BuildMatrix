@@ -6,7 +6,14 @@ export { RouteEstimate, AddressCoordinates };
 
 interface NominatimGeocode { lat: string; lon: string; display_name: string; }
 interface OsrmRoute {
-  routes: Array<{ distance: number; duration: number }>;
+  routes: Array<{
+    distance: number;
+    duration: number;
+    geometry?: {
+      coordinates: Array<[number, number]>;
+      type: string;
+    };
+  }>;
   code: string;
 }
 
@@ -80,11 +87,18 @@ export class RouteEstimationService {
         const rawMinutes = Math.round(route.duration / 60);
         const calibratedMinutes = this.calibrateDrivingDuration(distanceKm, rawMinutes);
 
+        const coords = route.geometry?.coordinates;
+        const polyline: [number, number][] =
+          coords && coords.length > 0
+            ? coords.map(([lon, lat]) => [lat, lon])
+            : [[pickupCoords.lat, pickupCoords.lon], [dropCoords.lat, dropCoords.lon]];
+
         const result: RouteEstimate = {
           distance_km:      distanceKm,
           duration_minutes: calibratedMinutes,
           pickup_coords:    pickupCoords,
           drop_coords:      dropCoords,
+          polyline,
           source:           'osrm',
         };
         this.setCache(key, result);
@@ -104,6 +118,7 @@ export class RouteEstimationService {
       duration_minutes: durationMin,
       pickup_coords:    pickupCoords,
       drop_coords:      dropCoords,
+      polyline:         [[pickupCoords.lat, pickupCoords.lon], [dropCoords.lat, dropCoords.lon]],
       source:           'straight_line',
     };
     this.setCache(key, fallbackResult);
@@ -238,7 +253,7 @@ export class RouteEstimationService {
     from: { lat: number; lon: number },
     to:   { lat: number; lon: number },
   ): Promise<OsrmRoute> {
-    const path = `/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=false`;
+    const path = `/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`;
     return this.httpsGet<OsrmRoute>(OSRM_HOST, path, {
       'User-Agent': 'HireD-Fleet-Platform/1.0',
       'Accept': 'application/json',

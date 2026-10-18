@@ -26,5 +26,6 @@ export interface RouteEstimate {
   duration_minutes: number;
   pickup_coords: AddressCoordinates | null;
   drop_coords: AddressCoordinates | null;
+  polyline?: [number, number][];
   source: 'osrm' | 'straight_line' | 'unavailable';
 }

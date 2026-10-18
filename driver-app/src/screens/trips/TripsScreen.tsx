@@ -12,12 +12,19 @@ import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
 import { TripsTruckIcon } from "../../components/common/DashboardIcons";
-import { BuildingIcon } from "../../components/trip/TripIcons";
+import {
+  BuildingIcon,
+  WalletPayoutIcon,
+  ChevronRightIcon,
+  CalendarClockIcon,
+} from "../../components/trip/TripIcons";
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
 import { getKycState } from "../../services/kyc.service";
 import { getDriverTrips } from "../../services/trip.service";
 import type { KycState } from "../../types/kyc";
 import type { Trip, TripStatus } from "../../types/trip";
+
+type FilterKey = "all" | "ongoing" | "assigned" | "completed";
 
 export default function TripsScreen() {
   const router = useRouter();
@@ -25,6 +32,7 @@ export default function TripsScreen() {
 
   const [kycState, setKycState] = useState<KycState | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [selectedFilter, setSelectedFilter] = useState<FilterKey>("all");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -172,9 +180,9 @@ export default function TripsScreen() {
                 },
               ]}
             >
-              <TripsTruckIcon color={theme.primary} size={20} />
+              <TripsTruckIcon color={theme.primary} size={22} />
             </View>
-            <View>
+            <View style={styles.titleTextCol}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
                 My Trips
               </Text>
@@ -270,177 +278,372 @@ export default function TripsScreen() {
             </Pressable>
           </View>
         ) : (
-          /* Dynamic Trips Cards List (DRV-201) */
-          trips.map((trip) => {
-            const badge = getStatusBadge(trip.status);
-            return (
-              <Pressable
-                key={trip.id}
-                onPress={() => router.push(`/trip/${trip.id}`)}
-                style={({ pressed }) => [
-                  styles.tripCard,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                    shadowColor: isDark ? "#000000" : "#0F172A",
-                  },
-                  pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
-                ]}
-              >
-                <View style={styles.cardTopRow}>
-                  <View>
-                    <Text style={[styles.tripId, { color: theme.primary }]}>
-                      {trip.trip_number || `#TRP-${trip.id}`}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.tripDate,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      {formatTripDate(trip)}
-                    </Text>
-                  </View>
+          <>
+            {/* Interactive Filter Pills */}
+            {(() => {
+              const ongoingCount = trips.filter((t) => t.status === "ongoing").length;
+              const assignedCount = trips.filter((t) => t.status === "assigned").length;
+              const completedCount = trips.filter((t) => t.status === "completed").length;
 
+              const tabs: { key: FilterKey; label: string; count: number }[] = [
+                { key: "all", label: "All", count: trips.length },
+                { key: "ongoing", label: "Ongoing", count: ongoingCount },
+                { key: "assigned", label: "Assigned", count: assignedCount },
+                { key: "completed", label: "Completed", count: completedCount },
+              ];
+
+              return (
+                <View style={styles.filterContainer}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterScroll}
+                  >
+                    {tabs.map((tab) => {
+                      const isActive = selectedFilter === tab.key;
+                      return (
+                        <Pressable
+                          key={tab.key}
+                          onPress={() => setSelectedFilter(tab.key)}
+                          style={({ pressed }) => [
+                            styles.filterPill,
+                            {
+                              backgroundColor: isActive
+                                ? theme.primary
+                                : isDark
+                                ? "rgba(255, 255, 255, 0.05)"
+                                : "#F1F5F9",
+                              borderColor: isActive
+                                ? theme.primary
+                                : isDark
+                                ? "rgba(255, 255, 255, 0.08)"
+                                : theme.border,
+                            },
+                            pressed && { opacity: 0.8 },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.filterPillText,
+                              {
+                                color: isActive ? "#FFFFFF" : theme.textSecondary,
+                                fontWeight: isActive ? "800" : "600",
+                              },
+                            ]}
+                          >
+                            {tab.label}
+                          </Text>
+                          <View
+                            style={[
+                              styles.filterCountPill,
+                              {
+                                backgroundColor: isActive
+                                  ? "rgba(255, 255, 255, 0.25)"
+                                  : isDark
+                                  ? "rgba(255, 255, 255, 0.08)"
+                                  : "#E2E8F0",
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.filterCountPillText,
+                                {
+                                  color: isActive ? "#FFFFFF" : theme.textPrimary,
+                                },
+                              ]}
+                            >
+                              {tab.count}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              );
+            })()}
+
+            {/* Filtered Dynamic Trips Cards List */}
+            {(() => {
+              const filteredTrips = trips.filter((trip) => {
+                if (selectedFilter === "all") return true;
+                return trip.status === selectedFilter;
+              });
+
+              if (filteredTrips.length === 0) {
+                return (
                   <View
                     style={[
-                      styles.statusBadge,
+                      styles.emptyFilteredBox,
                       {
-                        backgroundColor: badge.bg,
+                        backgroundColor: theme.surface,
+                        borderColor: theme.border,
                       },
                     ]}
                   >
                     <Text
-                      style={[styles.statusText, { color: badge.color }]}
+                      style={[
+                        styles.emptyFilteredTitle,
+                        { color: theme.textPrimary },
+                      ]}
                     >
-                      {badge.label}
+                      No {selectedFilter.charAt(0).toUpperCase() + selectedFilter.slice(1)} Trips
                     </Text>
-                  </View>
-                </View>
-
-                {/* Company Name if present */}
-                {trip.company_name && (
-                  <View style={styles.companyRow}>
-                    <BuildingIcon color={theme.textMuted} size={14} />
                     <Text
                       style={[
-                        styles.companyName,
+                        styles.emptyFilteredSubtitle,
                         { color: theme.textSecondary },
                       ]}
                     >
-                      {trip.company_name}
+                      There are currently no trips matching this filter.
                     </Text>
-                  </View>
-                )}
-
-                {/* Route Timeline */}
-                <View style={styles.routeBox}>
-                  <View style={styles.routeItem}>
-                    <View
+                    <Pressable
+                      onPress={() => setSelectedFilter("all")}
                       style={[
-                        styles.stopDot,
+                        styles.viewAllFilterBtn,
                         { backgroundColor: theme.primary },
                       ]}
                     >
-                      <View style={styles.stopInnerDot} />
-                    </View>
-                    <View style={styles.routeTextContainer}>
-                      <Text
-                        style={[styles.stopLabel, { color: theme.textMuted }]}
-                      >
-                        PICKUP
-                      </Text>
-                      <Text
-                        style={[
-                          styles.routeAddress,
-                          { color: theme.textPrimary },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {trip.pickup_location || "Pickup location not specified"}
-                      </Text>
-                    </View>
+                      <Text style={styles.viewAllFilterBtnText}>Show All Trips</Text>
+                    </Pressable>
                   </View>
+                );
+              }
 
-                  <View
-                    style={[
-                      styles.routeConnector,
-                      {
-                        backgroundColor: isDark
-                          ? theme.border
-                          : theme.borderLight,
-                      },
-                    ]}
-                  />
-
-                  <View style={styles.routeItem}>
-                    <View
-                      style={[
-                        styles.stopDot,
-                        { backgroundColor: theme.tertiary },
-                      ]}
-                    >
-                      <View style={styles.stopInnerDot} />
-                    </View>
-                    <View style={styles.routeTextContainer}>
-                      <Text
-                        style={[styles.stopLabel, { color: theme.textMuted }]}
-                      >
-                        DROPOFF
-                      </Text>
-                      <Text
-                        style={[
-                          styles.routeAddress,
-                          { color: theme.textPrimary },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {trip.drop_location || "Drop location not specified"}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View
-                  style={[
-                    styles.cardDivider,
-                    { backgroundColor: theme.border },
-                  ]}
-                />
-
-                {(() => {
-                  const driverPayout = trip.driver_share_amount != null
+              return filteredTrips.map((trip) => {
+                const badge = getStatusBadge(trip.status);
+                const isOngoing = trip.status === "ongoing";
+                const driverPayout =
+                  trip.driver_share_amount != null
                     ? Number(trip.driver_share_amount)
-                    : Math.round((Number(trip.trip_amount || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100;
+                    : Math.round(
+                        ((Number(trip.trip_amount || 0) *
+                          (Number(trip.driver_share_percent) || 30)) /
+                          100) *
+                          100
+                      ) / 100;
 
-                  return (
-                    <View style={styles.cardFooter}>
-                      <View>
-                        <Text
-                          style={[
-                            styles.fareLabel,
-                            { color: theme.textSecondary },
-                          ]}
-                        >
-                          Trip Payout
+                return (
+                  <Pressable
+                    key={trip.id}
+                    onPress={() => router.push(`/trip/${trip.id}`)}
+                    style={({ pressed }) => [
+                      styles.tripCard,
+                      {
+                        backgroundColor: theme.surface,
+                        borderColor: isDark
+                          ? isOngoing
+                            ? "rgba(2, 132, 199, 0.4)"
+                            : theme.border
+                          : isOngoing
+                          ? "rgba(2, 132, 199, 0.3)"
+                          : theme.border,
+                        shadowColor: isDark ? "#000000" : "#0F172A",
+                      },
+                      pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+                    ]}
+                  >
+                    <View style={styles.cardTopRow}>
+                      <View style={styles.tripIdCol}>
+                        <Text style={[styles.tripId, { color: theme.primary }]}>
+                          {trip.trip_number || `#TRP-${trip.id}`}
                         </Text>
+                        <View style={styles.dateRow}>
+                          <CalendarClockIcon color={theme.textMuted} size={13} />
+                          <Text
+                            style={[
+                              styles.tripDate,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {formatTripDate(trip)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          {
+                            backgroundColor: badge.bg,
+                          },
+                        ]}
+                      >
+                        {isOngoing && <View style={styles.cardStatusLiveDot} />}
                         <Text
-                          style={[styles.tapHint, { color: theme.textMuted }]}
+                          style={[styles.statusText, { color: badge.color }]}
                         >
-                          Tap to view details & route →
+                          {badge.label}
                         </Text>
                       </View>
-                      <Text
-                        style={[styles.fareValue, { color: theme.textPrimary }]}
-                      >
-                        ₹{Number(driverPayout || 0).toLocaleString("en-IN")}
-                      </Text>
                     </View>
-                  );
-                })()}
-              </Pressable>
-            );
-          })
+
+                    {/* Company Name if present */}
+                    {trip.company_name && (
+                      <View
+                        style={[
+                          styles.companyRow,
+                          {
+                            backgroundColor: isDark
+                              ? "rgba(255, 255, 255, 0.04)"
+                              : "#F8FAFC",
+                          },
+                        ]}
+                      >
+                        <BuildingIcon color={theme.textMuted} size={13} />
+                        <Text
+                          style={[
+                            styles.companyName,
+                            { color: theme.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {trip.company_name}
+                        </Text>
+                      </View>
+                    )}
+
+                    {/* Route Timeline */}
+                    <View style={styles.routeBox}>
+                      <View style={styles.routeItem}>
+                        <View
+                          style={[
+                            styles.stopDot,
+                            { backgroundColor: theme.primary },
+                          ]}
+                        >
+                          <View style={styles.stopInnerDot} />
+                        </View>
+                        <View style={styles.routeTextContainer}>
+                          <Text
+                            style={[styles.stopLabel, { color: theme.textMuted }]}
+                          >
+                            PICKUP
+                          </Text>
+                          <Text
+                            style={[
+                              styles.routeAddress,
+                              { color: theme.textPrimary },
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {trip.pickup_location || "Pickup location not specified"}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.routeConnector,
+                          {
+                            backgroundColor: isDark
+                              ? "rgba(100, 116, 139, 0.3)"
+                              : theme.border,
+                          },
+                        ]}
+                      />
+
+                      <View style={styles.routeItem}>
+                        <View
+                          style={[
+                            styles.stopDot,
+                            { backgroundColor: theme.tertiary },
+                          ]}
+                        >
+                          <View style={styles.stopInnerDot} />
+                        </View>
+                        <View style={styles.routeTextContainer}>
+                          <Text
+                            style={[styles.stopLabel, { color: theme.textMuted }]}
+                          >
+                            DROPOFF
+                          </Text>
+                          <Text
+                            style={[
+                              styles.routeAddress,
+                              { color: theme.textPrimary },
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {trip.drop_location || "Drop location not specified"}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.cardDivider,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(255, 255, 255, 0.06)"
+                            : theme.borderLight,
+                        },
+                      ]}
+                    />
+
+                    {/* Card Footer: Clean Driver Payout (zero split share) & View Details */}
+                    <View style={styles.cardFooter}>
+                      <View style={styles.footerFareLeft}>
+                        <View
+                          style={[
+                            styles.footerIconCircle,
+                            {
+                              backgroundColor: isDark
+                                ? "rgba(16, 185, 129, 0.15)"
+                                : "#ECFDF5",
+                            },
+                          ]}
+                        >
+                          <WalletPayoutIcon color="#10B981" size={17} />
+                        </View>
+                        <View>
+                          <Text
+                            style={[
+                              styles.fareLabel,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            Trip Payout
+                          </Text>
+                          <Text
+                            style={[
+                              styles.fareValue,
+                              { color: isDark ? "#34D399" : "#059669" },
+                            ]}
+                          >
+                            ₹{Number(driverPayout || 0).toLocaleString("en-IN")}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.viewDetailsBtn,
+                          {
+                            backgroundColor: isDark
+                              ? "rgba(79, 70, 229, 0.15)"
+                              : "#EEF2FF",
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.viewDetailsBtnText,
+                            { color: theme.primary },
+                          ]}
+                        >
+                          Details
+                        </Text>
+                        <ChevronRightIcon color={theme.primary} size={14} />
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              });
+            })()}
+          </>
         )}
       </ScrollView>
     </View>
@@ -452,13 +655,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingHorizontal: 16,
+    paddingTop: 16,
     paddingBottom: 40,
   },
 
   headerRow: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   titleWithIcon: {
     flexDirection: "row",
@@ -472,6 +675,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  titleTextCol: {
+    flex: 1,
+  },
   title: {
     fontSize: 22,
     fontWeight: "800",
@@ -481,6 +687,65 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     marginTop: 2,
+  },
+
+  /* Filter Pills */
+  filterContainer: {
+    marginBottom: 16,
+  },
+  filterScroll: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  filterPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  filterPillText: {
+    fontSize: 13,
+  },
+  filterCountPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  filterCountPillText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+
+  emptyFilteredBox: {
+    borderRadius: 18,
+    padding: 24,
+    borderWidth: 1,
+    alignItems: "center",
+    marginVertical: 14,
+  },
+  emptyFilteredTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: 6,
+  },
+  emptyFilteredSubtitle: {
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  viewAllFilterBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  viewAllFilterBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
   },
 
   centerLoading: {
@@ -558,11 +823,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
+  /* Trip Card */
   tripCard: {
-    borderRadius: 20,
-    padding: 18,
+    borderRadius: 18,
+    padding: 16,
     borderWidth: 1,
-    marginBottom: 16,
+    marginBottom: 14,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -574,43 +840,67 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 10,
   },
+  tripIdCol: {
+    flex: 1,
+  },
   tripId: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 3,
   },
   tripDate: {
     fontSize: 12,
-    marginTop: 2,
+    fontWeight: "500",
   },
   statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 10,
+    borderRadius: 8,
+  },
+  cardStatusLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#0284C7",
   },
   statusText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
   },
 
   companyRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginBottom: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginBottom: 12,
+    alignSelf: "flex-start",
   },
   companyName: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600",
   },
 
   routeBox: {
-    marginBottom: 16,
+    marginBottom: 12,
+    gap: 2,
   },
   routeItem: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 12,
+    gap: 10,
   },
   stopDot: {
     width: 18,
@@ -630,42 +920,62 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   stopLabel: {
-    fontSize: 10,
-    fontWeight: "700",
+    fontSize: 9,
+    fontWeight: "800",
     letterSpacing: 0.5,
   },
   routeAddress: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     marginTop: 1,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   routeConnector: {
     width: 2,
-    height: 16,
+    height: 18,
     marginLeft: 8,
-    marginVertical: 3,
+    marginVertical: 2,
   },
 
   cardDivider: {
     height: 1,
-    marginVertical: 14,
+    marginVertical: 12,
   },
   cardFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  fareLabel: {
-    fontSize: 13,
-    fontWeight: "500",
+  footerFareLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
-  tapHint: {
+  footerIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fareLabel: {
     fontSize: 11,
-    marginTop: 2,
+    fontWeight: "600",
   },
   fareValue: {
     fontSize: 18,
     fontWeight: "800",
+  },
+  viewDetailsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  viewDetailsBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
 });
