@@ -5,7 +5,6 @@ import {
   View,
   ScrollView,
   Pressable,
-  SafeAreaView,
   ActivityIndicator,
   RefreshControl,
   Platform,
@@ -52,9 +51,12 @@ export default function ProfileScreen() {
       const response = await getDriverProfile();
       if (response && response.data) {
         setProfile(response.data);
-        // Sync user name and status with auth store
+        // Sync user name and KYC status with auth store
         if (response.data.name && response.data.name !== user?.name) {
           updateUser({ name: response.data.name });
+        }
+        if (response.data.kyc_status && response.data.kyc_status !== user?.kyc_status) {
+          updateUser({ kyc_status: response.data.kyc_status });
         }
       } else {
         setErrorMessage("Unable to retrieve profile data.");

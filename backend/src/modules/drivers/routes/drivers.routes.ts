@@ -9,6 +9,8 @@ export const DRIVERS_ROUTES = {
   // Driver KYC Flow
   KYC_STATE: 'kyc/state',
   KYC_UPLOAD_URL: 'kyc/upload-url',
+  KYC_LOCAL_UPLOAD: 'kyc/local-upload',
+  KYC_VIEW: 'kyc/view',
   KYC_STEP_PERSONAL: 'kyc/step/personal',
   KYC_STEP_SELFIE: 'kyc/step/selfie',
   KYC_STEP_DOCUMENT: 'kyc/step/document/:type',

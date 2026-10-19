@@ -71,6 +71,11 @@ export const useAuthStore = create<AuthState>((set) => ({
     await storage.removeItem(REFRESH_TOKEN_KEY);
     await storage.removeItem(USER_KEY);
 
+    try {
+      const { useKycStore } = require("./kyc.store");
+      useKycStore.getState().reset();
+    } catch {}
+
     set({
       user: null,
       accessToken: null,
@@ -131,6 +136,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   updateUser: async (updatedFields) => {
     set((state) => {
       if (!state.user) return state;
+      const hasChanged = Object.entries(updatedFields).some(
+        ([key, val]) => (state.user as any)[key] !== val
+      );
+      if (!hasChanged) return state;
       const newUser = { ...state.user, ...updatedFields };
       storage.setItem(USER_KEY, JSON.stringify(newUser)).catch(() => {});
       return { user: newUser };

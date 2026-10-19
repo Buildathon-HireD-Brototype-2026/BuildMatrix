@@ -49,6 +49,10 @@ export interface CompanyOrder {
   estimated_amount?: number | null;
   estimated_duration_minutes?: number | null;
   estimated_distance_km?: number | null;
+  trip_id?: number | null;
+  trip_number?: string | null;
+  trip_status?: string | null;
+  closing_otp?: string | null;
   created_at?: string;
   updated_at?: string;
 }

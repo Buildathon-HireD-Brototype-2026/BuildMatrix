@@ -4,6 +4,14 @@
  */
 
 /**
+ * Converts numeric amount into formatted Indian Rupee representation (e.g. ₹12,450.00)
+ */
+export function formatIndianCurrency(amount: number | string = 0): string {
+  const num = Number(amount) || 0;
+  return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
  * Converts ISO date (YYYY-MM-DD) or Date object to Indian Standard format (DD/MM/YYYY)
  */
 export function formatToIndianDate(dateStr?: string | null): string {

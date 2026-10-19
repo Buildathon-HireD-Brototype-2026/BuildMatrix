@@ -1,7 +1,14 @@
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import { api } from "./api";
+
+// Remote push notifications and native notification channel managers were removed from Expo Go on Android in SDK 53+.
+// In development builds (eas build / npx expo run:android) or standalone APKs, native push channels work completely.
+const isExpoGo =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+  (Constants as any).appOwnership === "expo";
 
 /**
  * Configure how notifications appear when the app is in the foreground
@@ -25,7 +32,7 @@ try {
  * Must be called before registering for push tokens.
  */
 async function setupAndroidChannel(): Promise<void> {
-  if (Platform.OS !== "android") return;
+  if (Platform.OS !== "android" || isExpoGo) return;
   try {
     await Notifications.setNotificationChannelAsync("kyc-alerts", {
       name: "KYC Status Alerts",
@@ -38,7 +45,9 @@ async function setupAndroidChannel(): Promise<void> {
       description: "Notifications for KYC approval and rejection status updates",
     });
   } catch (err) {
-    console.warn("[Push] Android channel setup skipped:", err);
+    if (!isExpoGo) {
+      console.warn("[Push] Android channel setup skipped:", err);
+    }
   }
 }
 
@@ -47,8 +56,8 @@ async function setupAndroidChannel(): Promise<void> {
  * Returns null if the device doesn't support push or permission is denied.
  */
 export async function registerForPushNotifications(): Promise<string | null> {
-  // Push notifications require service workers/VAPID on web and physical devices for native
-  if (Platform.OS === "web" || !Device.isDevice) {
+  // Push notifications require service workers/VAPID on web, physical devices, and development builds (not Expo Go)
+  if (Platform.OS === "web" || !Device.isDevice || isExpoGo) {
     return null;
   }
 

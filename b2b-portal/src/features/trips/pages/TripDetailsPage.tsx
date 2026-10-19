@@ -1,11 +1,14 @@
 import axios from 'axios';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   CircleAlert,
   Clock,
+  Copy,
   ExternalLink,
   FileText,
+  KeyRound,
   LoaderCircle,
   MapPin,
   Navigation,
@@ -123,6 +126,7 @@ function TripDetailsContent({
   const [state, setState] = useState<TripDetailsState>({ status: 'loading' });
   const [report, setReport] = useState<import('../types').TripReportResponse | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [copiedOtp, setCopiedOtp] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -514,6 +518,125 @@ function TripDetailsContent({
 
         {/* Right Column */}
         <div className="order-details-right">
+          {/* Trip Completion OTP Card */}
+          {trip.closing_otp && (
+            <section
+              className="order-details-card"
+              style={{
+                border: isCompleted ? '1px solid var(--border)' : '1.5px solid var(--primary)',
+                background: isCompleted
+                  ? 'var(--surface-container-high)'
+                  : 'linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)) 0%, var(--surface) 100%)',
+                boxShadow: isCompleted ? 'none' : '0 4px 16px -2px rgba(99, 102, 241, 0.15)',
+              }}
+              aria-labelledby="otp-card-heading"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      backgroundColor: isCompleted
+                        ? 'color-mix(in srgb, #10b981 15%, transparent)'
+                        : 'color-mix(in srgb, var(--primary) 20%, transparent)',
+                      color: isCompleted ? '#10b981' : 'var(--primary)',
+                    }}
+                  >
+                    <KeyRound size={18} />
+                  </span>
+                  <div>
+                    <h2 id="otp-card-heading" style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
+                      Trip Completion OTP
+                    </h2>
+                    <span style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
+                      D-09 Delivery Verification Code
+                    </span>
+                  </div>
+                </div>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    background: isCompleted
+                      ? 'color-mix(in srgb, #10b981 15%, transparent)'
+                      : 'color-mix(in srgb, var(--primary) 15%, transparent)',
+                    color: isCompleted ? '#10b981' : 'var(--primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  {isCompleted ? <CheckCircle2 size={12} /> : <ShieldCheck size={12} />}
+                  {isCompleted ? 'Verified & Completed' : 'Active Authorization'}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '14px 18px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--surface-container-high)',
+                  border: '1px solid var(--border)',
+                  marginTop: '6px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--on-surface-variant)', fontWeight: 600 }}>
+                    Driver Closing Code
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '28px',
+                      fontWeight: 800,
+                      fontFamily: 'monospace',
+                      letterSpacing: '0.28em',
+                      color: isCompleted ? 'var(--on-surface-variant)' : 'var(--primary)',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {trip.closing_otp}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (trip.closing_otp) {
+                      navigator.clipboard.writeText(trip.closing_otp);
+                      setCopiedOtp(true);
+                      setTimeout(() => setCopiedOtp(false), 2000);
+                    }
+                  }}
+                  className="company-orders-button"
+                  style={{
+                    padding: '8px 14px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    gap: '6px',
+                  }}
+                  title="Copy 6-digit OTP"
+                >
+                  {copiedOtp ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                  <span>{copiedOtp ? 'Copied!' : 'Copy Code'}</span>
+                </button>
+              </div>
+
+              <p style={{ fontSize: '12px', color: 'var(--on-surface-variant)', lineHeight: 1.5, margin: '12px 0 0 0' }}>
+                💡 <strong>Instructions for Partner:</strong> Give this 6-digit code verbally or by message to the driver once they reach destination and confirm unloading/expenses. The driver must enter this code in their mobile app to officially close transit.
+              </p>
+            </section>
+          )}
+
           {/* Agreed Fare */}
           <section className="order-details-card" aria-labelledby="fare-heading">
             <h2 id="fare-heading" className="order-card-title">

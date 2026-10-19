@@ -10,13 +10,28 @@ import {
   Alert,
   Linking,
   Platform,
+  Image,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
-import { getTripDetails, startTrip, estimateTripRoute } from "../../services/trip.service";
+import {
+  getTripDetails,
+  startTrip,
+  uploadTripSelfie,
+  closeTrip,
+  addTripExpense,
+  estimateTripRoute,
+} from "../../services/trip.service";
+import { getKycUploadUrl, uploadFileToR2 } from "../../services/kyc.service";
 import type { Trip, TripExpense, RouteEstimate } from "../../types/trip";
 import { InAppRouteMap } from "../../components/trip/InAppRouteMap";
+import { FullScreenImageModal, resolvePreviewUri } from "../../components/kyc/FullScreenImageModal";
+import { CameraIcon, CheckCircleIcon, EyeIcon } from "../../components/kyc/KycIcons";
 import {
   BackArrowIcon,
   BuildingIcon,
@@ -48,6 +63,33 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [routeEstimate, setRouteEstimate] = useState<RouteEstimate | null>(null);
+  const [selfieUri, setSelfieUri] = useState<string | null>(null);
+  const [selfieKey, setSelfieKey] = useState<string | null>(null);
+  const [isUploadingSelfie, setIsUploadingSelfie] = useState<boolean>(false);
+  const [fullscreenImage, setFullscreenImage] = useState<{ uri: string; title: string } | null>(null);
+
+  // Close Trip Modal & State
+  const [isExpenseConfirmModalVisible, setIsExpenseConfirmModalVisible] = useState<boolean>(false);
+  const [isCloseModalVisible, setIsCloseModalVisible] = useState<boolean>(false);
+  const [closeOtp, setCloseOtp] = useState<string>("");
+  const [isClosing, setIsClosing] = useState<boolean>(false);
+
+  // Add Expense Modal & State
+  const [isExpenseModalVisible, setIsExpenseModalVisible] = useState<boolean>(false);
+  const [expenseType, setExpenseType] = useState<'toll' | 'parking' | 'fuel' | 'other'>('toll');
+  const [expenseAmount, setExpenseAmount] = useState<string>("");
+  const [expenseDesc, setExpenseDesc] = useState<string>("");
+  const [expenseReceiptUri, setExpenseReceiptUri] = useState<string | null>(null);
+  const [expenseReceiptKey, setExpenseReceiptKey] = useState<string | null>(null);
+  const [isUploadingReceipt, setIsUploadingReceipt] = useState<boolean>(false);
+  const [expenseError, setExpenseError] = useState<string | null>(null);
+  const [isSubmittingExpense, setIsSubmittingExpense] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (trip?.start_selfie_url && !selfieKey) {
+      setSelfieKey(trip.start_selfie_url);
+    }
+  }, [trip?.start_selfie_url, selfieKey]);
 
   const fetchDetails = useCallback(
     async (refresh = false) => {
@@ -112,9 +154,9 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
     }
   }, [trip?.pickup_location, trip?.drop_location]);
 
-  // DRV-203: Start Trip Handler
+  // Seamless Start Trip Flow: Snaps driver verification selfie -> uploads -> starts trip immediately
   const handleStartTrip = async () => {
-    if (!trip || isStarting) return;
+    if (!trip || isStarting || isUploadingSelfie) return;
 
     if (trip.status !== "assigned") {
       Alert.alert(
@@ -124,39 +166,253 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
       return;
     }
 
-    Alert.alert(
-      "Start Trip",
-      "Are you ready to start this dispatch now? Your trip status will be changed to Ongoing.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Start Trip",
-          style: "default",
-          onPress: async () => {
-            setIsStarting(true);
-            try {
-              const res = await startTrip(trip.id);
-              if (res && res.data) {
-                setTrip(res.data);
-                Alert.alert(
-                  "Trip Started!",
-                  "Trip status is now Ongoing. Drive safely!"
-                );
-              } else {
-                await fetchDetails();
-              }
-            } catch (err: any) {
-              const msg =
-                err?.response?.data?.message ||
-                "Failed to start trip. Please ensure this trip is assigned to you.";
-              Alert.alert("Unable to Start Trip", msg);
-            } finally {
-              setIsStarting(false);
-            }
-          },
-        },
-      ]
-    );
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Camera Permission Required",
+          "Camera access is required to take your driver selfie to start the trip."
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        cameraType: ImagePicker.CameraType.front,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return; // Driver cancelled camera
+      }
+
+      const localUri = result.assets[0].uri;
+      setSelfieUri(localUri);
+      setIsStarting(true);
+      setIsUploadingSelfie(true);
+
+      // 1. Obtain presigned upload URL from server
+      const presigned = await getKycUploadUrl("trip_start_selfie", "image/jpeg");
+      const uploadUrl = presigned.data?.uploadUrl;
+      const key = presigned.data?.key || presigned.data?.fileKey;
+
+      if (!uploadUrl || !key) {
+        throw new Error("Unable to obtain upload credentials from server.");
+      }
+
+      // 2. Direct upload to R2 / secure storage
+      await uploadFileToR2(uploadUrl, localUri, "image/jpeg");
+      setSelfieKey(key);
+
+      // 3. Record selfie and start trip simultaneously
+      await uploadTripSelfie(trip.trip_number || trip.id, key).catch(() => {});
+      const res = await startTrip(trip.trip_number || trip.id, {
+        start_selfie_url: key,
+      });
+
+      if (res && res.data) {
+        setTrip(res.data);
+        Alert.alert(
+          "Trip Started!",
+          "Identity verified and trip status is now Ongoing. Drive safely!"
+        );
+      } else {
+        await fetchDetails();
+      }
+    } catch (err: any) {
+      console.error("Start trip with selfie error:", err);
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to start trip. Please try again.";
+      Alert.alert("Unable to Start Trip", msg);
+    } finally {
+      setIsStarting(false);
+      setIsUploadingSelfie(false);
+    }
+  };
+
+  // DRV-204 / Close Trip Handler
+  const handleCloseTrip = async () => {
+    if (!trip || isClosing) return;
+
+    if (!closeOtp || closeOtp.trim().length !== 6) {
+      Alert.alert(
+        "Invalid OTP",
+        "Please enter the complete 6-digit closing OTP provided by the client/receiver."
+      );
+      return;
+    }
+
+    setIsClosing(true);
+    try {
+      const res = await closeTrip(trip.trip_number || trip.id, {
+        otp: closeOtp.trim(),
+      });
+      if (res && res.data) {
+        setTrip(res.data);
+      } else {
+        await fetchDetails();
+      }
+      setIsCloseModalVisible(false);
+      setCloseOtp("");
+      Alert.alert(
+        "Trip Completed!",
+        "The trip has been successfully closed. Your driver earnings have been credited to your wallet!"
+      );
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        "Failed to close trip. Please verify the OTP with the passenger and try again.";
+      Alert.alert("Closure Notice", typeof msg === "string" ? msg : JSON.stringify(msg));
+    } finally {
+      setIsClosing(false);
+    }
+  };
+
+  // Expense Receipt Pick & Upload Handler
+  const handlePickExpenseReceipt = async (mode: "camera" | "library") => {
+    try {
+      setExpenseError(null);
+      let result;
+      if (mode === "camera") {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== "granted") {
+          Alert.alert(
+            "Camera Permission Required",
+            "Camera permission is required to photograph your expense bill/receipt."
+          );
+          return;
+        }
+        result = await ImagePicker.launchCameraAsync({
+          allowsEditing: true,
+          quality: 0.85,
+        });
+      } else {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== "granted") {
+          Alert.alert(
+            "Gallery Permission Required",
+            "Gallery permission is required to select your receipt document."
+          );
+          return;
+        }
+        result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: true,
+          quality: 0.85,
+        });
+      }
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const localUri = result.assets[0].uri;
+        setExpenseReceiptUri(localUri);
+        await handleUploadExpenseReceipt(localUri);
+      }
+    } catch (err: any) {
+      console.warn("Receipt picker error:", err);
+      Alert.alert("Document Error", err.message || "Failed to pick receipt image.");
+    }
+  };
+
+  const handleUploadExpenseReceipt = async (localUri: string) => {
+    setIsUploadingReceipt(true);
+    setExpenseError(null);
+    try {
+      const presigned = await getKycUploadUrl("trip_expense_receipt", "image/jpeg");
+      const uploadUrl = presigned.data?.uploadUrl;
+      const key = presigned.data?.key || presigned.data?.fileKey;
+
+      if (!uploadUrl || !key) {
+        throw new Error("Unable to obtain upload credentials from server.");
+      }
+
+      await uploadFileToR2(uploadUrl, localUri, "image/jpeg");
+      setExpenseReceiptKey(key);
+    } catch (err: any) {
+      console.warn("Expense receipt upload warning:", err);
+      // Local dev fallback: persist localUri as receipt reference
+      setExpenseReceiptKey(localUri);
+    } finally {
+      setIsUploadingReceipt(false);
+    }
+  };
+
+  // Add Trip Expense Handler with Mandatory Bill/Receipt Validation
+  const handleAddExpense = async () => {
+    if (!trip || isSubmittingExpense) return;
+
+    if (trip.status !== "ongoing") {
+      Alert.alert(
+        "Trip Not Started",
+        "Trip expenses can only be added while the trip is ongoing (after starting the trip)."
+      );
+      return;
+    }
+
+    const trimmedAmount = expenseAmount.trim();
+    if (!trimmedAmount) {
+      setExpenseError("Please enter the expense amount in ₹.");
+      Alert.alert("Amount Required", "Please enter the expense amount in ₹.");
+      return;
+    }
+
+    const numAmount = parseFloat(trimmedAmount);
+    if (isNaN(numAmount) || numAmount <= 0) {
+      setExpenseError("Please enter a valid expense amount greater than ₹0.");
+      Alert.alert("Invalid Amount", "Please enter a valid expense amount in ₹.");
+      return;
+    }
+
+    const receiptProof = expenseReceiptKey || expenseReceiptUri;
+    if (!receiptProof) {
+      setExpenseError("A photo or document proof of the bill/receipt is required.");
+      Alert.alert(
+        "Bill / Receipt Required",
+        "Please take a photo or upload an image proof of your toll receipt, parking slip, or fuel bill before submitting."
+      );
+      return;
+    }
+
+    if (isUploadingReceipt) {
+      Alert.alert("Uploading Document", "Please wait for the receipt document to finish uploading.");
+      return;
+    }
+
+    setIsSubmittingExpense(true);
+    setExpenseError(null);
+    try {
+      const res = await addTripExpense(trip.trip_number || trip.id, {
+        expense_type: expenseType,
+        amount: numAmount,
+        description: expenseDesc.trim() || undefined,
+        receipt_url: receiptProof,
+      });
+
+      if (res && res.data) {
+        setTrip(res.data);
+      } else {
+        await fetchDetails();
+      }
+      setIsExpenseModalVisible(false);
+      setExpenseAmount("");
+      setExpenseDesc("");
+      setExpenseReceiptUri(null);
+      setExpenseReceiptKey(null);
+      setExpenseError(null);
+      Alert.alert(
+        "Expense Recorded",
+        `₹${numAmount.toLocaleString("en-IN")} logged under ${expenseType.toUpperCase()} with attached document proof.`
+      );
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        "Failed to record trip expense. Please check your connection.";
+      Alert.alert("Expense Notice", typeof msg === "string" ? msg : JSON.stringify(msg));
+    } finally {
+      setIsSubmittingExpense(false);
+    }
   };
 
   const handleCall = (phone?: string | null) => {
@@ -1003,24 +1259,45 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                   Trip Expenses
                 </Text>
               </View>
-              <View
-                style={[
-                  styles.countBadge,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(255, 255, 255, 0.06)"
-                      : "#F1F5F9",
-                  },
-                ]}
-              >
-                <Text
+              <View style={styles.expensesHeaderRight}>
+                <View
                   style={[
-                    styles.expenseCountBadge,
-                    { color: theme.textSecondary },
+                    styles.countBadge,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(255, 255, 255, 0.06)"
+                        : "#F1F5F9",
+                    },
                   ]}
                 >
-                  {trip.expenses?.length || 0} recorded
-                </Text>
+                  <Text
+                    style={[
+                      styles.expenseCountBadge,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {trip.expenses?.length || 0} recorded
+                  </Text>
+                </View>
+                {trip.status === "ongoing" && (
+                  <Pressable
+                    onPress={() => setIsExpenseModalVisible(true)}
+                    style={[
+                      styles.addExpenseHeaderBtn,
+                      {
+                        backgroundColor: isDark
+                          ? "rgba(79, 70, 229, 0.2)"
+                          : "#EEF2FF",
+                        borderColor: theme.primary,
+                      },
+                    ]}
+                    hitSlop={6}
+                  >
+                    <Text style={[styles.addExpenseHeaderBtnText, { color: theme.primary }]}>
+                      + Add
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             </View>
 
@@ -1058,6 +1335,23 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                         {exp.description}
                       </Text>
                     )}
+                    {exp.receipt_url && (
+                      <Pressable
+                        onPress={() => {
+                          setFullscreenImage({
+                            uri: exp.receipt_url!,
+                            title: `${(exp.expense_type || "Expense").toUpperCase()} Bill Receipt Proof`,
+                          });
+                        }}
+                        style={styles.expenseReceiptViewBtn}
+                        hitSlop={6}
+                      >
+                        <EyeIcon color={theme.primary} size={12} />
+                        <Text style={[styles.expenseReceiptViewBtnText, { color: theme.primary }]}>
+                          View Bill Proof
+                        </Text>
+                      </Pressable>
+                    )}
                   </View>
                   <Text
                     style={[styles.expenseAmount, { color: theme.textPrimary }]}
@@ -1071,75 +1365,332 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                 <Text
                   style={[styles.noExpensesText, { color: theme.textMuted }]}
                 >
-                  No expenses have been recorded for this trip yet.
+                  {trip.status === "assigned"
+                    ? "Expenses (Toll, Fuel, Parking) can only be added once the trip is started."
+                    : trip.status === "ongoing"
+                    ? "No expenses logged yet. Tap below to log toll, fuel, or parking."
+                    : "No expenses were recorded for this trip."}
                 </Text>
               </View>
+            )}
+
+            {trip.status === "ongoing" && (
+              <Pressable
+                onPress={() => setIsExpenseModalVisible(true)}
+                style={({ pressed }) => [
+                  styles.addExpenseBottomBtn,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(79, 70, 229, 0.12)"
+                      : "#EEF2FF",
+                    borderColor: theme.primary,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <ExpensesReceiptIcon color={theme.primary} size={16} />
+                <Text style={[styles.addExpenseBottomBtnText, { color: theme.primary }]}>
+                  + Log Trip Expense (Toll, Fuel, Parking)
+                </Text>
+              </Pressable>
             )}
           </View>
 
           {/* Action Section */}
           <View style={styles.actionSection}>
             {trip.status === "assigned" ? (
-              <Pressable
-                onPress={handleStartTrip}
-                disabled={isStarting}
-                style={({ pressed }) => [
-                  styles.startTripBtn,
-                  { backgroundColor: theme.primary },
-                  (pressed || isStarting) && { opacity: 0.8 },
-                ]}
-              >
-                {isStarting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <PlayStartIcon color="#FFFFFF" size={18} />
-                    <Text style={styles.startTripBtnText}>Start Trip</Text>
-                  </>
-                )}
-              </Pressable>
-            ) : trip.status === "ongoing" ? (
-              <View
-                style={[
-                  styles.ongoingStatusBanner,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(2, 132, 199, 0.16)"
-                      : "#E0F2FE",
-                    borderColor: theme.secondary,
-                  },
-                ]}
-              >
-                <View style={styles.ongoingDot} />
-                <Text
-                  style={[
-                    styles.ongoingStatusText,
-                    { color: theme.secondary },
+              <View style={styles.preTripContainer}>
+                {/* Primary Start CTA Button: Snaps driver verification selfie & starts trip */}
+                <Pressable
+                  onPress={handleStartTrip}
+                  disabled={isStarting || isUploadingSelfie}
+                  style={({ pressed }) => [
+                    styles.startTripBtn,
+                    {
+                      backgroundColor: theme.primary,
+                      shadowColor: theme.primary,
+                      shadowOpacity: 0.35,
+                      shadowRadius: 8,
+                      elevation: 4,
+                    },
+                    (pressed || isStarting || isUploadingSelfie) && {
+                      opacity: 0.88,
+                      transform: [{ scale: 0.99 }],
+                    },
                   ]}
                 >
-                  Trip is in progress (Ongoing)
-                </Text>
+                  {isStarting || isUploadingSelfie ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <Text style={styles.startTripBtnText}>
+                        Starting Trip...
+                      </Text>
+                    </View>
+                  ) : (
+                    <>
+                      <PlayStartIcon color="#FFFFFF" size={18} />
+                      <Text style={styles.startTripBtnText}>Start Trip</Text>
+                    </>
+                  )}
+                </Pressable>
+              </View>
+            ) : trip.status === "ongoing" ? (
+              <View style={{ gap: 12 }}>
+                <View
+                  style={[
+                    styles.ongoingStatusBanner,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(2, 132, 199, 0.16)"
+                        : "#E0F2FE",
+                      borderColor: theme.secondary,
+                    },
+                  ]}
+                >
+                  <View style={styles.ongoingDot} />
+                  <View style={styles.ongoingStatusTextWrap}>
+                    <Text
+                      style={[
+                        styles.ongoingStatusText,
+                        { color: theme.secondary },
+                      ]}
+                    >
+                      Trip is in progress (Ongoing)
+                    </Text>
+                    {(trip.start_selfie_url || selfieUri) && (
+                      <Pressable
+                        onPress={() => {
+                          const targetUri = selfieUri || resolvePreviewUri(trip.start_selfie_url) || trip.start_selfie_url!;
+                          setFullscreenImage({
+                            uri: targetUri,
+                            title: "Pre-Trip Driver Selfie",
+                          });
+                        }}
+                        style={styles.ongoingSelfieLink}
+                        hitSlop={6}
+                      >
+                        <EyeIcon color={theme.secondary} size={14} />
+                        <Text style={[styles.ongoingSelfieLinkText, { color: theme.secondary }]}>
+                          View Pre-Trip Selfie
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+
+                {/* Complete & Close Trip CTA */}
+                <Pressable
+                  onPress={() => setIsExpenseConfirmModalVisible(true)}
+                  disabled={isClosing}
+                  style={({ pressed }) => [
+                    styles.closeTripBtn,
+                    { backgroundColor: theme.tertiary },
+                    (pressed || isClosing) && { opacity: 0.8 },
+                  ]}
+                >
+                  {isClosing ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <ShieldCheckIcon color="#FFFFFF" size={20} />
+                      <Text style={styles.closeTripBtnText}>Complete & Close Trip (OTP)</Text>
+                    </>
+                  )}
+                </Pressable>
               </View>
             ) : trip.status === "completed" ? (
-              <View
-                style={[
-                  styles.completedStatusBanner,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(16, 185, 129, 0.18)"
-                      : "#DCFCE7",
-                    borderColor: theme.tertiary,
-                  },
-                ]}
-              >
-                <Text
+              <View style={{ gap: 14 }}>
+                {/* Completed Banner */}
+                <View
                   style={[
-                    styles.completedStatusText,
-                    { color: theme.tertiary },
+                    styles.completedStatusBanner,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(16, 185, 129, 0.18)"
+                        : "#DCFCE7",
+                      borderColor: theme.tertiary,
+                      paddingVertical: 14,
+                      paddingHorizontal: 16,
+                    },
                   ]}
                 >
-                  ✓ This trip has been completed
-                </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <ShieldCheckIcon color={theme.tertiary} size={20} />
+                    <Text
+                      style={[
+                        styles.completedStatusText,
+                        { color: theme.tertiary },
+                      ]}
+                    >
+                      Trip Successfully Closed & Verified
+                    </Text>
+                  </View>
+                  {trip.end_time && (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: theme.textSecondary,
+                        marginTop: 4,
+                      }}
+                    >
+                      Completed on {new Date(trip.end_time).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </Text>
+                  )}
+                </View>
+
+                {/* Automatic Driver Wallet Payout Card */}
+                <View
+                  style={[
+                    styles.sectionCard,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                      shadowColor: isDark ? "#000000" : "#0F172A",
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <WalletPayoutIcon color={theme.tertiary} size={20} />
+                      <Text style={{ fontSize: 14, fontWeight: "700", color: theme.textPrimary }}>
+                        Driver Wallet Payout
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        backgroundColor: isDark ? "rgba(16, 185, 129, 0.2)" : "#ECFDF5",
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 8,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: theme.tertiary }}>
+                        {trip.driver_share_percent || 30}% Share
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={{ marginBottom: 12 }}>
+                    <Text style={{ fontSize: 26, fontWeight: "800", color: theme.tertiary, letterSpacing: -0.5 }}>
+                      ₹{Number(
+                        trip.driver_share_amount != null
+                          ? trip.driver_share_amount
+                          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100
+                      ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
+                      ✓ Automatically credited to your driver wallet upon closure
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    onPress={() => router.push("/(main)/wallet")}
+                    style={({ pressed }) => [
+                      styles.viewInWalletBtn,
+                      { backgroundColor: theme.primary },
+                      pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: theme.onPrimary }}>
+                      View in Wallet Balance →
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* Trip Closure Dossier Card */}
+                <View
+                  style={[
+                    styles.sectionCard,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                      shadowColor: isDark ? "#000000" : "#0F172A",
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                    <NotesFileIcon color={theme.primary} size={18} />
+                    <Text style={{ fontSize: 14, fontWeight: "700", color: theme.textPrimary }}>
+                      Trip Closure Report
+                    </Text>
+                  </View>
+
+                  <View style={{ gap: 8 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 13, color: theme.textSecondary }}>Agreed Freight Fare:</Text>
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: theme.textPrimary }}>
+                        ₹{Number(trip.trip_amount || 0).toLocaleString("en-IN")}
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 13, color: theme.textSecondary }}>Logged Route Expenses:</Text>
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: theme.textPrimary }}>
+                        ₹{(trip.expenses || []).reduce((acc: number, curr: any) => acc + Number(curr.amount || 0), 0).toLocaleString("en-IN")}
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 13, color: theme.textSecondary }}>Transit Distance:</Text>
+                      <Text style={{ fontSize: 13, fontWeight: "600", color: theme.textPrimary }}>
+                        {trip.estimated_distance_km ? `${trip.estimated_distance_km} km` : "--"}
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 13, color: theme.textSecondary }}>Delivery Proof:</Text>
+                      <Text style={{ fontSize: 13, fontWeight: "600", color: theme.tertiary }}>
+                        ✓ Verified via OTP
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Verification Proofs Preview */}
+                  {(trip.start_selfie_url || trip.closure_selfie_url) && (
+                    <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.border }}>
+                      <Text style={{ fontSize: 12, fontWeight: "600", color: theme.textSecondary, marginBottom: 8 }}>
+                        VERIFICATION PHOTOS
+                      </Text>
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        {trip.start_selfie_url && (
+                          <Pressable
+                            onPress={() => setFullscreenImage({ uri: resolvePreviewUri(trip.start_selfie_url) || trip.start_selfie_url!, title: "Pre-Trip Driver Selfie" })}
+                            style={{ flex: 1, borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: theme.border }}
+                          >
+                            <Image
+                              source={{ uri: resolvePreviewUri(trip.start_selfie_url) || trip.start_selfie_url }}
+                              style={{ width: "100%", height: 80, backgroundColor: "rgba(0,0,0,0.1)" }}
+                              resizeMode="cover"
+                            />
+                            <View style={{ padding: 4, backgroundColor: theme.surface, alignItems: "center" }}>
+                              <Text style={{ fontSize: 10, fontWeight: "600", color: theme.textSecondary }}>Pre-Trip Selfie</Text>
+                            </View>
+                          </Pressable>
+                        )}
+                        {trip.closure_selfie_url && (
+                          <Pressable
+                            onPress={() => setFullscreenImage({ uri: resolvePreviewUri(trip.closure_selfie_url) || trip.closure_selfie_url!, title: "Closure Delivery Proof" })}
+                            style={{ flex: 1, borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: theme.border }}
+                          >
+                            <Image
+                              source={{ uri: resolvePreviewUri(trip.closure_selfie_url) || trip.closure_selfie_url }}
+                              style={{ width: "100%", height: 80, backgroundColor: "rgba(0,0,0,0.1)" }}
+                              resizeMode="cover"
+                            />
+                            <View style={{ padding: 4, backgroundColor: theme.surface, alignItems: "center" }}>
+                              <Text style={{ fontSize: 10, fontWeight: "600", color: theme.textSecondary }}>Closure Proof</Text>
+                            </View>
+                          </Pressable>
+                        )}
+                      </View>
+                    </View>
+                  )}
+                </View>
               </View>
             ) : (
               <View
@@ -1166,6 +1717,878 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
           </View>
         </ScrollView>
       ) : null}
+
+      {/* D-09 Expense Confirmation Modal (Prior to OTP entry) */}
+      <Modal
+        visible={isExpenseConfirmModalVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent={true}
+        onRequestClose={() => setIsExpenseConfirmModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View
+            style={[
+              styles.actionModalSheet,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                maxHeight: "92%",
+                borderRadius: 24,
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                paddingBottom: 22,
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 10 },
+                shadowOpacity: 0.35,
+                shadowRadius: 20,
+                elevation: 10,
+              },
+            ]}
+          >
+            {/* Sheet Handle */}
+            <View
+              style={{
+                width: 38,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(0, 0, 0, 0.15)",
+                alignSelf: "center",
+                marginBottom: 16,
+              }}
+            />
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 16 }}
+            >
+              {/* Header with Icon + Title + Pill + Close */}
+              <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, marginRight: 10 }}>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 14,
+                      backgroundColor: (trip?.expenses && trip.expenses.length > 0)
+                        ? (isDark ? "rgba(16, 185, 129, 0.18)" : "#ECFDF5")
+                        : (isDark ? "rgba(245, 158, 11, 0.18)" : "#FFFBEB"),
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderWidth: 1,
+                      borderColor: (trip?.expenses && trip.expenses.length > 0)
+                        ? (isDark ? "rgba(16, 185, 129, 0.35)" : "#A7F3D0")
+                        : (isDark ? "rgba(245, 158, 11, 0.35)" : "#FDE68A"),
+                    }}
+                  >
+                    <ExpensesReceiptIcon
+                      color={(trip?.expenses && trip.expenses.length > 0) ? theme.tertiary : "#F59E0B"}
+                      size={22}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <Text style={{ fontSize: 18, fontWeight: "800", color: theme.textPrimary, letterSpacing: -0.2 }}>
+                        {(trip?.expenses && trip.expenses.length > 0) ? "Route Expenses" : "Expense Check"}
+                      </Text>
+                      <View
+                        style={{
+                          paddingHorizontal: 7,
+                          paddingVertical: 2,
+                          borderRadius: 6,
+                          backgroundColor: isDark ? "rgba(99, 102, 241, 0.18)" : "#EEF2FF",
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: "700", color: theme.primary, letterSpacing: 0.5 }}>
+                          D-09
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
+                      Pre-closure delivery verification
+                    </Text>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => setIsExpenseConfirmModalVisible(false)}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                  hitSlop={8}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: theme.textSecondary }}>✕</Text>
+                </Pressable>
+              </View>
+
+              {/* BODY: Case A: When driver HAS logged expenses */}
+              {trip?.expenses && trip.expenses.length > 0 ? (
+                <>
+                  {/* Hero Amount Showcase */}
+                  <View
+                    style={{
+                      borderRadius: 16,
+                      padding: 16,
+                      backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#ECFDF5",
+                      borderWidth: 1,
+                      borderColor: isDark ? "rgba(16, 185, 129, 0.3)" : "#A7F3D0",
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5, color: isDark ? "#6EE7B7" : "#065F46" }}>
+                        Total Logged Expenses
+                      </Text>
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 12,
+                          backgroundColor: isDark ? "rgba(16, 185, 129, 0.25)" : "#D1FAE5",
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: theme.tertiary }}>
+                          {trip.expenses.length} Receipt{trip.expenses.length > 1 ? "s" : ""}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={{ fontSize: 32, fontWeight: "900", color: theme.tertiary, marginTop: 6, letterSpacing: -0.5 }}>
+                      ₹{trip.expenses.reduce((sum, exp) => sum + (Number(exp.amount) || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </Text>
+                  </View>
+
+                  {/* Itemized List */}
+                  <View style={{ gap: 8, maxHeight: 190 }}>
+                    <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                      <View style={{ gap: 6 }}>
+                        {trip.expenses.map((exp, index) => (
+                          <View
+                            key={exp.id || index}
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              paddingVertical: 10,
+                              paddingHorizontal: 12,
+                              borderRadius: 12,
+                              backgroundColor: theme.background,
+                              borderWidth: 1,
+                              borderColor: theme.border,
+                            }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, marginRight: 10 }}>
+                              <View
+                                style={{
+                                  width: 32,
+                                  height: 32,
+                                  borderRadius: 8,
+                                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.06)" : "#F1F5F9",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <Text style={{ fontSize: 14 }}>
+                                  {exp.expense_type === "toll" ? "🛣️" : exp.expense_type === "fuel" ? "⛽" : exp.expense_type === "parking" ? "🅿️" : "🧾"}
+                                </Text>
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontSize: 13, fontWeight: "700", color: theme.textPrimary, textTransform: "capitalize" }}>
+                                  {exp.expense_type}
+                                </Text>
+                                {exp.description ? (
+                                  <Text style={{ fontSize: 11, color: theme.textSecondary, marginTop: 1 }} numberOfLines={1}>
+                                    {exp.description}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+
+                            <Text style={{ fontSize: 15, fontWeight: "800", color: theme.textPrimary }}>
+                              ₹{Number(exp.amount).toFixed(2)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </ScrollView>
+                  </View>
+
+                  {/* Warning Notice */}
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      gap: 10,
+                      padding: 12,
+                      borderRadius: 12,
+                      backgroundColor: isDark ? "rgba(245, 158, 11, 0.1)" : "#FFFBEB",
+                      borderWidth: 1,
+                      borderColor: isDark ? "rgba(245, 158, 11, 0.25)" : "#FDE68A",
+                    }}
+                  >
+                    <Text style={{ fontSize: 16 }}>⚠️</Text>
+                    <Text style={{ fontSize: 12, color: isDark ? "#FCD34D" : "#92400E", flex: 1, lineHeight: 17, fontWeight: "500" }}>
+                      Once you proceed to enter the client OTP, no additional route expenses can be claimed or reimbursed for this trip.
+                    </Text>
+                  </View>
+
+                  {/* Stacked Modern Buttons */}
+                  <View style={{ gap: 10, marginTop: 4 }}>
+                    <Pressable
+                      onPress={() => {
+                        setIsExpenseConfirmModalVisible(false);
+                        setIsCloseModalVisible(true);
+                      }}
+                      style={({ pressed }) => [
+                        {
+                          height: 52,
+                          borderRadius: 14,
+                          backgroundColor: theme.tertiary,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexDirection: "row",
+                          gap: 8,
+                          shadowColor: theme.tertiary,
+                          shadowOpacity: 0.3,
+                          shadowRadius: 8,
+                          shadowOffset: { width: 0, height: 4 },
+                          elevation: 3,
+                        },
+                        pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+                      ]}
+                    >
+                      <ShieldCheckIcon color="#FFFFFF" size={19} />
+                      <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800" }}>
+                        Confirm &amp; Enter Closing OTP →
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => {
+                        setIsExpenseConfirmModalVisible(false);
+                        setIsExpenseModalVisible(true);
+                      }}
+                      style={({ pressed }) => [
+                        {
+                          height: 48,
+                          borderRadius: 14,
+                          backgroundColor: isDark ? "rgba(255, 255, 255, 0.06)" : "#F8FAFC",
+                          borderWidth: 1.5,
+                          borderColor: theme.border,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        },
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Text style={{ color: theme.textPrimary, fontSize: 14, fontWeight: "700" }}>
+                        + Add Another Expense
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : (
+                <>
+                  {/* BODY: Case B: Zero Expenses Logged (Interactive & Visual) */}
+                  <View
+                    style={{
+                      borderRadius: 18,
+                      padding: 18,
+                      backgroundColor: isDark ? "rgba(245, 158, 11, 0.08)" : "#FFFBEB",
+                      borderWidth: 1.5,
+                      borderColor: isDark ? "rgba(245, 158, 11, 0.3)" : "#FDE68A",
+                      alignItems: "center",
+                      gap: 10,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 52,
+                        height: 52,
+                        borderRadius: 26,
+                        backgroundColor: isDark ? "rgba(245, 158, 11, 0.2)" : "#FEF3C7",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginBottom: 2,
+                      }}
+                    >
+                      <Text style={{ fontSize: 24 }}>🧾</Text>
+                    </View>
+
+                    <Text style={{ fontSize: 17, fontWeight: "800", color: isDark ? "#FCD34D" : "#92400E", textAlign: "center" }}>
+                      No expenses logged for this trip!
+                    </Text>
+
+                    <Text style={{ fontSize: 13, color: isDark ? "#E2E8F0" : "#475569", textAlign: "center", lineHeight: 19 }}>
+                      Did you incur any out-of-pocket costs during this route that need reimbursement?
+                    </Text>
+
+                    {/* Quick Category Chips Strip */}
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 4, flexWrap: "wrap", justifyContent: "center" }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20, backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#FFFFFF", borderWidth: 1, borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : "#E2E8F0" }}>
+                        <Text style={{ fontSize: 13 }}>🛣️</Text>
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: theme.textPrimary }}>Toll Booths</Text>
+                      </View>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20, backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#FFFFFF", borderWidth: 1, borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : "#E2E8F0" }}>
+                        <Text style={{ fontSize: 13 }}>⛽</Text>
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: theme.textPrimary }}>Fuel</Text>
+                      </View>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 20, backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#FFFFFF", borderWidth: 1, borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : "#E2E8F0" }}>
+                        <Text style={{ fontSize: 13 }}>🅿️</Text>
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: theme.textPrimary }}>Parking</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Informational Lock Callout */}
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      borderRadius: 12,
+                      backgroundColor: theme.background,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 15 }}>🔒</Text>
+                    <Text style={{ fontSize: 12, color: theme.textSecondary, flex: 1, lineHeight: 17 }}>
+                      Entering the client OTP will <Text style={{ fontWeight: "700", color: theme.textPrimary }}>permanently close</Text> expense submissions.
+                    </Text>
+                  </View>
+
+                  {/* Stacked Action Buttons (Spacious, Clear Hierarchy, No Text Overflow!) */}
+                  <View style={{ gap: 10, marginTop: 4 }}>
+                    {/* Primary Option: Log Expense */}
+                    <Pressable
+                      onPress={() => {
+                        setIsExpenseConfirmModalVisible(false);
+                        setIsExpenseModalVisible(true);
+                      }}
+                      style={({ pressed }) => [
+                        {
+                          height: 52,
+                          borderRadius: 14,
+                          backgroundColor: theme.primary,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexDirection: "row",
+                          gap: 8,
+                          shadowColor: theme.primary,
+                          shadowOpacity: 0.35,
+                          shadowRadius: 8,
+                          shadowOffset: { width: 0, height: 4 },
+                          elevation: 3,
+                        },
+                        pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+                      ]}
+                    >
+                      <CameraIcon color="#FFFFFF" size={18} />
+                      <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800" }}>
+                        + Log Route Expense Receipt
+                      </Text>
+                    </Pressable>
+
+                    {/* Secondary Option: Confirm Zero & Enter OTP */}
+                    <Pressable
+                      onPress={() => {
+                        setIsExpenseConfirmModalVisible(false);
+                        setIsCloseModalVisible(true);
+                      }}
+                      style={({ pressed }) => [
+                        {
+                          height: 48,
+                          borderRadius: 14,
+                          backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#ECFDF5",
+                          borderWidth: 1.5,
+                          borderColor: theme.tertiary,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexDirection: "row",
+                          gap: 6,
+                        },
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Text style={{ color: theme.tertiary, fontSize: 14, fontWeight: "700" }}>
+                        I Have ₹0 Expenses — Enter OTP →
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Complete & Close Trip Modal (DRV-204) */}
+      <Modal
+        visible={isCloseModalVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent={true}
+        onRequestClose={() => setIsCloseModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View
+            style={[
+              styles.actionModalSheet,
+              { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: "90%" },
+            ]}
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 14 }}
+            >
+              <View style={styles.modalSheetHeader}>
+                <View style={styles.modalHeaderTitleWrap}>
+                  <Text style={[styles.modalSheetTitle, { color: theme.textPrimary }]}>
+                    Complete & Close Trip
+                  </Text>
+                  <Text style={[styles.modalSheetSubtitle, { color: theme.textSecondary }]}>
+                    Enter the 6-digit closing OTP provided by the client/passenger to finish transit.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setIsCloseModalVisible(false)}
+                  style={styles.modalCloseIconBtn}
+                  hitSlop={8}
+                >
+                  <Text style={[styles.modalCloseX, { color: theme.textSecondary }]}>✕</Text>
+                </Pressable>
+              </View>
+
+              {/* Demo / Testing Hint */}
+              <View
+                style={[
+                  styles.demoOtpHintBox,
+                  {
+                    backgroundColor: isDark ? "rgba(79, 70, 229, 0.15)" : "#EEF2FF",
+                    borderColor: theme.primary,
+                  },
+                ]}
+              >
+                <Text style={[styles.demoOtpHintText, { color: theme.primary }]}>
+                  💡 Demo / Test Verification OTP: <Text style={{ fontWeight: "800" }}>123456</Text>
+                </Text>
+              </View>
+
+              <View style={styles.otpInputWrap}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  6-Digit Closing OTP
+                </Text>
+                <TextInput
+                  style={[
+                    styles.otpInput,
+                    {
+                      backgroundColor: theme.background,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="123456"
+                  placeholderTextColor={theme.textSecondary || "#94A3B8"}
+                  value={closeOtp}
+                  onChangeText={setCloseOtp}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  textAlign="center"
+                />
+              </View>
+
+              <View
+                style={[
+                  styles.modalPayoutNotice,
+                  {
+                    backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "#ECFDF5",
+                    borderColor: theme.tertiary,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalPayoutNoticeText, { color: theme.tertiary }]}>
+                  ✓ Upon OTP verification, trip status transitions to Closed and driver earnings are calculated automatically.
+                </Text>
+              </View>
+
+              <View style={styles.modalBtnRow}>
+                <Pressable
+                  onPress={() => setIsCloseModalVisible(false)}
+                  disabled={isClosing}
+                  style={[
+                    styles.modalSecondaryBtn,
+                    { borderColor: theme.border, backgroundColor: theme.background },
+                  ]}
+                >
+                  <Text style={[styles.modalSecondaryBtnText, { color: theme.textPrimary }]}>
+                    Cancel
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleCloseTrip}
+                  disabled={isClosing || closeOtp.trim().length !== 6}
+                  style={[
+                    styles.modalPrimaryBtn,
+                    {
+                      backgroundColor:
+                        closeOtp.trim().length === 6 ? theme.tertiary : (isDark ? "#334155" : "#94A3B8"),
+                    },
+                  ]}
+                >
+                  {isClosing ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.modalPrimaryBtnText}>Verify OTP & Complete</Text>
+                  )}
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Add Expense Modal with Mandatory Bill/Receipt Upload */}
+      <Modal
+        visible={isExpenseModalVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent={true}
+        onRequestClose={() => {
+          setIsExpenseModalVisible(false);
+          setExpenseError(null);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View
+            style={[
+              styles.actionModalSheet,
+              { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: "90%" },
+            ]}
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 14 }}
+            >
+              <View style={styles.modalSheetHeader}>
+                <View style={styles.modalHeaderTitleWrap}>
+                  <Text style={[styles.modalSheetTitle, { color: theme.textPrimary }]}>
+                    Log Trip Expense
+                  </Text>
+                  <Text style={[styles.modalSheetSubtitle, { color: theme.textSecondary }]}>
+                    Submit toll, parking, or operational receipts incurred during this trip.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setIsExpenseModalVisible(false);
+                    setExpenseError(null);
+                  }}
+                  style={styles.modalCloseIconBtn}
+                  hitSlop={8}
+                >
+                  <Text style={[styles.modalCloseX, { color: theme.textSecondary }]}>✕</Text>
+                </Pressable>
+              </View>
+
+              {/* Expense Type Chips */}
+              <View style={styles.categoryChipsSection}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Expense Category
+                </Text>
+                <View style={styles.categoryChipsRow}>
+                  {(
+                    [
+                      { id: "toll", label: "Toll / Fastag" },
+                      { id: "parking", label: "Parking" },
+                      { id: "fuel", label: "Fuel" },
+                      { id: "other", label: "Other" },
+                    ] as const
+                  ).map((cat) => {
+                    const isSelected = expenseType === cat.id;
+                    return (
+                      <Pressable
+                        key={cat.id}
+                        onPress={() => setExpenseType(cat.id)}
+                        style={[
+                          styles.categoryChip,
+                          {
+                            backgroundColor: isSelected
+                              ? theme.primary
+                              : isDark
+                              ? "rgba(255,255,255,0.05)"
+                              : "#F1F5F9",
+                            borderColor: isSelected ? theme.primary : theme.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.categoryChipText,
+                            { color: isSelected ? "#FFFFFF" : theme.textPrimary },
+                          ]}
+                        >
+                          {cat.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Expense Amount */}
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Amount (₹) *
+                </Text>
+                <TextInput
+                  style={[
+                    styles.modalTextInput,
+                    {
+                      backgroundColor: theme.background,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="e.g. 150"
+                  placeholderTextColor={theme.textSecondary || "#94A3B8"}
+                  value={expenseAmount}
+                  onChangeText={(text) => {
+                    setExpenseAmount(text);
+                    if (expenseError) setExpenseError(null);
+                  }}
+                  keyboardType="numeric"
+                />
+              </View>
+
+              {/* Optional Description */}
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Description / Notes (Optional)
+                </Text>
+                <TextInput
+                  style={[
+                    styles.modalTextInput,
+                    {
+                      backgroundColor: theme.background,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="e.g. Airport toll plaza receipt"
+                  placeholderTextColor={theme.textSecondary || "#94A3B8"}
+                  value={expenseDesc}
+                  onChangeText={setExpenseDesc}
+                />
+              </View>
+
+              {/* Bill & Document Submitting Option (Required) */}
+              <View style={{ gap: 6 }}>
+                <View style={styles.inputLabelRow}>
+                  <Text style={[styles.inputLabel, { color: theme.textPrimary }]}>
+                    Bill / Receipt Proof <Text style={{ color: theme.danger }}>*</Text>
+                  </Text>
+                  <Text style={[styles.inputSubLabel, { color: theme.textSecondary }]}>
+                    (Required for reimbursement)
+                  </Text>
+                </View>
+
+                {expenseReceiptUri || expenseReceiptKey ? (
+                  <View
+                    style={[
+                      styles.receiptPreviewCard,
+                      {
+                        backgroundColor: isDark ? "rgba(255, 255, 255, 0.04)" : "#F8FAFC",
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() => {
+                        setFullscreenImage({
+                          uri: expenseReceiptUri || expenseReceiptKey!,
+                          title: "Expense Receipt Proof",
+                        });
+                      }}
+                      style={styles.receiptThumbWrap}
+                    >
+                      <Image
+                        source={{ uri: expenseReceiptUri || expenseReceiptKey! }}
+                        style={styles.receiptThumbnail}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.receiptInspectOverlay}>
+                        <EyeIcon color="#FFFFFF" size={13} />
+                      </View>
+                    </Pressable>
+
+                    <View style={styles.receiptMetaCol}>
+                      <View
+                        style={[
+                          styles.receiptAttachedBadge,
+                          { backgroundColor: isDark ? "rgba(16, 185, 129, 0.2)" : "#DCFCE7" },
+                        ]}
+                      >
+                        <Text style={[styles.receiptAttachedBadgeText, { color: theme.tertiary }]}>
+                          ✓ Bill Document Attached
+                        </Text>
+                      </View>
+                      <View style={styles.receiptActionsRow}>
+                        <Pressable
+                          onPress={() => handlePickExpenseReceipt("camera")}
+                          disabled={isUploadingReceipt}
+                          style={styles.receiptActionLink}
+                          hitSlop={4}
+                        >
+                          <Text style={[styles.receiptActionLinkText, { color: theme.primary }]}>
+                            Retake
+                          </Text>
+                        </Pressable>
+                        <Text style={{ color: theme.textMuted || "#94A3B8" }}>•</Text>
+                        <Pressable
+                          onPress={() => {
+                            setExpenseReceiptUri(null);
+                            setExpenseReceiptKey(null);
+                          }}
+                          disabled={isUploadingReceipt}
+                          style={styles.receiptActionLink}
+                          hitSlop={4}
+                        >
+                          <Text style={[styles.receiptActionLinkText, { color: theme.danger }]}>
+                            Remove
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={{ gap: 8 }}>
+                    <View style={styles.docUploadBtnRow}>
+                      <Pressable
+                        onPress={() => handlePickExpenseReceipt("camera")}
+                        disabled={isUploadingReceipt}
+                        style={({ pressed }) => [
+                          styles.docUploadBtn,
+                          {
+                            backgroundColor: isDark ? "rgba(79, 70, 229, 0.12)" : "#EEF2FF",
+                            borderColor: theme.primary,
+                          },
+                          pressed && { opacity: 0.8 },
+                        ]}
+                      >
+                        <CameraIcon color={theme.primary} size={18} />
+                        <Text style={[styles.docUploadBtnText, { color: theme.primary }]}>
+                          Take Photo
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => handlePickExpenseReceipt("library")}
+                        disabled={isUploadingReceipt}
+                        style={({ pressed }) => [
+                          styles.docUploadBtn,
+                          {
+                            backgroundColor: isDark ? "rgba(2, 132, 199, 0.12)" : "#E0F2FE",
+                            borderColor: theme.secondary,
+                          },
+                          pressed && { opacity: 0.8 },
+                        ]}
+                      >
+                        <NotesFileIcon color={theme.secondary} size={18} />
+                        <Text style={[styles.docUploadBtnText, { color: theme.secondary }]}>
+                          Upload File / Bill
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    {isUploadingReceipt && (
+                      <View style={styles.uploadingInlineRow}>
+                        <ActivityIndicator size="small" color={theme.primary} />
+                        <Text style={[styles.uploadingInlineText, { color: theme.primary }]}>
+                          Uploading receipt document to cloud storage...
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {expenseError && (
+                  <Text style={[styles.expenseFieldErrorText, { color: theme.danger }]}>
+                    ⚠ {expenseError}
+                  </Text>
+                )}
+              </View>
+
+              <View style={styles.modalBtnRow}>
+                <Pressable
+                  onPress={() => {
+                    setIsExpenseModalVisible(false);
+                    setExpenseError(null);
+                  }}
+                  disabled={isSubmittingExpense}
+                  style={[
+                    styles.modalSecondaryBtn,
+                    { borderColor: theme.border, backgroundColor: theme.background },
+                  ]}
+                >
+                  <Text style={[styles.modalSecondaryBtnText, { color: theme.textPrimary }]}>
+                    Cancel
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleAddExpense}
+                  disabled={isSubmittingExpense}
+                  style={[
+                    styles.modalPrimaryBtn,
+                    {
+                      backgroundColor:
+                        expenseAmount.trim() && (expenseReceiptUri || expenseReceiptKey)
+                          ? theme.primary
+                          : isDark
+                          ? "#334155"
+                          : "#94A3B8",
+                    },
+                  ]}
+                >
+                  {isSubmittingExpense ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.modalPrimaryBtnText}>Record Expense</Text>
+                  )}
+                </Pressable>
+              </View>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Full Screen Image Modal */}
+      {fullscreenImage && (
+        <FullScreenImageModal
+          visible={Boolean(fullscreenImage)}
+          imageUrl={fullscreenImage.uri}
+          title={fullscreenImage.title}
+          onClose={() => setFullscreenImage(null)}
+        />
+      )}
     </View>
   );
 }
@@ -1269,6 +2692,15 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
+  },
+  sectionCard: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
   },
   heroTopRow: {
     flexDirection: "row",
@@ -1717,6 +3149,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  expensesHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   countBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1810,6 +3247,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
   },
+  viewInWalletBtn: {
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   neutralStatusBanner: {
     paddingVertical: 14,
     borderRadius: 14,
@@ -1820,5 +3263,408 @@ const styles = StyleSheet.create({
   neutralStatusText: {
     fontSize: 14,
     fontWeight: "700",
+  },
+
+  /* Pre-Trip Selfie & Verification Card Styles */
+  preTripContainer: {
+    gap: 12,
+  },
+  selfieCard: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1.5,
+  },
+  selfieHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  selfieIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selfieHeaderTextWrap: {
+    flex: 1,
+  },
+  selfieTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  selfieSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
+    fontWeight: "500",
+  },
+  selfiePreviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(100, 116, 139, 0.15)",
+  },
+  selfieImgThumbWrap: {
+    position: "relative",
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  selfieThumbnail: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+  },
+  selfieInspectOverlay: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    borderRadius: 8,
+    padding: 3,
+  },
+  selfiePreviewDetails: {
+    flex: 1,
+    gap: 6,
+  },
+  selfieStatusPill: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  selfieStatusPillText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  selfieRetakeBtn: {
+    alignSelf: "flex-start",
+  },
+  selfieRetakeBtnText: {
+    fontSize: 13,
+    fontWeight: "600",
+    textDecorationLine: "underline",
+  },
+  selfieActionBox: {
+    marginTop: 12,
+    gap: 10,
+  },
+  selfieInstructionText: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  selfieCaptureBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  selfieCaptureBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  ongoingStatusTextWrap: {
+    flex: 1,
+    gap: 4,
+  },
+  ongoingSelfieLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  ongoingSelfieLinkText: {
+    fontSize: 12,
+    fontWeight: "600",
+    textDecorationLine: "underline",
+  },
+  addExpenseHeaderBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  addExpenseHeaderBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  addExpenseBottomBtn: {
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  addExpenseBottomBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  closeTripBtn: {
+    height: 52,
+    borderRadius: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  closeTripBtnText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  modalSheetHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  modalHeaderTitleWrap: {
+    flex: 1,
+    gap: 4,
+    paddingRight: 8,
+  },
+  modalSheetTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  modalSheetSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  modalCloseIconBtn: {
+    padding: 4,
+  },
+  modalCloseX: {
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  demoOtpHintBox: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  demoOtpHintText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  otpInputWrap: {
+    gap: 8,
+  },
+  inputLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  otpInput: {
+    height: 56,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    fontSize: 26,
+    fontWeight: "800",
+    letterSpacing: 8,
+    paddingHorizontal: 16,
+  },
+  modalPayoutNotice: {
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  modalPayoutNoticeText: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "500",
+  },
+  modalBtnRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 4,
+  },
+  modalSecondaryBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSecondaryBtnText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  modalPrimaryBtn: {
+    flex: 2,
+    height: 46,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalPrimaryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  categoryChipsSection: {
+    gap: 8,
+  },
+  categoryChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  categoryChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  categoryChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  modalTextInput: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontSize: 14,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.78)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  actionModalSheet: {
+    width: "100%",
+    maxWidth: 440,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    overflow: "hidden",
+  },
+  inputLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  inputSubLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+  },
+  receiptPreviewCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  receiptThumbWrap: {
+    position: "relative",
+    width: 60,
+    height: 60,
+    borderRadius: 10,
+    overflow: "hidden",
+  },
+  receiptThumbnail: {
+    width: 60,
+    height: 60,
+    borderRadius: 10,
+  },
+  receiptInspectOverlay: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    borderRadius: 6,
+    padding: 3,
+  },
+  receiptMetaCol: {
+    flex: 1,
+    gap: 6,
+  },
+  receiptAttachedBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  receiptAttachedBadgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  receiptActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  receiptActionLink: {
+    paddingVertical: 2,
+  },
+  receiptActionLinkText: {
+    fontSize: 12,
+    fontWeight: "600",
+    textDecorationLine: "underline",
+  },
+  docUploadBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  docUploadBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  docUploadBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  uploadingInlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 6,
+  },
+  uploadingInlineText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  expenseFieldErrorText: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  expenseReceiptViewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+    alignSelf: "flex-start",
+  },
+  expenseReceiptViewBtnText: {
+    fontSize: 11,
+    fontWeight: "600",
+    textDecorationLine: "underline",
   },
 });

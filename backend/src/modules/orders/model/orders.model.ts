@@ -26,6 +26,10 @@ export interface Order {
   company_name?: string;
   company_email?: string;
   company_phone?: string;
+  trip_id?: number;
+  trip_number?: string;
+  trip_status?: string;
+  closing_otp?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }

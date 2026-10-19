@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 import { Trip } from '../model/trips.model';
 import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
+import { OtpUtil } from '../../../shared/utils/otp.util';
 
 @Injectable()
 export class TripsRepository {
@@ -458,6 +459,7 @@ export class TripsRepository {
     }
 
     const tripNumber = data.trip_number || generateReferenceCode('TRP');
+    const closingOtp = data.closing_otp || OtpUtil.generateNumericOtp(6);
     const query = `
       INSERT INTO trips (
         trip_number,
@@ -483,9 +485,10 @@ export class TripsRepository {
         company_share_percent,
         driver_share_amount,
         company_share_amount,
-        company_snapshot
+        company_snapshot,
+        closing_otp
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
       RETURNING *
     `;
     const res = await pool.query<Trip>(query, [
@@ -513,8 +516,22 @@ export class TripsRepository {
       driverShareAmount,
       companyShareAmount,
       companySnapshot ? JSON.stringify(companySnapshot) : null,
+      closingOtp,
     ]);
-    return res.rows[0];
+
+    const createdTrip = res.rows[0];
+    if (createdTrip && closingOtp) {
+      try {
+        await pool.query(
+          `INSERT INTO otps (trip_id, otp_code, purpose, status, attempts, expires_at)
+           VALUES ($1, $2, 'trip_close', 'pending', 0, NOW() + INTERVAL '7 days')`,
+          [createdTrip.id, closingOtp],
+        );
+      } catch {
+        // non-blocking
+      }
+    }
+    return createdTrip;
   }
 
   async assignDriver(id: number, driverId: number, notes?: string): Promise<Trip | null> {
@@ -539,6 +556,7 @@ export class TripsRepository {
 
     const isNum = !isNaN(Number(id));
     const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
+    const fallbackOtp = OtpUtil.generateNumericOtp(6);
 
     const query = `
       UPDATE trips
@@ -551,6 +569,7 @@ export class TripsRepository {
           driver_license_expiry = COALESCE($7, driver_license_expiry),
           driver_address = COALESCE($8, driver_address),
           driver_snapshot = COALESCE($9::jsonb, driver_snapshot),
+          closing_otp = COALESCE(closing_otp, $10),
           updated_at = NOW()
       WHERE ${whereId}
       RETURNING *
@@ -565,8 +584,22 @@ export class TripsRepository {
       driverExpiry,
       driverAddress,
       driverSnapshot ? JSON.stringify(driverSnapshot) : null,
+      fallbackOtp,
     ]);
-    return res.rows[0] || null;
+
+    const updatedTrip = res.rows[0];
+    if (updatedTrip && updatedTrip.closing_otp) {
+      try {
+        await pool.query(
+          `INSERT INTO otps (trip_id, otp_code, purpose, status, attempts, expires_at)
+           VALUES ($1, $2, 'trip_close', 'pending', 0, NOW() + INTERVAL '7 days')`,
+          [updatedTrip.id, updatedTrip.closing_otp],
+        );
+      } catch {
+        // non-blocking
+      }
+    }
+    return updatedTrip || null;
   }
 
   async startTrip(id: number | string, startSelfieUrl?: string): Promise<Trip | null> {
@@ -582,6 +615,21 @@ export class TripsRepository {
       RETURNING id
     `;
     const res = await pool.query(query, [String(id), startSelfieUrl || null]);
+    if (!res.rows[0]) return null;
+    return this.findById(res.rows[0].id);
+  }
+
+  async updateStartSelfie(id: number | string, startSelfieUrl: string): Promise<Trip | null> {
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
+    const query = `
+      UPDATE trips
+      SET start_selfie_url = $2,
+          updated_at = NOW()
+      WHERE ${whereId}
+      RETURNING id
+    `;
+    const res = await pool.query(query, [String(id), startSelfieUrl]);
     if (!res.rows[0]) return null;
     return this.findById(res.rows[0].id);
   }
@@ -615,5 +663,19 @@ export class TripsRepository {
     `;
     const res = await pool.query<Trip>(query, [String(id), reason || null]);
     return res.rows[0] || null;
+  }
+
+  async addExpense(data: {
+    trip_id: number;
+    expense_type: string;
+    amount: number;
+    description?: string | null;
+    receipt_url: string;
+  }): Promise<void> {
+    await pool.query(
+      `INSERT INTO trip_expenses (trip_id, expense_type, amount, description, receipt_url)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [data.trip_id, data.expense_type, data.amount, data.description || null, data.receipt_url],
+    );
   }
 }

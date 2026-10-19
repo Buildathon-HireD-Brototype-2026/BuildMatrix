@@ -52,6 +52,13 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           start_time: new Date(),
         });
       }),
+      updateStartSelfie: jest.fn().mockImplementation((id: number, selfieUrl: string) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          start_selfie_url: selfieUrl,
+        });
+      }),
       completeTrip: jest.fn().mockImplementation((id: number, selfieUrl?: string) => {
         return Promise.resolve({
           ...mockTrip,
@@ -61,6 +68,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           end_time: new Date(),
         });
       }),
+      addExpense: jest.fn().mockResolvedValue(undefined),
     };
 
     mockOtpsService = {
@@ -188,6 +196,39 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         service.startTrip(101, {}, { id: 7, role: 'driver' })
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('should reject starting trip if pre-trip selfie is missing (DRV-203)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'assigned',
+        start_selfie_url: null,
+      });
+
+      await expect(
+        service.startTrip(101, {}, { id: 7, role: 'driver' })
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should upload pre-trip selfie for assigned trip (DRV-203)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'assigned',
+      });
+
+      const result = await service.uploadStartSelfie(
+        101,
+        'https://storage.hired.com/selfies/start_101.jpg',
+        { id: 7, role: 'driver' }
+      );
+
+      expect(result.start_selfie_url).toBe('https://storage.hired.com/selfies/start_101.jpg');
+      expect(mockTripsRepo.updateStartSelfie).toHaveBeenCalledWith(
+        101,
+        'https://storage.hired.com/selfies/start_101.jpg'
+      );
+    });
   });
 
   describe('Trip Close with OTP & Selfie', () => {
@@ -210,6 +251,101 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       });
       expect(result.status).toBe('completed');
       expect(result.closure_selfie_url).toBe('https://storage.hired.com/selfies/close_101.jpg');
+    });
+  });
+
+  describe('Trip Expenses with Mandatory Bill/Receipt Proof', () => {
+    it('should reject logging expense if trip is not ongoing (e.g. assigned)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'assigned',
+      });
+
+      await expect(
+        service.addTripExpense(
+          101,
+          {
+            expense_type: 'toll',
+            amount: 150,
+            receipt_url: 'https://storage.hired.com/receipts/toll_101.jpg',
+          },
+          { id: 7, role: 'driver' }
+        )
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject logging expense if bill / receipt document is missing', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+      });
+
+      await expect(
+        service.addTripExpense(
+          101,
+          {
+            expense_type: 'toll',
+            amount: 150,
+            description: 'Toll plaza',
+          },
+          { id: 7, role: 'driver' }
+        )
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject logging expense if amount is zero or negative', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+      });
+
+      await expect(
+        service.addTripExpense(
+          101,
+          {
+            expense_type: 'fuel',
+            amount: -50,
+            receipt_url: 'https://storage.hired.com/receipts/fuel_101.jpg',
+          },
+          { id: 7, role: 'driver' }
+        )
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should log expense when valid amount and bill receipt proof are supplied', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValue({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+        expenses: [
+          {
+            id: 1,
+            trip_id: 101,
+            expense_type: 'toll',
+            amount: 180,
+            description: 'Airport Expressway Toll',
+            receipt_url: 'https://storage.hired.com/receipts/toll_101.jpg',
+            created_at: new Date().toISOString(),
+          },
+        ],
+      });
+
+      const res = await service.addTripExpense(
+        101,
+        {
+          expense_type: 'toll',
+          amount: 180,
+          description: 'Airport Expressway Toll',
+          receipt_url: 'https://storage.hired.com/receipts/toll_101.jpg',
+        },
+        { id: 7, role: 'driver' }
+      );
+
+      expect(res.expenses).toHaveLength(1);
+      expect(res.expenses![0].receipt_url).toBe('https://storage.hired.com/receipts/toll_101.jpg');
     });
   });
 

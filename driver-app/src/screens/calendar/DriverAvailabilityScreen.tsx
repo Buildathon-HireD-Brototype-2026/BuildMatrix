@@ -5,7 +5,6 @@ import {
   View,
   ScrollView,
   Pressable,
-  SafeAreaView,
   Alert,
   ActivityIndicator,
   Modal,
@@ -32,7 +31,7 @@ import {
   updateAvailabilitySlot,
   deleteAvailabilitySlot,
 } from "../../services/availability.service";
-import { getKycState } from "../../services/kyc.service";
+import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
 import type {
@@ -93,28 +92,23 @@ export default function DriverAvailabilityScreen() {
   const [slotNotes, setSlotNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  const [kycState, setKycState] = useState<KycState | null>(null);
-  const [isLoadingKyc, setIsLoadingKyc] = useState<boolean>(true);
+  const kycState = useKycStore((state) => state.kycState);
+  const fetchKycState = useKycStore((state) => state.fetchKycState);
+  const isLoadingKyc = useKycStore((state) => state.isLoading);
   const [isRefreshingKyc, setIsRefreshingKyc] = useState<boolean>(false);
 
   const fetchKyc = useCallback(async (refresh = false) => {
     if (refresh) {
       setIsRefreshingKyc(true);
-    } else {
-      setIsLoadingKyc(true);
     }
     try {
-      const res = await getKycState();
-      if (res && res.data) {
-        setKycState(res.data);
-      }
+      await fetchKycState(refresh);
     } catch (err) {
       console.warn("Failed to fetch KYC state on availability screen:", err);
     } finally {
-      setIsLoadingKyc(false);
       setIsRefreshingKyc(false);
     }
-  }, []);
+  }, [fetchKycState]);
 
   useEffect(() => {
     fetchKyc();

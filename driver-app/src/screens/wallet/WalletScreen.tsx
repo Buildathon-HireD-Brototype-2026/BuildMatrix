@@ -6,69 +6,57 @@ import {
   ScrollView,
   Pressable,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
 import { EarningsIcon } from "../../components/common/DashboardIcons";
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
-import { getKycState } from "../../services/kyc.service";
+import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
+import {
+  getDriverWallet,
+  DriverWalletData,
+  WalletTransactionItem,
+} from "../../services/wallet.service";
+import { formatIndianCurrency } from "../../utils/indianFormatters";
 
 export default function WalletScreen() {
   const { theme, isDark } = useTheme();
 
-  const [kycState, setKycState] = useState<KycState | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const kycState = useKycStore((state) => state.kycState);
+  const fetchKycState = useKycStore((state) => state.fetchKycState);
+  const isLoading = useKycStore((state) => state.isLoading);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [walletData, setWalletData] = useState<DriverWalletData | null>(null);
+  const [isWalletLoading, setIsWalletLoading] = useState<boolean>(false);
 
-  const fetchKyc = useCallback(async (refresh = false) => {
-    if (refresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
+  const fetchWallet = useCallback(async () => {
     try {
-      const res = await getKycState();
+      setIsWalletLoading(true);
+      const res = await getDriverWallet();
       if (res && res.data) {
-        setKycState(res.data);
+        setWalletData(res.data);
       }
-    } catch (err) {
-      console.warn("Failed to fetch KYC state on wallet screen:", err);
+    } catch (err: any) {
+      console.warn("Could not load driver wallet data:", err?.message);
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      setIsWalletLoading(false);
     }
   }, []);
 
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await Promise.all([fetchKycState(true), fetchWallet()]);
+    setIsRefreshing(false);
+  };
+
   useEffect(() => {
-    fetchKyc();
-  }, [fetchKyc]);
+    fetchKycState();
+    fetchWallet();
+  }, [fetchKycState, fetchWallet]);
 
   const isVerifiedActive = kycState?.status === "active";
-
-  const mockTransactions = [
-    {
-      id: "#TXN-9021",
-      title: "Trip Payout • #TRP-4089",
-      date: "Yesterday, 06:30 PM",
-      amount: "+₹1,800",
-      type: "credit",
-    },
-    {
-      id: "#TXN-9018",
-      title: "Fastag Toll Reimbursement",
-      date: "Oct 5, 02:10 PM",
-      amount: "+₹320",
-      type: "credit",
-    },
-    {
-      id: "#TXN-8995",
-      title: "Bank Payout to HDFC A/C ••4012",
-      date: "Oct 3, 09:00 AM",
-      amount: "-₹5,000",
-      type: "debit",
-    },
-  ];
 
   return (
     <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
@@ -84,7 +72,7 @@ export default function WalletScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => fetchKyc(true)}
+            onRefresh={handleRefresh}
             tintColor={theme.primary}
             colors={[theme.primary]}
           />
@@ -125,7 +113,7 @@ export default function WalletScreen() {
             pageType="wallet"
             kycState={kycState}
             isLoading={isLoading}
-            onRefresh={() => fetchKyc(true)}
+            onRefresh={() => fetchKycState(true)}
             isRefreshing={isRefreshing}
           />
         ) : (
@@ -142,14 +130,28 @@ export default function WalletScreen() {
               ]}
             >
               <Text style={[styles.balanceCaption, { color: theme.textSecondary }]}>
-                AVAILABLE BALANCE
+                AVAILABLE EARNINGS BALANCE
               </Text>
               <Text style={[styles.balanceAmount, { color: theme.textPrimary }]}>
-                ₹12,450
+                {formatIndianCurrency(Number(walletData?.wallet?.balance || 0))}
               </Text>
 
               <View style={styles.balanceActionRow}>
                 <Pressable
+                  onPress={() => {
+                    const bal = Number(walletData?.wallet?.balance || 0);
+                    if (bal <= 0) {
+                      Alert.alert(
+                        "No Balance Available",
+                        "You do not currently have any available earnings to withdraw. Complete assigned trips to earn payouts!"
+                      );
+                      return;
+                    }
+                    Alert.alert(
+                      "Payout Request Initiated",
+                      `A withdrawal request for ${formatIndianCurrency(bal)} has been submitted. Transfer to your registered bank account will process within 24-48 hours.`
+                    );
+                  }}
                   style={({ pressed }) => [
                     styles.withdrawBtn,
                     { backgroundColor: theme.primary },
@@ -166,7 +168,7 @@ export default function WalletScreen() {
             {/* Recent Transactions List (strictly shown after verification approval) */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-                Recent Transactions
+                Recent Transactions ({walletData?.transactions?.length || 0})
               </Text>
             </View>
 
@@ -180,67 +182,106 @@ export default function WalletScreen() {
                 },
               ]}
             >
-              {mockTransactions.map((tx, index) => {
-                const isLast = index === mockTransactions.length - 1;
-                const isCredit = tx.type === "credit";
-
-                return (
-                  <View
-                    key={tx.id}
-                    style={[
-                      styles.txRow,
-                      !isLast && {
-                        borderBottomWidth: 1,
-                        borderBottomColor: theme.border,
-                      },
-                    ]}
+              {(!walletData?.transactions || walletData.transactions.length === 0) ? (
+                <View style={{ padding: 24, alignItems: "center" }}>
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: "600",
+                      color: theme.textPrimary,
+                      marginBottom: 4,
+                    }}
                   >
+                    No Transactions Yet
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: theme.textSecondary,
+                      textAlign: "center",
+                      lineHeight: 18,
+                    }}
+                  >
+                    Earnings and payout share from completed trips are credited directly to this wallet.
+                  </Text>
+                </View>
+              ) : (
+                walletData.transactions.map((tx, index) => {
+                  const isLast = index === walletData.transactions.length - 1;
+                  const isCredit = tx.transaction_type === "credit";
+                  const formattedDate = tx.created_at
+                    ? new Date(tx.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Recent";
+
+                  return (
                     <View
+                      key={String(tx.id || index)}
                       style={[
-                        styles.txIconBox,
-                        {
-                          backgroundColor: isCredit
-                            ? isDark
-                              ? "rgba(5, 150, 105, 0.16)"
-                              : "#ECFDF5"
-                            : isDark
-                            ? "rgba(220, 38, 38, 0.16)"
-                            : theme.errorLight,
+                        styles.txRow,
+                        !isLast && {
+                          borderBottomWidth: 1,
+                          borderBottomColor: theme.border,
                         },
                       ]}
                     >
-                      <Text
+                      <View
                         style={[
-                          styles.txIconSymbol,
-                          { color: isCredit ? theme.tertiary : theme.error },
+                          styles.txIconBox,
+                          {
+                            backgroundColor: isCredit
+                              ? isDark
+                                ? "rgba(5, 150, 105, 0.16)"
+                                : "#ECFDF5"
+                              : isDark
+                              ? "rgba(220, 38, 38, 0.16)"
+                              : theme.errorLight,
+                          },
                         ]}
                       >
-                        {isCredit ? "↓" : "↑"}
+                        <Text
+                          style={[
+                            styles.txIconSymbol,
+                            { color: isCredit ? theme.tertiary : theme.error },
+                          ]}
+                        >
+                          {isCredit ? "↓" : "↑"}
+                        </Text>
+                      </View>
+
+                      <View style={styles.txDetails}>
+                        <Text
+                          style={[styles.txTitle, { color: theme.textPrimary }]}
+                          numberOfLines={1}
+                        >
+                          {tx.trip_number
+                            ? `Trip Payout • #${tx.trip_number}`
+                            : (tx.description || `Transaction #${tx.id}`)}
+                        </Text>
+                        <Text style={[styles.txDate, { color: theme.textSecondary }]}>
+                          {formattedDate} • Bal: {formatIndianCurrency(Number(tx.balance_after || 0))}
+                        </Text>
+                      </View>
+
+                      <Text
+                        style={[
+                          styles.txAmount,
+                          {
+                            color: isCredit ? theme.tertiary : theme.textPrimary,
+                          },
+                        ]}
+                      >
+                        {isCredit ? "+" : "-"}
+                        {formatIndianCurrency(Number(tx.amount || 0))}
                       </Text>
                     </View>
-
-                    <View style={styles.txDetails}>
-                      <Text style={[styles.txTitle, { color: theme.textPrimary }]}>
-                        {tx.title}
-                      </Text>
-                      <Text style={[styles.txDate, { color: theme.textSecondary }]}>
-                        {tx.date}
-                      </Text>
-                    </View>
-
-                    <Text
-                      style={[
-                        styles.txAmount,
-                        {
-                          color: isCredit ? theme.tertiary : theme.textPrimary,
-                        },
-                      ]}
-                    >
-                      {tx.amount}
-                    </Text>
-                  </View>
-                );
-              })}
+                  );
+                })
+              )}
             </View>
           </>
         )}

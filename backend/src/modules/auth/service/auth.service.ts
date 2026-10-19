@@ -59,6 +59,9 @@ export class AuthService {
     if (user.company_id !== null && user.company_id !== undefined) {
       result.company_id = user.company_id;
     }
+    if (user.kyc_status) {
+      result.kyc_status = user.kyc_status;
+    }
     return result;
   }
 
@@ -73,6 +76,7 @@ export class AuthService {
       phone: user.phone || null,
       role: user.role,
       ...(user.company_id ? { company_id: user.company_id } : {}),
+      ...(user.kyc_status ? { kyc_status: user.kyc_status } : {}),
     };
 
     // Short-lived Access Token (Configurable via JWT_ACCESS_EXPIRES_IN / JWT_ACCESS_SECRET)
@@ -292,13 +296,18 @@ export class AuthService {
       });
     }
 
-    const tokens = await this.generateTokens(user, ipAddress, userAgent);
-    this.logger.log(`[Authentication Success] Driver ${user.phone} (ID: ${user.id}) logged in`);
+    const driverUser = {
+      ...user,
+      kyc_status: driverStatus || 'onboarding',
+    };
+
+    const tokens = await this.generateTokens(driverUser, ipAddress, userAgent);
+    this.logger.log(`[Authentication Success] Driver ${user.phone} (ID: ${user.id}) logged in with KYC status: ${driverUser.kyc_status}`);
 
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: this.sanitizeUser(user),
+      user: this.sanitizeUser(driverUser),
     };
   }
 
@@ -408,6 +417,7 @@ export class AuthService {
           message: 'Driver account has been suspended, blocked, or deactivated.',
         });
       }
+      user.kyc_status = driverStatus || 'onboarding';
     }
 
     const activeTokens = await this.authRepository.findActiveRefreshTokensByUser(userId);

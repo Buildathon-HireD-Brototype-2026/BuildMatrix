@@ -10,6 +10,25 @@ export class WalletService {
 
   constructor(private readonly walletRepository: WalletRepository) {}
 
+  async resolveDriverId(userIdOrDriverId: number | string): Promise<number | null> {
+    const numericId = Number(userIdOrDriverId);
+    if (!numericId) return null;
+
+    // Check if it's already a driver ID
+    const driverCheck = await this.walletRepository.checkDriverExists(numericId);
+    if (driverCheck) {
+      return numericId;
+    }
+
+    // Check if it's a user ID linked to a driver
+    const driverByUserId = await this.walletRepository.findDriverIdByUserId(numericId);
+    if (driverByUserId) {
+      return driverByUserId;
+    }
+
+    return null;
+  }
+
   async getDriverWallet(driverId: number): Promise<{ wallet: Wallet; transactions: WalletTransaction[] }> {
     const wallet = await this.walletRepository.findByDriverId(driverId);
     const transactions = await this.walletRepository.findTransactions(wallet.id);

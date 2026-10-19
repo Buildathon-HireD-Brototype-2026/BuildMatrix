@@ -16,6 +16,8 @@ export interface DriverFullProfile {
   license_expiry: string | null;
   license_types: string[];
   driver_status: string;
+  kyc_status: string;
+  rejection_reason?: string | null;
   driver_created_at: string;
 }
 
@@ -154,6 +156,8 @@ export class DriversRepository {
         d.license_expiry,
         d.license_types,
         d.status    AS driver_status,
+        d.status    AS kyc_status,
+        d.rejection_reason,
         d.created_at AS driver_created_at
       FROM users u
       INNER JOIN drivers d ON d.user_id = u.id

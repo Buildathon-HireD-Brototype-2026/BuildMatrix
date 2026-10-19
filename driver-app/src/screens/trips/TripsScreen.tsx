@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -7,8 +7,10 @@ import {
   RefreshControl,
   Pressable,
   ActivityIndicator,
+  TextInput,
+  Alert,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
 import { TripsTruckIcon } from "../../components/common/DashboardIcons";
@@ -17,11 +19,21 @@ import {
   WalletPayoutIcon,
   ChevronRightIcon,
   CalendarClockIcon,
+  LayersFilterIcon,
+  LiveRadarIcon,
+  CheckmarkDoubleIcon,
+  ClockPendingIcon,
+  SearchInputIcon,
+  CloseCircleClearIcon,
+  ArrowRightSlimIcon,
+  MapPinPickupIcon,
+  FlagDestinationIcon,
+  CarFrontIcon,
 } from "../../components/trip/TripIcons";
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
-import { getKycState } from "../../services/kyc.service";
+import { useKycStore } from "../../store/kyc.store";
+import { useAuthStore } from "../../store/auth.store";
 import { getDriverTrips } from "../../services/trip.service";
-import type { KycState } from "../../types/kyc";
 import type { Trip, TripStatus } from "../../types/trip";
 
 type FilterKey = "all" | "ongoing" | "assigned" | "completed";
@@ -30,122 +42,324 @@ export default function TripsScreen() {
   const router = useRouter();
   const { theme, isDark } = useTheme();
 
-  const [kycState, setKycState] = useState<KycState | null>(null);
+  const kycState = useKycStore((state) => state.kycState);
+  const fetchKycState = useKycStore((state) => state.fetchKycState);
+  const authUser = useAuthStore((state) => state.user);
+
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<FilterKey>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = useCallback(async (refresh = false) => {
-    if (refresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setError(null);
-
-    try {
-      // 1. Fetch KYC Verification status
-      const kycRes = await getKycState();
-      if (kycRes && kycRes.data) {
-        setKycState(kycRes.data);
+  const fetchData = useCallback(
+    async (refresh = false, silent = false) => {
+      if (refresh) {
+        setIsRefreshing(true);
+      } else if (!silent) {
+        setIsLoading(true);
       }
+      setError(null);
 
-      // 2. Fetch driver's dynamic assigned trips (DRV-201)
-      if (kycRes?.data?.status === "active") {
-        const tripsRes = await getDriverTrips();
-        if (tripsRes && Array.isArray(tripsRes.data)) {
-          setTrips(tripsRes.data);
+      try {
+        // 1. Fetch KYC Verification status (skips API call if active or cached in RAM)
+        const currentKyc = await fetchKycState(refresh);
+
+        const isVerified =
+          currentKyc?.status === "active" ||
+          kycState?.status === "active" ||
+          authUser?.kyc_status === "active";
+
+        // 2. Fetch driver's dynamic assigned trips (DRV-201)
+        if (isVerified) {
+          const tripsRes = await getDriverTrips();
+          if (tripsRes && Array.isArray(tripsRes.data)) {
+            setTrips(tripsRes.data);
+          }
+        }
+      } catch (err: any) {
+        console.warn("Failed to fetch trips:", err);
+        setError(
+          err?.response?.data?.message ||
+            "Could not retrieve assigned trips. Please pull to refresh."
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [fetchKycState, kycState?.status, authUser?.kyc_status]
+  );
+
+  // Automatically refresh whenever screen comes into focus (e.g. returning from TripDetailsScreen)
+  useFocusEffect(
+    useCallback(() => {
+      fetchData(false, trips.length > 0);
+    }, [fetchData, trips.length])
+  );
+
+  const isVerifiedActive =
+    kycState?.status === "active" || authUser?.kyc_status === "active";
+
+  /**
+   * Human-friendly date and time formatter.
+   * Transforms raw database ISO strings and "14:36:00" timestamps into "15 Oct 2026 • 02:36 PM"
+   */
+  const formatTripDisplayDateTime = (trip: Trip) => {
+    // 1. If explicit requested_date is present
+    if (trip.requested_date) {
+      let datePart = trip.requested_date;
+      try {
+        const d = new Date(trip.requested_date);
+        if (!isNaN(d.getTime())) {
+          datePart = d.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          });
+        }
+      } catch {}
+
+      let timePart = "";
+      if (trip.requested_time) {
+        const parts = String(trip.requested_time).split(":");
+        if (parts.length >= 2) {
+          let h = parseInt(parts[0], 10);
+          const m = parts[1];
+          const ampm = h >= 12 ? "PM" : "AM";
+          h = h % 12 || 12;
+          timePart = `${String(h).padStart(2, "0")}:${m} ${ampm}`;
+        } else {
+          timePart = String(trip.requested_time);
         }
       }
-    } catch (err: any) {
-      console.warn("Failed to fetch trips or KYC state:", err);
-      setError(
-        err?.response?.data?.message ||
-          "Could not retrieve assigned trips. Please pull to refresh."
-      );
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+
+      return timePart ? `${datePart} • ${timePart}` : datePart;
     }
-  }, []);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  const isVerifiedActive = kycState?.status === "active";
-
-  const formatTripDate = (trip: Trip) => {
-    if (trip.requested_date || trip.requested_time) {
-      return [trip.requested_date, trip.requested_time]
-        .filter(Boolean)
-        .join(" at ");
-    }
+    // 2. Fallback to scheduled_at
     if (trip.scheduled_at) {
       try {
         const d = new Date(trip.scheduled_at);
-        return d.toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-      } catch {
-        return String(trip.scheduled_at);
-      }
+        if (!isNaN(d.getTime())) {
+          const datePart = d.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          });
+          const timePart = d.toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          });
+          return `${datePart} • ${timePart}`;
+        }
+      } catch {}
     }
+
+    // 3. Fallback to created_at
     if (trip.created_at) {
       try {
         const d = new Date(trip.created_at);
-        return d.toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-      } catch {
-        return String(trip.created_at);
-      }
+        if (!isNaN(d.getTime())) {
+          const datePart = d.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          });
+          const timePart = d.toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+          });
+          return `${datePart} • ${timePart}`;
+        }
+      } catch {}
     }
+
     return "Scheduled Dispatch";
   };
 
+  /**
+   * Parses address into a prominent primary city/locality and secondary details line
+   */
+  const parseLocationDisplay = (rawLoc?: string | null) => {
+    if (!rawLoc || !rawLoc.trim()) {
+      return { main: "Location not specified", sub: "" };
+    }
+    const parts = rawLoc.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length <= 1) {
+      return { main: parts[0] || rawLoc, sub: "" };
+    }
+    // Main is first 2 elements (e.g. 'Kannur, Kerala')
+    const main = parts.slice(0, Math.min(2, parts.length)).join(", ");
+    // Sub is the rest (e.g. '670004, India')
+    const sub = parts.slice(Math.min(2, parts.length)).join(", ");
+    return { main, sub };
+  };
+
+  /**
+   * Status styling with clear contrast, glowing borders, and action hints
+   */
   const getStatusBadge = (status: TripStatus | string) => {
-    switch (status) {
+    const s = String(status || "").toLowerCase();
+    switch (s) {
       case "assigned":
         return {
           label: "ASSIGNED",
-          color: theme.primary,
-          bg: isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF",
+          color: isDark ? "#A5B4FC" : "#4338CA",
+          bg: isDark ? "rgba(99, 102, 241, 0.22)" : "#EEF2FF",
+          border: isDark ? "rgba(129, 140, 248, 0.35)" : "#C7D2FE",
+          accentColor: "#6366F1",
+          actionText: "Start Trip",
+          actionBg: theme.primary,
         };
       case "ongoing":
         return {
-          label: "ONGOING",
-          color: theme.secondary,
-          bg: isDark ? "rgba(2, 132, 199, 0.2)" : "#E0F2FE",
+          label: "LIVE ONGOING",
+          color: isDark ? "#38BDF8" : "#0284C7",
+          bg: isDark ? "rgba(2, 132, 199, 0.22)" : "#E0F2FE",
+          border: isDark ? "rgba(56, 189, 248, 0.4)" : "#BAE6FD",
+          accentColor: "#0284C7",
+          actionText: "Resume Trip",
+          actionBg: "#0284C7",
         };
       case "completed":
         return {
           label: "COMPLETED",
-          color: theme.tertiary,
+          color: isDark ? "#34D399" : "#059669",
           bg: isDark ? "rgba(16, 185, 129, 0.2)" : "#DCFCE7",
+          border: isDark ? "rgba(52, 211, 153, 0.35)" : "#BBF7D0",
+          accentColor: "#10B981",
+          actionText: "View Dossier",
+          actionBg: isDark ? "rgba(255, 255, 255, 0.08)" : "#F1F5F9",
         };
       case "cancelled":
         return {
           label: "CANCELLED",
-          color: theme.danger,
+          color: isDark ? "#F87171" : "#DC2626",
           bg: isDark ? "rgba(239, 68, 68, 0.2)" : "#FEE2E2",
+          border: isDark ? "rgba(248, 113, 113, 0.35)" : "#FECACA",
+          accentColor: "#EF4444",
+          actionText: "Details",
+          actionBg: isDark ? "rgba(255, 255, 255, 0.08)" : "#F1F5F9",
         };
       default:
         return {
-          label: String(status).toUpperCase(),
+          label: String(status || "").toUpperCase(),
           color: theme.textMuted,
           bg: isDark ? "rgba(100, 116, 139, 0.2)" : "#F1F5F9",
+          border: theme.border,
+          accentColor: theme.textMuted,
+          actionText: "Details",
+          actionBg: theme.primary,
         };
     }
   };
+
+  // Filter Counts
+  const ongoingCount = useMemo(
+    () =>
+      trips.filter((t) => String(t.status || "").toLowerCase() === "ongoing")
+        .length,
+    [trips]
+  );
+  const assignedCount = useMemo(
+    () =>
+      trips.filter((t) => String(t.status || "").toLowerCase() === "assigned")
+        .length,
+    [trips]
+  );
+  const completedCount = useMemo(
+    () =>
+      trips.filter((t) => String(t.status || "").toLowerCase() === "completed")
+        .length,
+    [trips]
+  );
+
+  // Filtered List
+  const filteredTrips = useMemo(() => {
+    return trips.filter((trip) => {
+      const tripStatusNorm = String(trip.status || "").toLowerCase();
+      // 1. Status Filter
+      if (selectedFilter !== "all" && tripStatusNorm !== selectedFilter) {
+        return false;
+      }
+      // 2. Search Query (trip_number, id, pickup, drop, company)
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const tripNum = (trip.trip_number || `TRP-${trip.id}`).toLowerCase();
+        const pickup = (trip.pickup_location || "").toLowerCase();
+        const drop = (trip.drop_location || "").toLowerCase();
+        const company = (trip.company_name || "").toLowerCase();
+        return (
+          tripNum.includes(q) ||
+          pickup.includes(q) ||
+          drop.includes(q) ||
+          company.includes(q)
+        );
+      }
+      return true;
+    });
+  }, [trips, selectedFilter, searchQuery]);
+
+  const tabs: {
+    key: FilterKey;
+    label: string;
+    count: number;
+    icon: (isActive: boolean) => React.ReactNode;
+    activeColor: string;
+  }[] = [
+    {
+      key: "all",
+      label: "All Trips",
+      count: trips.length,
+      icon: (isActive) => (
+        <LayersFilterIcon
+          color={isActive ? "#FFFFFF" : isDark ? "#94A3B8" : "#64748B"}
+          size={14}
+        />
+      ),
+      activeColor: theme.primary,
+    },
+    {
+      key: "ongoing",
+      label: "Ongoing",
+      count: ongoingCount,
+      icon: (isActive) => (
+        <LiveRadarIcon
+          color={isActive ? "#FFFFFF" : isDark ? "#38BDF8" : "#0284C7"}
+          size={14}
+        />
+      ),
+      activeColor: "#0284C7",
+    },
+    {
+      key: "assigned",
+      label: "Assigned",
+      count: assignedCount,
+      icon: (isActive) => (
+        <ClockPendingIcon
+          color={isActive ? "#FFFFFF" : isDark ? "#A5B4FC" : "#6366F1"}
+          size={14}
+        />
+      ),
+      activeColor: "#6366F1",
+    },
+    {
+      key: "completed",
+      label: "Completed",
+      count: completedCount,
+      icon: (isActive) => (
+        <CheckmarkDoubleIcon
+          color={isActive ? "#FFFFFF" : isDark ? "#34D399" : "#10B981"}
+          size={14}
+        />
+      ),
+      activeColor: "#059669",
+    },
+  ];
 
   return (
     <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
@@ -167,7 +381,7 @@ export default function TripsScreen() {
           />
         }
       >
-        {/* Page Title Section */}
+        {/* Page Title & Status Banner */}
         <View style={styles.headerRow}>
           <View style={styles.titleWithIcon}>
             <View
@@ -183,9 +397,19 @@ export default function TripsScreen() {
               <TripsTruckIcon color={theme.primary} size={22} />
             </View>
             <View style={styles.titleTextCol}>
-              <Text style={[styles.title, { color: theme.textPrimary }]}>
-                My Trips
-              </Text>
+              <View style={styles.titleTopBadgeRow}>
+                <Text style={[styles.title, { color: theme.textPrimary }]}>
+                  My Trips
+                </Text>
+                {ongoingCount > 0 ? (
+                  <View style={styles.liveOngoingHeaderPill}>
+                    <View style={styles.livePulseDot} />
+                    <Text style={styles.liveOngoingHeaderText}>
+                      {ongoingCount} LIVE
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
                 {isVerifiedActive
                   ? "Assigned dispatches and journey logs"
@@ -195,8 +419,7 @@ export default function TripsScreen() {
           </View>
         </View>
 
-        {/* Verification Lifecycle Gate:
-            Drivers in onboarding, under review, or unverified status ONLY see their current verification status */}
+        {/* Verification Lifecycle Gate */}
         {!isVerifiedActive ? (
           <VerificationStatusGate
             pageType="trips"
@@ -279,141 +502,224 @@ export default function TripsScreen() {
           </View>
         ) : (
           <>
-            {/* Interactive Filter Pills */}
-            {(() => {
-              const ongoingCount = trips.filter((t) => t.status === "ongoing").length;
-              const assignedCount = trips.filter((t) => t.status === "assigned").length;
-              const completedCount = trips.filter((t) => t.status === "completed").length;
+            {/* 1. Sleek Search Input Bar */}
+            <View
+              style={[
+                styles.searchBarContainer,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(30, 41, 59, 0.65)"
+                    : "#FFFFFF",
+                  borderColor: isDark
+                    ? "rgba(255, 255, 255, 0.08)"
+                    : theme.border,
+                },
+              ]}
+            >
+              <SearchInputIcon color={theme.textMuted} size={16} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.textPrimary }]}
+                placeholder="Search trip ID, city, or company..."
+                placeholderTextColor={theme.textMuted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+                clearButtonMode="never"
+              />
+              {searchQuery.trim().length > 0 && (
+                <Pressable
+                  onPress={() => setSearchQuery("")}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={styles.searchClearBtn}
+                >
+                  <CloseCircleClearIcon color={theme.textMuted} size={16} />
+                </Pressable>
+              )}
+            </View>
 
-              const tabs: { key: FilterKey; label: string; count: number }[] = [
-                { key: "all", label: "All", count: trips.length },
-                { key: "ongoing", label: "Ongoing", count: ongoingCount },
-                { key: "assigned", label: "Assigned", count: assignedCount },
-                { key: "completed", label: "Completed", count: completedCount },
-              ];
-
-              return (
-                <View style={styles.filterContainer}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.filterScroll}
-                  >
-                    {tabs.map((tab) => {
-                      const isActive = selectedFilter === tab.key;
-                      return (
-                        <Pressable
-                          key={tab.key}
-                          onPress={() => setSelectedFilter(tab.key)}
-                          style={({ pressed }) => [
-                            styles.filterPill,
+            {/* 2. Interactive Filter Section */}
+            <View style={styles.filterSection}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterScroll}
+              >
+                {tabs.map((tab) => {
+                  const isActive = selectedFilter === tab.key;
+                  return (
+                    <Pressable
+                      key={tab.key}
+                      onPress={() => setSelectedFilter(tab.key)}
+                      style={({ pressed }) => [
+                        styles.filterPill,
+                        {
+                          backgroundColor: isActive
+                            ? tab.activeColor
+                            : isDark
+                            ? "rgba(30, 41, 59, 0.7)"
+                            : "#FFFFFF",
+                          borderColor: isActive
+                            ? tab.activeColor
+                            : isDark
+                            ? "rgba(255, 255, 255, 0.08)"
+                            : theme.border,
+                          shadowColor: isActive ? tab.activeColor : "transparent",
+                          shadowOpacity: isActive ? 0.35 : 0,
+                          shadowRadius: 6,
+                          elevation: isActive ? 3 : 1,
+                        },
+                        pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
+                      ]}
+                    >
+                      <View style={styles.filterPillIconRow}>
+                        {tab.icon(isActive)}
+                        <Text
+                          style={[
+                            styles.filterPillText,
                             {
-                              backgroundColor: isActive
-                                ? theme.primary
+                              color: isActive
+                                ? "#FFFFFF"
                                 : isDark
-                                ? "rgba(255, 255, 255, 0.05)"
-                                : "#F1F5F9",
-                              borderColor: isActive
-                                ? theme.primary
-                                : isDark
-                                ? "rgba(255, 255, 255, 0.08)"
-                                : theme.border,
+                                ? "#CBD5E1"
+                                : theme.textPrimary,
+                              fontWeight: isActive ? "800" : "600",
                             },
-                            pressed && { opacity: 0.8 },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.filterPillText,
-                              {
-                                color: isActive ? "#FFFFFF" : theme.textSecondary,
-                                fontWeight: isActive ? "800" : "600",
-                              },
-                            ]}
-                          >
-                            {tab.label}
-                          </Text>
-                          <View
-                            style={[
-                              styles.filterCountPill,
-                              {
-                                backgroundColor: isActive
-                                  ? "rgba(255, 255, 255, 0.25)"
-                                  : isDark
-                                  ? "rgba(255, 255, 255, 0.08)"
-                                  : "#E2E8F0",
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.filterCountPillText,
-                                {
-                                  color: isActive ? "#FFFFFF" : theme.textPrimary,
-                                },
-                              ]}
-                            >
-                              {tab.count}
-                            </Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              );
-            })()}
+                          {tab.label}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.filterCountBadge,
+                          {
+                            backgroundColor: isActive
+                              ? "rgba(255, 255, 255, 0.28)"
+                              : isDark
+                              ? "rgba(255, 255, 255, 0.08)"
+                              : "#F1F5F9",
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.filterCountText,
+                            {
+                              color: isActive
+                                ? "#FFFFFF"
+                                : isDark
+                                ? "#E2E8F0"
+                                : theme.textSecondary,
+                            },
+                          ]}
+                        >
+                          {tab.count}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
 
-            {/* Filtered Dynamic Trips Cards List */}
-            {(() => {
-              const filteredTrips = trips.filter((trip) => {
-                if (selectedFilter === "all") return true;
-                return trip.status === selectedFilter;
-              });
-
-              if (filteredTrips.length === 0) {
-                return (
-                  <View
-                    style={[
-                      styles.emptyFilteredBox,
-                      {
-                        backgroundColor: theme.surface,
-                        borderColor: theme.border,
-                      },
-                    ]}
+              {/* Status & Search Summary Strip */}
+              <View style={styles.filterMetaRow}>
+                <Text
+                  style={[styles.filterMetaText, { color: theme.textSecondary }]}
+                >
+                  {selectedFilter === "all"
+                    ? `Showing all ${filteredTrips.length} dispatches`
+                    : `Showing ${filteredTrips.length} ${selectedFilter} dispatch${
+                        filteredTrips.length !== 1 ? "es" : ""
+                      }`}
+                  {searchQuery.trim() ? ` matching "${searchQuery.trim()}"` : ""}
+                </Text>
+                {(selectedFilter !== "all" || searchQuery.trim().length > 0) && (
+                  <Pressable
+                    onPress={() => {
+                      setSelectedFilter("all");
+                      setSearchQuery("");
+                    }}
+                    style={styles.resetFiltersBtn}
                   >
                     <Text
                       style={[
-                        styles.emptyFilteredTitle,
-                        { color: theme.textPrimary },
+                        styles.resetFiltersBtnText,
+                        { color: theme.primary },
                       ]}
                     >
-                      No {selectedFilter.charAt(0).toUpperCase() + selectedFilter.slice(1)} Trips
+                      Reset Filter
                     </Text>
-                    <Text
-                      style={[
-                        styles.emptyFilteredSubtitle,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      There are currently no trips matching this filter.
-                    </Text>
-                    <Pressable
-                      onPress={() => setSelectedFilter("all")}
-                      style={[
-                        styles.viewAllFilterBtn,
-                        { backgroundColor: theme.primary },
-                      ]}
-                    >
-                      <Text style={styles.viewAllFilterBtnText}>Show All Trips</Text>
-                    </Pressable>
-                  </View>
-                );
-              }
+                  </Pressable>
+                )}
+              </View>
+            </View>
 
-              return filteredTrips.map((trip) => {
+            {/* 3. Filtered Dynamic Trips Cards List */}
+            {filteredTrips.length === 0 ? (
+              <View
+                style={[
+                  styles.emptyFilteredBox,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.emptyFilterCircle,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(79, 70, 229, 0.1)"
+                        : "#EEF2FF",
+                    },
+                  ]}
+                >
+                  <SearchInputIcon color={theme.primary} size={24} />
+                </View>
+                <Text
+                  style={[
+                    styles.emptyFilteredTitle,
+                    { color: theme.textPrimary },
+                  ]}
+                >
+                  No Matching Trips Found
+                </Text>
+                <Text
+                  style={[
+                    styles.emptyFilteredSubtitle,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  {searchQuery.trim()
+                    ? `No trips match "${searchQuery.trim()}". Try clearing your search keyword.`
+                    : `There are currently no trips with status "${selectedFilter}".`}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    setSelectedFilter("all");
+                    setSearchQuery("");
+                  }}
+                  style={[
+                    styles.viewAllFilterBtn,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <Text style={styles.viewAllFilterBtnText}>
+                    Show All Trips
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              filteredTrips.map((trip) => {
                 const badge = getStatusBadge(trip.status);
-                const isOngoing = trip.status === "ongoing";
+                const isOngoing = String(trip.status || "").toLowerCase() === "ongoing";
+                const isAssigned = String(trip.status || "").toLowerCase() === "assigned";
+                const pickupParsed = parseLocationDisplay(trip.pickup_location);
+                const dropParsed = parseLocationDisplay(trip.drop_location);
+                const tripReference =
+                  trip.trip_number || (trip.id ? `#TRP-${trip.id}` : "TRIP");
+
                 const driverPayout =
                   trip.driver_share_amount != null
                     ? Number(trip.driver_share_amount)
@@ -427,50 +733,72 @@ export default function TripsScreen() {
                 return (
                   <Pressable
                     key={trip.id}
-                    onPress={() => router.push(`/trip/${trip.id}`)}
+                    onPress={() =>
+                      router.push(`/trip/${trip.trip_number || trip.id}`)
+                    }
                     style={({ pressed }) => [
                       styles.tripCard,
                       {
                         backgroundColor: theme.surface,
-                        borderColor: isDark
-                          ? isOngoing
-                            ? "rgba(2, 132, 199, 0.4)"
-                            : theme.border
-                          : isOngoing
-                          ? "rgba(2, 132, 199, 0.3)"
+                        borderColor: isOngoing
+                          ? isDark
+                            ? "rgba(2, 132, 199, 0.5)"
+                            : "rgba(2, 132, 199, 0.4)"
+                          : isDark
+                          ? "rgba(255, 255, 255, 0.08)"
                           : theme.border,
+                        borderLeftColor: badge.accentColor,
                         shadowColor: isDark ? "#000000" : "#0F172A",
                       },
-                      pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+                      pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
                     ]}
                   >
+                    {/* Top Row: Trip ID Badge + Status Pill */}
                     <View style={styles.cardTopRow}>
                       <View style={styles.tripIdCol}>
-                        <Text style={[styles.tripId, { color: theme.primary }]}>
-                          {trip.trip_number || `#TRP-${trip.id}`}
-                        </Text>
+                        <View style={styles.tripIdBadgeRow}>
+                          <Text
+                            style={[
+                              styles.tripIdText,
+                              { color: theme.primary },
+                            ]}
+                          >
+                            {tripReference}
+                          </Text>
+                        </View>
                         <View style={styles.dateRow}>
-                          <CalendarClockIcon color={theme.textMuted} size={13} />
+                          <CalendarClockIcon
+                            color={theme.textMuted}
+                            size={12}
+                          />
                           <Text
                             style={[
                               styles.tripDate,
                               { color: theme.textSecondary },
                             ]}
                           >
-                            {formatTripDate(trip)}
+                            {formatTripDisplayDateTime(trip)}
                           </Text>
                         </View>
                       </View>
 
+                      {/* Status Badge with glowing pill */}
                       <View
                         style={[
                           styles.statusBadge,
                           {
                             backgroundColor: badge.bg,
+                            borderColor: badge.border,
                           },
                         ]}
                       >
-                        {isOngoing && <View style={styles.cardStatusLiveDot} />}
+                        {isOngoing ? (
+                          <View style={styles.liveOngoingDot} />
+                        ) : isAssigned ? (
+                          <ClockPendingIcon color={badge.color} size={11} />
+                        ) : (
+                          <CheckmarkDoubleIcon color={badge.color} size={11} />
+                        )}
                         <Text
                           style={[styles.statusText, { color: badge.color }]}
                         >
@@ -479,116 +807,184 @@ export default function TripsScreen() {
                       </View>
                     </View>
 
-                    {/* Company Name if present */}
-                    {trip.company_name && (
-                      <View
-                        style={[
-                          styles.companyRow,
-                          {
-                            backgroundColor: isDark
-                              ? "rgba(255, 255, 255, 0.04)"
-                              : "#F8FAFC",
-                          },
-                        ]}
-                      >
-                        <BuildingIcon color={theme.textMuted} size={13} />
-                        <Text
-                          style={[
-                            styles.companyName,
-                            { color: theme.textSecondary },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {trip.company_name}
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Route Timeline */}
-                    <View style={styles.routeBox}>
-                      <View style={styles.routeItem}>
+                    {/* Meta Row: Company and Vehicle Type */}
+                    <View style={styles.metaTagsRow}>
+                      {trip.company_name ? (
                         <View
                           style={[
-                            styles.stopDot,
-                            { backgroundColor: theme.primary },
+                            styles.companyPill,
+                            {
+                              backgroundColor: isDark
+                                ? "rgba(255, 255, 255, 0.04)"
+                                : "#F8FAFC",
+                              borderColor: isDark
+                                ? "rgba(255, 255, 255, 0.06)"
+                                : "#E2E8F0",
+                            },
                           ]}
                         >
-                          <View style={styles.stopInnerDot} />
-                        </View>
-                        <View style={styles.routeTextContainer}>
+                          <BuildingIcon color={theme.textMuted} size={12} />
                           <Text
-                            style={[styles.stopLabel, { color: theme.textMuted }]}
+                            style={[
+                              styles.companyName,
+                              { color: theme.textSecondary },
+                            ]}
+                            numberOfLines={1}
                           >
+                            {trip.company_name}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {trip.vehicle_type ? (
+                        <View
+                          style={[
+                            styles.vehiclePill,
+                            {
+                              backgroundColor: isDark
+                                ? "rgba(255, 255, 255, 0.04)"
+                                : "#F8FAFC",
+                              borderColor: isDark
+                                ? "rgba(255, 255, 255, 0.06)"
+                                : "#E2E8F0",
+                            },
+                          ]}
+                        >
+                          <CarFrontIcon color={theme.textMuted} size={12} />
+                          <Text
+                            style={[
+                              styles.vehicleName,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {trip.vehicle_type}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    {/* Route Timeline Container */}
+                    <View
+                      style={[
+                        styles.routeCardBox,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(15, 23, 42, 0.55)"
+                            : "#F8FAFC",
+                          borderColor: isDark
+                            ? "rgba(255, 255, 255, 0.04)"
+                            : "#EDF2F7",
+                        },
+                      ]}
+                    >
+                      {/* Pickup Waypoint */}
+                      <View style={styles.waypointRow}>
+                        <View style={styles.waypointIconCol}>
+                          <View
+                            style={[
+                              styles.waypointPinCircle,
+                              {
+                                backgroundColor: isDark
+                                  ? "rgba(59, 130, 246, 0.18)"
+                                  : "#EFF6FF",
+                              },
+                            ]}
+                          >
+                            <MapPinPickupIcon color="#3B82F6" size={13} />
+                          </View>
+                          <View
+                            style={[
+                              styles.waypointConnectorLine,
+                              {
+                                backgroundColor: isDark
+                                  ? "rgba(100, 116, 139, 0.35)"
+                                  : "#CBD5E1",
+                              },
+                            ]}
+                          />
+                        </View>
+                        <View style={styles.waypointTextCol}>
+                          <Text style={styles.waypointMicroLabel}>
                             PICKUP
                           </Text>
                           <Text
                             style={[
-                              styles.routeAddress,
+                              styles.waypointMainCity,
                               { color: theme.textPrimary },
                             ]}
-                            numberOfLines={2}
+                            numberOfLines={1}
                           >
-                            {trip.pickup_location || "Pickup location not specified"}
+                            {pickupParsed.main}
                           </Text>
+                          {pickupParsed.sub ? (
+                            <Text
+                              style={[
+                                styles.waypointSubAddress,
+                                { color: theme.textSecondary },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {pickupParsed.sub}
+                            </Text>
+                          ) : null}
                         </View>
                       </View>
 
-                      <View
-                        style={[
-                          styles.routeConnector,
-                          {
-                            backgroundColor: isDark
-                              ? "rgba(100, 116, 139, 0.3)"
-                              : theme.border,
-                          },
-                        ]}
-                      />
-
-                      <View style={styles.routeItem}>
-                        <View
-                          style={[
-                            styles.stopDot,
-                            { backgroundColor: theme.tertiary },
-                          ]}
-                        >
-                          <View style={styles.stopInnerDot} />
+                      {/* Dropoff Waypoint */}
+                      <View style={styles.waypointRow}>
+                        <View style={styles.waypointIconCol}>
+                          <View
+                            style={[
+                              styles.waypointPinCircle,
+                              {
+                                backgroundColor: isDark
+                                  ? "rgba(16, 185, 129, 0.18)"
+                                  : "#ECFDF5",
+                              },
+                            ]}
+                          >
+                            <FlagDestinationIcon color="#10B981" size={13} />
+                          </View>
                         </View>
-                        <View style={styles.routeTextContainer}>
+                        <View style={styles.waypointTextCol}>
                           <Text
-                            style={[styles.stopLabel, { color: theme.textMuted }]}
+                            style={[
+                              styles.waypointMicroLabel,
+                              { color: "#10B981" },
+                            ]}
                           >
                             DROPOFF
                           </Text>
                           <Text
                             style={[
-                              styles.routeAddress,
+                              styles.waypointMainCity,
                               { color: theme.textPrimary },
                             ]}
-                            numberOfLines={2}
+                            numberOfLines={1}
                           >
-                            {trip.drop_location || "Drop location not specified"}
+                            {dropParsed.main}
                           </Text>
+                          {dropParsed.sub ? (
+                            <Text
+                              style={[
+                                styles.waypointSubAddress,
+                                { color: theme.textSecondary },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {dropParsed.sub}
+                            </Text>
+                          ) : null}
                         </View>
                       </View>
                     </View>
 
-                    <View
-                      style={[
-                        styles.cardDivider,
-                        {
-                          backgroundColor: isDark
-                            ? "rgba(255, 255, 255, 0.06)"
-                            : theme.borderLight,
-                        },
-                      ]}
-                    />
-
-                    {/* Card Footer: Clean Driver Payout (zero split share) & View Details */}
-                    <View style={styles.cardFooter}>
+                    {/* Card Footer: Driver Payout & High-Impact Action Button */}
+                    <View style={styles.cardFooterRow}>
                       <View style={styles.footerFareLeft}>
                         <View
                           style={[
-                            styles.footerIconCircle,
+                            styles.payoutIconCircle,
                             {
                               backgroundColor: isDark
                                 ? "rgba(16, 185, 129, 0.15)"
@@ -596,12 +992,12 @@ export default function TripsScreen() {
                             },
                           ]}
                         >
-                          <WalletPayoutIcon color="#10B981" size={17} />
+                          <WalletPayoutIcon color="#10B981" size={18} />
                         </View>
                         <View>
                           <Text
                             style={[
-                              styles.fareLabel,
+                              styles.fareMicroLabel,
                               { color: theme.textSecondary },
                             ]}
                           >
@@ -609,7 +1005,7 @@ export default function TripsScreen() {
                           </Text>
                           <Text
                             style={[
-                              styles.fareValue,
+                              styles.fareAmountValue,
                               { color: isDark ? "#34D399" : "#059669" },
                             ]}
                           >
@@ -618,31 +1014,52 @@ export default function TripsScreen() {
                         </View>
                       </View>
 
+                      {/* Contextual Action Button */}
                       <View
                         style={[
-                          styles.viewDetailsBtn,
+                          styles.actionCtaBtn,
                           {
-                            backgroundColor: isDark
-                              ? "rgba(79, 70, 229, 0.15)"
-                              : "#EEF2FF",
+                            backgroundColor:
+                              isAssigned || isOngoing
+                                ? badge.actionBg
+                                : isDark
+                                ? "rgba(255, 255, 255, 0.08)"
+                                : "#EEF2FF",
+                            shadowColor:
+                              isAssigned || isOngoing
+                                ? badge.actionBg
+                                : "transparent",
+                            shadowOpacity: isAssigned || isOngoing ? 0.35 : 0,
+                            shadowRadius: 5,
+                            elevation: isAssigned || isOngoing ? 2 : 0,
                           },
                         ]}
                       >
                         <Text
                           style={[
-                            styles.viewDetailsBtnText,
-                            { color: theme.primary },
+                            styles.actionCtaBtnText,
+                            {
+                              color:
+                                isAssigned || isOngoing
+                                  ? "#FFFFFF"
+                                  : theme.primary,
+                              fontWeight: "700",
+                            },
                           ]}
                         >
-                          Details
+                          {badge.actionText}
                         </Text>
-                        <ChevronRightIcon color={theme.primary} size={14} />
+                        {isAssigned || isOngoing ? (
+                          <ArrowRightSlimIcon color="#FFFFFF" size={13} />
+                        ) : (
+                          <ChevronRightIcon color={theme.primary} size={14} />
+                        )}
                       </View>
                     </View>
                   </Pressable>
                 );
-              });
-            })()}
+              })
+            )}
           </>
         )}
       </ScrollView>
@@ -657,11 +1074,12 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: 48,
   },
 
+  /* Title Row */
   headerRow: {
-    marginBottom: 16,
+    marginBottom: 14,
   },
   titleWithIcon: {
     flexDirection: "row",
@@ -678,10 +1096,38 @@ const styles = StyleSheet.create({
   titleTextCol: {
     flex: 1,
   },
+  titleTopBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   title: {
     fontSize: 22,
     fontWeight: "800",
     letterSpacing: -0.3,
+  },
+  liveOngoingHeaderPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(2, 132, 199, 0.15)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(2, 132, 199, 0.35)",
+  },
+  livePulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#0284C7",
+  },
+  liveOngoingHeaderText: {
+    color: "#0284C7",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
   },
   subtitle: {
     fontSize: 13,
@@ -689,112 +1135,291 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  /* Filter Pills */
-  filterContainer: {
-    marginBottom: 16,
+  /* Search Input */
+  searchBarContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "500",
+    paddingVertical: 0,
+  },
+  searchClearBtn: {
+    padding: 2,
+  },
+
+  /* Filter Section */
+  filterSection: {
+    marginBottom: 14,
   },
   filterScroll: {
     flexDirection: "row",
     gap: 8,
+    paddingVertical: 2,
   },
   filterPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 22,
     borderWidth: 1,
+  },
+  filterPillIconRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   filterPillText: {
     fontSize: 13,
+    letterSpacing: -0.1,
   },
-  filterCountPill: {
-    paddingHorizontal: 6,
+  filterCountBadge: {
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 10,
-  },
-  filterCountPillText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  emptyFilteredBox: {
-    borderRadius: 18,
-    padding: 24,
-    borderWidth: 1,
-    alignItems: "center",
-    marginVertical: 14,
-  },
-  emptyFilteredTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    marginBottom: 6,
-  },
-  emptyFilteredSubtitle: {
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  viewAllFilterBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  viewAllFilterBtnText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  centerLoading: {
-    paddingVertical: 50,
+    borderRadius: 12,
+    minWidth: 20,
     alignItems: "center",
     justifyContent: "center",
   },
-  centerLoadingText: {
-    marginTop: 12,
-    fontSize: 14,
+  filterCountText: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  filterMetaRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+    paddingHorizontal: 2,
+  },
+  filterMetaText: {
+    fontSize: 12,
     fontWeight: "500",
   },
-
-  errorCard: {
-    padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: "center",
-    marginVertical: 20,
+  resetFiltersBtn: {
+    paddingVertical: 2,
+    paddingHorizontal: 6,
   },
-  errorCardText: {
-    fontSize: 14,
-    fontWeight: "600",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  retryBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  retryBtnText: {
-    color: "#FFFFFF",
-    fontSize: 13,
+  resetFiltersBtnText: {
+    fontSize: 12,
     fontWeight: "700",
   },
 
+  /* Trip Card */
+  tripCard: {
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1.2,
+    borderLeftWidth: 4.5,
+    marginBottom: 14,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  cardTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 10,
+  },
+  tripIdCol: {
+    flex: 1,
+  },
+  tripIdBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  tripIdText: {
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 3,
+  },
+  tripDate: {
+    fontSize: 12,
+    fontWeight: "500",
+  },
+
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  liveOngoingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#0284C7",
+  },
+  statusText: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+
+  metaTagsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+    flexWrap: "wrap",
+  },
+  companyPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 7,
+    borderWidth: 1,
+  },
+  companyName: {
+    fontSize: 11.5,
+    fontWeight: "600",
+  },
+  vehiclePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 7,
+    borderWidth: 1,
+  },
+  vehicleName: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    textTransform: "capitalize",
+  },
+
+  /* Waypoints Box */
+  routeCardBox: {
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  waypointRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  waypointIconCol: {
+    alignItems: "center",
+    width: 22,
+  },
+  waypointPinCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  waypointConnectorLine: {
+    width: 2,
+    height: 18,
+    marginVertical: 2,
+    borderRadius: 1,
+  },
+  waypointTextCol: {
+    flex: 1,
+    paddingBottom: 2,
+  },
+  waypointMicroLabel: {
+    fontSize: 8.5,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    color: "#3B82F6",
+    marginBottom: 1,
+  },
+  waypointMainCity: {
+    fontSize: 13.5,
+    fontWeight: "700",
+    letterSpacing: -0.1,
+  },
+  waypointSubAddress: {
+    fontSize: 11.5,
+    fontWeight: "500",
+    marginTop: 1,
+  },
+
+  /* Card Footer Row */
+  cardFooterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 4,
+  },
+  footerFareLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  payoutIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fareMicroLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+  },
+  fareAmountValue: {
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+  },
+
+  actionCtaBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8.5,
+    borderRadius: 11,
+  },
+  actionCtaBtnText: {
+    fontSize: 12.5,
+    letterSpacing: -0.1,
+  },
+
+  /* Empty States & Errors */
   emptyContainer: {
     borderRadius: 20,
-    padding: 28,
+    padding: 32,
     borderWidth: 1,
     alignItems: "center",
-    marginTop: 10,
-    marginBottom: 20,
+    marginVertical: 18,
   },
   emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
@@ -823,159 +1448,75 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  /* Trip Card */
-  tripCard: {
+  emptyFilteredBox: {
     borderRadius: 18,
-    padding: 16,
+    padding: 28,
     borderWidth: 1,
-    marginBottom: 14,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  cardTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 10,
-  },
-  tripIdCol: {
-    flex: 1,
-  },
-  tripId: {
-    fontSize: 18,
-    fontWeight: "800",
-    letterSpacing: -0.2,
-  },
-  dateRow: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    marginTop: 3,
+    marginVertical: 14,
   },
-  tripDate: {
-    fontSize: 12,
+  emptyFilterCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  emptyFilteredTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: 6,
+  },
+  emptyFilteredSubtitle: {
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  viewAllFilterBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  viewAllFilterBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
+  centerLoading: {
+    paddingVertical: 50,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerLoadingText: {
+    marginTop: 12,
+    fontSize: 14,
     fontWeight: "500",
   },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  cardStatusLiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#0284C7",
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-  },
 
-  companyRow: {
-    flexDirection: "row",
+  errorCard: {
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    marginBottom: 12,
-    alignSelf: "flex-start",
+    marginVertical: 16,
   },
-  companyName: {
-    fontSize: 12,
+  errorCardText: {
+    fontSize: 14,
     fontWeight: "600",
+    textAlign: "center",
+    marginBottom: 14,
   },
-
-  routeBox: {
-    marginBottom: 12,
-    gap: 2,
-  },
-  routeItem: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  stopDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 2,
-  },
-  stopInnerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#FFFFFF",
-  },
-  routeTextContainer: {
-    flex: 1,
-  },
-  stopLabel: {
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  routeAddress: {
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 1,
-    lineHeight: 18,
-  },
-  routeConnector: {
-    width: 2,
-    height: 18,
-    marginLeft: 8,
-    marginVertical: 2,
-  },
-
-  cardDivider: {
-    height: 1,
-    marginVertical: 12,
-  },
-  cardFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  footerFareLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  footerIconCircle: {
-    width: 34,
-    height: 34,
+  retryBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
     borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
   },
-  fareLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  fareValue: {
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  viewDetailsBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  viewDetailsBtnText: {
-    fontSize: 12,
+  retryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
     fontWeight: "700",
   },
 });

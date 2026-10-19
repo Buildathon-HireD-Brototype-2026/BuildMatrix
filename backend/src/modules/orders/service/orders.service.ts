@@ -22,6 +22,8 @@ import {
   ListCompanyOrdersQueryDto,
 } from '../validation/orders.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { pool } from '../../../shared/database/pool';
+import { OtpUtil } from '../../../shared/utils/otp.util';
 
 /** Statuses a company is permitted to edit before dispatch picks it up */
 const EDITABLE_STATUSES: string[] = ['received'];
@@ -334,6 +336,28 @@ export class OrdersService {
         message: MESSAGES.ORDERS.NOT_FOUND,
       });
     }
+
+    if (
+      order.trip_id &&
+      !order.closing_otp &&
+      order.trip_status !== 'completed' &&
+      order.trip_status !== 'cancelled'
+    ) {
+      const code = OtpUtil.generateNumericOtp(6);
+      try {
+        await pool.query('UPDATE trips SET closing_otp = $1 WHERE id = $2', [code, order.trip_id]);
+        await pool.query(
+          `INSERT INTO otps (trip_id, otp_code, purpose, status, attempts, expires_at)
+           VALUES ($1, $2, 'trip_close', 'pending', 0, NOW() + INTERVAL '7 days')
+           ON CONFLICT DO NOTHING`,
+          [order.trip_id, code],
+        );
+        order.closing_otp = code;
+      } catch (err: any) {
+        this.logger.warn(`Failed to persist closing_otp for order ${order.id} trip ${order.trip_id}: ${err.message}`);
+      }
+    }
+
     return order;
   }
 

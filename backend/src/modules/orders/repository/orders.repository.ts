@@ -219,10 +219,23 @@ export class OrdersRepository {
   async findByIdAndCompanyId(orderIdOrNumber: number | string, companyId: number): Promise<Order | null> {
     const isNum = !isNaN(Number(orderIdOrNumber));
     const where = isNum
-      ? '(id::text = $1 OR order_number = $1) AND company_id = $2'
-      : 'order_number = $1 AND company_id = $2';
+      ? '(o.id::text = $1 OR o.order_number = $1) AND o.company_id = $2'
+      : 'o.order_number = $1 AND o.company_id = $2';
     const res = await pool.query<Order>(
-      `SELECT * FROM orders WHERE ${where}`,
+      `SELECT o.*,
+              t.trip_id,
+              t.trip_number,
+              t.trip_status,
+              t.closing_otp
+       FROM orders o
+       LEFT JOIN LATERAL (
+         SELECT id AS trip_id, trip_number, status AS trip_status, closing_otp
+         FROM trips
+         WHERE order_id = o.id
+         ORDER BY id DESC
+         LIMIT 1
+       ) t ON true
+       WHERE ${where}`,
       [String(orderIdOrNumber), companyId],
     );
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;

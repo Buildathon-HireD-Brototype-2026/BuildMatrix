@@ -290,3 +290,148 @@ export const CopyIcon: React.FC<IconProps> = ({
   </Svg>
 );
 
+export const LayersFilterIcon: React.FC<IconProps> = ({
+  color = "#64748B",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const LiveRadarIcon: React.FC<IconProps> = ({
+  color = "#0284C7",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"
+      stroke={color}
+      strokeWidth="2"
+    />
+    <Path
+      d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"
+      stroke={color}
+      strokeWidth="2"
+    />
+    <Circle cx="12" cy="12" r="2.5" fill={color} />
+  </Svg>
+);
+
+export const CheckmarkDoubleIcon: React.FC<IconProps> = ({
+  color = "#10B981",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M18 6L7 17l-5-5M22 10l-7.5 7.5L13 16"
+      stroke={color}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const ClockPendingIcon: React.FC<IconProps> = ({
+  color = "#818CF8",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth="2" />
+    <Path
+      d="M12 7v5l3 3"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const SearchInputIcon: React.FC<IconProps> = ({
+  color = "#94A3B8",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="11" cy="11" r="7" stroke={color} strokeWidth="2" />
+    <Path
+      d="M20 20l-4-4"
+      stroke={color}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const CloseCircleClearIcon: React.FC<IconProps> = ({
+  color = "#94A3B8",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="10" fill={color} opacity={0.2} />
+    <Path
+      d="M15 9l-6 6M9 9l6 6"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const ArrowRightSlimIcon: React.FC<IconProps> = ({
+  color = "#FFFFFF",
+  size = 14,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M5 12h14M13 6l6 6-6 6"
+      stroke={color}
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const MapPinPickupIcon: React.FC<IconProps> = ({
+  color = "#3B82F6",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 21s-6-5.6-6-10a6 6 0 1 1 12 0c0 4.4-6 10-6 10z"
+      fill={color}
+      opacity={0.15}
+    />
+    <Path
+      d="M12 21s-6-5.6-6-10a6 6 0 1 1 12 0c0 4.4-6 10-6 10z"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx="12" cy="11" r="2.5" fill={color} />
+  </Svg>
+);
+
+export const FlagDestinationIcon: React.FC<IconProps> = ({
+  color = "#10B981",
+  size = 16,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1v19"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+

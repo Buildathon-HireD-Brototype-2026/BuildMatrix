@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, NotFoundException, BadRequestException } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
 import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -88,14 +88,57 @@ export class TripsController {
     };
   }
 
+  @Post(TRIPS_ROUTES.SELFIE)
+  async uploadTripSelfie(
+    @Param('id') id: string,
+    @Body() dto: { selfie_url?: string; start_selfie_url?: string },
+    @Req() req: any,
+  ) {
+    const url = dto?.selfie_url || dto?.start_selfie_url;
+    if (!url) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Pre-trip selfie URL is required.',
+      });
+    }
+    const data = await this.tripsService.uploadStartSelfie(id, url, req?.user);
+    return {
+      message: 'Pre-trip selfie uploaded successfully',
+      data,
+    };
+  }
+
   @Post(TRIPS_ROUTES.CLOSE)
   async closeTrip(
     @Param('id') id: string,
     @Body() dto: CloseTripDto,
+    @Req() req: any,
   ) {
-    const data = await this.tripsService.closeTrip(id, dto);
+    const data = await this.tripsService.closeTrip(id, dto, req?.user);
     return {
       message: MESSAGES.TRIPS.CLOSED_SUCCESSFULLY,
+      data,
+    };
+  }
+
+  @Post(':id/expenses')
+  async addTripExpense(
+    @Param('id') id: string,
+    @Body() dto: { expense_type: 'toll' | 'parking' | 'fuel' | 'other'; amount: number; description?: string; receipt_url?: string },
+    @Req() req: any,
+  ) {
+    if (!dto.amount || Number(dto.amount) <= 0) {
+      throw new BadRequestException('Expense amount must be greater than zero.');
+    }
+    if (!dto.expense_type) {
+      throw new BadRequestException('Expense category is required (toll, parking, fuel, or other).');
+    }
+    if (!dto.receipt_url || !String(dto.receipt_url).trim()) {
+      throw new BadRequestException('A bill or receipt document proof is required for expense reimbursement.');
+    }
+    const data = await this.tripsService.addTripExpense(id, dto, req?.user);
+    return {
+      message: 'Trip expense recorded successfully',
       data,
     };
   }

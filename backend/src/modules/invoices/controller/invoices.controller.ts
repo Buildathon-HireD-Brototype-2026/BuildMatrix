@@ -7,15 +7,76 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { INVOICES_ROUTES } from '../routes/invoices.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller([INVOICES_ROUTES.ROOT, INVOICES_ROUTES.ADMIN_ROOT])
+@Controller([INVOICES_ROUTES.ROOT, INVOICES_ROUTES.ADMIN_ROOT, 'company/statements'])
 export class InvoicesController {
   constructor(private readonly invoicesService: InvoicesService) {}
 
   @Get()
-  async getAllStatements() {
+  async getAllStatements(@Req() req: any) {
+    if (req.user?.role === 'partner' && req.user?.company_id) {
+      const data = await this.invoicesService.getCompanyStatements(Number(req.user.company_id));
+      return {
+        message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+        data,
+      };
+    }
     const data = await this.invoicesService.getAllStatements();
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get('company')
+  async getMyCompanyStatements(@Req() req: any) {
+    const companyId = req.user?.company_id;
+    if (!companyId) {
+      const data = await this.invoicesService.getAllStatements();
+      return {
+        message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+        data,
+      };
+    }
+    const data = await this.invoicesService.getCompanyStatements(Number(companyId));
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get('company/:companyId')
+  async getCompanyStatements(@Param('companyId', ParseIntPipe) companyId: number) {
+    const data = await this.invoicesService.getCompanyStatements(companyId);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get(':id/details')
+  async getStatementDetails(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.invoicesService.getStatementDetails(id);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Post('consolidate')
+  async consolidateStatements(
+    @Body() body: { company_id?: number; month?: number; year?: number },
+    @Req() req: any,
+  ) {
+    const now = new Date();
+    const month = body.month || now.getMonth() + 1;
+    const year = body.year || now.getFullYear();
+    const targetCompanyId = req.user?.role === 'partner' && req.user?.company_id
+      ? Number(req.user.company_id)
+      : (body.company_id ? Number(body.company_id) : 1);
+
+    const data = await this.invoicesService.consolidateStatement(targetCompanyId, month, year);
+    return {
+      message: `Month-end statement consolidated successfully for ${month}/${year}`,
       data,
     };
   }

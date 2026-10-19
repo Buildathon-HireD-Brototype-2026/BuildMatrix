@@ -24,6 +24,7 @@ import {
   saveKycNominee,
   submitKyc,
 } from "../../services/kyc.service";
+import { useKycStore } from "../../store/kyc.store";
 import type { KycState, KycDocumentItem } from "../../types/kyc";
 import {
   CameraIcon,
@@ -217,11 +218,13 @@ export default function KycWizardScreen() {
       if (res && res.data) {
         const d = res.data;
         setKycData(d);
+        useKycStore.getState().setKycState(d);
 
         // Populate fields
-        setName(d.name || authUser?.name || "");
-        setEmail(d.email || authUser?.email || "");
-        setPhone(d.phone || authUser?.phone || "");
+        const currentUser = useAuthStore.getState().user;
+        setName(d.name || currentUser?.name || "");
+        setEmail(d.email || currentUser?.email || "");
+        setPhone(d.phone || currentUser?.phone || "");
         setGender((d.gender as any) || "male");
 
         if (d.date_of_birth) {
@@ -292,7 +295,7 @@ export default function KycWizardScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [authUser]);
+  }, []);
 
   useEffect(() => {
     loadKyc();

@@ -42,6 +42,7 @@ export interface CompanyTrip {
   end_time?: string | null;
   start_selfie_url?: string | null;
   closure_selfie_url?: string | null;
+  closing_otp?: string | null;
   created_at?: string;
   updated_at?: string;
 }

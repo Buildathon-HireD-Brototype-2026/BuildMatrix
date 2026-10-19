@@ -73,6 +73,18 @@ export interface StartTripPayload {
   start_selfie_url?: string;
 }
 
+export interface CloseTripPayload {
+  otp: string;
+  closure_selfie_url?: string;
+}
+
+export interface AddExpensePayload {
+  expense_type: 'toll' | 'parking' | 'fuel' | 'other';
+  amount: number;
+  description?: string;
+  receipt_url?: string;
+}
+
 export interface RouteEstimate {
   pickup_resolved: string;
   drop_resolved: string;

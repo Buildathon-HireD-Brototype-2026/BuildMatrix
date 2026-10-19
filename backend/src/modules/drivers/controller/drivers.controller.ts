@@ -19,8 +19,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { Request, Response } from 'express';
 import * as path from 'path';
+import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { ApiTags, ApiBearerAuth, ApiConsumes, ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { Public } from '../../../shared/decorators/public.decorator';
 import { DriversService } from '../service/drivers.service';
 import {
   CreateDriverProfileDto,
@@ -407,6 +409,81 @@ export class DriversController {
       message: 'Presigned upload URL generated successfully',
       data,
     };
+  }
+
+  @Put(DRIVERS_ROUTES.KYC_LOCAL_UPLOAD)
+  @Public()
+  @ApiOperation({ summary: 'Local dev direct file upload endpoint (simulates R2 presigned PUT)' })
+  async handleLocalUpload(
+    @Query('fileKey') fileKey: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    if (!fileKey) {
+      throw new BadRequestException('fileKey query parameter is required');
+    }
+    const safeKey = path.normalize(fileKey).replace(/^(\.\.[\/\\])+/, '');
+    const destPath = path.resolve(process.cwd(), 'uploads', safeKey);
+    const destDir = path.dirname(destPath);
+    if (!fs.existsSync(destDir)) {
+      fs.mkdirSync(destDir, { recursive: true });
+    }
+
+    const writeStream = fs.createWriteStream(destPath);
+    req.pipe(writeStream);
+
+    writeStream.on('finish', () => {
+      return res.status(200).json({
+        success: true,
+        message: 'File uploaded locally successfully',
+        fileKey: safeKey,
+      });
+    });
+
+    writeStream.on('error', (err) => {
+      return res.status(500).json({
+        success: false,
+        error: { message: err.message },
+      });
+    });
+  }
+
+  @Get(DRIVERS_ROUTES.KYC_VIEW)
+  @Public()
+  @ApiOperation({ summary: 'View document, selfie, or receipt image' })
+  async viewStoredFile(
+    @Query('key') key: string,
+    @Res() res: Response,
+  ) {
+    if (!key) {
+      throw new BadRequestException('Storage key is required');
+    }
+    const safeKey = path.normalize(key).replace(/^(\.\.[\/\\])+/, '');
+    const possiblePaths = [
+      path.resolve(process.cwd(), 'uploads', safeKey),
+      path.resolve(process.cwd(), 'backend', 'uploads', safeKey),
+      path.resolve(__dirname, '../../../../uploads', safeKey),
+      path.resolve(__dirname, '../../../../../uploads', safeKey),
+    ];
+    const foundPath = possiblePaths.find((p) => fs.existsSync(p));
+
+    if (!foundPath) {
+      // If file doesn't exist on disk in local dev, provide reliable fallback
+      const fallbackPaths = [
+        path.resolve(process.cwd(), '../driver-app/assets/icon.png'),
+        path.resolve(process.cwd(), 'driver-app/assets/icon.png'),
+        path.resolve(__dirname, '../../../../driver-app/assets/icon.png'),
+      ];
+      const foundFallback = fallbackPaths.find((p) => fs.existsSync(p));
+      if (foundFallback) {
+        return res.sendFile(foundFallback);
+      }
+      return res.status(404).json({
+        success: false,
+        error: { message: 'Requested document or image is not found in storage' },
+      });
+    }
+    return res.sendFile(foundPath);
   }
 
   @Post(DRIVERS_ROUTES.KYC_STEP_PERSONAL)

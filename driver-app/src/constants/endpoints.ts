@@ -20,6 +20,8 @@ export const ENDPOINTS = {
       `/driver/trips/${tripId}`,
     START: (tripId: string) =>
       `/driver/trips/${tripId}/start`,
+    SELFIE: (tripId: string) =>
+      `/driver/trips/${tripId}/selfie`,
     CLOSE: (tripId: string) =>
       `/driver/trips/${tripId}/close`,
     EXPENSES: (tripId: string) =>

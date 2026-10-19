@@ -38,6 +38,7 @@ export interface Trip {
   end_time?: Date;
   start_selfie_url?: string | null;
   closure_selfie_url?: string | null;
+  closing_otp?: string | null;
   eta?: Date | string | null;
   estimated_duration_minutes?: number | null;
   estimated_distance_km?: number | null;
