@@ -38,6 +38,9 @@ const TripDetailsPage = React.lazy(() =>
 const ExpensesPage = React.lazy(() =>
   import('../features/expenses/pages/ExpensesPage').then((m) => ({ default: m.ExpensesPage }))
 );
+const ExpenseDetailsPage = React.lazy(() =>
+  import('../features/expenses/pages/ExpenseDetailsPage').then((m) => ({ default: m.ExpenseDetailsPage }))
+);
 const PayrollPage = React.lazy(() =>
   import('../features/payroll/pages/PayrollPage').then((m) => ({ default: m.PayrollPage }))
 );
@@ -194,6 +197,10 @@ export const router = createBrowserRouter([
           {
             path: 'expenses',
             element: <LazyRoute component={ExpensesPage} />,
+          },
+          {
+            path: 'expenses/:id',
+            element: <LazyRoute component={ExpenseDetailsPage} />,
           },
           {
             path: 'payroll',
