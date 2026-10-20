@@ -1,6 +1,6 @@
 import { apiClient } from '../../../services/apiClient';
 import { ApiResponse } from '../../../types/common';
-import { AdminTrip, TripQueryParams } from '../types';
+import { AdminTrip } from '../types';
 
 export interface AssignableDriver {
   id: number;
@@ -22,21 +22,10 @@ export interface AssignableDriver {
 export class TripsApi {
   /**
    * Fetch all trips across all companies.
-   * Endpoint: GET /api/v1/trips
+   * Endpoint: GET /api/v1/admin/trips
    */
-  async getAll(params?: TripQueryParams): Promise<AdminTrip[]> {
-    const queryParams: Record<string, string | number | boolean | undefined> = {};
-    if (params?.status && params.status !== 'all') {
-      queryParams.status = params.status;
-    }
-    if (params?.search && params.search.trim() !== '') {
-      queryParams.search = params.search.trim();
-    }
-    if (params?.sort) {
-      queryParams.sort = params.sort;
-    }
-
-    const res = await apiClient.get<ApiResponse<AdminTrip[]> | AdminTrip[]>('/trips', queryParams);
+  async getAll(): Promise<AdminTrip[]> {
+    const res = await apiClient.get<ApiResponse<AdminTrip[]> | AdminTrip[]>('/admin/trips');
     if (res && typeof res === 'object' && 'data' in res && Array.isArray(res.data)) {
       return res.data;
     }
@@ -48,10 +37,10 @@ export class TripsApi {
 
   /**
    * Get single trip details by ID or Trip Number.
-   * Endpoint: GET /api/v1/trips/:id
+   * Endpoint: GET /api/v1/admin/trips/:id
    */
   async getById(id: number | string): Promise<AdminTrip> {
-    const res = await apiClient.get<ApiResponse<AdminTrip> | AdminTrip>(`/trips/${id}`);
+    const res = await apiClient.get<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}`);
     if (res && typeof res === 'object' && 'data' in res && res.data) {
       return res.data;
     }
@@ -60,10 +49,10 @@ export class TripsApi {
 
   /**
    * Assign or Re-assign a driver to a trip.
-   * Endpoint: PATCH /api/v1/trips/:id/assign
+   * Endpoint: PATCH /api/v1/admin/trips/:id/assign
    */
   async assignDriver(id: number | string, driverId: number, notes?: string): Promise<AdminTrip> {
-    const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/trips/${id}/assign`, {
+    const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}/assign`, {
       driver_id: driverId,
       notes,
     });
@@ -75,10 +64,10 @@ export class TripsApi {
 
   /**
    * Start a trip (transitions status from 'assigned' to 'ongoing').
-   * Endpoint: POST /api/v1/trips/:id/start
+   * Endpoint: POST /api/v1/admin/trips/:id/start
    */
   async startTrip(id: number | string, startSelfieUrl?: string): Promise<AdminTrip> {
-    const res = await apiClient.post<ApiResponse<AdminTrip> | AdminTrip>(`/trips/${id}/start`, {
+    const res = await apiClient.post<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}/start`, {
       start_selfie_url: startSelfieUrl,
     });
     if (res && typeof res === 'object' && 'data' in res && res.data) {
@@ -89,10 +78,10 @@ export class TripsApi {
 
   /**
    * Cancel a trip with an optional reason.
-   * Endpoint: PATCH /api/v1/trips/:id/cancel
+   * Endpoint: PATCH /api/v1/admin/trips/:id/cancel
    */
   async cancelTrip(id: number | string, reason?: string): Promise<AdminTrip> {
-    const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/trips/${id}/cancel`, {
+    const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}/cancel`, {
       reason,
     });
     if (res && typeof res === 'object' && 'data' in res && res.data) {

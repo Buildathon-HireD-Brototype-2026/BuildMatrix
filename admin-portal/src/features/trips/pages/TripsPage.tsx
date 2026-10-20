@@ -6,7 +6,6 @@ import { DataTable, Column } from '../../../components/common/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { TripStatusBadge } from '../components/TripStatusBadge';
-import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
 import { tripsApi } from '../services/tripsApi';
 import { AdminTrip } from '../types';
 
@@ -54,23 +53,7 @@ export const TripsPage: React.FC = () => {
   const PAGE_SIZE = 8;
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Modal states
-  const [assigningTrip, setAssigningTrip] = useState<AdminTrip | null>(null);
-  const [startingTripId, setStartingTripId] = useState<number | string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-  };
-
-  useEffect(() => {
-    if (toastMessage) {
-      const timer = setTimeout(() => setToastMessage(null), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [toastMessage]);
-
-  // Debounce search
+  // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
@@ -91,7 +74,7 @@ export const TripsPage: React.FC = () => {
       setTrips(data);
     } catch (err: any) {
       console.error('Failed to load trips:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load trips data.');
+      setError(err?.message || 'Failed to load trips data from server.');
     } finally {
       setIsLoading(false);
     }
@@ -171,20 +154,6 @@ export const TripsPage: React.FC = () => {
     return filteredTrips.slice(start, start + PAGE_SIZE);
   }, [filteredTrips, currentPage, PAGE_SIZE]);
 
-  const handleStartTrip = async (trip: AdminTrip) => {
-    const id = trip.trip_number || trip.id;
-    setStartingTripId(id);
-    try {
-      await tripsApi.startTrip(id);
-      showToast(`Trip ${trip.trip_number || `TRP-${trip.id}`} is now In Transit.`);
-      loadTrips();
-    } catch (err: any) {
-      showToast(err?.response?.data?.message || err?.message || 'Failed to start trip.');
-    } finally {
-      setStartingTripId(null);
-    }
-  };
-
   const columns: Column<AdminTrip>[] = [
     {
       key: 'trip_number',
@@ -198,7 +167,7 @@ export const TripsPage: React.FC = () => {
                 e.stopPropagation();
                 navigate(`/admin/trips/${tripRef}`);
               }}
-              className="font-mono font-bold text-primary hover:underline flex items-center gap-1 text-xs sm:text-sm"
+              className="font-mono font-bold text-primary hover:underline flex items-center gap-1 text-xs sm:text-sm text-left"
             >
               #{tripRef}
               <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
@@ -288,16 +257,10 @@ export const TripsPage: React.FC = () => {
       render: (trip) => {
         if (!trip.driver_id && !trip.driver_name) {
           return (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setAssigningTrip(trip);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-colors"
-            >
-              <span className="material-symbols-outlined text-[15px]">person_add</span>
-              Assign Driver
-            </button>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+              <span className="material-symbols-outlined text-[14px]">person_off</span>
+              Unassigned
+            </span>
           );
         }
 
@@ -320,18 +283,6 @@ export const TripsPage: React.FC = () => {
                 </div>
               )}
             </div>
-            {trip.status !== 'completed' && trip.status !== 'cancelled' && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setAssigningTrip(trip);
-                }}
-                title="Reassign Driver"
-                className="p-1 text-on-surface-variant hover:text-primary rounded hover:bg-surface-container ml-1"
-              >
-                <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
-              </button>
-            )}
           </div>
         );
       },
@@ -382,22 +333,8 @@ export const TripsPage: React.FC = () => {
       align: 'right',
       render: (trip) => {
         const tripRef = trip.trip_number || `TRP-${trip.id}`;
-        const isAssigned = (trip.status || '').toLowerCase() === 'assigned';
-        const isStarting = startingTripId === (trip.trip_number || trip.id);
-
         return (
-          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-            {isAssigned && (
-              <Button
-                variant="outline"
-                size="sm"
-                isLoading={isStarting}
-                onClick={() => handleStartTrip(trip)}
-                leftIcon={<span className="material-symbols-outlined text-[15px] text-emerald-600">play_arrow</span>}
-              >
-                Start
-              </Button>
-            )}
+          <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
             <Button
               variant="ghost"
               size="sm"
@@ -413,14 +350,6 @@ export const TripsPage: React.FC = () => {
 
   return (
     <PageContainer>
-      {/* Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed top-4 right-4 z-50 p-3.5 bg-emerald-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px]">check_circle</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
         <div>
@@ -569,7 +498,7 @@ export const TripsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Table / Empty State */}
+      {/* Main Table / Empty State / Error State */}
       {error ? (
         <div className="p-6 rounded-xl border border-error/30 bg-error/10 text-error flex flex-col items-center justify-center gap-2">
           <span className="material-symbols-outlined text-3xl">warning</span>
@@ -622,19 +551,6 @@ export const TripsPage: React.FC = () => {
             />
           </div>
         </div>
-      )}
-
-      {/* Driver Assignment Modal */}
-      {assigningTrip && (
-        <AssignTripDriverModal
-          isOpen={Boolean(assigningTrip)}
-          trip={assigningTrip}
-          onClose={() => setAssigningTrip(null)}
-          onSuccess={(updatedTrip) => {
-            showToast(`Driver assigned to ${updatedTrip.trip_number || `TRP-${updatedTrip.id}`} successfully.`);
-            loadTrips();
-          }}
-        />
       )}
     </PageContainer>
   );

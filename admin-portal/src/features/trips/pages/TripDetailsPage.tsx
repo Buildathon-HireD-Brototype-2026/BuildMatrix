@@ -2,9 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
-import { Modal } from '../../../components/common/Modal';
 import { TripStatusBadge } from '../components/TripStatusBadge';
-import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
 import { tripsApi } from '../services/tripsApi';
 import { AdminTrip } from '../types';
 import { ROUTES } from '../../../app/config';
@@ -51,25 +49,6 @@ export const TripDetailsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
 
-  // Actions
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState('');
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [isStarting, setIsStarting] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-  };
-
-  useEffect(() => {
-    if (toastMessage) {
-      const timer = setTimeout(() => setToastMessage(null), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [toastMessage]);
-
   const loadTrip = useCallback(async () => {
     if (!id || !id.trim()) {
       setIsNotFound(true);
@@ -90,7 +69,7 @@ export const TripDetailsPage: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Failed to load trip details:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Failed to fetch trip details.';
+      const msg = err?.message || 'Failed to fetch trip details.';
       if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
         setIsNotFound(true);
       } else {
@@ -105,66 +84,30 @@ export const TripDetailsPage: React.FC = () => {
     loadTrip();
   }, [loadTrip]);
 
-  const handleStartTrip = async () => {
-    if (!trip) return;
-    setIsStarting(true);
-    try {
-      const targetId = trip.trip_number || trip.id;
-      const updated = await tripsApi.startTrip(targetId);
-      setTrip(updated);
-      showToast(`Trip ${trip.trip_number || `TRP-${trip.id}`} has started and is now In Transit.`);
-      loadTrip();
-    } catch (err: any) {
-      showToast(err?.response?.data?.message || err?.message || 'Failed to start trip.');
-    } finally {
-      setIsStarting(false);
-    }
-  };
-
-  const handleCancelTrip = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!trip) return;
-    setIsCancelling(true);
-    try {
-      const targetId = trip.trip_number || trip.id;
-      const updated = await tripsApi.cancelTrip(targetId, cancelReason);
-      setTrip(updated);
-      setIsCancelModalOpen(false);
-      showToast(`Trip ${trip.trip_number || `TRP-${trip.id}`} has been cancelled.`);
-      loadTrip();
-    } catch (err: any) {
-      showToast(err?.response?.data?.message || err?.message || 'Failed to cancel trip.');
-    } finally {
-      setIsCancelling(false);
-    }
-  };
-
   if (isLoading) {
     return (
       <PageContainer>
         <div className="flex flex-col items-center justify-center p-20 text-on-surface-variant gap-3">
           <span className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm font-medium">Loading live trip corridor & telemetry...</span>
+          <span className="text-sm font-medium">Loading trip details and route telemetry...</span>
         </div>
       </PageContainer>
     );
   }
 
-  if (isNotFound || !trip) {
+  if (isNotFound) {
     return (
       <PageContainer>
-        <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
+        <div className="p-12 text-center flex flex-col items-center justify-center gap-4 max-w-lg mx-auto">
           <div className="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
             <span className="material-symbols-outlined text-[32px]">route</span>
           </div>
-          <h2 className="text-xl font-bold text-on-surface">Trip Not Found</h2>
-          <p className="text-sm text-on-surface-variant max-w-md">
-            {error || (
-              <>
-                The trip reference <span className="font-mono font-semibold text-on-surface">#{id}</span> does not exist or has been removed.
-              </>
-            )}
-          </p>
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold text-on-surface">Trip Not Found</h2>
+            <p className="text-sm text-on-surface-variant">
+              The trip reference <span className="font-mono font-semibold text-on-surface">#{id}</span> does not exist or could not be found.
+            </p>
+          </div>
           <Button variant="primary" onClick={() => navigate(ROUTES.ADMIN.TRIPS)}>
             Back to Trips List
           </Button>
@@ -173,33 +116,55 @@ export const TripDetailsPage: React.FC = () => {
     );
   }
 
+  if (error || !trip) {
+    return (
+      <PageContainer>
+        <div className="p-8 rounded-xl border border-error/30 bg-error/10 text-error flex flex-col items-center justify-center gap-3 max-w-lg mx-auto text-center mt-6">
+          <span className="material-symbols-outlined text-4xl">warning</span>
+          <div className="space-y-1">
+            <h3 className="font-bold text-base">Unable to load trip</h3>
+            <p className="text-xs sm:text-sm text-error/90">{error || 'An unexpected error occurred while loading this trip.'}</p>
+          </div>
+          <div className="flex items-center gap-2 pt-2">
+            <Button variant="primary" size="sm" onClick={loadTrip}>
+              Retry Loading
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate(ROUTES.ADMIN.TRIPS)}>
+              Back to Trips List
+            </Button>
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
   const tripRef = trip.trip_number || `TRP-${trip.id}`;
   const orderRef = trip.order_number || (trip.order_id ? `ORD-${trip.order_id}` : null);
-  const statusLower = (trip.status || '').toLowerCase();
-  const canStart = statusLower === 'assigned';
-  const canReassign = statusLower !== 'completed' && statusLower !== 'cancelled';
-  const canCancel = statusLower !== 'completed' && statusLower !== 'cancelled';
   const fare = Number(trip.trip_amount || 0);
+  const statusLower = (trip.status || '').toLowerCase();
 
   return (
     <PageContainer>
-      {/* Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed top-4 right-4 z-50 p-3.5 bg-emerald-600 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px]">check_circle</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
-      {/* Top Breadcrumb & Actions Bar */}
+      {/* Top Breadcrumbs & Back Navigation */}
       <div className="flex flex-col gap-3 pb-3 border-b border-border">
-        <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-          <Link to={ROUTES.ADMIN.TRIPS} className="hover:text-primary transition-colors flex items-center gap-1">
-            <span className="material-symbols-outlined text-[14px]">arrow_back</span>
-            <span>Trips</span>
-          </Link>
-          <span>/</span>
-          <span className="font-mono font-semibold text-on-surface">#{tripRef}</span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+            <Link to={ROUTES.ADMIN.TRIPS} className="hover:text-primary transition-colors flex items-center gap-1 font-medium">
+              <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+              <span>Trips</span>
+            </Link>
+            <span>/</span>
+            <span className="font-mono font-semibold text-on-surface">#{tripRef}</span>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadTrip}
+            leftIcon={<span className="material-symbols-outlined text-[16px]">refresh</span>}
+          >
+            Refresh
+          </Button>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -220,48 +185,20 @@ export const TripDetailsPage: React.FC = () => {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {canStart && (
-              <Button
-                variant="primary"
-                size="sm"
-                isLoading={isStarting}
-                onClick={handleStartTrip}
-                leftIcon={<span className="material-symbols-outlined text-[18px]">play_arrow</span>}
-              >
-                Start Trip
-              </Button>
-            )}
-
-            {canReassign && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsAssignModalOpen(true)}
-                leftIcon={<span className="material-symbols-outlined text-[18px]">swap_horiz</span>}
-              >
-                {trip.driver_id ? 'Reassign Driver' : 'Assign Driver'}
-              </Button>
-            )}
-
-            {canCancel && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCancelModalOpen(true)}
-                className="text-error hover:bg-error/10 border-error/30"
-                leftIcon={<span className="material-symbols-outlined text-[18px]">cancel</span>}
-              >
-                Cancel Trip
-              </Button>
-            )}
-          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate(ROUTES.ADMIN.TRIPS)}
+            leftIcon={<span className="material-symbols-outlined text-[16px]">format_list_bulleted</span>}
+          >
+            Back to Trips List
+          </Button>
         </div>
       </div>
 
       {/* Main Grid: 2 Columns */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
-        {/* Left Column: Route, Driver, Timeline (2 cols span) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 pb-10">
+        {/* Left Column: Corridor, Driver, Milestones (2 cols span) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Route Corridor Card */}
           <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
@@ -340,18 +277,16 @@ export const TripDetailsPage: React.FC = () => {
                 <span className="material-symbols-outlined text-primary text-[20px]">badge</span>
                 <h3 className="font-title-md font-bold text-on-surface">Driver Profile & Verification</h3>
               </div>
-              {canReassign && (
-                <button
-                  onClick={() => setIsAssignModalOpen(true)}
-                  className="text-xs text-primary hover:underline font-semibold"
-                >
-                  {trip.driver_id ? 'Change Driver' : '+ Assign Driver'}
-                </button>
+              {trip.driver_id && (
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 border border-emerald-500/20">
+                  <span className="material-symbols-outlined text-[14px]">verified</span>
+                  Verified Driver
+                </span>
               )}
             </div>
 
             {trip.driver_id || trip.driver_name ? (
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-full bg-primary/20 text-primary font-bold text-lg flex items-center justify-center shrink-0">
                     {getInitials(trip.driver_name || undefined)}
@@ -360,22 +295,33 @@ export const TripDetailsPage: React.FC = () => {
                     <div className="text-base font-bold text-on-surface">
                       {trip.driver_name || `Driver #${trip.driver_id}`}
                     </div>
-                    <div className="text-xs text-on-surface-variant font-mono mt-0.5">
-                      {trip.driver_phone || 'No direct phone'}
-                    </div>
-                    {trip.driver_license_number && (
-                      <div className="text-[11px] text-on-surface-variant mt-1 font-mono">
-                        License: <span className="font-semibold text-on-surface">{trip.driver_license_number}</span>
+                    {trip.driver_phone && (
+                      <div className="text-xs text-on-surface-variant font-mono mt-0.5">
+                        {trip.driver_phone}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">verified</span>
-                    Verified Driver
-                  </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+                  {trip.driver_license_number && (
+                    <div className="p-3 rounded-xl bg-surface-container/50 border border-border">
+                      <span className="text-on-surface-variant block mb-1">License Number</span>
+                      <span className="font-mono font-semibold text-on-surface">{trip.driver_license_number}</span>
+                    </div>
+                  )}
+                  {trip.driver_license_expiry && (
+                    <div className="p-3 rounded-xl bg-surface-container/50 border border-border">
+                      <span className="text-on-surface-variant block mb-1">License Expiry</span>
+                      <span className="font-semibold text-on-surface">{formatTripDate(trip.driver_license_expiry)}</span>
+                    </div>
+                  )}
+                  {trip.driver_address && (
+                    <div className="sm:col-span-2 p-3 rounded-xl bg-surface-container/50 border border-border">
+                      <span className="text-on-surface-variant block mb-1">Registered Address</span>
+                      <span className="font-medium text-on-surface">{trip.driver_address}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -385,13 +331,8 @@ export const TripDetailsPage: React.FC = () => {
                   No Driver Assigned Yet
                 </div>
                 <p className="text-xs text-on-surface-variant max-w-sm mx-auto">
-                  This trip is currently unassigned. Assign a qualified driver based on proximity to initiate dispatch.
+                  This trip is currently pending driver assignment.
                 </p>
-                <div className="pt-2">
-                  <Button variant="primary" size="sm" onClick={() => setIsAssignModalOpen(true)}>
-                    Assign Driver Now
-                  </Button>
-                </div>
               </div>
             )}
           </div>
@@ -404,7 +345,7 @@ export const TripDetailsPage: React.FC = () => {
             </div>
 
             <div className="relative pl-6 space-y-5 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
-              {/* Created */}
+              {/* Dispatched */}
               <div className="relative">
                 <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-primary/20" />
                 <div className="text-xs font-semibold text-on-surface">Trip Dispatched</div>
@@ -413,18 +354,18 @@ export const TripDetailsPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Driver Assigned */}
+              {/* Driver Allocated */}
               {trip.driver_id && (
                 <div className="relative">
                   <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-sky-500 ring-4 ring-sky-500/20" />
                   <div className="text-xs font-semibold text-on-surface">Driver Allocated</div>
                   <div className="text-[11px] text-on-surface-variant">
-                    {trip.driver_name || `Driver #${trip.driver_id}`} assigned to corridor
+                    {trip.driver_name || `Driver #${trip.driver_id}`} assigned to transit corridor
                   </div>
                 </div>
               )}
 
-              {/* Start Time */}
+              {/* Transit Started */}
               {trip.start_time && (
                 <div className="relative">
                   <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" />
@@ -447,7 +388,7 @@ export const TripDetailsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* End Time */}
+              {/* Transit Completed */}
               {trip.end_time && (
                 <div className="relative">
                   <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-600/20" />
@@ -484,9 +425,57 @@ export const TripDetailsPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Recorded Trip Expenses Section (when available) */}
+          {trip.expenses && trip.expenses.length > 0 && (
+            <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[20px]">receipt</span>
+                  <h3 className="font-title-md font-bold text-on-surface">Recorded Trip Expenses</h3>
+                </div>
+                <span className="text-xs text-on-surface-variant font-mono">
+                  {trip.expenses.length} item{trip.expenses.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <div className="divide-y divide-border">
+                {trip.expenses.map((expense) => (
+                  <div key={expense.id} className="py-2.5 flex items-center justify-between text-xs">
+                    <div>
+                      <div className="font-semibold text-on-surface capitalize">
+                        {expense.expense_type}
+                      </div>
+                      {expense.description && (
+                        <div className="text-[11px] text-on-surface-variant">
+                          {expense.description}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-bold text-on-surface">
+                        ₹{Number(expense.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
+                      {expense.receipt_url && (
+                        <a
+                          href={expense.receipt_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline flex items-center gap-0.5 text-[11px]"
+                        >
+                          <span>Receipt</span>
+                          <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Column: Financials & Linked Order (1 col) */}
+        {/* Right Column: Financials, Client, OTP (1 col) */}
         <div className="space-y-6">
           {/* Fare & Financials */}
           <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
@@ -506,7 +495,7 @@ export const TripDetailsPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Revenue Split Rights */}
+              {/* Revenue Split */}
               <div className="pt-3 border-t border-dashed border-border grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <span className="text-on-surface-variant text-[11px] block">
@@ -536,7 +525,7 @@ export const TripDetailsPage: React.FC = () => {
             <div className="text-xs space-y-2 pt-1 text-on-surface-variant">
               <div className="flex justify-between py-1 border-b border-border">
                 <span>Vehicle Class</span>
-                <span className="font-semibold text-on-surface">{trip.vehicle_type || 'Commercial Fleet'}</span>
+                <span className="font-semibold text-on-surface">{trip.vehicle_type || 'Standard Fleet'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-border">
                 <span>Passenger Count</span>
@@ -549,110 +538,92 @@ export const TripDetailsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Linked Order Summary */}
-          {orderRef && (
-            <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-[20px]">inventory_2</span>
-                  <h3 className="font-title-md font-bold text-on-surface">Originating Order</h3>
-                </div>
+          {/* Closing OTP Card (for handoff verification) */}
+          {trip.closing_otp && (
+            <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-2">
+              <div className="flex items-center gap-2 pb-2 border-b border-border">
+                <span className="material-symbols-outlined text-primary text-[20px]">pin</span>
+                <h3 className="font-title-md font-bold text-on-surface">Delivery Handoff OTP</h3>
+              </div>
+              <p className="text-xs text-on-surface-variant">
+                Trip closure security verification code:
+              </p>
+              <div className="p-3 rounded-xl bg-surface-container text-center border border-border">
+                <span className="font-mono font-bold text-xl tracking-widest text-primary">
+                  {trip.closing_otp}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Linked Order & Client Details */}
+          <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[20px]">inventory_2</span>
+                <h3 className="font-title-md font-bold text-on-surface">Associated Order & Client</h3>
+              </div>
+              {orderRef && (
                 <Link
                   to={`/admin/orders/${orderRef}`}
                   className="text-xs text-primary hover:underline font-semibold"
                 >
                   View Order
                 </Link>
+              )}
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <span className="text-on-surface-variant block text-[11px]">Corporate Client</span>
+                <span className="font-semibold text-on-surface text-sm">
+                  {trip.company_name || 'Standard Client'}
+                </span>
+                {trip.company_email && (
+                  <span className="text-[11px] text-on-surface-variant block mt-0.5">
+                    {trip.company_email}
+                  </span>
+                )}
+                {trip.company_phone && (
+                  <span className="text-[11px] text-on-surface-variant font-mono block">
+                    {trip.company_phone}
+                  </span>
+                )}
               </div>
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <span className="text-on-surface-variant block text-[11px]">Corporate Account</span>
-                  <span className="font-semibold text-on-surface text-sm">
-                    {trip.company_name || 'Standard Client'}
-                  </span>
-                </div>
+              {orderRef && (
                 <div>
                   <span className="text-on-surface-variant block text-[11px]">Order Reference</span>
                   <span className="font-mono font-bold text-on-surface">
                     #{orderRef}
                   </span>
                 </div>
-                {trip.notes && (
-                  <div className="p-3 rounded-lg bg-surface-container/50 border border-border">
-                    <span className="text-[11px] font-semibold text-on-surface block mb-1">
-                      Dispatch Instructions:
-                    </span>
-                    <p className="text-xs text-on-surface-variant italic">"{trip.notes}"</p>
-                  </div>
-                )}
-              </div>
+              )}
+
+              {trip.contact_person && (
+                <div>
+                  <span className="text-on-surface-variant block text-[11px]">Contact Person</span>
+                  <span className="font-medium text-on-surface">
+                    {trip.contact_person}
+                    {trip.contact_phone && ` (${trip.contact_phone})`}
+                  </span>
+                </div>
+              )}
+
+              {(trip.notes || trip.order_notes) && (
+                <div className="p-3 rounded-lg bg-surface-container/50 border border-border">
+                  <span className="text-[11px] font-semibold text-on-surface block mb-1">
+                    Dispatch Instructions:
+                  </span>
+                  <p className="text-xs text-on-surface-variant italic">
+                    "{trip.notes || trip.order_notes}"
+                  </p>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
-
-      {/* Driver Assignment Modal */}
-      {isAssignModalOpen && (
-        <AssignTripDriverModal
-          isOpen={isAssignModalOpen}
-          trip={trip}
-          onClose={() => setIsAssignModalOpen(false)}
-          onSuccess={(updated) => {
-            setTrip(updated);
-            showToast('Driver updated successfully.');
-            loadTrip();
-          }}
-        />
-      )}
-
-      {/* Cancel Trip Modal */}
-      {isCancelModalOpen && (
-        <Modal
-          isOpen={isCancelModalOpen}
-          onClose={() => setIsCancelModalOpen(false)}
-          title={`Cancel Trip · #${tripRef}`}
-          maxWidth="md"
-        >
-          <form onSubmit={handleCancelTrip} className="space-y-4">
-            <div className="p-3 bg-error/10 border border-error/30 rounded-lg text-xs text-error flex items-start gap-2">
-              <span className="material-symbols-outlined text-base shrink-0 mt-0.5">warning</span>
-              <span>
-                Cancelling this trip will halt dispatch and notify the assigned driver. This action cannot be undone.
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                Reason for Cancellation
-              </label>
-              <textarea
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                rows={3}
-                required
-                placeholder="e.g. Client requested cancellation, vehicle breakdown, route blocked..."
-                className="w-full px-3 py-2 text-xs sm:text-sm bg-surface-container border border-border rounded-lg text-on-surface focus:outline-none focus:border-error resize-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-              <Button type="button" variant="ghost" onClick={() => setIsCancelModalOpen(false)} disabled={isCancelling}>
-                Back
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                isLoading={isCancelling}
-                disabled={!cancelReason.trim() || isCancelling}
-                className="bg-error hover:bg-error/90 text-white"
-              >
-                Confirm Cancellation
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      )}
     </PageContainer>
   );
 };
