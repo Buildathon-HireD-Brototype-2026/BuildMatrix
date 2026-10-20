@@ -2,12 +2,16 @@ import { NotFoundException, BadRequestException, ForbiddenException } from '@nes
 import { TripsService } from './trips.service';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
+import { PayrollRepository } from '../../payroll/repository/payroll.repository';
+import { WalletService } from '../../wallet/service/wallet.service';
 import { Trip } from '../model/trips.model';
 
 describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () => {
   let service: TripsService;
   let mockTripsRepo: Partial<TripsRepository>;
   let mockOtpsService: Partial<OtpsService>;
+  let mockPayrollRepo: Partial<PayrollRepository>;
+  let mockWalletService: Partial<WalletService>;
 
   const mockTrip: Trip = {
     id: 101,

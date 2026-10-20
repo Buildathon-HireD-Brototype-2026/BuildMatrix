@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
+import { PayrollRepository } from '../../payroll/repository/payroll.repository';
 import { WalletService } from '../../wallet/service/wallet.service';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 import { Trip } from '../model/trips.model';
@@ -18,6 +19,7 @@ export class TripsService {
     private readonly otpsService: OtpsService,
     @Optional() private readonly walletService?: WalletService,
     @Optional() private readonly r2StorageService?: R2StorageService,
+    @Optional() private readonly payrollRepository?: PayrollRepository,
   ) {}
 
   async ensureClosingOtp(trip: Trip | null): Promise<Trip | null> {
@@ -278,24 +280,83 @@ export class TripsService {
       }
     }
 
-    const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url);
+    // Resolve applicable company rate at trip closure
+    const companyId = trip.company_id || (trip.company_snapshot as any)?.company_id;
+    let appliedDriverRate = trip.driver_share_percent != null ? Number(trip.driver_share_percent) : 30.00;
+    let appliedCompanyRate = trip.company_share_percent != null ? Number(trip.company_share_percent) : 70.00;
+
+    if (companyId) {
+      try {
+        const compRes = await pool.query(
+          'SELECT driver_share_percent, company_share_percent FROM companies WHERE id = $1',
+          [companyId],
+        );
+        if (compRes.rows && compRes.rows[0]) {
+          const compRow = compRes.rows[0];
+          if (compRow.driver_share_percent != null) {
+            appliedDriverRate = Number(compRow.driver_share_percent);
+            appliedCompanyRate = compRow.company_share_percent != null
+              ? Number(compRow.company_share_percent)
+              : (100 - appliedDriverRate);
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(`Could not fetch current company rate for Company ${companyId}: ${err.message}`);
+      }
+    }
+
+    const tripFare = Number(trip.trip_amount) || 0;
+    const driverShareAmount = Math.round((tripFare * appliedDriverRate) / 100 * 100) / 100;
+    const companyShareAmount = Math.round((tripFare - driverShareAmount) * 100) / 100;
+
+    const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url, {
+      driver_share_percent: appliedDriverRate,
+      company_share_percent: appliedCompanyRate,
+      driver_share_amount: driverShareAmount,
+      company_share_amount: companyShareAmount,
+    });
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
+
+    // Ensure completed has share properties even if mocked repo returned bare trip
+    if (completed) {
+      completed.driver_share_percent = appliedDriverRate;
+      completed.company_share_percent = appliedCompanyRate;
+      completed.driver_share_amount = driverShareAmount;
+      completed.company_share_amount = companyShareAmount;
+    }
+
+    // Persist to payroll_records (historical snapshot for payroll & statements)
+    if (this.payrollRepository && completed?.driver_id && companyId) {
+      try {
+        await this.payrollRepository.createRecord({
+          trip_id: Number(completed.id),
+          driver_id: Number(completed.driver_id),
+          company_id: Number(companyId),
+          trip_amount: tripFare,
+          applied_rate: appliedDriverRate,
+          driver_amount: driverShareAmount,
+          company_amount: companyShareAmount,
+          total_amount: tripFare,
+          payment_status: 'pending',
+          payout_status: 'credited',
+        });
+        this.logger.log(`[Trip Payroll] Saved payroll record for Trip ${completed.id} (Driver: ₹${driverShareAmount}, Rate: ${appliedDriverRate}%)`);
+      } catch (err: any) {
+        this.logger.error(`[Trip Payroll Error] Failed to create payroll record for Trip ${completed.id}: ${err.message}`, err.stack);
+      }
+    }
 
     // Credit driver's wallet with their designated share
     if (this.walletService && completed?.driver_id) {
       try {
-        const driverShare = completed.driver_share_amount != null
-          ? Number(completed.driver_share_amount)
-          : Math.round(((Number(completed.trip_amount) || 0) * (Number(completed.driver_share_percent) || 30)) / 100 * 100) / 100;
-
-        if (driverShare > 0) {
+        if (driverShareAmount > 0) {
           await this.walletService.creditWallet({
             driver_id: completed.driver_id,
-            amount: driverShare,
+            amount: driverShareAmount,
             trip_id: completed.id,
-            description: `Trip earnings for #${completed.trip_number || completed.id} (${completed.driver_share_percent || 30}% driver share)`,
+            description: `Trip earnings for #${completed.trip_number || completed.id} (${appliedDriverRate}% driver share)`,
           });
-          this.logger.log(`[Trip Payout] Credited ₹${driverShare} to Driver ${completed.driver_id} for Trip ${completed.id}`);
+          this.logger.log(`[Trip Payout] Credited ₹${driverShareAmount} to Driver ${completed.driver_id} for Trip ${completed.id}`);
         }
       } catch (err: any) {
         this.logger.error(`[Trip Payout Error] Failed to credit wallet for Trip ${completed.id}: ${err.message}`, err.stack);

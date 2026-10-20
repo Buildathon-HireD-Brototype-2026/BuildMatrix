@@ -155,6 +155,16 @@ class InMemoryDatabase {
           };
           return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
         }
+      } else if (tableName === 'payroll_records') {
+        const existingIdx = this.tables[tableName].findIndex((r) => Number(r.trip_id) === Number(record.trip_id));
+        if (existingIdx >= 0) {
+          this.tables[tableName][existingIdx] = {
+            ...this.tables[tableName][existingIdx],
+            ...record,
+            updated_at: new Date(),
+          };
+          return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
+        }
       } else if (tableName === 'system_settings') {
         const existingIdx = this.tables[tableName].findIndex((r) => r.key === record.key);
         if (existingIdx >= 0) {
@@ -231,6 +241,24 @@ class InMemoryDatabase {
       const match = trimmed.match(/UPDATE (\w+)/i);
       const tableName = match ? match[1].toLowerCase() : null;
       const records = tableName && this.tables[tableName] ? this.tables[tableName] : [];
+      if (tableName === 'trips' && params.length > 0) {
+        const tripId = params[0];
+        const idx = records.findIndex((r) => String(r.id) === String(tripId) || String(r.trip_number) === String(tripId));
+        if (idx >= 0) {
+          const target = records[idx];
+          if (upperText.includes("STATUS = 'COMPLETED'")) {
+            target.status = 'completed';
+            target.end_time = new Date();
+            if (params[1]) target.closure_selfie_url = params[1];
+            if (params[2] !== undefined && params[2] !== null) target.driver_share_percent = params[2];
+            if (params[3] !== undefined && params[3] !== null) target.company_share_percent = params[3];
+            if (params[4] !== undefined && params[4] !== null) target.driver_share_amount = params[4];
+            if (params[5] !== undefined && params[5] !== null) target.company_share_amount = params[5];
+          }
+          target.updated_at = new Date();
+          return { rows: [target as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
+        }
+      }
       const updatedRecord = records.length > 0 ? records[records.length - 1] : { id: 1 };
       return { rows: [updatedRecord as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
     }

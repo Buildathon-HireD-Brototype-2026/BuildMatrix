@@ -634,7 +634,16 @@ export class TripsRepository {
     return this.findById(res.rows[0].id);
   }
 
-  async completeTrip(id: number | string, closureSelfieUrl?: string): Promise<Trip | null> {
+  async completeTrip(
+    id: number | string,
+    closureSelfieUrl?: string,
+    shares?: {
+      driver_share_percent?: number;
+      company_share_percent?: number;
+      driver_share_amount?: number;
+      company_share_amount?: number;
+    },
+  ): Promise<Trip | null> {
     const isNum = !isNaN(Number(id));
     const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
     const query = `
@@ -642,11 +651,22 @@ export class TripsRepository {
       SET status = 'completed',
           end_time = NOW(),
           closure_selfie_url = COALESCE($2, closure_selfie_url),
+          driver_share_percent = COALESCE($3, driver_share_percent, 30.00),
+          company_share_percent = COALESCE($4, company_share_percent, 70.00),
+          driver_share_amount = COALESCE($5, driver_share_amount),
+          company_share_amount = COALESCE($6, company_share_amount),
           updated_at = NOW()
       WHERE ${whereId}
       RETURNING *
     `;
-    const res = await pool.query<Trip>(query, [String(id), closureSelfieUrl || null]);
+    const res = await pool.query<Trip>(query, [
+      String(id),
+      closureSelfieUrl || null,
+      shares?.driver_share_percent ?? null,
+      shares?.company_share_percent ?? null,
+      shares?.driver_share_amount ?? null,
+      shares?.company_share_amount ?? null,
+    ]);
     return res.rows[0] || null;
   }
 
