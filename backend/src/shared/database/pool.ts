@@ -11,7 +11,7 @@ const config = databaseConfig();
 class InMemoryDatabase {
   private tables: Record<string, any[]> = {
     companies: [
-      { id: 1, name: 'Apex Logistics Ltd', contact_name: 'John Doe', email: 'partner@apexlogistics.com', phone: '+91 9876543210', driver_share_percent: 30.0, company_share_percent: 70.0, status: 'active', created_at: new Date(), updated_at: new Date() }
+      { id: 1, name: 'Apex Logistics Ltd', contact_name: 'John Doe', email: 'partner@apexlogistics.com', phone: '+91 9876543210', driver_share_percent: 30.0, platform_share_percent: 70.0, company_share_percent: 70.0, status: 'active', created_at: new Date(), updated_at: new Date() }
     ],
     users: [
       {
@@ -133,7 +133,8 @@ class InMemoryDatabase {
       // Special defaults
       if (tableName === 'companies') {
         record.driver_share_percent = record.driver_share_percent ?? 30.0;
-        record.company_share_percent = record.company_share_percent ?? 70.0;
+        record.platform_share_percent = record.platform_share_percent ?? record.company_share_percent ?? 70.0;
+        record.company_share_percent = record.platform_share_percent;
         record.status = record.status || 'active';
       } else if (tableName === 'users') {
         record.status = record.status || 'active';
@@ -251,9 +252,9 @@ class InMemoryDatabase {
             target.end_time = new Date();
             if (params[1]) target.closure_selfie_url = params[1];
             if (params[2] !== undefined && params[2] !== null) target.driver_share_percent = params[2];
-            if (params[3] !== undefined && params[3] !== null) target.company_share_percent = params[3];
+            if (params[3] !== undefined && params[3] !== null) { target.platform_share_percent = params[3]; target.company_share_percent = params[3]; }
             if (params[4] !== undefined && params[4] !== null) target.driver_share_amount = params[4];
-            if (params[5] !== undefined && params[5] !== null) target.company_share_amount = params[5];
+            if (params[5] !== undefined && params[5] !== null) { target.platform_share_amount = params[5]; target.company_share_amount = params[5]; }
           }
           target.updated_at = new Date();
           return { rows: [target as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };

@@ -6,6 +6,7 @@ export interface PayrollRecord {
   trip_amount: number;
   applied_rate: number;
   driver_amount: number;
+  platform_amount?: number;
   company_amount: number;
   total_amount: number;
   payment_status: 'pending' | 'paid';

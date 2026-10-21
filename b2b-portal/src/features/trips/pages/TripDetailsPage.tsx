@@ -685,7 +685,7 @@ function TripDetailsContent({
 
                 <div>
                   <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
-                    Company Share ({trip.company_share_percent ?? 70}%)
+                    Platform Share ({(trip as any).platform_share_percent ?? trip.company_share_percent ?? 70}%)
                   </div>
                   <div style={{ fontSize: '14px', fontWeight: 700, fontFamily: 'monospace', color: '#10b981', marginTop: '2px' }}>
                     ₹{(trip.company_share_amount != null

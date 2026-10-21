@@ -16,9 +16,11 @@ export interface CompanySnapshot {
   phone?: string | null;
   address?: string | null;
   driver_share_percent: number;
+  platform_share_percent?: number;
   company_share_percent: number;
   total_trip_amount: number;
   driver_share_amount: number;
+  platform_share_amount?: number;
   company_share_amount: number;
   snapshot_at: string;
 }
@@ -31,8 +33,10 @@ export interface Trip {
   notes?: string;
   trip_amount: number;
   driver_share_percent?: number | null;
+  platform_share_percent?: number | null;
   company_share_percent?: number | null;
   driver_share_amount?: number | null;
+  platform_share_amount?: number | null;
   company_share_amount?: number | null;
   start_time?: Date;
   end_time?: Date;

@@ -63,8 +63,9 @@ export class CompaniesService {
       });
     }
 
-    if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
-      if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+    const createPlatformShare = dto.platform_share_percent ?? dto.company_share_percent;
+    if (dto.driver_share_percent !== undefined && createPlatformShare !== undefined) {
+      if (dto.driver_share_percent + createPlatformShare !== 100) {
         throw new BadRequestException({
           code: ERROR_CODES.BAD_REQUEST,
           message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
@@ -79,7 +80,8 @@ export class CompaniesService {
   }
 
   async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {
-    if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+    const platformShare = dto.platform_share_percent ?? dto.company_share_percent;
+    if (platformShare === undefined || dto.driver_share_percent + platformShare !== 100) {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
@@ -89,7 +91,7 @@ export class CompaniesService {
     const updated = await this.companiesRepository.updateSplit(
       id,
       dto.driver_share_percent,
-      dto.company_share_percent,
+      platformShare,
     );
 
     if (!updated) {
@@ -116,8 +118,9 @@ export class CompaniesService {
       }
     }
 
-    if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
-      if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+    const updatePlatformShare = dto.platform_share_percent ?? dto.company_share_percent;
+    if (dto.driver_share_percent !== undefined && updatePlatformShare !== undefined) {
+      if (dto.driver_share_percent + updatePlatformShare !== 100) {
         throw new BadRequestException({
           code: ERROR_CODES.BAD_REQUEST,
           message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,

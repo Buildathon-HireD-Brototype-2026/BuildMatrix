@@ -510,7 +510,7 @@ export const TripDetailsPage: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-on-surface-variant text-[11px] block">
-                    Company Share ({trip.company_share_percent ?? 70}%)
+                    Platform Share ({(trip as any).platform_share_percent ?? trip.company_share_percent ?? 70}%)
                   </span>
                   <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                     ₹{(trip.company_share_amount != null

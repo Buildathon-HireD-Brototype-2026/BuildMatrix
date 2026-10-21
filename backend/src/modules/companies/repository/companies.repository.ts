@@ -5,7 +5,7 @@ import { Company, CompanyDocument } from '../model/companies.model';
 @Injectable()
 export class CompaniesRepository {
   async findAll(status?: string, search?: string): Promise<Company[]> {
-    let query = 'SELECT * FROM companies WHERE 1=1';
+    let query = 'SELECT *, COALESCE(platform_share_percent, company_share_percent, 70.00) AS platform_share_percent, COALESCE(company_share_percent, platform_share_percent, 70.00) AS company_share_percent FROM companies WHERE 1=1';
     const values: any[] = [];
     let idx = 1;
 
@@ -42,8 +42,8 @@ export class CompaniesRepository {
 
   async create(data: Partial<Company>): Promise<Company> {
     const query = `
-      INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, platform_share_percent, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING *
     `;
     const values = [
@@ -63,7 +63,7 @@ export class CompaniesRepository {
   async updateSplit(id: number, driverShare: number, companyShare: number): Promise<Company | null> {
     const query = `
       UPDATE companies
-      SET driver_share_percent = $1, company_share_percent = $2, updated_at = NOW()
+      SET driver_share_percent = $1, company_share_percent = $2, platform_share_percent = $2, updated_at = NOW()
       WHERE id = $3
       RETURNING *
     `;

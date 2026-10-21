@@ -283,21 +283,24 @@ export class TripsService {
     // Resolve applicable company rate at trip closure
     const companyId = trip.company_id || (trip.company_snapshot as any)?.company_id;
     let appliedDriverRate = trip.driver_share_percent != null ? Number(trip.driver_share_percent) : 30.00;
-    let appliedCompanyRate = trip.company_share_percent != null ? Number(trip.company_share_percent) : 70.00;
+    let appliedPlatformRate = (trip.platform_share_percent ?? trip.company_share_percent) != null
+      ? Number(trip.platform_share_percent ?? trip.company_share_percent)
+      : 70.00;
+    let appliedCompanyRate = appliedPlatformRate;
 
     if (companyId) {
       try {
         const compRes = await pool.query(
-          'SELECT driver_share_percent, company_share_percent FROM companies WHERE id = $1',
+          'SELECT * FROM companies WHERE id = $1',
           [companyId],
         );
         if (compRes.rows && compRes.rows[0]) {
           const compRow = compRes.rows[0];
           if (compRow.driver_share_percent != null) {
             appliedDriverRate = Number(compRow.driver_share_percent);
-            appliedCompanyRate = compRow.company_share_percent != null
-              ? Number(compRow.company_share_percent)
-              : (100 - appliedDriverRate);
+            const pRate = compRow.platform_share_percent ?? compRow.company_share_percent;
+            appliedPlatformRate = pRate != null ? Number(pRate) : (100 - appliedDriverRate);
+            appliedCompanyRate = appliedPlatformRate;
           }
         }
       } catch (err: any) {
@@ -307,12 +310,15 @@ export class TripsService {
 
     const tripFare = Number(trip.trip_amount) || 0;
     const driverShareAmount = Math.round((tripFare * appliedDriverRate) / 100 * 100) / 100;
-    const companyShareAmount = Math.round((tripFare - driverShareAmount) * 100) / 100;
+    const platformShareAmount = Math.round((tripFare - driverShareAmount) * 100) / 100;
+    const companyShareAmount = platformShareAmount;
 
     const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url, {
       driver_share_percent: appliedDriverRate,
+      platform_share_percent: appliedPlatformRate,
       company_share_percent: appliedCompanyRate,
       driver_share_amount: driverShareAmount,
+      platform_share_amount: platformShareAmount,
       company_share_amount: companyShareAmount,
     });
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
@@ -320,8 +326,10 @@ export class TripsService {
     // Ensure completed has share properties even if mocked repo returned bare trip
     if (completed) {
       completed.driver_share_percent = appliedDriverRate;
+      completed.platform_share_percent = appliedPlatformRate;
       completed.company_share_percent = appliedCompanyRate;
       completed.driver_share_amount = driverShareAmount;
+      completed.platform_share_amount = platformShareAmount;
       completed.company_share_amount = companyShareAmount;
     }
 
@@ -335,12 +343,13 @@ export class TripsService {
           trip_amount: tripFare,
           applied_rate: appliedDriverRate,
           driver_amount: driverShareAmount,
+          platform_amount: platformShareAmount,
           company_amount: companyShareAmount,
           total_amount: tripFare,
           payment_status: 'pending',
           payout_status: 'credited',
         });
-        this.logger.log(`[Trip Payroll] Saved payroll record for Trip ${completed.id} (Driver: ₹${driverShareAmount}, Rate: ${appliedDriverRate}%)`);
+        this.logger.log(`[Trip Payroll] Saved payroll record for Trip ${completed.id} (Driver: ₹${driverShareAmount}, Rate: ${appliedDriverRate}%, Platform: ₹${platformShareAmount})`);
       } catch (err: any) {
         this.logger.error(`[Trip Payroll Error] Failed to create payroll record for Trip ${completed.id}: ${err.message}`, err.stack);
       }
@@ -502,10 +511,14 @@ export class TripsService {
         driver_share_amount: trip.driver_share_amount != null
           ? Number(trip.driver_share_amount)
           : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100,
-        company_share_percent: Number(trip.company_share_percent || 70),
-        company_share_amount: trip.company_share_amount != null
-          ? Number(trip.company_share_amount)
-          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.company_share_percent) || 70)) / 100 * 100) / 100,
+        platform_share_percent: Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70),
+        platform_share_amount: (trip.platform_share_amount ?? trip.company_share_amount) != null
+          ? Number(trip.platform_share_amount ?? trip.company_share_amount)
+          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70))) / 100 * 100) / 100,
+        company_share_percent: Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70),
+        company_share_amount: (trip.platform_share_amount ?? trip.company_share_amount) != null
+          ? Number(trip.platform_share_amount ?? trip.company_share_amount)
+          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70))) / 100 * 100) / 100,
         total_expenses: totalExpenses,
         expenses,
       },

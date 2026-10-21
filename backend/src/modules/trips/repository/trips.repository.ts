@@ -230,7 +230,8 @@ export class TripsRepository {
               c.phone,
               c.address,
               COALESCE(c.driver_share_percent, 30.00) AS driver_share_percent,
-              COALESCE(c.company_share_percent, 70.00) AS company_share_percent
+              COALESCE(c.platform_share_percent, c.company_share_percent, 70.00) AS platform_share_percent,
+              COALESCE(c.company_share_percent, c.platform_share_percent, 70.00) AS company_share_percent
          FROM orders o
          JOIN companies c ON o.company_id = c.id
         WHERE o.id = $1`,
@@ -639,8 +640,10 @@ export class TripsRepository {
     closureSelfieUrl?: string,
     shares?: {
       driver_share_percent?: number;
+      platform_share_percent?: number;
       company_share_percent?: number;
       driver_share_amount?: number;
+      platform_share_amount?: number;
       company_share_amount?: number;
     },
   ): Promise<Trip | null> {
@@ -652,9 +655,11 @@ export class TripsRepository {
           end_time = NOW(),
           closure_selfie_url = COALESCE($2, closure_selfie_url),
           driver_share_percent = COALESCE($3, driver_share_percent, 30.00),
-          company_share_percent = COALESCE($4, company_share_percent, 70.00),
+          platform_share_percent = COALESCE($4, platform_share_percent, company_share_percent, 70.00),
+          company_share_percent = COALESCE($4, company_share_percent, platform_share_percent, 70.00),
           driver_share_amount = COALESCE($5, driver_share_amount),
-          company_share_amount = COALESCE($6, company_share_amount),
+          platform_share_amount = COALESCE($6, platform_share_amount, company_share_amount),
+          company_share_amount = COALESCE($6, company_share_amount, platform_share_amount),
           updated_at = NOW()
       WHERE ${whereId}
       RETURNING *
@@ -663,9 +668,9 @@ export class TripsRepository {
       String(id),
       closureSelfieUrl || null,
       shares?.driver_share_percent ?? null,
-      shares?.company_share_percent ?? null,
+      shares?.platform_share_percent ?? shares?.company_share_percent ?? null,
       shares?.driver_share_amount ?? null,
-      shares?.company_share_amount ?? null,
+      shares?.platform_share_amount ?? shares?.company_share_amount ?? null,
     ]);
     return res.rows[0] || null;
   }

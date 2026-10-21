@@ -500,9 +500,9 @@ export const CompanyDetailsPage: React.FC = () => {
                       <span className="material-symbols-outlined text-[20px]">corporate_fare</span>
                     </div>
                     <div>
-                      <div className="text-xs text-on-surface-variant">Company Share</div>
+                      <div className="text-xs text-on-surface-variant">Platform Share</div>
                       <div className="text-lg font-bold text-on-surface font-mono">
-                        {company.company_share_percent}%
+                        {(company as any).platform_share_percent ?? company.company_share_percent}%
                       </div>
                     </div>
                   </div>
@@ -513,11 +513,11 @@ export const CompanyDetailsPage: React.FC = () => {
               <div className="flex flex-col gap-1.5 p-4 rounded-xl bg-surface-container-low border border-border/70">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className="text-primary">Driver: {company.driver_share_percent}%</span>
-                  <span className="text-secondary">Company: {company.company_share_percent}%</span>
+                  <span className="text-secondary">Platform: {(company as any).platform_share_percent ?? company.company_share_percent}%</span>
                 </div>
                 <CompanySplitBadge
                   driverShare={company.driver_share_percent}
-                  companyShare={company.company_share_percent}
+                  companyShare={(company as any).platform_share_percent ?? company.company_share_percent}
                   showBar
                 />
               </div>

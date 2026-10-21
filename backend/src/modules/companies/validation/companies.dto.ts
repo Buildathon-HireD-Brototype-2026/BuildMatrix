@@ -58,7 +58,19 @@ export class CreateCompanyDto {
   driver_share_percent?: number;
 
   @ApiPropertyOptional({
-    description: "Company revenue share percentage (0-100). Must sum to 100 with driver_share_percent.",
+    description: "Platform revenue share percentage (0-100). Must sum to 100 with driver_share_percent.",
+    example: 70,
+    minimum: 0,
+    maximum: 100,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  platform_share_percent?: number;
+
+  @ApiPropertyOptional({
+    description: "Legacy alias for platform_share_percent (0-100).",
     example: 70,
     minimum: 0,
     maximum: 100,
@@ -113,7 +125,14 @@ export class UpdateCompanyDto {
   @Max(100)
   driver_share_percent?: number;
 
-  @ApiPropertyOptional({ description: "Updated company share %", example: 65, minimum: 0, maximum: 100 })
+  @ApiPropertyOptional({ description: "Updated platform share %", example: 65, minimum: 0, maximum: 100 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  platform_share_percent?: number;
+
+  @ApiPropertyOptional({ description: "Legacy alias for platform share %", example: 65, minimum: 0, maximum: 100 })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -122,17 +141,25 @@ export class UpdateCompanyDto {
 }
 
 export class UpdateCompanySplitDto {
-  @ApiProperty({ description: "Driver revenue share % (must sum to 100 with company_share_percent)", example: 30, minimum: 0, maximum: 100 })
+  @ApiProperty({ description: "Driver revenue share % (must sum to 100 with platform_share_percent)", example: 30, minimum: 0, maximum: 100 })
   @IsNumber()
   @Min(0)
   @Max(100)
   driver_share_percent: number;
 
-  @ApiProperty({ description: "Company revenue share % (must sum to 100 with driver_share_percent)", example: 70, minimum: 0, maximum: 100 })
+  @ApiPropertyOptional({ description: "Platform revenue share % (must sum to 100 with driver_share_percent)", example: 70, minimum: 0, maximum: 100 })
+  @IsOptional()
   @IsNumber()
   @Min(0)
   @Max(100)
-  company_share_percent: number;
+  platform_share_percent?: number;
+
+  @ApiPropertyOptional({ description: "Legacy alias for platform_share_percent", example: 70, minimum: 0, maximum: 100 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  company_share_percent?: number;
 }
 
 export class QueryCompanyDto {
