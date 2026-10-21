@@ -158,6 +158,16 @@ api.interceptors.response.use(
       }
     }
 
+    if (error.response?.status === 429) {
+      const serverMessage = error.response.data?.error?.message || error.response.data?.message;
+      const cleanMessage =
+        serverMessage && typeof serverMessage === 'string' && !serverMessage.includes('ThrottlerException')
+          ? serverMessage
+          : 'Too many requests. Please wait a moment before trying again.';
+      error.message = cleanMessage;
+      error.isRateLimited = true;
+    }
+
     return Promise.reject(error);
   }
 );

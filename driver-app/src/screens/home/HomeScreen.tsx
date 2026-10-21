@@ -276,11 +276,11 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.heroFareContainer}>
-              <Text style={[styles.heroFareAmount, { color: theme.textPrimary }]}>
-                ₹1,450
+              <Text style={[styles.heroFareAmount, { color: theme.textPrimary, fontSize: 13, fontWeight: "600" }]}>
+                🔒 At Closure
               </Text>
               <Text style={[styles.heroFareSub, { color: theme.textMuted }]}>
-                Estimated Fare
+                Payout Timing
               </Text>
             </View>
           </View>

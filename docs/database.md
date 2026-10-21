@@ -603,7 +603,7 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 ## 6. Data Integrity & Precision Rules
 
 - **Role-Based Strict Uniqueness Rules (Migration 004)**:
-  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10â€“15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
+  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10–15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
   - **Admin & Partner Uniqueness**: Admins and B2B Partners authenticate via email and are strictly constrained to unique emails via `idx_users_admin_partner_email`.
   - **Admin Company Creation Uniqueness**: Companies created by administrators require a mandatory corporate email (`companies.email NOT NULL`), enforced with case-insensitive uniqueness via `idx_companies_email_unique`. Duplicate company email registration throws `409 ConflictException` (`COMPANY_EMAIL_EXISTS`).
 - **OTP Security Rules**: OTPs expire automatically after 10 minutes (`expires_at < NOW()`). A maximum of 3 failed attempts is allowed (`attempts >= 3` transitions status to `expired`).

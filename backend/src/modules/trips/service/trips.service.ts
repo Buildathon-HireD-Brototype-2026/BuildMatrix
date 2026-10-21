@@ -44,10 +44,23 @@ export class TripsService {
   sanitizeTripForUser(trip: Trip | null, user?: any): Trip | null {
     if (!trip) return null;
     if (user?.role === 'driver') {
-      // Driver must NOT see the closing_otp; partner gives it to driver upon arrival
-      const clone = { ...trip };
+      const clone: any = { ...trip };
+      // Driver must NEVER see the closing_otp
       delete clone.closing_otp;
-      return clone;
+      // Driver must NEVER see gross trip_amount or commission split percentages in ANY status
+      delete clone.trip_amount;
+      delete clone.driver_share_percent;
+      delete clone.platform_share_percent;
+      delete clone.platform_share_amount;
+      delete clone.company_share_percent;
+      delete clone.company_share_amount;
+      delete clone.company_rate_percent;
+
+      // Payout amount is hidden until the trip is officially completed
+      if (clone.status !== 'completed') {
+        delete clone.driver_share_amount;
+      }
+      return clone as Trip;
     }
     return trip;
   }
@@ -209,7 +222,8 @@ export class TripsService {
 
     const started = await this.tripsRepository.startTrip(trip.id, selfieUrl);
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'ongoing' by driver ${trip.driver_id}`);
-    return (await this.enrichTripUrls(started))!;
+    const enriched = await this.enrichTripUrls(started);
+    return this.sanitizeTripForUser(enriched, user)!;
   }
 
   async uploadStartSelfie(id: number | string, selfieUrl: string, user?: any): Promise<Trip> {
@@ -234,7 +248,8 @@ export class TripsService {
 
     const updated = await this.tripsRepository.updateStartSelfie(trip.id, selfieUrl);
     this.logger.log(`[Trip Pre-Selfie] Driver ${trip.driver_id} uploaded pre-trip selfie for Trip ${trip.id}`);
-    return (await this.enrichTripUrls(updated))!;
+    const enriched = await this.enrichTripUrls(updated);
+    return this.sanitizeTripForUser(enriched, user)!;
   }
 
   async closeTrip(id: number | string, dto: CloseTripDto, user?: any): Promise<Trip> {
@@ -309,8 +324,8 @@ export class TripsService {
     }
 
     const tripFare = Number(trip.trip_amount) || 0;
-    const driverShareAmount = Math.round((tripFare * appliedDriverRate) / 100 * 100) / 100;
-    const platformShareAmount = Math.round((tripFare - driverShareAmount) * 100) / 100;
+    const driverShareAmount = Math.round((tripFare * appliedDriverRate + Number.EPSILON) * 100) / 10000;
+    const platformShareAmount = Math.round((tripFare - driverShareAmount + Number.EPSILON) * 100) / 100;
     const companyShareAmount = platformShareAmount;
 
     const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url, {
@@ -363,7 +378,7 @@ export class TripsService {
             driver_id: completed.driver_id,
             amount: driverShareAmount,
             trip_id: completed.id,
-            description: `Trip earnings for #${completed.trip_number || completed.id} (${appliedDriverRate}% driver share)`,
+            description: `Trip payout for #${completed.trip_number || completed.id}`,
           });
           this.logger.log(`[Trip Payout] Credited ₹${driverShareAmount} to Driver ${completed.driver_id} for Trip ${completed.id}`);
         }
@@ -372,7 +387,8 @@ export class TripsService {
       }
     }
 
-    return (await this.enrichTripUrls(completed))!;
+    const enriched = await this.enrichTripUrls(completed);
+    return this.sanitizeTripForUser(enriched, user)!;
   }
 
   async addTripExpense(
@@ -505,20 +521,26 @@ export class TripsService {
         end_time: trip.end_time,
         actual_duration_minutes: actualDurationMinutes,
       },
-      financials: {
+      financials: user?.role === 'driver' ? {
+        driver_share_amount: trip.driver_share_amount != null
+          ? Number(trip.driver_share_amount)
+          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.driver_share_percent) || 30) + Number.EPSILON) * 100) / 10000,
+        total_expenses: totalExpenses,
+        expenses,
+      } : {
         agreed_fare: Number(trip.trip_amount || 0),
         driver_share_percent: Number(trip.driver_share_percent || 30),
         driver_share_amount: trip.driver_share_amount != null
           ? Number(trip.driver_share_amount)
-          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100,
+          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.driver_share_percent) || 30) + Number.EPSILON) * 100) / 10000,
         platform_share_percent: Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70),
         platform_share_amount: (trip.platform_share_amount ?? trip.company_share_amount) != null
           ? Number(trip.platform_share_amount ?? trip.company_share_amount)
-          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70))) / 100 * 100) / 100,
+          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70)) + Number.EPSILON) * 100) / 10000,
         company_share_percent: Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70),
         company_share_amount: (trip.platform_share_amount ?? trip.company_share_amount) != null
           ? Number(trip.platform_share_amount ?? trip.company_share_amount)
-          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70))) / 100 * 100) / 100,
+          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.platform_share_percent ?? trip.company_share_percent ?? 70)) + Number.EPSILON) * 100) / 10000,
         total_expenses: totalExpenses,
         expenses,
       },

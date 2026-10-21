@@ -713,6 +713,7 @@ export default function TripsScreen() {
             ) : (
               filteredTrips.map((trip) => {
                 const badge = getStatusBadge(trip.status);
+                const isCompleted = String(trip.status || "").toLowerCase() === "completed";
                 const isOngoing = String(trip.status || "").toLowerCase() === "ongoing";
                 const isAssigned = String(trip.status || "").toLowerCase() === "assigned";
                 const pickupParsed = parseLocationDisplay(trip.pickup_location);
@@ -723,12 +724,7 @@ export default function TripsScreen() {
                 const driverPayout =
                   trip.driver_share_amount != null
                     ? Number(trip.driver_share_amount)
-                    : Math.round(
-                        ((Number(trip.trip_amount || 0) *
-                          (Number(trip.driver_share_percent) || 30)) /
-                          100) *
-                          100
-                      ) / 100;
+                    : null;
 
                 return (
                   <Pressable
@@ -986,13 +982,13 @@ export default function TripsScreen() {
                           style={[
                             styles.payoutIconCircle,
                             {
-                              backgroundColor: isDark
-                                ? "rgba(16, 185, 129, 0.15)"
-                                : "#ECFDF5",
+                              backgroundColor: isCompleted
+                                ? (isDark ? "rgba(16, 185, 129, 0.15)" : "#ECFDF5")
+                                : (isDark ? "rgba(2, 132, 199, 0.15)" : "#EFF6FF"),
                             },
                           ]}
                         >
-                          <WalletPayoutIcon color="#10B981" size={18} />
+                          <WalletPayoutIcon color={isCompleted ? "#10B981" : theme.primary} size={18} />
                         </View>
                         <View>
                           <Text
@@ -1003,14 +999,25 @@ export default function TripsScreen() {
                           >
                             Trip Payout
                           </Text>
-                          <Text
-                            style={[
-                              styles.fareAmountValue,
-                              { color: isDark ? "#34D399" : "#059669" },
-                            ]}
-                          >
-                            ₹{Number(driverPayout || 0).toLocaleString("en-IN")}
-                          </Text>
+                          {isCompleted && driverPayout != null ? (
+                            <Text
+                              style={[
+                                styles.fareAmountValue,
+                                { color: isDark ? "#34D399" : "#059669" },
+                              ]}
+                            >
+                              ₹{Number(driverPayout).toLocaleString("en-IN")}
+                            </Text>
+                          ) : (
+                            <Text
+                              style={[
+                                styles.fareAmountValue,
+                                { fontSize: 12, color: theme.textSecondary, fontWeight: "600" },
+                              ]}
+                            >
+                              Credited after completion
+                            </Text>
+                          )}
                         </View>
                       </View>
 
