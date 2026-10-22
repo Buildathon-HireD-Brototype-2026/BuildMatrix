@@ -62,6 +62,18 @@ export class WalletRepository {
     try {
       await client.query('BEGIN');
 
+      // Check if this trip credit has already been processed to prevent duplicate crediting
+      if (tripId && type === 'credit') {
+        const existingTx = await client.query<WalletTransaction>(
+          'SELECT * FROM wallet_transactions WHERE wallet_id = $1 AND trip_id = $2 AND transaction_type = $3',
+          [walletId, tripId, 'credit'],
+        );
+        if (existingTx.rows.length > 0) {
+          await client.query('COMMIT');
+          return existingTx.rows[0];
+        }
+      }
+
       // Lock wallet row for atomic update
       const walletRes = await client.query<Wallet>(
         'SELECT * FROM wallets WHERE id = $1 FOR UPDATE',

@@ -373,14 +373,18 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
     // Credit driver's wallet with their designated share
     if (this.walletService && completed?.driver_id) {
       try {
-        if (driverShareAmount > 0) {
+        const driverIdNum = Number(completed.driver_id);
+        const tripIdNum = Number(completed.id);
+        const payoutAmount = Number(driverShareAmount);
+
+        if (payoutAmount > 0 && !isNaN(driverIdNum) && !isNaN(tripIdNum)) {
           await this.walletService.creditWallet({
-            driver_id: completed.driver_id,
-            amount: driverShareAmount,
-            trip_id: completed.id,
+            driver_id: driverIdNum,
+            amount: payoutAmount,
+            trip_id: tripIdNum,
             description: `Trip payout for #${completed.trip_number || completed.id}`,
           });
-          this.logger.log(`[Trip Payout] Credited ₹${driverShareAmount} to Driver ${completed.driver_id} for Trip ${completed.id}`);
+          this.logger.log(`[Trip Payout] Credited ₹${payoutAmount} to Driver ${driverIdNum} for Trip ${tripIdNum}`);
         }
       } catch (err: any) {
         this.logger.error(`[Trip Payout Error] Failed to credit wallet for Trip ${completed.id}: ${err.message}`, err.stack);
