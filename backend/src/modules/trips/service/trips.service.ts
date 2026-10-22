@@ -308,7 +308,7 @@ export class TripsService {
       }
     }
 
-    const tripFare = Number(trip.trip_amount) || 0;
+    const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as any)?.total_trip_amount) || 0;
     const driverShareAmount = Math.round((tripFare * appliedDriverRate) / 100 * 100) / 100;
     const platformShareAmount = Math.round((tripFare - driverShareAmount) * 100) / 100;
     const companyShareAmount = platformShareAmount;

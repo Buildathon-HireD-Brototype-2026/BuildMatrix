@@ -27,6 +27,7 @@ export const ROUTES = {
     EXPENSES: '/admin/expenses',
     EXPENSE_DETAILS: (id: string | number) => `/admin/expenses/${id}`,
     PAYROLL: '/admin/payroll',
+    PAYROLL_DETAILS: (id: string | number) => `/admin/payroll/${id}`,
     WALLET: '/admin/wallet',
     INVOICES: '/admin/invoices',
     MONTHLY_STATEMENTS: '/admin/monthly-statements',
