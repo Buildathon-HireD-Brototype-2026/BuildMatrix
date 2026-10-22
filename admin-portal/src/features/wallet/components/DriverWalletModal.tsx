@@ -203,7 +203,7 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                 <div className="flex items-center justify-between text-xs text-emerald-800 font-medium">
-                  <span>Current Balance</span>
+                  <span>Current Wallet Balance</span>
                   <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
                 </div>
                 <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-950 mt-1">
@@ -214,7 +214,7 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
 
               <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20">
                 <div className="flex items-center justify-between text-xs text-blue-800 font-medium">
-                  <span>Total Credits</span>
+                  <span>Total Driver Earnings</span>
                   <span className="material-symbols-outlined text-[18px]">trending_up</span>
                 </div>
                 <div className="text-xl sm:text-2xl font-bold font-mono text-blue-950 mt-1">
@@ -225,7 +225,7 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
 
               <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
                 <div className="flex items-center justify-between text-xs text-amber-800 font-medium">
-                  <span>Total Debits</span>
+                  <span>Total Payouts Disbursed</span>
                   <span className="material-symbols-outlined text-[18px]">trending_down</span>
                 </div>
                 <div className="text-xl sm:text-2xl font-bold font-mono text-amber-950 mt-1">

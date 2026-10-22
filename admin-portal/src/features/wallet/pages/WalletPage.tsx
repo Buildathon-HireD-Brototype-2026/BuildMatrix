@@ -267,7 +267,7 @@ export const WalletPage: React.FC = () => {
 
             <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Total Fleet Balance</p>
+                <p className="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Total Wallet Balance</p>
                 <h3 className="text-xl sm:text-2xl font-bold text-emerald-950 mt-1">
                   {formatCurrency(fleetStats.totalBalance)}
                 </h3>
@@ -279,7 +279,7 @@ export const WalletPage: React.FC = () => {
 
             <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/25 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-blue-800 uppercase tracking-wider">Total Credits Paid</p>
+                <p className="text-xs font-semibold text-blue-800 uppercase tracking-wider">Total Driver Earnings</p>
                 <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mt-1">
                   {formatCurrency(fleetStats.totalCredits)}
                 </h3>
@@ -291,7 +291,7 @@ export const WalletPage: React.FC = () => {
 
             <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-rose-800 uppercase tracking-wider">Total Withdrawals</p>
+                <p className="text-xs font-semibold text-rose-800 uppercase tracking-wider">Total Payouts Disbursed</p>
                 <h3 className="text-xl sm:text-2xl font-bold text-rose-950 mt-1">
                   {formatCurrency(fleetStats.totalDebits)}
                 </h3>
@@ -391,8 +391,8 @@ export const WalletPage: React.FC = () => {
                       <th className="py-3 px-4">License</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4 text-right">Wallet Balance</th>
-                      <th className="py-3 px-4 text-right">Total Credits</th>
-                      <th className="py-3 px-4 text-right">Total Debits</th>
+                      <th className="py-3 px-4 text-right">Total Earnings</th>
+                      <th className="py-3 px-4 text-right">Total Payouts</th>
                       <th className="py-3 px-4 text-center">Action</th>
                     </tr>
                   </thead>
@@ -597,7 +597,7 @@ export const WalletPage: React.FC = () => {
                 {/* Balance Card */}
                 <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 border border-emerald-500/25 shadow-sm">
                   <div className="flex items-center justify-between text-xs text-emerald-800 font-semibold">
-                    <span>Current Balance</span>
+                    <span>Current Wallet Balance</span>
                     <span className="p-1 rounded-md bg-emerald-500/20 text-emerald-800 material-symbols-outlined text-[18px]">
                       account_balance_wallet
                     </span>
@@ -614,7 +614,7 @@ export const WalletPage: React.FC = () => {
                 {/* Total Credits Card */}
                 <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/15 to-blue-500/5 border border-blue-500/25 shadow-sm">
                   <div className="flex items-center justify-between text-xs text-blue-800 font-semibold">
-                    <span>Total Credits</span>
+                    <span>Total Driver Earnings</span>
                     <span className="p-1 rounded-md bg-blue-500/20 text-blue-800 material-symbols-outlined text-[18px]">
                       arrow_downward
                     </span>
@@ -623,14 +623,14 @@ export const WalletPage: React.FC = () => {
                     {formatCurrency(wallet?.total_credits)}
                   </div>
                   <div className="mt-2 text-[11px] text-blue-800 font-medium">
-                    Cumulative Trip Earnings
+                    Cumulative Trip Earnings Credited
                   </div>
                 </div>
 
                 {/* Total Debits Card */}
                 <div className="p-4 rounded-xl bg-gradient-to-br from-rose-500/15 to-rose-500/5 border border-rose-500/25 shadow-sm">
                   <div className="flex items-center justify-between text-xs text-rose-800 font-semibold">
-                    <span>Total Debits</span>
+                    <span>Total Payouts Disbursed</span>
                     <span className="p-1 rounded-md bg-rose-500/20 text-rose-800 material-symbols-outlined text-[18px]">
                       arrow_upward
                     </span>
