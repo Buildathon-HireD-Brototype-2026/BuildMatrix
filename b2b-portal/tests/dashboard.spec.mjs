@@ -1,12 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const menu = ['Company Dashboard', 'Create Order', 'My Orders', 'Order Details', 'My Trips', 'Trip Details', 'Trip Report', 'My Statements', 'Statement Details', 'My Invoices', 'Invoice Details'];
-const menuGroups = [
-  { label: 'Dashboard', items: ['Company Dashboard'] },
-  { label: 'Orders', items: ['Create Order', 'My Orders', 'Order Details'] },
-  { label: 'Trips', items: ['My Trips', 'Trip Details', 'Trip Report'] },
-  { label: 'Billing', items: ['My Statements', 'Statement Details', 'My Invoices', 'Invoice Details'] },
-];
+const menu = ['Dashboard', 'Orders', 'Trips', 'Settlements', 'My Invoices', 'Company Profile', 'Company Documents'];
 
 async function signIn(page, name = 'Apex Logistics') {
   await page.route('**/api/v1/company/login', route => route.fulfill({ json: { success: true, data: {
@@ -25,23 +19,14 @@ test('sidebar contains exactly the requested navigation and routes each item', a
   page.on('request', request => { if (request.url().includes('/api/')) apiRequests.push(request.url()); });
   await signIn(page);
   const nav = page.getByRole('navigation', { name: 'Company navigation' });
-  await expect(nav.getByRole('heading')).toHaveText(['Dashboard', 'Orders', 'Trips', 'Billing']);
   await expect(nav.locator('a')).toHaveText(menu);
   expect(await nav.locator('a svg').count()).toBe(menu.length);
-  await expect(nav.getByRole('button', { name: 'Dashboard' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('button', { name: 'Orders' })).toHaveAttribute('aria-expanded', 'false');
   await page.setViewportSize({ width: 1440, height: 768 });
   expect(await nav.evaluate(element => element.scrollHeight <= element.clientHeight)).toBe(true);
-  for (const { label, items } of menuGroups) {
-    const groupToggle = nav.getByRole('button', { name: label });
-    if (await groupToggle.getAttribute('aria-expanded') !== 'true') await groupToggle.click();
-    await expect(nav.locator(`[aria-label="${label}"] a`)).toHaveText(items);
-    for (const name of items) {
-      await nav.getByRole('link', { name, exact: true }).click();
-      await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
-      await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-    }
+  for (const name of menu) {
+    await nav.getByRole('link', { name, exact: true }).click();
+    await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   }
   expect(apiRequests).toHaveLength(1); // Layout/navigation makes no new domain API requests.
 });
@@ -64,19 +49,17 @@ for (const colorScheme of ['light', 'dark']) {
         await expect(dialogNav.locator('a')).toHaveText(menu);
         await dialog.getByRole('button', { name: 'Close navigation' }).focus();
         await page.keyboard.press('Tab');
-        await expect(dialogNav.getByRole('button', { name: 'Dashboard' })).toBeFocused();
+        await expect(dialogNav.getByRole('link', { name: 'Dashboard' })).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(dialog).not.toBeVisible();
         await expect(open).toBeFocused();
         await open.click();
-        await dialogNav.getByRole('button', { name: 'Billing' }).click();
         await dialog.getByRole('link', { name: 'My Invoices', exact: true }).click();
         await expect(dialog).not.toBeVisible();
         await expect(page.getByRole('heading', { name: 'My Invoices', level: 1 })).toBeVisible();
         expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
       } else {
         await expect(page.getByRole('button', { name: 'Open navigation' })).not.toBeVisible();
-        await page.getByRole('navigation').getByRole('button', { name: 'Billing' }).click();
         await page.getByRole('navigation').getByRole('link', { name: 'My Invoices', exact: true }).click();
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -92,7 +75,7 @@ test('resizing an open mobile drawer to desktop restores normal scrolling', asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole('dialog')).not.toBeVisible();
   expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Company Dashboard', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
 });
 
 test('profile sign-out keeps errors visible and exits only after server success', async ({ page }) => {
@@ -103,11 +86,11 @@ test('profile sign-out keeps errors visible and exits only after server success'
   });
   await signIn(page);
   await page.getByRole('button', { name: 'Open profile settings' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('region', { name: 'Profile settings' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
   await expect(page.getByRole('heading', { name: 'Company Dashboard' })).toBeVisible();
   await page.getByRole('button', { name: 'Open profile settings' }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('region', { name: 'Profile settings' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Company Login' })).toBeVisible();
 });
 

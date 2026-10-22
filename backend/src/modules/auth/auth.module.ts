@@ -7,7 +7,6 @@ import { AuthRepository } from './repository/auth.repository';
 import { JwtStrategy } from './jwt.strategy';
 import { jwtConfig } from '../../config/jwt.config';
 import { CompaniesModule } from '../companies/companies.module';
-import { OrdersModule } from '../orders/orders.module';
 import { ReportsModule } from '../reports/reports.module';
 import { OtpsModule } from '../otps/otps.module';
 import { MailModule } from '../../shared/mail/mail.module';
@@ -24,7 +23,6 @@ const config = jwtConfig();
       signOptions: { expiresIn: config.accessExpiresIn },
     }),
     CompaniesModule,
-    OrdersModule,
     ReportsModule,
     OtpsModule,
     MailModule,

@@ -4,6 +4,14 @@
  */
 
 /**
+ * Converts numeric amount into formatted Indian Rupee representation (e.g. ₹12,450.00)
+ */
+export function formatIndianCurrency(amount: number | string = 0): string {
+  const num = Number(amount) || 0;
+  return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
  * Converts ISO date (YYYY-MM-DD) or Date object to Indian Standard format (DD/MM/YYYY)
  */
 export function formatToIndianDate(dateStr?: string | null): string {
@@ -115,6 +123,7 @@ export function validateDateAndAge(dateStr: string): {
 export interface ParsedIndianAddress {
   house: string;
   street: string;
+  city?: string;
   district: string;
   state: string;
   pincode: string;
@@ -128,6 +137,7 @@ export function parseStoredAddress(stored?: string | null): ParsedIndianAddress 
   const fallback: ParsedIndianAddress = {
     house: "",
     street: "",
+    city: "",
     district: "",
     state: "Kerala",
     pincode: "",
@@ -141,12 +151,13 @@ export function parseStoredAddress(stored?: string | null): ParsedIndianAddress 
     if (typeof obj === "object" && obj !== null) {
       const house = obj.house || "";
       const street = obj.street || "";
+      const city = obj.city || "";
       const district = obj.district || obj.city || "";
       const state = obj.state || "Kerala";
       const pincode = obj.pincode || "";
-      const parts = [house, street, district, state].filter(Boolean);
+      const parts = [house, street, city && city !== district ? city : "", district, state].filter(Boolean);
       const formatted = obj.formatted || (parts.join(", ") + (pincode ? ` - ${pincode}` : ""));
-      return { house, street, district, state, pincode, formatted };
+      return { house, street, city, district, state, pincode, formatted };
     }
   } catch {
     // Not JSON — legacy plain string

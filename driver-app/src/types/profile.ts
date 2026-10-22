@@ -12,6 +12,8 @@ export interface DriverProfile {
   license_expiry: string | null;
   license_types: DriverLicenseType[];
   driver_status: string;
+  kyc_status?: string;
+  rejection_reason?: string | null;
   driver_created_at?: string;
 }
 

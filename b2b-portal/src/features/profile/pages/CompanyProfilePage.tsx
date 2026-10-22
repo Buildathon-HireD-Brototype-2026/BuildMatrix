@@ -1,6 +1,7 @@
 import axios from 'axios';
-import { Building2, CheckCircle2, CircleAlert, LoaderCircle, Mail, MapPin, Pencil, Phone, RefreshCw, UserRound } from 'lucide-react';
+import { ArrowLeft, Building2, CheckCircle2, CircleAlert, LoaderCircle, Mail, MapPin, Pencil, Phone, RefreshCw, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Field } from '../../../components/ui/Field';
 import { profileSchema } from '../profile.schema';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -53,8 +54,15 @@ function ProfileContent({ user }: { user: CompanyUser }) {
       if (!controller.signal.aborted) setState(profile ? { status: 'ready', profile } : { status: 'empty' });
     }).catch(error => {
       if (controller.signal.aborted) return;
-      if (axios.isAxiosError(error) && error.response?.status === 404) setState({ status: 'empty' });
-      else setState({ status: 'error', message: profileError(error) });
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        setState({ status: 'empty' });
+        return;
+      }
+      const isUnauthorized =
+        (axios.isAxiosError(error) && error.response?.status === 401) ||
+        (error instanceof Error && (error.message.includes('Session expired') || error.message.toLowerCase().includes('unauthorized')));
+      if (isUnauthorized) return;
+      setState({ status: 'error', message: profileError(error) });
     });
     return () => controller.abort();
   }, [user, attempt]);
@@ -105,12 +113,20 @@ function ProfileDetails({ profile }: { profile: CompanyProfile }) {
     { label: 'Email', value: profile.email, icon: Mail },
     { label: 'Address', value: profile.address, icon: MapPin, wide: true },
   ];
-  return <section className="company-profile-card" aria-labelledby="company-details-heading">
-    <div className="company-profile-card-heading"><h2 id="company-details-heading">Company details</h2><p>Contact information for your company account.</p></div>
-    <dl className="company-profile-details">{details.map(({ label, value, icon: Icon, wide }) => <div key={label} className={wide ? 'company-profile-wide' : undefined}>
-      <dt><Icon size={16} aria-hidden="true" />{label}</dt><dd className={!value?.trim() ? 'company-profile-missing' : undefined}>{value?.trim() || 'Not provided'}</dd>
-    </div>)}</dl>
-    <p className="company-profile-footnote">To change your email or company status, contact your administrator.</p>
+  return <section className="company-profile-card" aria-label="Company Account Information">
+    <section aria-labelledby="company-details-heading">
+      <div className="company-profile-card-heading"><h2 id="company-details-heading">Company details</h2><p>Contact information for your company account.</p></div>
+      <dl className="company-profile-details">{details.map(({ label, value, icon: Icon, wide }) => <div key={label} className={wide ? 'company-profile-wide' : undefined}>
+        <dt><Icon size={16} aria-hidden="true" />{label}</dt><dd className={!value?.trim() ? 'company-profile-missing' : undefined}>{value?.trim() || 'Not provided'}</dd>
+      </div>)}</dl>
+      <p className="company-profile-footnote">To change your email or company status, contact your administrator.</p>
+    </section>
+    <div style={{ marginTop: '20px' }}>
+      <Link to="/" className="portal-back-link" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', textDecoration: 'none', fontWeight: 500, fontSize: '13px' }}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to Dashboard
+      </Link>
+    </div>
   </section>;
 }
 

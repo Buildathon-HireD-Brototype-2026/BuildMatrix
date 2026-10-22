@@ -6,4 +6,6 @@ export const TRIPS_ROUTES = {
   ASSIGN: ':id/assign',
   START: ':id/start',
   CLOSE: ':id/close',
+  REPORT: ':id/report',
+  SELFIE: ':id/selfie',
 } as const;

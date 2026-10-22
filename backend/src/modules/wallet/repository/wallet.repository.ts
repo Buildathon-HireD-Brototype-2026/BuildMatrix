@@ -28,9 +28,23 @@ export class WalletRepository {
     return createRes.rows[0];
   }
 
+  async checkDriverExists(driverId: number): Promise<boolean> {
+    const res = await pool.query('SELECT id FROM drivers WHERE id = $1', [driverId]);
+    return res.rows.length > 0;
+  }
+
+  async findDriverIdByUserId(userId: number): Promise<number | null> {
+    const res = await pool.query('SELECT id FROM drivers WHERE user_id = $1', [userId]);
+    return res.rows[0]?.id ? Number(res.rows[0].id) : null;
+  }
+
   async findTransactions(walletId: number): Promise<WalletTransaction[]> {
     const res = await pool.query<WalletTransaction>(
-      'SELECT * FROM wallet_transactions WHERE wallet_id = $1 ORDER BY id DESC',
+      `SELECT wt.*, t.trip_number
+         FROM wallet_transactions wt
+         LEFT JOIN trips t ON wt.trip_id = t.id
+        WHERE wt.wallet_id = $1
+        ORDER BY wt.id DESC`,
       [walletId],
     );
     return res.rows;
@@ -47,6 +61,18 @@ export class WalletRepository {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+
+      // Check if this trip credit has already been processed to prevent duplicate crediting
+      if (tripId && type === 'credit') {
+        const existingTx = await client.query<WalletTransaction>(
+          'SELECT * FROM wallet_transactions WHERE wallet_id = $1 AND trip_id = $2 AND transaction_type = $3',
+          [walletId, tripId, 'credit'],
+        );
+        if (existingTx.rows.length > 0) {
+          await client.query('COMMIT');
+          return existingTx.rows[0];
+        }
+      }
 
       // Lock wallet row for atomic update
       const walletRes = await client.query<Wallet>(

@@ -9,7 +9,7 @@ import { Company } from '../types';
 import { CompanyStatusBadge } from '../components/CompanyStatusBadge';
 import { CompanySplitBadge } from '../components/CompanySplitBadge';
 import { EditCompanyModal } from '../components/EditCompanyModal';
-import { DeactivateCompanyModal } from '../components/DeactivateCompanyModal';
+import { DeactivateCompanyModal, CompanyActionType } from '../components/DeactivateCompanyModal';
 import { CompanyDocumentsSection } from '../components/CompanyDocumentsSection';
 import { formatDate } from '../../../utils/formatters';
 import { ROUTES } from '../../../app/config';
@@ -25,6 +25,7 @@ export const CompanyDetailsPage: React.FC = () => {
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [statusModalAction, setStatusModalAction] = useState<CompanyActionType | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const fetchCompanyDetails = useCallback(async () => {
@@ -82,9 +83,13 @@ export const CompanyDetailsPage: React.FC = () => {
 
   const handleStatusToggleSuccess = (updatedCompany: Company) => {
     setCompany(updatedCompany);
-    setToastMessage(
-      `Company ${updatedCompany.status === 'active' ? 'activated' : 'deactivated'} successfully!`
-    );
+    const statusLabel =
+      updatedCompany.status === 'suspended'
+        ? 'blocked / suspended'
+        : updatedCompany.status === 'active'
+        ? 'allowed / active'
+        : 'deactivated';
+    setToastMessage(`Company "${updatedCompany.name}" is now ${statusLabel}!`);
   };
 
   const handleVerifyCompany = async () => {
@@ -219,18 +224,61 @@ export const CompanyDetailsPage: React.FC = () => {
             >
               Edit Details
             </Button>
-            <Button
-              variant={company.status === 'active' || company.status === 'verified' ? 'destructive' : 'secondary'}
-              size="md"
-              leftIcon={
-                <span className="material-symbols-outlined text-[18px]">
-                  {company.status === 'active' || company.status === 'verified' ? 'block' : 'check_circle'}
-                </span>
-              }
-              onClick={() => setIsStatusModalOpen(true)}
-            >
-              {company.status === 'active' || company.status === 'verified' ? 'Deactivate' : 'Activate'}
-            </Button>
+
+            {company.status === 'suspended' && (
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<span className="material-symbols-outlined text-[18px]">lock_open</span>}
+                onClick={() => {
+                  setStatusModalAction('allow');
+                  setIsStatusModalOpen(true);
+                }}
+              >
+                Allow Company
+              </Button>
+            )}
+
+            {company.status === 'inactive' && (
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<span className="material-symbols-outlined text-[18px]">check_circle</span>}
+                onClick={() => {
+                  setStatusModalAction('allow');
+                  setIsStatusModalOpen(true);
+                }}
+              >
+                Activate Company
+              </Button>
+            )}
+
+            {(company.status === 'active' || company.status === 'verified') && (
+              <>
+                <Button
+                  variant="outline"
+                  size="md"
+                  leftIcon={<span className="material-symbols-outlined text-[18px]">pause</span>}
+                  onClick={() => {
+                    setStatusModalAction('deactivate');
+                    setIsStatusModalOpen(true);
+                  }}
+                >
+                  Deactivate
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="md"
+                  leftIcon={<span className="material-symbols-outlined text-[18px]">block</span>}
+                  onClick={() => {
+                    setStatusModalAction('block');
+                    setIsStatusModalOpen(true);
+                  }}
+                >
+                  Block Company
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -279,6 +327,64 @@ export const CompanyDetailsPage: React.FC = () => {
             className="sm:self-center self-start"
           >
             Mark as Verified
+          </Button>
+        </div>
+      )}
+
+      {/* Account Blocked / Suspended Notice */}
+      {company.status === 'suspended' && (
+        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-on-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-red-500/20 text-red-500 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[24px]">block</span>
+            </div>
+            <div>
+              <p className="font-headline-sm text-sm font-bold text-on-surface">Account Blocked & Suspended</p>
+              <p className="text-xs text-on-surface-variant">
+                This company has been blocked by administration. Active partner sessions were terminated, and portal logins as well as transport orders are blocked.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<span className="material-symbols-outlined text-[16px]">lock_open</span>}
+            onClick={() => {
+              setStatusModalAction('allow');
+              setIsStatusModalOpen(true);
+            }}
+            className="sm:self-center self-start"
+          >
+            Allow / Unblock Company
+          </Button>
+        </div>
+      )}
+
+      {/* Account Inactive Notice */}
+      {company.status === 'inactive' && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-on-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-200">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[24px]">pause_circle</span>
+            </div>
+            <div>
+              <p className="font-headline-sm text-sm font-bold text-on-surface">Account Deactivated (Inactive)</p>
+              <p className="text-xs text-on-surface-variant">
+                This company account is currently deactivated. Order creation is disabled.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<span className="material-symbols-outlined text-[16px]">check_circle</span>}
+            onClick={() => {
+              setStatusModalAction('allow');
+              setIsStatusModalOpen(true);
+            }}
+            className="sm:self-center self-start"
+          >
+            Activate Company
           </Button>
         </div>
       )}
@@ -394,9 +500,9 @@ export const CompanyDetailsPage: React.FC = () => {
                       <span className="material-symbols-outlined text-[20px]">corporate_fare</span>
                     </div>
                     <div>
-                      <div className="text-xs text-on-surface-variant">Company Share</div>
+                      <div className="text-xs text-on-surface-variant">Platform Share</div>
                       <div className="text-lg font-bold text-on-surface font-mono">
-                        {company.company_share_percent}%
+                        {(company as any).platform_share_percent ?? company.company_share_percent}%
                       </div>
                     </div>
                   </div>
@@ -407,11 +513,11 @@ export const CompanyDetailsPage: React.FC = () => {
               <div className="flex flex-col gap-1.5 p-4 rounded-xl bg-surface-container-low border border-border/70">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className="text-primary">Driver: {company.driver_share_percent}%</span>
-                  <span className="text-secondary">Company: {company.company_share_percent}%</span>
+                  <span className="text-secondary">Platform: {(company as any).platform_share_percent ?? company.company_share_percent}%</span>
                 </div>
                 <CompanySplitBadge
                   driverShare={company.driver_share_percent}
-                  companyShare={company.company_share_percent}
+                  companyShare={(company as any).platform_share_percent ?? company.company_share_percent}
                   showBar
                 />
               </div>
@@ -473,6 +579,7 @@ export const CompanyDetailsPage: React.FC = () => {
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
         company={company}
+        initialAction={statusModalAction}
         onSuccess={handleStatusToggleSuccess}
       />
     </PageContainer>

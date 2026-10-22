@@ -16,7 +16,7 @@ export const companyDocumentsService = {
       const { data } = await api.get<ApiResponse<CompanyDocument[]>>('/company/documents', { signal });
       return data?.data || [];
     } catch (err: any) {
-      if (companyId) {
+      if (companyId && err?.response?.status === 404) {
         const { data } = await api.get<ApiResponse<CompanyDocument[]>>(`/companies/${companyId}/documents`, { signal });
         return data?.data || [];
       }

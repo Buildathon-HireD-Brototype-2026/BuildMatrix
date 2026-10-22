@@ -26,12 +26,24 @@ This document describes the database schema, collection/table purposes, foreign 
 
 ## 1. Overview
 
-The HireD database consists of **21 relational tables (collections)** designed to manage user authentication, B2B enterprise client accounts, driver onboarding compliance, driver availability calendar slots, transport order intake, real-time trip execution with selfie verification, operational expense logging, report generation audit logs, driver wallet balances, financial payroll settlements, month-end corporate invoicing with mandatory dual-admin verifications, and secure **OTP verification management**.
+The HireD database consists of **25 relational tables (collections)** designed to manage user authentication, B2B enterprise client accounts, compliance documentation, Indian postal PIN code lookups, driver onboarding & KYC dossier approval, dynamic availability slots, transport order intake, real-time trip execution with biometric selfie verification, immutable driver & company historical snapshots, operational expense logging, report generation audit logs, driver wallet balances, financial payroll settlements, month-end corporate invoicing with mandatory dual-admin verifications, and secure **OTP verification management**.
 
-> **Schema Updates**:
-> - **Migration 004 (Strict Auth Uniqueness Validation)**: Decoupled driver and company uniqueness rules. For **Drivers**, the primary unique key is strictly the **mobile phone number** (normalized 10-digit uniqueness; driver email is optional/nullable and does not block registration). For **Admins & Partners**, the unique key is strictly **email**. For **Admin Company Creation**, the company **email** is strictly required (`NOT NULL`) and globally unique.
-> - **Migration 001**: The legacy junction table `company_users` has been removed in favor of a direct `company_id` foreign key on `users`. A dedicated `otps` table has been created for secure OTP lifecycle management.
-> - **Migration 004**: Adds driver availability calendar scheduling, report generation tracking, audit rejections, and dynamic trip lifecycle fields (unassigned trips & selfies).
+> **Schema Updates & Migration Evolution**:
+> - **Migration 001**: Baseline schema defining core users, companies, drivers, driver documents, orders, trips, expenses, payroll, and `refresh_tokens`. Direct `company_id` on `users` replaces legacy junction tables. Dedicated `otps` table for secure OTP lifecycle management.
+> - **Migration 002**: Upload metadata extension for driver documents (original filename, MIME type, file size).
+> - **Migration 003**: Enhanced financial schema, wallets, wallet transactions, payroll records, and monthly invoicing verifications.
+> - **Migration 004 (Strict Auth Uniqueness)**: Decoupled driver and company uniqueness rules. For **Drivers**, the primary unique key is strictly the **mobile phone number** (normalized 10-digit uniqueness; driver email is optional/nullable and does not block registration). For **Admins & Partners**, the unique key is strictly **email**. For **Admin Company Creation**, the company **email** is strictly required (`NOT NULL`) and globally unique.
+> - **Migration 004 (Review Feedback Enhancements)**: Adds driver availability calendar scheduling, report generation tracking, audit rejections, and dynamic trip lifecycle fields (unassigned trips & selfies).
+> - **Migration 005 & 006**: Corporate compliance documents (`company_documents`) table with strict document type uniqueness per enterprise client.
+> - **Migration 007**: Full Driver KYC Onboarding & Dossier Review schema, adding address, gender, nominee profile & ID metadata, multi-step KYC progress (`kyc_current_step`), and admin review audit trails.
+> - **Migration 008**: Indian Postal PIN code resolution caching table (`postal_pincode_cache`) preventing redundant external API calls.
+> - **Migration 009**: Company lifecycle status state machine (`active`, `suspended`, `inactive`, `blocked`).
+> - **Migration 010**: Global system configuration key-value storage (`system_settings`) with driver OTP bypass toggle and demo OTP configuration.
+> - **Migration 011 & 012**: Driver nominee phone number and Expo push notification token registration (`expo_push_token`) for real-time mobile notifications.
+> - **Migration 013**: Corporate order management enhancements: `notes`, combined `scheduled_at`, company cancellation tracking (`cancelled_at`, `cancelled_by`, `cancellation_reason`), and removal of drop passenger count & destination receiver phone.
+> - **Migration 014**: Immutable historical driver credential snapshot (`driver_name`, `driver_phone`, `driver_license_number`, `driver_license_expiry`, `driver_address`, `driver_snapshot` JSONB) captured at trip creation/assignment.
+> - **Migration 015**: Human-friendly, unguessable public reference codes (`order_number` e.g., `ORD-9K2M4X`, `trip_number` e.g., `TRP-7B3P1Q`).
+> - **Migration 016**: Immutable historical corporate snapshot & revenue share rights (`company_name`, `company_phone`, `company_email`, `company_address`, `driver_share_percent`, `company_share_percent`, `driver_share_amount`, `company_share_amount`, `company_snapshot` JSONB) locked at trip creation.
 
 ---
 
@@ -43,14 +55,17 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 
 | Collection / Table | Primary Business Purpose | Primary Data Producer | Key Consumers | Related Collections |
 |---|---|---|---|---|
-| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`statement_verifications`](#314-statement_verifications), [`orders`](#36-orders) |
-| [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. Strictly keyed by unique company `email`. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
+| [`users`](#31-users) | Central identity & authentication store for all system actors (Admin, Partner, Driver). Strictly keyed by `phone` for Drivers and by `email` for Admins/Partners. Direct link to B2B company via `company_id`. | Auth Service / Signup | Auth, Admin, B2B, Mobile App | [`companies`](#32-companies), [`drivers`](#34-drivers), [`otps`](#33-otps), [`refresh_tokens`](#325-refresh_tokens), [`statement_verifications`](#314-statement_verifications), [`orders`](#36-orders) |
+| [`companies`](#32-companies) | B2B enterprise client profiles & commercial revenue-split settings. Strictly keyed by unique company `email`. Lifecycle status tracking. | Admin Portal | Companies Service, Payroll, Invoices | [`users`](#31-users), [`company_documents`](#322-company_documents), [`orders`](#36-orders), [`payroll_records`](#311-payroll_records), [`monthly_statements`](#312-monthly_statements) |
+| [`company_documents`](#322-company_documents) | Enterprise corporate compliance documents (GSTIN, Certificate of Incorporation, PAN) and verification status. | B2B Portal Uploads | Admin Verification Service | [`companies`](#32-companies) |
 | [`otps`](#33-otps) | Secure storage, attempt tracking, and expiration lifecycle management for numeric 6-digit OTP codes. | OTP Engine / Trips | Trips Module, Auth Module, Mobile App | [`users`](#31-users), [`trips`](#37-trips) |
-| [`drivers`](#34-drivers) | Operational driver profile, vehicle details, and active status. | Driver App Onboarding | Admin Portal, Driver App, Trips | [`users`](#31-users), [`driver_documents`](#35-driver_documents), [`driver_availability`](#320-driver_availability), [`trips`](#37-trips), [`wallets`](#39-wallets) |
-| [`driver_documents`](#35-driver_documents) | Onboarding compliance docs (License, Aadhaar, PAN, PCC) & verification state. | Driver App Uploads | Admin Verification Service | [`drivers`](#34-drivers) |
+| [`drivers`](#34-drivers) | Operational driver profile, license qualifications, full KYC onboarding state, address, nominee details, and push token. | Driver App Onboarding | Admin Portal, Driver App, Trips | [`users`](#31-users), [`driver_documents`](#35-driver_documents), [`driver_availability`](#320-driver_availability), [`trips`](#37-trips), [`wallets`](#39-wallets) |
+| [`driver_documents`](#35-driver_documents) | Driver onboarding compliance docs (Driving License front/back, Aadhaar, PAN) & verification state. | Driver App Uploads | Admin Verification Service | [`drivers`](#34-drivers) |
 | [`driver_availability`](#320-driver_availability) | Driver availability calendar schedule & working shift slot reservations. | Driver App / Admin | Dispatch Planner, Admin Portal | [`drivers`](#34-drivers) |
-| [`orders`](#36-orders) | B2B transport service orders intake ledger, contact details, estimations & status pipeline. | B2B Portal / Admin | Orders Module, Trips Module | [`companies`](#32-companies), [`trips`](#37-trips), [`users`](#31-users) |
-| [`trips`](#37-trips) | Active & unassigned trip execution ledger, dynamic driver assignment, selfies, and OTP verification records. | Admin (Order Acceptance) | Driver App, B2B Tracker, Wallet | [`orders`](#36-orders), [`drivers`](#34-drivers), [`otps`](#33-otps), [`trip_expenses`](#38-trip_expenses), [`payroll_records`](#311-payroll_records) |
+| [`postal_pincode_cache`](#323-postal_pincode_cache) | High-speed cache for Indian Postal PIN code geographic lookups (district, state, localities). | Geo Postal Service | Driver App, Admin Portal | [`drivers`](#34-drivers) |
+| [`system_settings`](#324-system_settings) | Global dynamic system configuration key-value storage (OTP verification toggles, demo OTP). | Admin Settings Service | Auth Engine, Driver App | None |
+| [`orders`](#36-orders) | B2B transport service orders intake ledger, unique reference codes (`order_number`), pickup contact coordination, scheduling, and cancellation audit. | B2B Portal / Admin | Orders Module, Trips Module | [`companies`](#32-companies), [`trips`](#37-trips), [`users`](#31-users) |
+| [`trips`](#37-trips) | Active execution ledger, unique reference codes (`trip_number`), immutable driver & company snapshots, revenue shares, selfies, and OTP verification records. | Admin (Order Acceptance) | Driver App, B2B Tracker, Wallet | [`orders`](#36-orders), [`drivers`](#34-drivers), [`otps`](#33-otps), [`trip_expenses`](#38-trip_expenses), [`payroll_records`](#311-payroll_records) |
 | [`trip_expenses`](#38-trip_expenses) | Operational expenses incurred during trips (tolls, fuel, parking). | Driver Mobile App | Expenses Module, Invoices Module | [`trips`](#37-trips) |
 | [`report_generation_logs`](#321-report_generation_logs) | Audit log and tracking repository for generated export reports (PDF, CSV, Excel). | Admin / Reporting Service | Admin Audit, Finance Reports | [`users`](#31-users) |
 | [`wallets`](#39-wallets) | Driver digital balance ledger holding earnings & payout credits. | System (Trip Completion) | Driver App, Wallet Service | [`drivers`](#34-drivers), [`wallet_transactions`](#310-wallet_transactions) |
@@ -64,6 +79,7 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 | [`statements`](#317-statements) | Period-based company financial account statements with wallet opening/closing balances. | Accounting Engine | B2B Portal, Company Finance | [`companies`](#32-companies), [`wallets`](#39-wallets) |
 | [`invoices`](#318-invoices) | Corporate billing invoices for transportation and logistics services rendered. | Billing Service / Admin | B2B Accounts, Client Portal | [`companies`](#32-companies), [`users`](#31-users), [`invoice_items`](#319-invoice_items) |
 | [`invoice_items`](#319-invoice_items) | Itemized line items and quantities tied to specific corporate invoices. | Billing Service | Invoicing Engine | [`invoices`](#318-invoices) |
+| [`refresh_tokens`](#325-refresh_tokens) | Cryptographic SHA-256 hashed refresh token store for session persistence and anti-replay token rotation. | Auth Service / Login | Auth Module, Session Guard | [`users`](#31-users) |
 
 ---
 
@@ -146,14 +162,14 @@ Stores user accounts for Admins, B2B Partners, and Drivers.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Account update timestamp.
 
 ### 3.2 `companies`
-Stores B2B Partner companies and their revenue sharing rules.
+Stores B2B Partner companies, commercial revenue sharing rules, and active account lifecycle state.
 - `id` (SERIAL PRIMARY KEY): Unique company identifier.
 - `name` (VARCHAR NOT NULL): Company legal/operating name.
 - `contact_name` (VARCHAR): Primary contact person name.
 - `email` (VARCHAR NOT NULL UNIQUE): Primary corporate contact email (strictly required and unique across companies, enforced via index `idx_companies_email_unique`).
 - `phone` (VARCHAR): Primary contact phone.
 - `address` (TEXT): Physical business address.
-- `status` (VARCHAR NOT NULL DEFAULT 'active'): Company status (`active`, `inactive`).
+- `status` (VARCHAR NOT NULL DEFAULT 'active'): Company status (`active`, `suspended`, `inactive`, `blocked`, `pending`).
 - `driver_share_percent` (DECIMAL(5,2) NOT NULL DEFAULT 30.00): Driver payout share percentage (e.g. 30.00 for 30%).
 - `company_share_percent` (DECIMAL(5,2) NOT NULL DEFAULT 70.00): Company share percentage (e.g. 70.00 for 70%).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Record creation timestamp.
@@ -173,59 +189,112 @@ Stores 6-digit verification codes, attempt counters, and expiration lifecycle da
 - `verified_at` (TIMESTAMP): Verification timestamp.
 
 ### 3.4 `drivers`
-Stores driver profiles linked to user accounts.
+Stores comprehensive operational driver profiles, KYC submission states, and mobile push notification credentials.
 - `id` (SERIAL PRIMARY KEY): Unique driver identifier.
 - `user_id` (INTEGER NOT NULL UNIQUE REFERENCES [`users(id)`](#31-users) ON DELETE CASCADE): Foreign Key to user account.
 - `date_of_birth` (DATE): Date of birth.
+- `gender` (VARCHAR(20)): Driver gender identification.
 - `license_number` (VARCHAR): Driving license number.
 - `license_expiry` (DATE): Driving license expiration date.
 - `license_type` (VARCHAR NOT NULL DEFAULT 'car'): Type / category of driving license held by driver (`bike`, `car`, `heavy_vehicle`, `three_wheeler`).
 - `profile_photo_url` (VARCHAR(500)): Profile face selfie / live identity photo URL captured during driver onboarding.
-- `status` (VARCHAR NOT NULL DEFAULT 'pending'): Driver status (`active`, `inactive`, `blocked`, `pending`).
+- `selfie_url` (VARCHAR(500)): Onboarding identity selfie verification URL.
+- `address` (TEXT): Full physical residential address or structured JSON string.
+- `pincode` (VARCHAR(10)): Indian Postal PIN code for postal address resolution.
+- `city` (VARCHAR(100)): City or locality resolved via pin code lookup or selected from dropdown.
+- `district` (VARCHAR(100)): Administrative district auto-populated via PIN lookup.
+- `state` (VARCHAR(100)): Indian State auto-populated via PIN lookup.
+- `nominee_name` (VARCHAR(255)): Full legal name of designated emergency nominee.
+- `nominee_relation` (VARCHAR(100)): Relationship of nominee to driver (e.g., Spouse, Parent, Sibling).
+- `nominee_dob` (DATE): Date of birth of designated nominee.
+- `nominee_id_type` (VARCHAR(50)): Government ID type of nominee (`aadhaar`, `voter_id`, `pan`).
+- `nominee_id_number` (VARCHAR(100)): Document ID number of nominee.
+- `nominee_id_url` (VARCHAR(500)): Document storage URL for nominee identification proof.
+- `nominee_phone` (VARCHAR(50)): Emergency contact mobile phone number of nominee.
+- `expo_push_token` (TEXT): Expo push notification token registered from the driver mobile app for instant dispatch and KYC alerts.
+- `kyc_current_step` (INTEGER NOT NULL DEFAULT 1): Step marker in multi-step onboarding wizard (1 = Personal Info, 2 = Driving License, 3 = Aadhaar, 4 = PAN, 5 = Nominee).
+- `submitted_at` (TIMESTAMP): Timestamp when driver completed and submitted full dossier for admin review.
+- `reviewed_at` (TIMESTAMP): Timestamp when admin completed KYC dossier review.
+- `reviewed_by` (BIGINT REFERENCES [`users(id)`](#31-users) ON DELETE SET NULL): Admin user ID who reviewed the driver KYC submission.
+- `rejection_reason` (TEXT): Comprehensive feedback notes provided by admin upon rejection.
+- `rejected_fields` (TEXT[]): List of specific document keys rejected for targeted re-upload.
+- `status` (VARCHAR NOT NULL DEFAULT 'pending'): Operational status (`active`, `inactive`, `blocked`, `pending`, `under_review`).
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Driver update timestamp.
 
 ### 3.5 `driver_documents`
-Stores driver document uploads during onboarding and verification updates.
+Stores multi-document uploads (both front and back images) with verification audit notes.
 - `id` (SERIAL PRIMARY KEY): Unique document identifier.
 - `driver_id` (INTEGER NOT NULL REFERENCES [`drivers(id)`](#34-drivers) ON DELETE CASCADE): Foreign Key to driver.
-- `document_type` (VARCHAR NOT NULL): Document type (`license`, `identity`, `selfie`).
-- `document_url` (VARCHAR NOT NULL): File URL / storage path.
+- `document_type` (VARCHAR NOT NULL): Document type (`license`, `identity`, `aadhaar`, `pan`, `selfie`).
+- `document_url` (VARCHAR NOT NULL): Primary / front-side file URL / storage path.
+- `back_document_url` (VARCHAR(500)): Back-side image storage URL (for two-sided identity and license cards).
+- `document_number` (VARCHAR(100)): Extracted document ID number (e.g. DL or Aadhaar number).
+- `issue_date` (DATE): Document issuance date.
 - `expiry_date` (DATE): Document expiration date.
 - `verification_status` (VARCHAR NOT NULL DEFAULT 'pending'): Status (`pending`, `verified`, `rejected`).
+- `rejection_note` (TEXT): Specific reason recorded if document is rejected by admin reviewer.
+- `original_filename` (VARCHAR(255)): Original uploaded filename.
+- `stored_filename` (VARCHAR(255)): Storage bucket unique file key.
+- `mime_type` (VARCHAR(100)): Upload MIME type (`image/jpeg`, `image/png`, `application/pdf`).
+- `file_size` (INTEGER): Upload file size in bytes.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Upload timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
 ### 3.6 `orders`
 Stores service orders placed by B2B partners or logged by Admin.
-- `id` (SERIAL PRIMARY KEY): Unique order identifier.
+- `id` (SERIAL PRIMARY KEY): Unique internal primary key.
+- `order_number` (VARCHAR(20) NOT NULL UNIQUE): Human-friendly, unguessable public reference code (e.g., `ORD-9K2M4X`).
 - `company_id` (INTEGER NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE RESTRICT): Foreign Key to company.
 - `pickup_location` (TEXT NOT NULL): Pickup address & instructions.
 - `drop_location` (TEXT NOT NULL): Destination drop address.
 - `requested_date` (DATE NOT NULL): Date for requested service.
 - `requested_time` (TIME NOT NULL): Requested time for service.
-- `vehicle_type` (VARCHAR): Requested vehicle category.
-- `passenger_count` (INTEGER DEFAULT 1): Estimated passenger count.
+- `scheduled_at` (TIMESTAMP): Combined scheduled pickup timestamp (denormalized from requested_date + requested_time).
+- `vehicle_type` (VARCHAR): Requested vehicle category (`bike`, `car`, `truck`, `three_wheeler`).
 - `estimated_amount` (DECIMAL(10,2)): Estimated order fare.
-- `contact_person` (VARCHAR(255)): On-site contact person for order coordination.
-- `contact_phone` (VARCHAR(50)): Pickup contact phone number.
-- `receiver_phone` (VARCHAR(50)): Receiver contact phone number at destination.
+- `contact_person` (VARCHAR(255)): On-site pickup contact coordinator name.
+- `contact_phone` (VARCHAR(50)): On-site pickup coordinator contact phone number.
+- `notes` (TEXT): Special delivery instructions, cargo handling notes, or customer remarks.
 - `estimated_duration_minutes` (INTEGER): Estimated trip duration in minutes.
 - `estimated_distance_km` (DECIMAL(6,2)): Estimated trip distance in kilometers.
 - `status` (VARCHAR NOT NULL DEFAULT 'received'): Order status (`received`, `accepted`, `rejected`, `cancelled`).
 - `rejection_reason` (TEXT): Reason recorded if rejected by Admin.
 - `rejected_by` (BIGINT REFERENCES [`users(id)`](#31-users) ON DELETE SET NULL): Audit user ID of Admin rejecting order.
 - `rejected_at` (TIMESTAMP): Audit timestamp when order was rejected.
+- `cancelled_at` (TIMESTAMP): Timestamp when company or customer cancelled the order.
+- `cancelled_by` (BIGINT REFERENCES [`users(id)`](#31-users) ON DELETE SET NULL): User ID who cancelled the order.
+- `cancellation_reason` (TEXT): Justification provided upon order cancellation.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Order timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 
+> [!NOTE]
+> **Data Model Cleanup**: Destination receiver contact fields (`receiver_phone`) and passenger count (`passenger_count`) have been permanently dropped in favor of direct on-site pickup coordinator contact details (`contact_person`, `contact_phone`).
+
 ### 3.7 `trips`
-Stores active, unassigned, ongoing, and closed trip records created when orders are accepted.
-- `id` (SERIAL PRIMARY KEY): Unique trip identifier.
+Stores active, unassigned, ongoing, and closed trip records created when orders are accepted. Retains complete immutable historical snapshots of driver qualifications and company commercial share rights locked at the time of trip creation.
+- `id` (SERIAL PRIMARY KEY): Unique internal primary key.
+- `trip_number` (VARCHAR(20) NOT NULL UNIQUE): Human-friendly, unguessable public reference code (e.g., `TRP-7B3P1Q`).
 - `order_id` (INTEGER NOT NULL UNIQUE REFERENCES [`orders(id)`](#36-orders) ON DELETE RESTRICT): Foreign Key to order.
 - `driver_id` (BIGINT REFERENCES [`drivers(id)`](#34-drivers) ON DELETE RESTRICT): Foreign Key to assigned driver (nullable to support unassigned trip pool awaiting dynamic assignment).
 - `notes` (TEXT): Operational notes or driver assignment instructions.
-- `trip_amount` (DECIMAL(10,2) NOT NULL): Agreed trip price.
+- `trip_amount` (DECIMAL(10,2) NOT NULL): Agreed gross trip fare.
+- `driver_name` (VARCHAR(255)): Historical driver full name snapshotted at assignment time.
+- `driver_phone` (VARCHAR(50)): Historical driver phone snapshotted at assignment time.
+- `driver_license_number` (VARCHAR(100)): Historical driver license number snapshotted at assignment time.
+- `driver_license_expiry` (DATE): Historical license expiry date snapshotted at assignment time.
+- `driver_address` (TEXT): Historical driver address snapshotted at assignment time.
+- `driver_snapshot` (JSONB): Complete structured immutable JSON snapshot of driver profile and license credentials at assignment time.
+- `company_name` (VARCHAR(255)): Historical corporate partner name snapshotted at trip creation time.
+- `company_phone` (VARCHAR(50)): Historical corporate contact phone snapshotted at trip creation time.
+- `company_email` (VARCHAR(255)): Historical corporate contact email snapshotted at trip creation time.
+- `company_address` (TEXT): Historical corporate address snapshotted at trip creation time.
+- `driver_share_percent` (DECIMAL(5,2) DEFAULT 30.00): Driver payout share percentage snapshotted from company profile at trip creation time.
+- `company_share_percent` (DECIMAL(5,2) DEFAULT 70.00): Company revenue share percentage snapshotted from company profile at trip creation time.
+- `driver_share_amount` (DECIMAL(10,2)): Exact monetary payout credited to driver's digital wallet upon completion.
+- `company_share_amount` (DECIMAL(10,2)): Exact monetary share retained by company / platform upon completion.
+- `company_snapshot` (JSONB): Complete structured immutable JSON snapshot of company commercial settings and split rights at trip creation time.
+- `closing_otp` (VARCHAR(6)): 6-digit trip completion verification code provided by the client upon drop-off.
 - `start_time` (TIMESTAMP): Actual trip start timestamp.
 - `end_time` (TIMESTAMP): Actual trip completion timestamp.
 - `start_selfie_url` (VARCHAR(500)): Driver biometric selfie verification URL captured at trip start.
@@ -404,6 +473,51 @@ Audit log repository tracking asynchronous and on-demand report exports.
 - `status` (VARCHAR(50) NOT NULL DEFAULT 'completed'): Processing status (`pending`, `completed`, `failed`).
 - `generated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Generation timestamp.
 
+### 3.22 `company_documents`
+Stores corporate compliance documents (e.g. GSTIN, Certificate of Incorporation, PAN) uploaded by B2B enterprise clients.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique company document identifier.
+- `company_id` (BIGINT NOT NULL REFERENCES [`companies(id)`](#32-companies) ON DELETE CASCADE): Foreign Key to company.
+- `document_type` (VARCHAR(50) NOT NULL): Compliance document category (`gst_certificate`, `pan_card`, `incorporation_cert`, `msme_cert`).
+- `document_url` (VARCHAR(500) NOT NULL): Document storage URL.
+- `original_filename` (VARCHAR(255)): Name of the file when uploaded by client.
+- `stored_filename` (VARCHAR(255)): Unique storage object identifier.
+- `mime_type` (VARCHAR(100)): Upload MIME type (`application/pdf`, `image/png`, `image/jpeg`).
+- `file_size` (INTEGER): File size in bytes.
+- `expiry_date` (DATE): Document expiration date (if applicable).
+- `verification_status` (VARCHAR(50) NOT NULL DEFAULT 'pending' CHECK (verification_status IN ('pending', 'verified', 'rejected'))): Compliance review state.
+- `notes` (TEXT): Admin verification review notes or rejection feedback.
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Upload timestamp.
+- `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
+
+### 3.23 `postal_pincode_cache`
+High-speed database cache storing Indian Postal PIN code geospatial resolutions to eliminate repeated external API calls.
+- `pincode` (VARCHAR(6) PRIMARY KEY): 6-digit Indian Postal PIN code.
+- `state` (VARCHAR(100) NOT NULL): Official Indian State name.
+- `district` (VARCHAR(100) NOT NULL): Official Indian District name.
+- `localities` (JSONB DEFAULT '[]'::jsonb): List of post offices / sub-district localities under this PIN code.
+- `source` (VARCHAR(50) DEFAULT 'india_post'): Data provider origin tag.
+- `created_at` (TIMESTAMP WITH TIME ZONE DEFAULT NOW()): Cache record creation timestamp.
+- `updated_at` (TIMESTAMP WITH TIME ZONE DEFAULT NOW()): Cache record update timestamp.
+
+### 3.24 `system_settings`
+Global system configuration key-value storage managing runtime toggles and operational defaults.
+- `key` (VARCHAR(100) PRIMARY KEY): Configuration parameter key (e.g., `driver_signup_otp_verification_enabled`, `driver_signup_demo_otp`).
+- `value` (TEXT NOT NULL): Serialized configuration value.
+- `description` (TEXT): Operational description of the configuration setting.
+- `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Timestamp when configuration was last updated.
+
+### 3.25 `refresh_tokens`
+Cryptographic refresh token storage enabling stateless access token authentication with secure in-database rotation and anti-theft revocation.
+- `id` (BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY): Unique refresh token record identifier.
+- `user_id` (BIGINT NOT NULL REFERENCES [`users(id)`](#31-users) ON DELETE CASCADE): Foreign Key to user account.
+- `token_hash` (VARCHAR(255) NOT NULL): Cryptographic SHA-256 hash of the issued refresh token.
+- `ip_address` (VARCHAR(100)): IP address of the client at token issuance.
+- `user_agent` (TEXT): Browser / mobile device user agent string.
+- `expires_at` (TIMESTAMP NOT NULL): Timestamp when refresh token expires (7-day validity).
+- `revoked` (BOOLEAN NOT NULL DEFAULT FALSE): Revocation flag indicating whether the token was rotated, logged out, or revoked.
+- `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Issuance timestamp.
+- `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
+
 ---
 
 ## 4. Foreign Key Relationships
@@ -418,8 +532,12 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 | [`users`](#31-users) | `id` | [`drivers`](#34-drivers) | `user_id` | ON DELETE CASCADE |
 | [`drivers`](#34-drivers) | `id` | [`driver_documents`](#35-driver_documents) | `driver_id` | ON DELETE CASCADE |
 | [`drivers`](#34-drivers) | `id` | [`driver_availability`](#320-driver_availability) | `driver_id` | ON DELETE CASCADE |
+| [`companies`](#32-companies) | `id` | [`company_documents`](#322-company_documents) | `company_id` | ON DELETE CASCADE |
+| [`users`](#31-users) | `id` | [`refresh_tokens`](#325-refresh_tokens) | `user_id` | ON DELETE CASCADE |
 | [`companies`](#32-companies) | `id` | [`orders`](#36-orders) | `company_id` | ON DELETE RESTRICT |
 | [`users`](#31-users) | `id` | [`orders`](#36-orders) | `rejected_by` | ON DELETE SET NULL |
+| [`users`](#31-users) | `id` | [`orders`](#36-orders) | `cancelled_by` | ON DELETE SET NULL |
+| [`users`](#31-users) | `id` | [`drivers`](#34-drivers) | `reviewed_by` | ON DELETE SET NULL |
 | [`orders`](#36-orders) | `id` | [`trips`](#37-trips) | `order_id` | ON DELETE RESTRICT |
 | [`drivers`](#34-drivers) | `id` | [`trips`](#37-trips) | `driver_id` | ON DELETE SET NULL |
 | [`trips`](#37-trips) | `id` | [`trip_expenses`](#38-trip_expenses) | `trip_id` | ON DELETE CASCADE |
@@ -457,24 +575,35 @@ See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file li
 5. `idx_companies_email_unique` (`LOWER(TRIM(email))`): Unique index enforcing strict case-insensitive uniqueness for enterprise company emails during company onboarding and management.
 6. `idx_otps_trip_purpose` (`trip_id`, `purpose`, `status`): Sub-millisecond lookup for active trip closing OTP validation.
 7. `idx_otps_user_purpose` (`user_id`, `purpose`, `status`): Rapid authentication and phone OTP verification lookup.
-8. `idx_orders_company_status` (`company_id`, `status`): Fast filtering of active/closed orders on the B2B portal.
-9. `idx_orders_rejected_by` (`rejected_by`): Quick audit lookup for orders rejected by specific admins.
-10. `idx_orders_contact_phone` (`contact_phone`): Rapid partner and dispatch customer lookup by contact number.
-11. `idx_trips_status` (`status`): Fast indexing for unassigned order dispatching queue.
-12. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
-13. `idx_driver_availability_driver_date` (`driver_id`, `date`): Efficient calendar queries and scheduling conflicts detection.
-14. `idx_driver_availability_status` (`status`): Filter drivers currently marked available for dispatching.
-15. `idx_report_generation_logs_user` (`user_id`): Rapid audit lookup of reports exported per admin.
-16. `idx_report_generation_logs_type` (`report_type`): Performance indexing for report type aggregation.
-17. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
-18. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
+8. `idx_orders_order_number` (`order_number`): Unique index for instant public order reference lookups.
+9. `idx_orders_company_status_created` (`company_id`, `status`, `created_at DESC`): Fast filtering of active, completed, or cancelled orders on the B2B portal.
+10. `idx_orders_rejected_by` (`rejected_by`): Quick audit lookup for orders rejected by specific admins.
+11. `idx_orders_contact_phone` (`contact_phone`): Rapid partner and dispatch customer lookup by contact number.
+12. `idx_trips_trip_number` (`trip_number`): Unique index for instant public trip reference code lookups.
+13. `idx_trips_order_id` (`order_id`): Rapid join index connecting trips to parent service orders.
+14. `idx_trips_driver_id` (`driver_id`): Fast indexing of trips assigned to specific drivers.
+15. `idx_trips_driver_share` (`driver_share_amount`): Fast indexing for financial payout queries and revenue reporting.
+16. `idx_trips_status` (`status`): Fast indexing for unassigned order dispatching queue.
+17. `idx_trips_driver_status` (`driver_id`, `status`): Rapid querying of assigned/ongoing trips in the Driver App.
+18. `idx_driver_availability_driver_date` (`driver_id`, `date`): Efficient calendar queries and scheduling conflicts detection.
+19. `idx_driver_availability_status` (`status`): Filter drivers currently marked available for dispatching.
+20. `idx_driver_documents_verification` (`driver_id`, `verification_status`): Real-time querying of pending vs approved compliance documents in the admin KYC review queue.
+21. `idx_company_documents_company_id` (`company_id`): Fast retrieval of corporate compliance documentation.
+22. `idx_unique_company_doc_type` (`company_id`, `document_type`): Enforces one active document upload per category per company.
+23. `idx_postal_pincode_cache_state` (`state`): Geospatial querying and state-level pincode filtering.
+24. `idx_refresh_tokens_user` (`user_id`): Fast retrieval and mass-revocation of active sessions for a user.
+25. `idx_refresh_tokens_expires` (`expires_at`, `revoked`): High-throughput query index for session validation and expired token cleanup.
+26. `idx_report_generation_logs_user` (`user_id`): Rapid audit lookup of reports exported per admin.
+27. `idx_report_generation_logs_type` (`report_type`): Performance indexing for report type aggregation.
+28. `idx_payroll_trip` (`trip_id`): Ensures fast idempotent checking during trip closure payout calculations.
+29. `idx_monthly_statements_company_period` (`company_id`, `year`, `month`): Prevents duplicate statement generation for the same monthly billing period.
 
 ---
 
 ## 6. Data Integrity & Precision Rules
 
 - **Role-Based Strict Uniqueness Rules (Migration 004)**:
-  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10â€“15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
+  - **Driver Uniqueness**: Drivers are strictly uniquely identified by **mobile phone number** (`phone`). Driver `email` is optional, nullable, and not constrained by unique indexes. Application layer validates 10–15 digits and extracts the normalized 10-digit sequence for conflict lookup; database layer enforces uniqueness via `idx_users_driver_phone_unique`. Duplicate phone registration throws `409 ConflictException` (`DRIVER_PHONE_EXISTS`).
   - **Admin & Partner Uniqueness**: Admins and B2B Partners authenticate via email and are strictly constrained to unique emails via `idx_users_admin_partner_email`.
   - **Admin Company Creation Uniqueness**: Companies created by administrators require a mandatory corporate email (`companies.email NOT NULL`), enforced with case-insensitive uniqueness via `idx_companies_email_unique`. Duplicate company email registration throws `409 ConflictException` (`COMPANY_EMAIL_EXISTS`).
 - **OTP Security Rules**: OTPs expire automatically after 10 minutes (`expires_at < NOW()`). A maximum of 3 failed attempts is allowed (`attempts >= 3` transitions status to `expired`).

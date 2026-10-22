@@ -96,7 +96,8 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
       phone: formattedPhone,
       address: address.trim() || undefined,
       driver_share_percent: isNaN(dShare) ? 0 : dShare,
-      company_share_percent: isNaN(cShare) ? 0 : cShare,
+      platform_share_percent: isNaN(cShare) ? 0 : cShare,
+          company_share_percent: isNaN(cShare) ? 0 : cShare,
     };
 
     const validationResult = createCompanySchema.safeParse(payload);
@@ -345,7 +346,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
             />
 
             <Input
-              label="Company Share % *"
+              label="Platform Share % *"
               type="number"
               min={0}
               max={100}
@@ -366,7 +367,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
             <div
               className="h-full bg-secondary transition-all duration-200"
               style={{ width: `${Math.min(100, Math.max(0, Number(companyShare) || 0))}%` }}
-              title={`Company: ${companyShare}%`}
+              title={`Platform: ${companyShare}%`}
             />
           </div>
 

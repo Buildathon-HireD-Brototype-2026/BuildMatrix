@@ -1,2 +1,4 @@
 export * from './types';
-export * from './pages/TripsPage';
+export * from './components';
+export * from './pages';
+export * from './services/tripsApi';

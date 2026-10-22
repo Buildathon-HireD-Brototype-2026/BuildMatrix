@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Modal,
   StyleSheet,
@@ -10,7 +10,8 @@ import {
   StatusBar,
   Dimensions,
 } from "react-native";
-import { XCloseIcon } from "./KycIcons";
+import { XCloseIcon, CameraIcon } from "./KycIcons";
+import { API_BASE_URL } from "../../constants/config";
 
 interface FullScreenImageModalProps {
   visible: boolean;
@@ -21,14 +22,54 @@ interface FullScreenImageModalProps {
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
+export const resolvePreviewUri = (raw?: string | null): string | null => {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith("file://") ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("content://")
+  ) {
+    return trimmed;
+  }
+
+  let baseOrigin = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
+  if (baseOrigin.includes(":5000") && baseOrigin.startsWith("https://")) {
+    baseOrigin = baseOrigin.replace(/^https:\/\//i, "http://");
+  }
+
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    let finalUrl = trimmed;
+    if (finalUrl.includes("localhost") || finalUrl.includes("127.0.0.1") || finalUrl.includes("0.0.0.0")) {
+      finalUrl = finalUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i, baseOrigin);
+    }
+    if (finalUrl.includes(":5000") && finalUrl.startsWith("https://")) {
+      finalUrl = finalUrl.replace(/^https:\/\//i, "http://");
+    }
+    return finalUrl;
+  }
+
+  if (trimmed.startsWith("/")) {
+    return `${baseOrigin}${trimmed}`;
+  }
+  return `${baseOrigin}/api/v1/drivers/kyc/view?key=${encodeURIComponent(trimmed)}`;
+};
+
 export const FullScreenImageModal: React.FC<FullScreenImageModalProps> = ({
   visible,
   imageUrl,
   title = "Document Preview",
   onClose,
 }) => {
-  const [isLoading, setIsLoading] = useState(true);
+  const resolvedUri = useMemo(() => resolvePreviewUri(imageUrl), [imageUrl]);
+  const [isLoading, setIsLoading] = useState(Boolean(resolvedUri));
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setIsLoading(Boolean(resolvedUri));
+    setHasError(!resolvedUri);
+  }, [resolvedUri]);
 
   if (!visible) return null;
 
@@ -58,10 +99,10 @@ export const FullScreenImageModal: React.FC<FullScreenImageModalProps> = ({
 
         {/* Main Image View Area */}
         <Pressable style={styles.imageArea} onPress={onClose}>
-          {imageUrl ? (
+          {resolvedUri ? (
             <View style={styles.imageWrapper}>
               <Image
-                source={{ uri: imageUrl }}
+                source={{ uri: resolvedUri }}
                 style={styles.fullImage}
                 resizeMode="contain"
                 onLoadStart={() => {
@@ -77,17 +118,26 @@ export const FullScreenImageModal: React.FC<FullScreenImageModalProps> = ({
               {isLoading && (
                 <View style={styles.loaderCenter}>
                   <ActivityIndicator size="large" color="#FFFFFF" />
-                  <Text style={styles.loadingText}>Loading original resolution...</Text>
+                  <Text style={styles.loadingText}>Loading image...</Text>
                 </View>
               )}
               {hasError && (
                 <View style={styles.loaderCenter}>
-                  <Text style={styles.errorText}>Unable to load image preview.</Text>
+                  <View style={styles.errorIconWrap}>
+                    <CameraIcon color="#94A3B8" size={32} />
+                  </View>
+                  <Text style={styles.errorText}>Unable to load image preview</Text>
+                  <Text style={styles.errorSubtext}>
+                    The image file may not be available or has expired.
+                  </Text>
                 </View>
               )}
             </View>
           ) : (
             <View style={styles.loaderCenter}>
+              <View style={styles.errorIconWrap}>
+                <CameraIcon color="#94A3B8" size={32} />
+              </View>
               <Text style={styles.errorText}>No image available to display.</Text>
             </View>
           )}
@@ -172,10 +222,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
   },
+  errorIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
   errorText: {
     color: "#F87171",
     fontSize: 14,
     fontWeight: "600",
+  },
+  errorSubtext: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: 4,
+    textAlign: "center",
+    maxWidth: 260,
   },
   bottomBar: {
     paddingVertical: 18,

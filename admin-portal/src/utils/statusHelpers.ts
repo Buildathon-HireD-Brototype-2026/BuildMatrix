@@ -10,12 +10,44 @@ export interface StatusBadgeConfig {
 
 export const getTripStatusBadgeConfig = (status: TripStatus): StatusBadgeConfig => {
   switch (status) {
+    case 'ongoing':
     case 'ON_TIME':
       return {
-        label: 'On Time',
-        bgClass: 'bg-tertiary-container/20',
-        textClass: 'text-tertiary',
-        dotColorClass: 'bg-tertiary',
+        label: 'In Transit',
+        bgClass: 'bg-emerald-500/10 dark:bg-emerald-500/20',
+        textClass: 'text-emerald-700 dark:text-emerald-400',
+        dotColorClass: 'bg-emerald-500',
+      };
+    case 'assigned':
+    case 'SCHEDULED':
+      return {
+        label: 'Assigned',
+        bgClass: 'bg-primary/10 dark:bg-primary/20',
+        textClass: 'text-primary',
+        dotColorClass: 'bg-primary',
+      };
+    case 'unassigned':
+    case 'UNASSIGNED':
+      return {
+        label: 'Unassigned',
+        bgClass: 'bg-amber-500/15 dark:bg-amber-500/20',
+        textClass: 'text-amber-700 dark:text-amber-400',
+        dotColorClass: 'bg-amber-500',
+      };
+    case 'completed':
+    case 'COMPLETED':
+      return {
+        label: 'Completed',
+        bgClass: 'bg-surface-container-high border border-border',
+        textClass: 'text-on-surface-variant',
+        dotColorClass: 'bg-outline',
+      };
+    case 'cancelled':
+      return {
+        label: 'Cancelled',
+        bgClass: 'bg-rose-500/10 dark:bg-rose-500/20',
+        textClass: 'text-rose-700 dark:text-rose-400',
+        dotColorClass: 'bg-rose-500',
       };
     case 'AT_RISK':
       return {
@@ -31,24 +63,9 @@ export const getTripStatusBadgeConfig = (status: TripStatus): StatusBadgeConfig 
         textClass: 'text-error',
         dotColorClass: 'bg-error',
       };
-    case 'COMPLETED':
-      return {
-        label: 'Completed',
-        bgClass: 'bg-tertiary-container/20',
-        textClass: 'text-tertiary',
-        dotColorClass: 'bg-tertiary',
-      };
-    case 'SCHEDULED':
-      return {
-        label: 'Scheduled',
-        bgClass: 'bg-secondary-container/20',
-        textClass: 'text-secondary',
-        dotColorClass: 'bg-secondary',
-      };
-    case 'UNASSIGNED':
     default:
       return {
-        label: 'Unassigned',
+        label: String(status),
         bgClass: 'bg-surface-variant',
         textClass: 'text-on-surface-variant',
         dotColorClass: 'bg-outline',
@@ -58,12 +75,36 @@ export const getTripStatusBadgeConfig = (status: TripStatus): StatusBadgeConfig 
 
 export const getOrderStatusBadgeConfig = (status: OrderStatus): StatusBadgeConfig => {
   switch (status) {
+    case 'received':
     case 'PENDING':
       return {
-        label: 'Pending',
-        bgClass: 'bg-amber-500/10',
-        textClass: 'text-amber-400',
-        dotColorClass: 'bg-amber-400',
+        label: 'Received',
+        bgClass: 'bg-primary-container/30',
+        textClass: 'text-primary',
+        dotColorClass: 'bg-primary',
+      };
+    case 'accepted':
+    case 'COMPLETED':
+      return {
+        label: 'Accepted',
+        bgClass: 'bg-tertiary-container/20',
+        textClass: 'text-tertiary',
+        dotColorClass: 'bg-tertiary',
+      };
+    case 'rejected':
+      return {
+        label: 'Rejected',
+        bgClass: 'bg-error-container/30',
+        textClass: 'text-error',
+        dotColorClass: 'bg-error',
+      };
+    case 'cancelled':
+    case 'CANCELLED':
+      return {
+        label: 'Cancelled',
+        bgClass: 'bg-surface-variant',
+        textClass: 'text-on-surface-variant',
+        dotColorClass: 'bg-outline',
       };
     case 'SCHEDULED':
       return {
