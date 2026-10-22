@@ -106,13 +106,6 @@ export default function SignupPhoneScreen() {
       ) {
         setIsAlreadyRegistered(true);
         setErrorMessage("This mobile number is already registered as a driver. Please sign in instead.");
-      } else if (
-        error?.response?.status === 429 ||
-        serverCode === "RATE_LIMIT_EXCEEDED" ||
-        (typeof rawMsg === "string" && (rawMsg.includes("ThrottlerException") || rawMsg.toLowerCase().includes("too many")))
-      ) {
-        setIsAlreadyRegistered(false);
-        setErrorMessage("Too many attempts. Please wait a moment before trying again.");
       } else {
         setIsAlreadyRegistered(false);
         const msg =

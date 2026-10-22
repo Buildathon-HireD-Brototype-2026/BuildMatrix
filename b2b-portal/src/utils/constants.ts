@@ -17,7 +17,6 @@ export const ROUTES = {
     DASHBOARD_ALIAS: '/dashboard',
     ORDERS: '/orders',
     TRIPS: '/trips',
-    TRIP_DETAILS: (id: string | number) => `/trips/${id}`,
     BILLING: '/billing',
     PROFILE: '/profile',
   },

@@ -1,19 +1,17 @@
 import { z } from 'zod';
 
-const indianPhoneRegex = /^(?:\+91|91)?[6-9]\d{9}$/;
+const indianPhoneRegex = /^(?:\+91\s?)?[6-9]\d{9}$/;
 
 export const createCompanySchema = z
   .object({
     name: z
       .string()
       .trim()
-      .min(1, 'Company name is required.')
-      .max(100, 'Company name cannot exceed 100 characters.'),
+      .min(1, 'Company name is required.'),
     contact_name: z
       .string()
       .trim()
-      .min(1, 'Contact person name is required.')
-      .max(100, 'Contact person name cannot exceed 100 characters.'),
+      .min(1, 'Contact person name is required.'),
     email: z
       .string()
       .trim()
@@ -37,25 +35,19 @@ export const createCompanySchema = z
       .min(0, 'Driver share must be at least 0%.')
       .max(100, 'Driver share cannot exceed 100%.')
       .default(30),
-    platform_share_percent: z
-      .number({ message: 'Platform share must be a valid number.' })
-      .min(0, 'Platform share must be at least 0%.')
-      .max(100, 'Platform share cannot exceed 100%.')
-      .default(70),
     company_share_percent: z
-      .number({ message: 'Platform share must be a valid number.' })
-      .min(0, 'Platform share must be at least 0%.')
-      .max(100, 'Platform share cannot exceed 100%.')
-      .optional(),
+      .number({ message: 'Company share must be a valid number.' })
+      .min(0, 'Company share must be at least 0%.')
+      .max(100, 'Company share cannot exceed 100%.')
+      .default(70),
   })
   .refine(
     (data) => {
-      const pShare = data.platform_share_percent ?? data.company_share_percent ?? 0;
-      const sum = (data.driver_share_percent ?? 0) + pShare;
+      const sum = (data.driver_share_percent ?? 0) + (data.company_share_percent ?? 0);
       return Math.round(sum) === 100;
     },
     {
-      message: 'Driver share and platform share must equal 100%.',
+      message: 'Driver share and company share must equal 100%.',
       path: ['split'],
     }
   );
@@ -96,30 +88,24 @@ export const updateCompanySchema = z
       .min(0, 'Driver share must be at least 0%.')
       .max(100, 'Driver share cannot exceed 100%.')
       .optional(),
-    platform_share_percent: z
-      .number({ message: 'Platform share must be a valid number.' })
-      .min(0, 'Platform share must be at least 0%.')
-      .max(100, 'Platform share cannot exceed 100%.')
-      .optional(),
     company_share_percent: z
-      .number({ message: 'Platform share must be a valid number.' })
-      .min(0, 'Platform share must be at least 0%.')
-      .max(100, 'Platform share cannot exceed 100%.')
+      .number({ message: 'Company share must be a valid number.' })
+      .min(0, 'Company share must be at least 0%.')
+      .max(100, 'Company share cannot exceed 100%.')
       .optional(),
   })
   .refine(
     (data) => {
       if (
         data.driver_share_percent !== undefined &&
-        (data.platform_share_percent !== undefined || data.company_share_percent !== undefined)
+        data.company_share_percent !== undefined
       ) {
-        const pShare = data.platform_share_percent ?? data.company_share_percent!;
-        return Math.round(data.driver_share_percent + pShare) === 100;
+        return Math.round(data.driver_share_percent + data.company_share_percent) === 100;
       }
       return true;
     },
     {
-      message: 'Driver share and platform share must equal 100%.',
+      message: 'Driver share and company share must equal 100%.',
       path: ['split'],
     }
   );

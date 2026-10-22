@@ -39,8 +39,6 @@ export abstract class Messages {
     DOCUMENT_REJECTION_REASON_REQUIRED: 'A rejection reason (notes) is required when rejecting a document.',
     SUBMITTED_FOR_REVIEW: 'Company compliance documents submitted for review successfully',
     VERIFIED: 'Company verified successfully',
-    BLOCKED: 'Company account blocked/suspended successfully',
-    ALLOWED: 'Company account allowed/activated successfully',
   });
 
   public static readonly VALIDATION = Object.freeze({
@@ -123,7 +121,6 @@ export abstract class ErrorCodes {
   public static readonly OTP_EXPIRED = 'OTP_EXPIRED';
   public static readonly MAX_ATTEMPTS_EXCEEDED = 'MAX_ATTEMPTS_EXCEEDED';
   public static readonly OTP_MAX_ATTEMPTS_EXCEEDED = 'OTP_MAX_ATTEMPTS_EXCEEDED';
-  public static readonly RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED';
   public static readonly BAD_REQUEST = 'BAD_REQUEST';
   public static readonly CONFLICT = 'CONFLICT';
   public static readonly DRIVER_PHONE_EXISTS = 'DRIVER_PHONE_EXISTS';
@@ -141,8 +138,6 @@ export abstract class ErrorCodes {
   public static readonly STORAGE_FAILURE = 'STORAGE_FAILURE';
   public static readonly DOCUMENT_ACCESS_DENIED = 'DOCUMENT_ACCESS_DENIED';
   public static readonly COMPANY_NOT_VERIFIED = 'COMPANY_NOT_VERIFIED';
-  public static readonly COMPANY_SUSPENDED = 'COMPANY_SUSPENDED';
-  public static readonly COMPANY_INACTIVE = 'COMPANY_INACTIVE';
 }
 
 // Aliases for backward compatibility across modules

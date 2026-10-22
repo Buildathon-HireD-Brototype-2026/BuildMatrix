@@ -5,6 +5,7 @@ import {
   View,
   ScrollView,
   Pressable,
+  SafeAreaView,
   Alert,
   ActivityIndicator,
 } from "react-native";
@@ -12,7 +13,7 @@ import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
 import { AppHeader } from "../../components/common/AppHeader";
-import { useKycStore } from "../../store/kyc.store";
+import { getKycState } from "../../services/kyc.service";
 import type { KycState } from "../../types/kyc";
 import { LockIcon, ShieldCheckIcon } from "../../components/forms/AuthIcons";
 import { AlertCircleIcon } from "../../components/profile/ProfileIcons";
@@ -31,13 +32,25 @@ export default function HomeScreen() {
   const { theme, isDark } = useTheme();
   const user = useAuthStore((state) => state.user);
 
-  const kycState = useKycStore((state) => state.kycState);
-  const fetchKycState = useKycStore((state) => state.fetchKycState);
-  const isLoadingKyc = useKycStore((state) => state.isLoading);
+  const [kycState, setKycState] = useState<KycState | null>(null);
+  const [isLoadingKyc, setIsLoadingKyc] = useState<boolean>(true);
+
+  const fetchKyc = useCallback(async () => {
+    try {
+      const res = await getKycState();
+      if (res && res.data) {
+        setKycState(res.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch KYC state on home:", err);
+    } finally {
+      setIsLoadingKyc(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchKycState();
-  }, [fetchKycState]);
+    fetchKyc();
+  }, [fetchKyc]);
 
   // Dynamic time-of-day greeting
   const getGreeting = () => {
@@ -276,11 +289,11 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.heroFareContainer}>
-              <Text style={[styles.heroFareAmount, { color: theme.textPrimary, fontSize: 13, fontWeight: "600" }]}>
-                🔒 At Closure
+              <Text style={[styles.heroFareAmount, { color: theme.textPrimary }]}>
+                ₹1,450
               </Text>
               <Text style={[styles.heroFareSub, { color: theme.textMuted }]}>
-                Payout Timing
+                Estimated Fare
               </Text>
             </View>
           </View>

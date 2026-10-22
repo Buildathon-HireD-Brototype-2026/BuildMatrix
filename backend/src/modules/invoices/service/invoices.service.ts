@@ -25,29 +25,6 @@ export class InvoicesService {
     return statement;
   }
 
-  async getCompanyStatements(companyId: number): Promise<MonthlyStatement[]> {
-    return this.invoicesRepository.findByCompanyId(companyId);
-  }
-
-  async getStatementDetails(id: number): Promise<any> {
-    const details = await this.invoicesRepository.findStatementDetails(id);
-    if (!details) {
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: MESSAGES.INVOICES.NOT_FOUND,
-      });
-    }
-    return details;
-  }
-
-  async consolidateStatement(companyId: number, month: number, year: number): Promise<MonthlyStatement> {
-    const statement = await this.invoicesRepository.consolidateStatement(companyId, month, year);
-    this.logger.log(
-      `[Statement Consolidation] Consolidated statement ID ${statement.id} for Company ${companyId} (${month}/${year}) - Trips: ${statement.total_trips}, Net: ₹${statement.net_amount}`,
-    );
-    return statement;
-  }
-
   async generateInvoice(dto: GenerateInvoiceDto): Promise<MonthlyStatement> {
     const statement = await this.invoicesRepository.createStatement(dto);
     this.logger.log(

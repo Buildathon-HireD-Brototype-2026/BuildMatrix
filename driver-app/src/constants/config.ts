@@ -33,32 +33,18 @@ const extractHostFromUrl = (url: string): string | null => {
 };
 
 const replaceHostInUrl = (url: string, newHost: string): string => {
-  let res = url.replace(/^(https?:\/\/)([^:/]+)/i, `$1${newHost}`);
-  if ((isPrivateLanHost(newHost) || res.includes(":5000")) && res.startsWith("https://")) {
-    res = res.replace(/^https:\/\//i, "http://");
-  }
-  return res;
+  return url.replace(/^(https?:\/\/)([^:/]+)/i, `$1${newHost}`);
 };
 
 const DEFAULT_PRODUCTION_API_URL = "https://hired-be.sidhartht.online/api/v1";
 
 const resolveApiBaseUrl = (): string => {
-  let envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
-  if (envUrl && envUrl.includes(":5000") && envUrl.startsWith("https://")) {
-    envUrl = envUrl.replace(/^https:\/\//i, "http://");
-  }
+  const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
 
   // 1. Running on Web / Browser
   if (Platform.OS === "web") {
     if (envUrl) {
-      const sanitized = envUrl.replace("0.0.0.0", "localhost");
-      if (typeof window !== "undefined" && window.location?.hostname) {
-        const hostname = window.location.hostname;
-        if (hostname && hostname !== "0.0.0.0" && hostname !== "localhost" && hostname !== "127.0.0.1") {
-          return sanitized.replace(/localhost|127\.0\.0\.1/, hostname);
-        }
-      }
-      return sanitized;
+      return envUrl.replace("0.0.0.0", "localhost");
     }
     if (typeof window !== "undefined" && window.location?.hostname) {
       const hostname = window.location.hostname;

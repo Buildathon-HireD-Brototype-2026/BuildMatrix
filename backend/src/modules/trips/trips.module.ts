@@ -3,14 +3,11 @@ import { TripsController } from './controller/trips.controller';
 import { TripsService } from './service/trips.service';
 import { TripsRepository } from './repository/trips.repository';
 import { OtpsModule } from '../otps/otps.module';
-import { WalletModule } from '../wallet/wallet.module';
-import { PayrollModule } from '../payroll/payroll.module';
-import { R2StorageService } from '../../shared/storage/r2-storage.service';
 
 @Module({
-  imports: [OtpsModule, WalletModule, PayrollModule],
+  imports: [OtpsModule],
   controllers: [TripsController],
-  providers: [TripsService, TripsRepository, R2StorageService],
+  providers: [TripsService, TripsRepository],
   exports: [TripsService, TripsRepository],
 })
 export class TripsModule {}

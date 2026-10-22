@@ -11,16 +11,8 @@ export interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<CompanyUser | null>(() => {
-    const hasRefreshToken = storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!hasRefreshToken) return null;
-    return storage.get<CompanyUser>(STORAGE_KEYS.AUTH_USER);
-  });
-  const [token, setToken] = useState<string | null>(() => {
-    const hasRefreshToken = storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!hasRefreshToken) return null;
-    return storage.get<string>(STORAGE_KEYS.AUTH_TOKEN) || storage.cookies.get(STORAGE_KEYS.AUTH_TOKEN);
-  });
+  const [user, setUser] = useState<CompanyUser | null>(() => storage.get<CompanyUser>(STORAGE_KEYS.AUTH_USER));
+  const [token, setToken] = useState<string | null>(() => storage.get<string>(STORAGE_KEYS.AUTH_TOKEN) || storage.cookies.get(STORAGE_KEYS.AUTH_TOKEN));
   const [refreshToken, setRefreshToken] = useState<string | null>(() => storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN));
 
   // Fast path: if no stored refresh token exists, do not block initial render with loading screen
@@ -58,18 +50,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const initializingRef = useRef(false);
 
-  // Sync session state on window unauthorized broadcast
-  useEffect(() => {
-    const handleUnauthorizedEvent = () => {
-      clearSession();
-    };
-
-    window.addEventListener('hired:unauthorized', handleUnauthorizedEvent);
-    return () => {
-      window.removeEventListener('hired:unauthorized', handleUnauthorizedEvent);
-    };
-  }, [clearSession]);
-
   // Initialize and restore session on mount using refresh token in storage or cookie
   useEffect(() => {
     if (initializingRef.current) return;
@@ -81,7 +61,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
 
       if (!storedRefreshToken) {
-        clearSession();
         setIsLoading(false);
         return;
       }

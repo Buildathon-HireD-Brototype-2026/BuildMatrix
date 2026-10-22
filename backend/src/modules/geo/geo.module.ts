@@ -1,13 +1,10 @@
 import { Module } from '@nestjs/common';
-import { GeoController } from './controller/geo.controller';
-import { GeoService } from './service/geo.service';
-import { PlacesService } from './service/places.service';
-import { RouteEstimationService } from './service/route-estimation.service';
-import { GeoRepository } from './repository/geo.repository';
+import { GeoController } from './geo.controller';
+import { GeoService } from './geo.service';
 
 @Module({
   controllers: [GeoController],
-  providers: [GeoService, PlacesService, RouteEstimationService, GeoRepository],
-  exports: [GeoService, PlacesService, RouteEstimationService, GeoRepository],
+  providers: [GeoService],
+  exports: [GeoService],
 })
 export class GeoModule {}

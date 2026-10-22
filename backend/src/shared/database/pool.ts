@@ -1,17 +1,13 @@
 import 'dotenv/config';
-import { Pool, QueryResult, types } from 'pg';
+import { Pool, QueryResult } from 'pg';
 import { databaseConfig } from '../../config/database.config';
-
-// Force node-postgres to return DATE (OID 1082) as a plain YYYY-MM-DD string
-// instead of converting to a local Date object which shifts to UTC midnight.
-types.setTypeParser(1082, (val: string) => val);
 
 const config = databaseConfig();
 
 class InMemoryDatabase {
   private tables: Record<string, any[]> = {
     companies: [
-      { id: 1, name: 'Apex Logistics Ltd', contact_name: 'John Doe', email: 'partner@apexlogistics.com', phone: '+91 9876543210', driver_share_percent: 30.0, platform_share_percent: 70.0, company_share_percent: 70.0, status: 'active', created_at: new Date(), updated_at: new Date() }
+      { id: 1, name: 'Apex Logistics Ltd', contact_name: 'John Doe', email: 'partner@apexlogistics.com', phone: '+91 9876543210', driver_share_percent: 30.0, company_share_percent: 70.0, status: 'active', created_at: new Date(), updated_at: new Date() }
     ],
     users: [
       {
@@ -43,18 +39,6 @@ class InMemoryDatabase {
         phone: '9999911111',
         password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
         role: 'admin',
-        status: 'active',
-        created_at: new Date(),
-        updated_at: new Date(),
-      },
-      {
-        id: 4,
-        company_id: 1,
-        name: 'Apex Partner Account',
-        email: 'partner@apexlogistics.com',
-        phone: '+91 9876543210',
-        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
-        role: 'partner',
         status: 'active',
         created_at: new Date(),
         updated_at: new Date(),
@@ -133,8 +117,7 @@ class InMemoryDatabase {
       // Special defaults
       if (tableName === 'companies') {
         record.driver_share_percent = record.driver_share_percent ?? 30.0;
-        record.platform_share_percent = record.platform_share_percent ?? record.company_share_percent ?? 70.0;
-        record.company_share_percent = record.platform_share_percent;
+        record.company_share_percent = record.company_share_percent ?? 70.0;
         record.status = record.status || 'active';
       } else if (tableName === 'users') {
         record.status = record.status || 'active';
@@ -148,16 +131,6 @@ class InMemoryDatabase {
         record.attempts = record.attempts || 0;
       } else if (tableName === 'postal_pincode_cache') {
         const existingIdx = this.tables[tableName].findIndex((r) => r.pincode === record.pincode);
-        if (existingIdx >= 0) {
-          this.tables[tableName][existingIdx] = {
-            ...this.tables[tableName][existingIdx],
-            ...record,
-            updated_at: new Date(),
-          };
-          return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
-        }
-      } else if (tableName === 'payroll_records') {
-        const existingIdx = this.tables[tableName].findIndex((r) => Number(r.trip_id) === Number(record.trip_id));
         if (existingIdx >= 0) {
           this.tables[tableName][existingIdx] = {
             ...this.tables[tableName][existingIdx],
@@ -211,8 +184,8 @@ class InMemoryDatabase {
       if (params.length > 0 && tableName) {
         if (upperText.includes('KEY = $1')) {
           filtered = records.filter((r) => r.key === params[0]);
-        } else if (upperText.includes('EMAIL = $1') || upperText.includes('EMAIL) = $1') || upperText.includes('EMAIL)) = $1')) {
-          filtered = records.filter((r) => (r.email || '').toLowerCase().trim() === String(params[0] || '').toLowerCase().trim());
+        } else if (upperText.includes('EMAIL = $1')) {
+          filtered = records.filter((r) => r.email === params[0]);
         } else if (upperText.includes('PHONE = $1')) {
           filtered = records.filter((r) => r.phone === params[0]);
         } else if (upperText.includes('PURPOSE = $1')) {
@@ -227,8 +200,6 @@ class InMemoryDatabase {
           filtered = records.filter((r) => r.trip_id === Number(params[0]));
         } else if (upperText.includes('USER_ID = $1')) {
           filtered = records.filter((r) => r.user_id === Number(params[0]));
-        } else if (upperText.includes('ORDER_ID = $1') || upperText.includes('ORDER_ID = $')) {
-          filtered = records.filter((r) => r.order_id === Number(params[0]));
         } else if (upperText.includes('PINCODE = $1')) {
           filtered = records.filter((r) => r.pincode === params[0]);
         }
@@ -242,24 +213,6 @@ class InMemoryDatabase {
       const match = trimmed.match(/UPDATE (\w+)/i);
       const tableName = match ? match[1].toLowerCase() : null;
       const records = tableName && this.tables[tableName] ? this.tables[tableName] : [];
-      if (tableName === 'trips' && params.length > 0) {
-        const tripId = params[0];
-        const idx = records.findIndex((r) => String(r.id) === String(tripId) || String(r.trip_number) === String(tripId));
-        if (idx >= 0) {
-          const target = records[idx];
-          if (upperText.includes("STATUS = 'COMPLETED'")) {
-            target.status = 'completed';
-            target.end_time = new Date();
-            if (params[1]) target.closure_selfie_url = params[1];
-            if (params[2] !== undefined && params[2] !== null) target.driver_share_percent = params[2];
-            if (params[3] !== undefined && params[3] !== null) { target.platform_share_percent = params[3]; target.company_share_percent = params[3]; }
-            if (params[4] !== undefined && params[4] !== null) target.driver_share_amount = params[4];
-            if (params[5] !== undefined && params[5] !== null) { target.platform_share_amount = params[5]; target.company_share_amount = params[5]; }
-          }
-          target.updated_at = new Date();
-          return { rows: [target as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
-        }
-      }
       const updatedRecord = records.length > 0 ? records[records.length - 1] : { id: 1 };
       return { rows: [updatedRecord as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
     }
@@ -295,7 +248,6 @@ export const pool = {
     } catch (err: any) {
       if (
         err.code === 'ECONNREFUSED' ||
-        err.code === 'ECONNRESET' ||
         err.code === 'ETIMEDOUT' ||
         err.code === '28P01' ||
         err.message?.includes('ECONNREFUSED') ||

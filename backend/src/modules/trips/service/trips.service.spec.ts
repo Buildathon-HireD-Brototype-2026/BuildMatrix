@@ -1,17 +1,13 @@
-import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { TripsService } from './trips.service';
 import { TripsRepository } from '../repository/trips.repository';
 import { OtpsService } from '../../otps/service/otps.service';
-import { PayrollRepository } from '../../payroll/repository/payroll.repository';
-import { WalletService } from '../../wallet/service/wallet.service';
 import { Trip } from '../model/trips.model';
 
 describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () => {
   let service: TripsService;
   let mockTripsRepo: Partial<TripsRepository>;
   let mockOtpsService: Partial<OtpsService>;
-  let mockPayrollRepo: Partial<PayrollRepository>;
-  let mockWalletService: Partial<WalletService>;
 
   const mockTrip: Trip = {
     id: 101,
@@ -31,7 +27,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       findById: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 101 ? { ...mockTrip } : null);
       }),
-      resolveDriverId: jest.fn().mockImplementation((id: number) => Promise.resolve(id)),
       findByDriverId: jest.fn().mockImplementation((driverId: number) => {
         return Promise.resolve([{ ...mockTrip, driver_id: driverId, status: 'assigned' }]);
       }),
@@ -56,13 +51,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           start_time: new Date(),
         });
       }),
-      updateStartSelfie: jest.fn().mockImplementation((id: number, selfieUrl: string) => {
-        return Promise.resolve({
-          ...mockTrip,
-          id,
-          start_selfie_url: selfieUrl,
-        });
-      }),
       completeTrip: jest.fn().mockImplementation((id: number, selfieUrl?: string) => {
         return Promise.resolve({
           ...mockTrip,
@@ -72,7 +60,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           end_time: new Date(),
         });
       }),
-      addExpense: jest.fn().mockResolvedValue(undefined),
     };
 
     mockOtpsService = {
@@ -152,87 +139,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
     it('should fail starting unassigned trip', async () => {
       await expect(service.startTrip(101, {})).rejects.toThrow(BadRequestException);
     });
-
-    it('should deny driver access to trip assigned to another driver (DRV-202)', async () => {
-      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 12,
-        status: 'assigned',
-      });
-
-      await expect(
-        service.getTripById(101, { id: 7, role: 'driver' })
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('should allow driver to access their own assigned trip (DRV-202)', async () => {
-      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'assigned',
-      });
-
-      const trip = await service.getTripById(101, { id: 7, role: 'driver' });
-      expect(trip.id).toBe(101);
-      expect(trip.driver_id).toBe(7);
-    });
-
-    it('should forbid starting a trip if requesting driver is not assigned to it (DRV-203)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 12,
-        status: 'assigned',
-      });
-
-      await expect(
-        service.startTrip(101, {}, { id: 7, role: 'driver' })
-      ).rejects.toThrow(ForbiddenException);
-    });
-
-    it('should reject starting an already ongoing trip (DRV-203)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'ongoing',
-      });
-
-      await expect(
-        service.startTrip(101, {}, { id: 7, role: 'driver' })
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should reject starting trip if pre-trip selfie is missing (DRV-203)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'assigned',
-        start_selfie_url: null,
-      });
-
-      await expect(
-        service.startTrip(101, {}, { id: 7, role: 'driver' })
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should upload pre-trip selfie for assigned trip (DRV-203)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'assigned',
-      });
-
-      const result = await service.uploadStartSelfie(
-        101,
-        'https://storage.hired.com/selfies/start_101.jpg',
-        { id: 7, role: 'driver' }
-      );
-
-      expect(result.start_selfie_url).toBe('https://storage.hired.com/selfies/start_101.jpg');
-      expect(mockTripsRepo.updateStartSelfie).toHaveBeenCalledWith(
-        101,
-        'https://storage.hired.com/selfies/start_101.jpg'
-      );
-    });
   });
 
   describe('Trip Close with OTP & Selfie', () => {
@@ -255,234 +161,6 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       });
       expect(result.status).toBe('completed');
       expect(result.closure_selfie_url).toBe('https://storage.hired.com/selfies/close_101.jpg');
-    });
-  });
-
-  describe('Trip Expenses with Mandatory Bill/Receipt Proof', () => {
-    it('should reject logging expense if trip is not ongoing (e.g. assigned)', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'assigned',
-      });
-
-      await expect(
-        service.addTripExpense(
-          101,
-          {
-            expense_type: 'toll',
-            amount: 150,
-            receipt_url: 'https://storage.hired.com/receipts/toll_101.jpg',
-          },
-          { id: 7, role: 'driver' }
-        )
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should reject logging expense if bill / receipt document is missing', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'ongoing',
-      });
-
-      await expect(
-        service.addTripExpense(
-          101,
-          {
-            expense_type: 'toll',
-            amount: 150,
-            description: 'Toll plaza',
-          },
-          { id: 7, role: 'driver' }
-        )
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should reject logging expense if amount is zero or negative', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'ongoing',
-      });
-
-      await expect(
-        service.addTripExpense(
-          101,
-          {
-            expense_type: 'fuel',
-            amount: -50,
-            receipt_url: 'https://storage.hired.com/receipts/fuel_101.jpg',
-          },
-          { id: 7, role: 'driver' }
-        )
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should log expense when valid amount and bill receipt proof are supplied', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValue({
-        ...mockTrip,
-        driver_id: 7,
-        status: 'ongoing',
-        expenses: [
-          {
-            id: 1,
-            trip_id: 101,
-            expense_type: 'toll',
-            amount: 180,
-            description: 'Airport Expressway Toll',
-            receipt_url: 'https://storage.hired.com/receipts/toll_101.jpg',
-            created_at: new Date().toISOString(),
-          },
-        ],
-      });
-
-      const res = await service.addTripExpense(
-        101,
-        {
-          expense_type: 'toll',
-          amount: 180,
-          description: 'Airport Expressway Toll',
-          receipt_url: 'https://storage.hired.com/receipts/toll_101.jpg',
-        },
-        { id: 7, role: 'driver' }
-      );
-
-      expect(res.expenses).toHaveLength(1);
-      expect(res.expenses![0].receipt_url).toBe('https://storage.hired.com/receipts/toll_101.jpg');
-    });
-  });
-
-  describe('Company Trip Details & Report (COM-206)', () => {
-    it('should deny company access to trip belonging to another company', async () => {
-      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
-        ...mockTrip,
-        company_id: 99,
-        status: 'assigned',
-      });
-
-      await expect(
-        service.getTripById(101, { id: 2, role: 'partner', company_id: 5 })
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('should allow company to access trip belonging to their company', async () => {
-      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
-        ...mockTrip,
-        company_id: 5,
-        status: 'assigned',
-      });
-
-      const trip = await service.getTripById(101, { id: 2, role: 'partner', company_id: 5 });
-      expect(trip.id).toBe(101);
-      expect(trip.company_id).toBe(5);
-    });
-
-    it('should return pending report message when trip is not completed', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        company_id: 5,
-        status: 'ongoing',
-      });
-
-      const report = await service.getTripReport(101, { id: 2, role: 'partner', company_id: 5 });
-      expect(report.is_closed).toBe(false);
-      expect(report.status).toBe('ongoing');
-      expect(report.message).toBe('Trip report is available after closure.');
-    });
-
-    it('should return full closure dossier report when trip is completed', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...mockTrip,
-        company_id: 5,
-        status: 'completed',
-        driver_name: 'Fathah',
-        start_time: new Date('2026-10-15T10:00:00Z'),
-        end_time: new Date('2026-10-15T12:30:00Z'),
-      });
-
-      const report = await service.getTripReport(101, { id: 2, role: 'partner', company_id: 5 });
-      expect(report.is_closed).toBe(true);
-      expect(report.status).toBe('completed');
-      expect(report.driver?.name).toBe('Fathah');
-      expect(report.timings?.actual_duration_minutes).toBe(150);
-    });
-  });
-
-  describe('Driver Financial Confidentiality & Sanitization', () => {
-    const fullFinancialTrip: Trip = {
-      ...mockTrip,
-      id: 202,
-      driver_id: 7,
-      status: 'ongoing',
-      trip_amount: 10000,
-      driver_share_percent: 80,
-      driver_share_amount: 8000,
-      platform_share_percent: 20,
-      platform_share_amount: 2000,
-      company_share_percent: 20,
-      company_share_amount: 2000,
-      closing_otp: '654321',
-    };
-
-    it('should sanitize active/ongoing trip for driver (hide trip_amount, driver_share_percent, driver_share_amount, platform_shares)', () => {
-      const sanitized = service.sanitizeTripForUser(fullFinancialTrip, { id: 7, role: 'driver' });
-      expect(sanitized).toBeDefined();
-      expect(sanitized!.closing_otp).toBeUndefined();
-      expect(sanitized!.trip_amount).toBeUndefined();
-      expect(sanitized!.driver_share_percent).toBeUndefined();
-      expect(sanitized!.driver_share_amount).toBeUndefined();
-      expect(sanitized!.platform_share_percent).toBeUndefined();
-      expect(sanitized!.platform_share_amount).toBeUndefined();
-      expect(sanitized!.company_share_percent).toBeUndefined();
-      expect(sanitized!.company_share_amount).toBeUndefined();
-    });
-
-    it('should reveal only driver_share_amount for completed trip while keeping trip_amount and percentages unreadable', () => {
-      const completedTrip: Trip = {
-        ...fullFinancialTrip,
-        status: 'completed',
-      };
-
-      const sanitized = service.sanitizeTripForUser(completedTrip, { id: 7, role: 'driver' });
-      expect(sanitized).toBeDefined();
-      expect(sanitized!.driver_share_amount).toBe(8000); // Payout is visible
-      expect(sanitized!.trip_amount).toBeUndefined(); // Customer fare remains strictly hidden
-      expect(sanitized!.driver_share_percent).toBeUndefined(); // Commission rate remains strictly hidden
-      expect(sanitized!.platform_share_percent).toBeUndefined();
-      expect(sanitized!.platform_share_amount).toBeUndefined();
-      expect(sanitized!.closing_otp).toBeUndefined();
-    });
-
-    it('should preserve all financial details for admin and partner users', () => {
-      const adminView = service.sanitizeTripForUser(fullFinancialTrip, { id: 1, role: 'admin' });
-      expect(adminView!.trip_amount).toBe(10000);
-      expect(adminView!.driver_share_percent).toBe(80);
-      expect(adminView!.driver_share_amount).toBe(8000);
-      expect(adminView!.platform_share_amount).toBe(2000);
-
-      const partnerView = service.sanitizeTripForUser(fullFinancialTrip, { id: 2, role: 'partner' });
-      expect(partnerView!.trip_amount).toBe(10000);
-      expect(partnerView!.driver_share_percent).toBe(80);
-      expect(partnerView!.platform_share_amount).toBe(2000);
-    });
-
-    it('should sanitize getTripReport for driver role to exclude agreed_fare and split percentages', async () => {
-      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
-        ...fullFinancialTrip,
-        status: 'completed',
-        driver_name: 'Driver 7',
-        start_time: new Date('2026-10-15T10:00:00Z'),
-        end_time: new Date('2026-10-15T12:00:00Z'),
-      });
-
-      const report = await service.getTripReport(202, { id: 7, role: 'driver' });
-      expect(report.is_closed).toBe(true);
-      expect((report.financials as any).driver_share_amount).toBe(8000);
-      expect((report.financials as any).agreed_fare).toBeUndefined();
-      expect((report.financials as any).driver_share_percent).toBeUndefined();
-      expect((report.financials as any).platform_share_percent).toBeUndefined();
-      expect((report.financials as any).platform_share_amount).toBeUndefined();
     });
   });
 });
