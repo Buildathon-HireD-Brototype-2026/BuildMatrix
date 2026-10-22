@@ -47,8 +47,10 @@ export interface AdminTrip {
   notes?: string | null;
   trip_amount?: number | string;
   driver_share_percent?: number | string | null;
+  platform_share_percent?: number | string | null;
   company_share_percent?: number | string | null;
   driver_share_amount?: number | string | null;
+  platform_share_amount?: number | string | null;
   company_share_amount?: number | string | null;
   company_phone?: string | null;
   company_email?: string | null;
