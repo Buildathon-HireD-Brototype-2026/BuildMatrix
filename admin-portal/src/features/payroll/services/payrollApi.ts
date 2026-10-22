@@ -29,20 +29,25 @@ export class PayrollApi {
     const trip = tripsMap ? tripsMap.get(tripId) : this.tripCache.get(tripId);
 
     const tripFare = Number(record.trip_amount) || Number(trip?.trip_amount) || 0;
-    const appliedRate = Number(record.applied_rate) || Number(trip?.driver_share_percent) || 0;
-    const driverAmount = Number(record.driver_amount) || Number(trip?.driver_share_amount) || 0;
+    const appliedRate = Number(record.applied_rate) || Number(trip?.driver_share_percent) || 30;
     
-    // Platform share is explicitly stored, or falls back to company_amount / trip share
-    const platformAmount =
-      record.platform_amount !== undefined && record.platform_amount !== null
+    // Check if recorded amounts are zero despite a valid trip fare and applied rate
+    let driverAmount = Number(record.driver_amount) || Number(trip?.driver_share_amount) || 0;
+    if (driverAmount <= 0 && tripFare > 0 && appliedRate > 0) {
+      driverAmount = Math.round((tripFare * appliedRate) / 100 * 100) / 100;
+    }
+
+    // Platform share is explicitly stored, or falls back to company_amount / trip share / computed difference
+    let platformAmount =
+      record.platform_amount !== undefined && record.platform_amount !== null && Number(record.platform_amount) > 0
         ? Number(record.platform_amount)
-        : record.company_amount !== undefined && record.company_amount !== null
+        : record.company_amount !== undefined && record.company_amount !== null && Number(record.company_amount) > 0
         ? Number(record.company_amount)
-        : trip?.platform_share_amount !== undefined && trip?.platform_share_amount !== null
+        : trip?.platform_share_amount !== undefined && trip?.platform_share_amount !== null && Number(trip.platform_share_amount) > 0
         ? Number(trip.platform_share_amount)
-        : trip?.company_share_amount !== undefined && trip?.company_share_amount !== null
+        : trip?.company_share_amount !== undefined && trip?.company_share_amount !== null && Number(trip.company_share_amount) > 0
         ? Number(trip.company_share_amount)
-        : Math.max(0, tripFare - driverAmount);
+        : Math.max(0, Math.round((tripFare - driverAmount) * 100) / 100);
 
     return {
       id: Number(record.id),
