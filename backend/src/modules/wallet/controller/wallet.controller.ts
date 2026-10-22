@@ -6,7 +6,7 @@ import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { WALLET_ROUTES } from '../routes/wallet.routes';
 
 @UseGuards(JwtAuthGuard)
-@Controller([WALLET_ROUTES.ROOT, WALLET_ROUTES.ADMIN_ROOT, 'driver/wallet'])
+@Controller([WALLET_ROUTES.ROOT, WALLET_ROUTES.ADMIN_ROOT, WALLET_ROUTES.ADMIN_DRIVERS, 'driver/wallet'])
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}
 
@@ -44,12 +44,51 @@ export class WalletController {
     };
   }
 
+  /**
+   * Endpoint: GET /api/v1/admin/drivers/:driverId/wallet
+   */
+  @Get(':driverId/wallet')
+  async getAdminDriverWallet(@Param('driverId', ParseIntPipe) driverId: number) {
+    const data = await this.walletService.getDriverWallet(driverId);
+    return {
+      message: MESSAGES.WALLET.BALANCE_RETRIEVED,
+      data: data.wallet,
+    };
+  }
+
+  /**
+   * Endpoint: GET /api/v1/admin/drivers/:driverId/wallet/transactions
+   */
+  @Get(':driverId/wallet/transactions')
+  async getAdminDriverWalletTransactions(@Param('driverId', ParseIntPipe) driverId: number) {
+    const data = await this.walletService.getDriverWallet(driverId);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data: data.transactions,
+    };
+  }
+
+  /**
+   * Endpoint: GET /api/v1/admin/wallet/driver/:driverId (Legacy & Direct)
+   */
   @Get(WALLET_ROUTES.DRIVER_WALLET)
   async getDriverWallet(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
       message: MESSAGES.WALLET.BALANCE_RETRIEVED,
       data,
+    };
+  }
+
+  /**
+   * Endpoint: GET /api/v1/admin/wallet/driver/:driverId/transactions
+   */
+  @Get('driver/:driverId/transactions')
+  async getDriverWalletTransactionsDirect(@Param('driverId', ParseIntPipe) driverId: number) {
+    const data = await this.walletService.getDriverWallet(driverId);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data: data.transactions,
     };
   }
 

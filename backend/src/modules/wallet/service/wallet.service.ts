@@ -31,7 +31,22 @@ export class WalletService {
 
   async getDriverWallet(driverId: number): Promise<{ wallet: Wallet; transactions: WalletTransaction[] }> {
     const wallet = await this.walletRepository.findByDriverId(driverId);
+    if (!wallet) {
+      throw new BadRequestException('Wallet could not be loaded or initialized for driver.');
+    }
     const transactions = await this.walletRepository.findTransactions(wallet.id);
+
+    const totalCredits = transactions
+      .filter((t) => t.transaction_type === 'credit')
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+    const totalDebits = transactions
+      .filter((t) => t.transaction_type === 'debit')
+      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+    wallet.total_credits = Math.round(totalCredits * 100) / 100;
+    wallet.total_debits = Math.round(totalDebits * 100) / 100;
+    wallet.transactions_count = transactions.length;
+
     return { wallet, transactions };
   }
 

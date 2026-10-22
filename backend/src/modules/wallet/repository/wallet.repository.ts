@@ -5,7 +5,18 @@ import { Wallet, WalletTransaction } from '../model/wallet.model';
 @Injectable()
 export class WalletRepository {
   async findByDriverId(driverId: number): Promise<Wallet | null> {
-    const res = await pool.query<Wallet>('SELECT * FROM wallets WHERE driver_id = $1', [driverId]);
+    const res = await pool.query<Wallet>(
+      `SELECT w.*,
+              u.name AS driver_name,
+              u.phone AS driver_phone,
+              u.email AS driver_email,
+              d.license_number
+         FROM wallets w
+         LEFT JOIN drivers d ON w.driver_id = d.id
+         LEFT JOIN users u ON d.user_id = u.id
+        WHERE w.driver_id = $1`,
+      [driverId],
+    );
     if (res.rows[0]) return res.rows[0];
 
     // Auto-create wallet if not exists
@@ -13,7 +24,22 @@ export class WalletRepository {
       'INSERT INTO wallets (driver_id, balance, currency, status) VALUES ($1, 0.00, \'INR\', \'active\') RETURNING *',
       [driverId],
     );
-    return createRes.rows[0];
+    const created = createRes.rows[0];
+    if (!created) return null;
+
+    const enriched = await pool.query<Wallet>(
+      `SELECT w.*,
+              u.name AS driver_name,
+              u.phone AS driver_phone,
+              u.email AS driver_email,
+              d.license_number
+         FROM wallets w
+         LEFT JOIN drivers d ON w.driver_id = d.id
+         LEFT JOIN users u ON d.user_id = u.id
+        WHERE w.id = $1`,
+      [created.id],
+    );
+    return enriched.rows[0] || created;
   }
 
   async findByCompanyId(companyId: number): Promise<Wallet | null> {
