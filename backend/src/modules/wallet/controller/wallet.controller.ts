@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, UseGuards, ParseIntPipe, Req, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Param, Query, Body, UseGuards, ParseIntPipe, Req, NotFoundException } from '@nestjs/common';
 import { WalletService } from '../service/wallet.service';
 import { CreditWalletDto, DebitWalletDto } from '../validation/wallet.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -41,6 +41,22 @@ export class WalletController {
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data: data.transactions,
+    };
+  }
+
+  /**
+   * Endpoint: GET /api/v1/admin/wallet/drivers
+   * Also alias on GET /api/v1/admin/drivers/wallets
+   */
+  @Get(['drivers', 'wallets'])
+  async getAllDriverWallets(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    const data = await this.walletService.getAllDriverWallets(status, search);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
     };
   }
 

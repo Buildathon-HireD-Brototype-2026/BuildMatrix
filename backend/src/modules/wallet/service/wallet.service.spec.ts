@@ -64,6 +64,24 @@ describe('WalletService (ADM-304 / BE-004)', () => {
       })),
       checkDriverExists: jest.fn().mockResolvedValue(true),
       findDriverIdByUserId: jest.fn().mockResolvedValue(4),
+      findAllDriverWallets: jest.fn().mockResolvedValue([
+        {
+          id: 4,
+          driver_id: 4,
+          user_id: 1,
+          name: 'Sidharth T',
+          phone: '8848096746',
+          email: 'sidhartht900@gmail.com',
+          license_number: 'KSGG35727VSGHEV',
+          status: 'active',
+          wallet_id: 4,
+          balance: 1500,
+          currency: 'INR',
+          total_credits: 1500,
+          total_debits: 300,
+          transactions_count: 2,
+        },
+      ]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -99,6 +117,18 @@ describe('WalletService (ADM-304 / BE-004)', () => {
       (mockWalletRepo.checkDriverExists as jest.Mock).mockResolvedValueOnce(false);
       const fromUserId = await service.resolveDriverId(10);
       expect(fromUserId).toBe(4);
+    });
+
+    it('returns aggregated driver wallet directory with balance and transaction totals', async () => {
+      const result = await service.getAllDriverWallets('active', 'Sidharth');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].driver_id).toBe(4);
+      expect(result[0].name).toBe('Sidharth T');
+      expect(result[0].balance).toBe(1500);
+      expect(result[0].total_credits).toBe(1500);
+      expect(result[0].total_debits).toBe(300);
+      expect(mockWalletRepo.findAllDriverWallets).toHaveBeenCalledWith('active', 'Sidharth');
     });
   });
 

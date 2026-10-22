@@ -1,6 +1,6 @@
 import { apiClient } from '../../../services/apiClient';
 import { ApiResponse } from '../../../types/common';
-import { DriverWalletSummary, WalletTransaction } from '../types';
+import { DriverWalletSummary, WalletTransaction, DriverWalletListItem } from '../types';
 
 export interface DriverOption {
   id: number;
@@ -62,11 +62,30 @@ export class WalletApi {
   }
 
   /**
-   * Fetches registered drivers list to populate driver selector dropdown
+   * Fetches driver wallets directory with live balance, credits, and debits
+   * Primary: GET /api/v1/admin/wallet/drivers
+   * Fallback: GET /api/v1/admin/drivers (converts to DriverWalletListItem with 0 defaults)
    */
-  async getDriversList(): Promise<DriverOption[]> {
+  async getDriverWalletsList(params?: { status?: string; search?: string }): Promise<DriverWalletListItem[]> {
+    const queryParams: Record<string, string | undefined> = {
+      status: params?.status && params.status !== 'all' ? params.status : undefined,
+      search: params?.search?.trim() ? params.search.trim() : undefined,
+    };
+
     try {
-      const res = await apiClient.get<ApiResponse<any> | any>('/admin/drivers');
+      const res = await apiClient.get<ApiResponse<any[]> | any>('/admin/wallet/drivers', queryParams);
+      const raw = res && typeof res === 'object' && 'data' in res && res.data ? res.data : res;
+      const list = Array.isArray(raw) ? raw : Array.isArray(raw?.drivers) ? raw.drivers : [];
+      if (Array.isArray(list) && list.length > 0) {
+        return list.map((item) => this.normalizeDriverWalletItem(item));
+      }
+    } catch (err: any) {
+      console.warn('[WalletApi] Primary /admin/wallet/drivers failed, falling back to /admin/drivers:', err?.message);
+    }
+
+    // Fallback to /admin/drivers
+    try {
+      const res = await apiClient.get<ApiResponse<any> | any>('/admin/drivers', queryParams);
       const raw = res && typeof res === 'object' && 'data' in res && res.data ? res.data : res;
       const driversArr: any[] = Array.isArray(raw)
         ? raw
@@ -76,17 +95,49 @@ export class WalletApi {
         ? raw.items
         : [];
 
-      return driversArr.map((d: any) => ({
-        id: Number(d.id || d.driver_id),
-        name: d.name || d.user_name || `Driver #${d.id}`,
-        phone: d.phone || d.mobile || '',
-        license_number: d.license_number || '',
-        status: d.status || 'active',
-      }));
-    } catch (err) {
-      console.warn('[WalletApi] Failed to load drivers list for selector:', err);
+      return driversArr.map((d) => this.normalizeDriverWalletItem(d));
+    } catch (fallbackErr) {
+      console.error('[WalletApi] Failed to load drivers list from all endpoints:', fallbackErr);
       return [];
     }
+  }
+
+  /**
+   * Fetches registered drivers list to populate driver selectors
+   */
+  async getDriversList(): Promise<DriverOption[]> {
+    const wallets = await this.getDriverWalletsList();
+    return wallets.map((w) => ({
+      id: w.id,
+      name: w.name,
+      phone: w.phone || undefined,
+      license_number: w.license_number || undefined,
+      status: w.status,
+    }));
+  }
+
+  normalizeDriverWalletItem(raw: any): DriverWalletListItem {
+    const id = Number(raw.id || raw.driver_id);
+    const balance = Number(raw.balance) || 0;
+    const totalCredits = raw.total_credits !== undefined && raw.total_credits !== null ? Number(raw.total_credits) : balance;
+    const totalDebits = raw.total_debits !== undefined && raw.total_debits !== null ? Number(raw.total_debits) : 0;
+
+    return {
+      id,
+      driver_id: id,
+      user_id: raw.user_id ? Number(raw.user_id) : undefined,
+      name: raw.name || raw.user_name || `Driver #${id}`,
+      phone: raw.phone || raw.mobile || null,
+      email: raw.email || null,
+      license_number: raw.license_number || null,
+      status: (raw.status || 'active').toLowerCase(),
+      wallet_id: raw.wallet_id ? Number(raw.wallet_id) : null,
+      balance: Math.round(balance * 100) / 100,
+      currency: raw.currency || 'INR',
+      total_credits: Math.round(totalCredits * 100) / 100,
+      total_debits: Math.round(totalDebits * 100) / 100,
+      transactions_count: Number(raw.transactions_count) || 0,
+    };
   }
 
   private normalizeWallet(raw: any, fallbackDriverId: number): DriverWalletSummary {

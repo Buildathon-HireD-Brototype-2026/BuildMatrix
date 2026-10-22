@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
-import { Wallet, WalletTransaction } from '../model/wallet.model';
+import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
 
 @Injectable()
 export class WalletRepository {
@@ -134,5 +134,75 @@ export class WalletRepository {
     } finally {
       client.release();
     }
+  }
+
+  async findAllDriverWallets(status?: string, search?: string): Promise<DriverWalletListItem[]> {
+    let query = `
+      SELECT 
+        d.id,
+        d.id AS driver_id,
+        d.user_id,
+        d.license_number,
+        d.status,
+        u.name,
+        u.phone,
+        u.email,
+        w.id AS wallet_id,
+        COALESCE(w.balance, 0.00) AS balance,
+        COALESCE(w.currency, 'INR') AS currency,
+        COALESCE(SUM(CASE WHEN wt.transaction_type = 'credit' THEN wt.amount ELSE 0 END), 0.00) AS total_credits,
+        COALESCE(SUM(CASE WHEN wt.transaction_type = 'debit' THEN wt.amount ELSE 0 END), 0.00) AS total_debits,
+        COUNT(wt.id) AS transactions_count
+      FROM drivers d
+      JOIN users u ON d.user_id = u.id
+      LEFT JOIN wallets w ON w.driver_id = d.id
+      LEFT JOIN wallet_transactions wt ON wt.wallet_id = w.id
+    `;
+
+    const whereClauses: string[] = [];
+    const params: any[] = [];
+
+    if (status && status !== 'all') {
+      if (status === 'blocked') {
+        whereClauses.push(`(d.status = 'blocked' OR d.status = 'suspended' OR u.status = 'blocked' OR u.status = 'suspended')`);
+      } else {
+        params.push(status);
+        whereClauses.push(`d.status = $${params.length}`);
+      }
+    }
+
+    if (search && search.trim() !== '') {
+      params.push(`%${search.trim().toLowerCase()}%`);
+      const pIdx = params.length;
+      whereClauses.push(`(LOWER(u.name) LIKE $${pIdx} OR u.phone LIKE $${pIdx} OR LOWER(COALESCE(u.email, '')) LIKE $${pIdx} OR LOWER(COALESCE(d.license_number, '')) LIKE $${pIdx} OR CAST(d.id AS TEXT) LIKE $${pIdx})`);
+    }
+
+    if (whereClauses.length > 0) {
+      query += ` WHERE ${whereClauses.join(' AND ')}`;
+    }
+
+    query += `
+      GROUP BY d.id, d.user_id, d.license_number, d.status, u.name, u.phone, u.email, w.id, w.balance, w.currency
+      ORDER BY d.id ASC
+    `;
+
+    const res = await pool.query(query, params);
+    const rows = Array.isArray(res?.rows) ? res.rows : [];
+    return rows.map((row: any) => ({
+      id: Number(row.id),
+      driver_id: Number(row.driver_id || row.id),
+      user_id: Number(row.user_id),
+      name: row.name || `Driver #${row.id}`,
+      phone: row.phone || '',
+      email: row.email || null,
+      license_number: row.license_number || null,
+      status: row.status || 'active',
+      wallet_id: row.wallet_id ? Number(row.wallet_id) : null,
+      balance: Math.round((Number(row.balance) || 0) * 100) / 100,
+      currency: row.currency || 'INR',
+      total_credits: Math.round((Number(row.total_credits) || 0) * 100) / 100,
+      total_debits: Math.round((Number(row.total_debits) || 0) * 100) / 100,
+      transactions_count: Number(row.transactions_count) || 0,
+    }));
   }
 }

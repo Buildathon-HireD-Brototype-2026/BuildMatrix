@@ -116,5 +116,107 @@ describe('Admin Driver Wallet & Payout History Unit Tests (ADM-304)', () => {
       assert.strictEqual(normalizedDebit.reference_id, 'PAYOUT-889');
       assert.strictEqual(normalizedDebit.trip_id, null);
     });
+
+    it('normalizes driver wallet list item with aggregated balances and contact information', () => {
+      const rawDriver = {
+        id: '4',
+        driver_id: '4',
+        user_id: '1',
+        name: 'Sidharth T',
+        phone: '8848096746',
+        email: 'sidhartht900@gmail.com',
+        license_number: 'KSGG35727VSGHEV',
+        status: 'active',
+        wallet_id: '4',
+        balance: '1500.50',
+        currency: 'INR',
+        total_credits: '2000.00',
+        total_debits: '499.50',
+        transactions_count: '5',
+      };
+
+      const normalized = api.normalizeDriverWalletItem(rawDriver);
+
+      assert.strictEqual(normalized.id, 4);
+      assert.strictEqual(normalized.name, 'Sidharth T');
+      assert.strictEqual(normalized.balance, 1500.5);
+      assert.strictEqual(normalized.total_credits, 2000);
+      assert.strictEqual(normalized.total_debits, 499.5);
+      assert.strictEqual(normalized.transactions_count, 5);
+      assert.strictEqual(normalized.status, 'active');
+    });
+  });
+
+  describe('Fleet Drivers Directory Table Search & Filter Logic', () => {
+    const fleetDrivers = [
+      {
+        id: 4,
+        driver_id: 4,
+        name: 'Sidharth T',
+        phone: '8848096746',
+        email: 'sidhartht900@gmail.com',
+        license_number: 'KSGG35727VSGHEV',
+        status: 'active',
+        balance: 1500,
+        currency: 'INR',
+        total_credits: 2000,
+        total_debits: 500,
+        transactions_count: 3,
+      },
+      {
+        id: 7,
+        driver_id: 7,
+        name: 'Rohith V',
+        phone: '9876543210',
+        email: 'rohith@gmail.com',
+        license_number: 'KL-13-2022-0098',
+        status: 'blocked',
+        balance: 3200,
+        currency: 'INR',
+        total_credits: 4000,
+        total_debits: 800,
+        transactions_count: 5,
+      },
+    ];
+
+    it('filters drivers by search query across name, phone, license, or ID', () => {
+      const search = (q: string) =>
+        fleetDrivers.filter((d) => {
+          const lower = q.toLowerCase();
+          return (
+            d.name.toLowerCase().includes(lower) ||
+            String(d.id) === q ||
+            d.phone.includes(lower) ||
+            d.license_number.toLowerCase().includes(lower)
+          );
+        });
+
+      assert.strictEqual(search('Sidharth').length, 1);
+      assert.strictEqual(search('9876543210').length, 1);
+      assert.strictEqual(search('8848096746').length, 1);
+      assert.strictEqual(search('KL-13').length, 1);
+      assert.strictEqual(search('KSGG').length, 1);
+      assert.strictEqual(search('nonexistent').length, 0);
+    });
+
+    it('filters drivers by status categories', () => {
+      const activeOnly = fleetDrivers.filter((d) => d.status === 'active');
+      const blockedOnly = fleetDrivers.filter((d) => d.status === 'blocked' || d.status === 'suspended');
+
+      assert.strictEqual(activeOnly.length, 1);
+      assert.strictEqual(activeOnly[0].id, 4);
+      assert.strictEqual(blockedOnly.length, 1);
+      assert.strictEqual(blockedOnly[0].id, 7);
+    });
+
+    it('computes fleet-wide wallet balance, credits, and debits', () => {
+      const totalBalance = fleetDrivers.reduce((acc, d) => acc + d.balance, 0);
+      const totalCredits = fleetDrivers.reduce((acc, d) => acc + d.total_credits, 0);
+      const totalDebits = fleetDrivers.reduce((acc, d) => acc + d.total_debits, 0);
+
+      assert.strictEqual(totalBalance, 4700);
+      assert.strictEqual(totalCredits, 6000);
+      assert.strictEqual(totalDebits, 1300);
+    });
   });
 });

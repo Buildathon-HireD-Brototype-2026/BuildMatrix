@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { WalletRepository } from '../repository/wallet.repository';
 import { CreditWalletDto, DebitWalletDto } from '../validation/wallet.dto';
-import { Wallet, WalletTransaction } from '../model/wallet.model';
+import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 
 @Injectable()
@@ -83,5 +83,9 @@ export class WalletService {
     );
     this.logger.log(`[Payout Processing] Debited ₹${dto.amount} from Driver ${dto.driver_id} wallet`);
     return transaction;
+  }
+
+  async getAllDriverWallets(status?: string, search?: string): Promise<DriverWalletListItem[]> {
+    return this.walletRepository.findAllDriverWallets(status, search);
   }
 }

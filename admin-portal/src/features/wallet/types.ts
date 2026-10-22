@@ -42,3 +42,20 @@ export interface WalletAccount {
   status: 'ACTIVE' | 'FROZEN' | 'SUSPENDED';
   updatedAt: string;
 }
+
+export interface DriverWalletListItem {
+  id: number;
+  driver_id: number;
+  user_id?: number;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  license_number?: string | null;
+  status: string;
+  wallet_id?: number | null;
+  balance: number;
+  currency: string;
+  total_credits: number;
+  total_debits: number;
+  transactions_count: number;
+}
