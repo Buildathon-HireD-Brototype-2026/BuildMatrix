@@ -44,6 +44,9 @@ const ExpenseDetailsPage = React.lazy(() =>
 const PayrollPage = React.lazy(() =>
   import('../features/payroll/pages/PayrollPage').then((m) => ({ default: m.PayrollPage }))
 );
+const PayrollDetailsPage = React.lazy(() =>
+  import('../features/payroll/pages/PayrollDetailsPage').then((m) => ({ default: m.PayrollDetailsPage }))
+);
 const WalletPage = React.lazy(() =>
   import('../features/wallet/pages/WalletPage').then((m) => ({ default: m.WalletPage }))
 );
@@ -205,6 +208,10 @@ export const router = createBrowserRouter([
           {
             path: 'payroll',
             element: <LazyRoute component={PayrollPage} />,
+          },
+          {
+            path: 'payroll/:id',
+            element: <LazyRoute component={PayrollDetailsPage} />,
           },
           {
             path: 'wallet',
