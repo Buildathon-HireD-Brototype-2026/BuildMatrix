@@ -58,7 +58,12 @@ for (const colorScheme of ['light', 'dark']) {
       await page.getByRole('link', { name: 'Forgot password?' }).click();
       await expect(page.getByRole('heading', { name: 'Forgot password?' })).toBeVisible();
       await expectLayoutFits(page);
-      await expect(page.getByRole('link', { name: 'Already have an OTP or reset token?' })).toHaveCount(0);
+      await page.getByRole('link', { name: 'Already have an OTP or reset token?' }).click();
+      await expect(page.getByRole('heading', { name: 'Reset password', exact: true })).toBeVisible();
+      await expectLayoutFits(page);
+      await page.getByRole('button', { name: 'Reset password', exact: true }).click();
+      await expect(page.getByLabel('Company email')).toBeFocused();
+      await expectLayoutFits(page);
       await page.getByRole('link', { name: 'Back to login' }).click();
       await expect(page.getByRole('heading', { name: 'Company Login' })).toBeVisible();
     });

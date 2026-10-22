@@ -10,7 +10,6 @@ export interface DriverUser {
   phone?: string;
   role: "driver";
   status?: string;
-  kyc_status?: "onboarding" | "under_review" | "active" | "rejected" | string;
 }
 
 export interface LoginData {

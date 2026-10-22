@@ -36,11 +36,6 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
         path: ADMIN_ROUTES.TRIPS,
         icon: 'route',
       },
-      {
-        title: 'Driver Roster',
-        path: ADMIN_ROUTES.ROSTER,
-        icon: 'calendar_month',
-      },
     ],
   },
   {

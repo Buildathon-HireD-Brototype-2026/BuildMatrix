@@ -1,4 +1,4 @@
-export type DriverStatus = 'onboarding' | 'under_review' | 'rejected' | 'active' | 'suspended' | 'blocked' | string;
+export type DriverStatus = 'onboarding' | 'under_review' | 'rejected' | 'active' | 'suspended' | string;
 
 export interface Driver {
   id: number | string;
@@ -8,7 +8,6 @@ export interface Driver {
   email?: string;
   license_number?: string;
   status: DriverStatus;
-  rejection_reason?: string | null;
   rating?: number;
   totalTrips?: number;
   created_at?: string;
@@ -59,7 +58,6 @@ export interface AdminKycDossier {
   rejected_fields?: string[] | null;
   selfie_url?: string | null;
   selfie_view_url?: string | null;
-  license_types?: string[] | null;
   nominee_name?: string | null;
   nominee_relationship?: string | null;
   nominee_relation?: string | null;
@@ -69,67 +67,3 @@ export interface AdminKycDossier {
   nominee_id_view_url?: string | null;
   documents: AdminKycDocument[];
 }
-
-export type DriverRosterEffectiveStatus = 'available' | 'booked' | 'leave' | 'unavailable' | 'off_duty';
-
-export interface DriverRosterShift {
-  id: number | string;
-  start_time: string;
-  end_time: string;
-  status: string;
-  notes?: string | null;
-}
-
-export interface DriverRosterTrip {
-  id: number | string;
-  trip_number: string;
-  order_number: string | null;
-  pickup_location: string | null;
-  drop_location: string | null;
-  scheduled_at: string | null;
-  requested_time: string | null;
-  estimated_duration_minutes: number | null;
-  trip_status: string;
-}
-
-export interface DriverRosterItem {
-  driver_id: number;
-  user_id: number;
-  name: string;
-  phone: string;
-  license_number: string | null;
-  city: string | null;
-  district: string | null;
-  state: string | null;
-  pincode: string | null;
-  driver_status: string;
-  effective_status: DriverRosterEffectiveStatus;
-  status_label: string;
-  status_summary: string;
-  shift?: DriverRosterShift | null;
-  trips: DriverRosterTrip[];
-}
-
-export interface DriverCalendarDay {
-  date: string;
-  day_number: number;
-  effective_status: DriverRosterEffectiveStatus;
-  status_label: string;
-  slots: DriverRosterShift[];
-  trips: DriverRosterTrip[];
-}
-
-export interface DriverCalendarMonth {
-  driver: {
-    id: number;
-    user_id: number;
-    name: string;
-    phone: string;
-    license_number: string | null;
-    status: string;
-  };
-  year: number;
-  month: number;
-  days: DriverCalendarDay[];
-}
-

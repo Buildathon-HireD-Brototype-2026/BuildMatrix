@@ -10,78 +10,31 @@ export class WalletService {
 
   constructor(private readonly walletRepository: WalletRepository) {}
 
-  async resolveDriverId(userIdOrDriverId: number | string): Promise<number | null> {
-    const numericId = Number(userIdOrDriverId);
-    if (!numericId || isNaN(numericId)) return null;
-
-    // 1. Check if it's a user ID linked to a driver first (auth tokens supply users.id)
-    const driverByUserId = await this.walletRepository.findDriverIdByUserId(numericId);
-    if (driverByUserId) {
-      return driverByUserId;
-    }
-
-    // 2. Fall back to checking if it is already a direct driver ID
-    const driverCheck = await this.walletRepository.checkDriverExists(numericId);
-    if (driverCheck) {
-      return numericId;
-    }
-
-    return null;
-  }
-
   async getDriverWallet(driverId: number): Promise<{ wallet: Wallet; transactions: WalletTransaction[] }> {
-    const numericDriverId = Number(driverId);
-    const wallet = await this.walletRepository.findByDriverId(numericDriverId);
-    if (!wallet) {
-      throw new BadRequestException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: 'Driver wallet not found.',
-      });
-    }
+    const wallet = await this.walletRepository.findByDriverId(driverId);
     const transactions = await this.walletRepository.findTransactions(wallet.id);
     return { wallet, transactions };
   }
 
   async creditWallet(dto: CreditWalletDto): Promise<WalletTransaction> {
-    const driverId = Number(dto.driver_id);
-    const amount = Number(dto.amount);
-    const tripId = dto.trip_id !== undefined && dto.trip_id !== null ? Number(dto.trip_id) : undefined;
-
-    const wallet = await this.walletRepository.findByDriverId(driverId);
-    if (!wallet) {
-      throw new BadRequestException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: 'Driver wallet not found.',
-      });
-    }
-
+    const wallet = await this.walletRepository.findByDriverId(dto.driver_id);
     const transaction = await this.walletRepository.addTransaction(
       wallet.id,
       'credit',
-      amount,
+      dto.amount,
       dto.description || 'Wallet credit',
-      tripId,
+      dto.trip_id,
     );
     this.logger.log(
-      `[Payout Processing] Credited ₹${amount} to Driver ${driverId} wallet (Trip ID: ${tripId || 'N/A'})`,
+      `[Payout Processing] Credited ₹${dto.amount} to Driver ${dto.driver_id} wallet (Trip ID: ${dto.trip_id || 'N/A'})`,
     );
     return transaction;
   }
 
   async debitWallet(dto: DebitWalletDto): Promise<WalletTransaction> {
-    const driverId = Number(dto.driver_id);
-    const amount = Number(dto.amount);
-
-    const wallet = await this.walletRepository.findByDriverId(driverId);
-    if (!wallet) {
-      throw new BadRequestException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: 'Driver wallet not found.',
-      });
-    }
-
-    if (Number(wallet.balance) < amount) {
-      this.logger.warn(`[Payout Failure] Insufficient funds for Driver ${driverId} withdrawal of ₹${amount}`);
+    const wallet = await this.walletRepository.findByDriverId(dto.driver_id);
+    if (wallet.balance < dto.amount) {
+      this.logger.warn(`[Payout Failure] Insufficient funds for Driver ${dto.driver_id} withdrawal of ₹${dto.amount}`);
       throw new BadRequestException({
         code: ERROR_CODES.INSUFFICIENT_WALLETS,
         message: MESSAGES.WALLET.INSUFFICIENT_FUNDS,
@@ -91,10 +44,10 @@ export class WalletService {
     const transaction = await this.walletRepository.addTransaction(
       wallet.id,
       'debit',
-      amount,
+      dto.amount,
       dto.description || 'Wallet debit withdrawal',
     );
-    this.logger.log(`[Payout Processing] Debited ₹${amount} from Driver ${driverId} wallet`);
+    this.logger.log(`[Payout Processing] Debited ₹${dto.amount} from Driver ${dto.driver_id} wallet`);
     return transaction;
   }
 }

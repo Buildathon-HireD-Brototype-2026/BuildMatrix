@@ -37,7 +37,7 @@ export const CompanySplitBadge: React.FC<CompanySplitBadgeProps> = ({
           <div
             className="h-full bg-secondary transition-all duration-300"
             style={{ width: `${companyShare}%` }}
-            title={`Platform: ${companyShare}%`}
+            title={`Company: ${companyShare}%`}
           />
         </div>
       )}
