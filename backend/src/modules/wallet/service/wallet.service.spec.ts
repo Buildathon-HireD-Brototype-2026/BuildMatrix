@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
 import { WalletService } from './wallet.service';
 import { WalletRepository } from '../repository/wallet.repository';
-import { BadRequestException } from '@nestjs/common';
 
-describe('WalletService (ADM-304 / BE-004)', () => {
+describe('WalletService', () => {
   let service: WalletService;
-  let mockWalletRepo: Partial<WalletRepository>;
+  let mockWalletRepository: Partial<WalletRepository>;
 
   const mockWallet = {
     id: 4,
@@ -48,12 +48,52 @@ describe('WalletService (ADM-304 / BE-004)', () => {
   ];
 
   beforeEach(async () => {
-    mockWalletRepo = {
-      findByDriverId: jest.fn().mockResolvedValue({ ...mockWallet }),
-      findTransactions: jest.fn().mockResolvedValue([...mockTransactions]),
-      addTransaction: jest.fn().mockImplementation(async (_walletId, type, amount, desc, tripId, refId) => ({
+    mockWalletRepository = {
+      findDriverIdByUserId: jest.fn().mockImplementation(async (userId: number) => {
+        if (userId === 4) return 1; // User 4 is Driver 1
+        if (userId === 10 || userId === 14) return 4; // User 10/14 is Driver 4
+        return null;
+      }),
+      checkDriverExists: jest.fn().mockImplementation(async (driverId: number) => {
+        return driverId === 1 || driverId === 4 || driverId === 11;
+      }),
+      findByDriverId: jest.fn().mockImplementation(async (driverId: number) => {
+        return {
+          id: driverId === 1 ? 101 : 4,
+          driver_id: driverId,
+          company_id: null,
+          balance: driverId === 1 ? 1000.0 : 1500.0,
+          currency: 'INR',
+          status: 'active',
+          created_at: new Date(),
+          updated_at: new Date(),
+          driver_name: 'Sidharth T',
+          driver_phone: '8848096746',
+          license_number: 'KSGG35727VSGHEV',
+        };
+      }),
+      findTransactions: jest.fn().mockImplementation(async (walletId: number) => {
+        if (walletId === 101) {
+          return [
+            {
+              id: 1,
+              wallet_id: 101,
+              trip_id: 4,
+              trip_number: 'TRP-8Z966K',
+              transaction_type: 'credit' as const,
+              amount: 900.0,
+              balance_after: 1000.0,
+              reference_id: null,
+              description: 'Trip payout for #TRIP-4',
+              created_at: new Date(),
+            },
+          ];
+        }
+        return [...mockTransactions];
+      }),
+      addTransaction: jest.fn().mockImplementation(async (walletId, type, amount, desc, tripId, refId) => ({
         id: 3,
-        wallet_id: 4,
+        wallet_id: walletId,
         trip_id: tripId || null,
         transaction_type: type,
         amount,
@@ -62,8 +102,6 @@ describe('WalletService (ADM-304 / BE-004)', () => {
         description: desc,
         created_at: new Date(),
       })),
-      checkDriverExists: jest.fn().mockResolvedValue(true),
-      findDriverIdByUserId: jest.fn().mockResolvedValue(4),
       findAllDriverWallets: jest.fn().mockResolvedValue([
         {
           id: 4,
@@ -87,14 +125,36 @@ describe('WalletService (ADM-304 / BE-004)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WalletService,
-        { provide: WalletRepository, useValue: mockWalletRepo },
+        { provide: WalletRepository, useValue: mockWalletRepository },
       ],
     }).compile();
 
     service = module.get<WalletService>(WalletService);
   });
 
-  describe('getDriverWallet (ADM-304 Driver Wallet Overview & History)', () => {
+  describe('resolveDriverId', () => {
+    it('should prioritize user_id lookup over driver_id lookup', async () => {
+      // User ID 4 belongs to Driver 1, but Driver 4 also exists.
+      // Prioritizing user_id must correctly return Driver 1, NOT Driver 4!
+      const resolved = await service.resolveDriverId(4);
+      expect(resolved).toBe(1);
+      expect(mockWalletRepository.findDriverIdByUserId).toHaveBeenCalledWith(4);
+    });
+
+    it('should resolve direct driver_id if numericId does not match any user_id', async () => {
+      // Driver ID 11 is not a user_id
+      const resolved = await service.resolveDriverId(11);
+      expect(resolved).toBe(11);
+      expect(mockWalletRepository.checkDriverExists).toHaveBeenCalledWith(11);
+    });
+
+    it('should return null for invalid or unassociated IDs', async () => {
+      const resolved = await service.resolveDriverId(999);
+      expect(resolved).toBeNull();
+    });
+  });
+
+  describe('getDriverWallet', () => {
     it('returns wallet summary with computed total credits, total debits, and transaction ledger', async () => {
       const result = await service.getDriverWallet(4);
 
@@ -110,15 +170,15 @@ describe('WalletService (ADM-304 / BE-004)', () => {
       expect(result.transactions[1].transaction_type).toBe('debit');
     });
 
-    it('resolves driver ID correctly from user account or direct driver ID', async () => {
-      const directId = await service.resolveDriverId(4);
-      expect(directId).toBe(4);
-
-      (mockWalletRepo.checkDriverExists as jest.Mock).mockResolvedValueOnce(false);
-      const fromUserId = await service.resolveDriverId(10);
-      expect(fromUserId).toBe(4);
+    it('retrieves wallet and transactions for resolved driver with numeric casting', async () => {
+      const result = await service.getDriverWallet(1);
+      expect(result.wallet.id).toBe(101);
+      expect(result.transactions.length).toBe(1);
+      expect(result.transactions[0].amount).toBe(900.0);
     });
+  });
 
+  describe('getAllDriverWallets', () => {
     it('returns aggregated driver wallet directory with balance and transaction totals', async () => {
       const result = await service.getAllDriverWallets('active', 'Sidharth');
 
@@ -128,33 +188,34 @@ describe('WalletService (ADM-304 / BE-004)', () => {
       expect(result[0].balance).toBe(1500);
       expect(result[0].total_credits).toBe(1500);
       expect(result[0].total_debits).toBe(300);
-      expect(mockWalletRepo.findAllDriverWallets).toHaveBeenCalledWith('active', 'Sidharth');
+      expect(mockWalletRepository.findAllDriverWallets).toHaveBeenCalledWith('active', 'Sidharth');
     });
   });
 
-  describe('creditWallet & debitWallet', () => {
-    it('credits wallet and records credit transaction', async () => {
+  describe('creditWallet', () => {
+    it('should properly credit wallet with numeric casting', async () => {
       const tx = await service.creditWallet({
-        driver_id: 4,
-        amount: 500,
-        trip_id: 10,
-        description: 'Bonus trip incentive',
+        driver_id: '1' as any,
+        amount: '500' as any,
+        trip_id: '4' as any,
+        description: 'Trip payout for #TRIP-4',
       });
 
-      expect(tx).toBeDefined();
-      expect(tx.transaction_type).toBe('credit');
-      expect(tx.amount).toBe(500);
-      expect(mockWalletRepo.addTransaction).toHaveBeenCalledWith(
-        4,
+      expect(mockWalletRepository.findByDriverId).toHaveBeenCalledWith(1);
+      expect(mockWalletRepository.addTransaction).toHaveBeenCalledWith(
+        101,
         'credit',
         500,
-        'Bonus trip incentive',
-        10,
+        'Trip payout for #TRIP-4',
+        4,
       );
+      expect(tx.amount).toBe(500);
     });
+  });
 
-    it('throws BadRequestException if debit exceeds current wallet balance', async () => {
-      mockWalletRepo.findByDriverId = jest.fn().mockResolvedValue({
+  describe('debitWallet', () => {
+    it('should throw BadRequestException if balance is insufficient', async () => {
+      mockWalletRepository.findByDriverId = jest.fn().mockResolvedValue({
         ...mockWallet,
         balance: 100,
       });
@@ -166,6 +227,21 @@ describe('WalletService (ADM-304 / BE-004)', () => {
           description: 'Excessive withdrawal',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should successfully debit wallet when balance is sufficient', async () => {
+      const tx = await service.debitWallet({
+        driver_id: 4,
+        amount: 200,
+      });
+
+      expect(mockWalletRepository.addTransaction).toHaveBeenCalledWith(
+        4,
+        'debit',
+        200,
+        'Wallet debit withdrawal',
+      );
+      expect(tx.amount).toBe(200);
     });
   });
 });

@@ -209,7 +209,18 @@ export class ApiClient {
 
       let errorMessage = `HTTP Error ${response.status}`;
 
-      if (errorData) {
+      if (response.status === 429) {
+        const rawServerMessage =
+          errorData?.error?.message ||
+          errorData?.message ||
+          (typeof errorData?.error === 'string' ? errorData.error : null);
+
+        if (rawServerMessage && typeof rawServerMessage === 'string' && !rawServerMessage.includes('ThrottlerException')) {
+          errorMessage = rawServerMessage;
+        } else {
+          errorMessage = 'Too many requests. Please wait a moment before trying again.';
+        }
+      } else if (errorData) {
         if (errorData.error && typeof errorData.error === 'object' && errorData.error.message) {
           errorMessage = Array.isArray(errorData.error.message)
             ? errorData.error.message.join(', ')
@@ -223,7 +234,15 @@ export class ApiClient {
         }
       }
 
-      throw new Error(errorMessage);
+      // Security guard: never leak raw NestJS ThrottlerException strings to the UI
+      if (typeof errorMessage === 'string' && errorMessage.includes('ThrottlerException')) {
+        errorMessage = 'Too many requests. Please wait a moment before trying again.';
+      }
+
+      const err: any = new Error(errorMessage);
+      err.status = response.status;
+      err.isRateLimited = response.status === 429;
+      throw err;
     }
 
     if (response.status === 204) {

@@ -55,6 +55,23 @@ export default function LoginScreen() {
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds === null || cooldownSeconds <= 0) {
+      if (cooldownSeconds === 0) {
+        setCooldownSeconds(null);
+        setServerError("");
+      }
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev !== null && prev > 1 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [cooldownSeconds]);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";

@@ -268,7 +268,7 @@ All endpoints return a uniform JSON envelope:
 
 ## 9. Testing & Quality Assurance
 
-The backend includes a comprehensive Jest test suite with 13 test suites and 162 automated test cases covering authentication, company orders, driver KYC, and trips.
+The backend includes a comprehensive Jest test suite with 14 test suites and 197 automated test cases covering authentication, company orders, driver KYC, and trips.
 
 ```bash
 # Run all automated tests
