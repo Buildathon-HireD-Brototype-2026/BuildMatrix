@@ -42,7 +42,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "web:infisical": "infisical run --env=front -- expo start --web",
-    "postinstall": "node scripts/patch-expo-notifications.js"
+    "postinstall": "node scripts/patch-expo-notifications.js && node scripts/patch-expo-autolinking.js"
   },
   "private": true
 }

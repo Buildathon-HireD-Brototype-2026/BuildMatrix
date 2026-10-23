@@ -77,6 +77,9 @@ jobs:
         run: |
           npx expo prebuild --platform android --clean --no-install
           echo "android.ndkVersion=27.1.12297006" >> android/gradle.properties
+          echo "expo.inlineModules.watchedDirectories=[]" >> android/gradle.properties
+          node scripts/patch-expo-notifications.js
+          node scripts/patch-expo-autolinking.js
 
       - name: 🚀 Build Android APK (Standalone Release APK with Offline Bundle)
         working-directory: driver-app/android
@@ -107,12 +110,14 @@ jobs:
                 } catch (Exception ignored) {}
               }
             }
+            ext["expo.inlineModules.watchedDirectories"] = "[]"
           }
           EOF
 
           ./gradlew assembleRelease \
             --init-script build-init.gradle \
             -Pandroid.ndkVersion=27.1.12297006 \
+            -Pexpo.inlineModules.watchedDirectories="[]" \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -x test \
             -x testReleaseUnitTest \
