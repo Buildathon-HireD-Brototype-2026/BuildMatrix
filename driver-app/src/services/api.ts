@@ -83,7 +83,9 @@ api.interceptors.response.use(
       requestUrl.includes("/driver/verify-otp") ||
       requestUrl.includes("/driver/register") ||
       requestUrl.includes("/driver/auth-settings") ||
-      requestUrl.includes("/driver/check-phone");
+      requestUrl.includes("/driver/check-phone") ||
+      requestUrl.includes("/driver/forgot-password") ||
+      requestUrl.includes("/driver/reset-password");
 
     // Only handle 401 for authenticated session requests (not login/register/auth endpoints)
     if (

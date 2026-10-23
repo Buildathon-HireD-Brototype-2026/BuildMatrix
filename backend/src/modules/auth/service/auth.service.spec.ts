@@ -543,4 +543,244 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       );
     });
   });
+
+  describe('Driver Forgot Password Flow', () => {
+    it('should return generic success and generate OTP for a registered active driver in strict mode', async () => {
+      const dto = { phone: '9888877777' };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      const result = await authService.driverForgotPassword(dto as any, settings);
+      expect(result.message).toContain('If an account exists for this phone');
+      expect(result.otpVerificationEnabled).toBe(true);
+      expect(mockOtpsService.sendPhoneOtp).toHaveBeenCalledWith('9888877777', 'driver_password_reset');
+    });
+
+    it('should return generic success and bypass info when OTP verification is disabled by admin', async () => {
+      const dto = { phone: '9888877777' };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      const result = await authService.driverForgotPassword(dto as any, settings);
+      expect(result.message).toContain('If an account exists for this phone');
+      expect(result.bypass).toBe(true);
+      expect(result.demoOtp).toBe('123456');
+      expect(result.otpVerificationEnabled).toBe(false);
+      expect(mockOtpsService.sendPhoneOtp).not.toHaveBeenCalledWith('9888877777', 'driver_password_reset');
+    });
+
+    it('should return generic success without generating OTP when phone is not registered (prevent enumeration)', async () => {
+      const dto = { phone: '9111122222' };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      const result = await authService.driverForgotPassword(dto as any, settings);
+      expect(result.message).toContain('If an account exists for this phone');
+      // OTP should NOT have been generated for an unregistered phone
+      expect(mockOtpsService.sendPhoneOtp).not.toHaveBeenCalledWith('9111122222', 'driver_password_reset');
+    });
+
+    it('should return generic success when driver account is suspended (prevent enumeration)', async () => {
+      (mockAuthRepo.findByPhone as jest.Mock).mockResolvedValueOnce({
+        ...mockDriver,
+        status: 'suspended',
+      });
+
+      const dto = { phone: '9888877777' };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      const result = await authService.driverForgotPassword(dto as any, settings);
+      expect(result.message).toContain('If an account exists for this phone');
+      expect(mockOtpsService.sendPhoneOtp).not.toHaveBeenCalledWith('9888877777', 'driver_password_reset');
+    });
+
+    it('should return generic success when phone belongs to a non-driver user (prevent enumeration)', async () => {
+      (mockAuthRepo.findByPhone as jest.Mock).mockResolvedValueOnce({ ...mockAdmin, phone: '9888877777' });
+
+      const dto = { phone: '9888877777' };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      const result = await authService.driverForgotPassword(dto as any, settings);
+      expect(result.message).toContain('If an account exists for this phone');
+      expect(mockOtpsService.sendPhoneOtp).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Driver Reset Password Flow', () => {
+    it('should successfully reset password with a valid OTP in strict mode', async () => {
+      const hashSpy = jest.spyOn(PasswordUtil, 'hash').mockResolvedValueOnce('new_hashed_pw');
+
+      const dto = {
+        phone: '9888877777',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      const result = await authService.driverResetPassword(dto as any, settings);
+      expect(result.message).toContain('Password has been reset successfully');
+      expect(mockOtpsService.verifyPhoneOtp).toHaveBeenCalledWith('9888877777', '123456', 'driver_password_reset');
+      expect(hashSpy).toHaveBeenCalledWith('NewPassword123!');
+      expect(mockAuthRepo.updatePassword).toHaveBeenCalledWith(mockDriver.id, 'new_hashed_pw');
+      expect(mockAuthRepo.revokeAllUserRefreshTokens).toHaveBeenCalledWith(mockDriver.id);
+    });
+
+    it('should successfully reset password with demo OTP when bypass mode is active', async () => {
+      const dto = {
+        phone: '9888877777',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      const result = await authService.driverResetPassword(dto as any, settings);
+      expect(result.message).toContain('Password has been reset successfully');
+      // Should NOT call verifyPhoneOtp in bypass mode
+      expect(mockOtpsService.verifyPhoneOtp).not.toHaveBeenCalledWith('9888877777', '123456', 'driver_password_reset');
+      expect(mockAuthRepo.updatePassword).toHaveBeenCalled();
+      expect(mockAuthRepo.revokeAllUserRefreshTokens).toHaveBeenCalledWith(mockDriver.id);
+    });
+
+    it('should throw INVALID_OTP when bypass code does not match in bypass mode', async () => {
+      const dto = {
+        phone: '9888877777',
+        otp: '999999',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid code. Admin verification bypass is active; enter code: 123456',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should reject the old default 123456 when admin has changed the bypass code to a different value', async () => {
+      // Admin changed demo OTP from 123456 → 123457
+      // The old hardcoded fallback would accept 123456 anyway — this test guards against regression
+      const dto = {
+        phone: '9888877777',
+        otp: '123456', // old default — should now be rejected
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123457' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid code. Admin verification bypass is active; enter code: 123457',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should accept the admin-configured 123457 when bypass code was changed from the default', async () => {
+      const dto = {
+        phone: '9888877777',
+        otp: '123457', // new admin-configured code
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123457' };
+
+      const result = await authService.driverResetPassword(dto as any, settings);
+      expect(result.message).toContain('Password has been reset successfully');
+      expect(mockAuthRepo.updatePassword).toHaveBeenCalled();
+    });
+
+    it('should throw INVALID_OTP when OTP verification fails in strict mode', async () => {
+      (mockOtpsService.verifyPhoneOtp as jest.Mock).mockRejectedValueOnce(
+        new BadRequestException({ code: 'INVALID_OTP', message: 'Invalid OTP code' }),
+      );
+
+      const dto = {
+        phone: '9888877777',
+        otp: '999999',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should throw INVALID_OTP when phone is not registered (prevent enumeration)', async () => {
+      const dto = {
+        phone: '9111122222',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should throw PASSWORDS_DO_NOT_MATCH when newPassword and confirmPassword differ', async () => {
+      const dto = {
+        phone: '9888877777',
+        otp: '123456',
+        newPassword: 'PasswordOne123!',
+        confirmPassword: 'PasswordTwo456!',
+      };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: 'PASSWORDS_DO_NOT_MATCH',
+          message: 'New password and confirm password do not match',
+        }),
+      );
+    });
+
+    it('should throw VALIDATION_ERROR when new password is shorter than 8 characters', async () => {
+      const dto = {
+        phone: '9888877777',
+        otp: '123456',
+        newPassword: 'short',
+        confirmPassword: 'short',
+      };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'New password must be at least 8 characters long',
+        }),
+      );
+    });
+
+    it('should throw VALIDATION_ERROR when password contains only spaces', async () => {
+      const dto = {
+        phone: '9888877777',
+        otp: '123456',
+        newPassword: '        ',
+        confirmPassword: '        ',
+      };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      await expect(authService.driverResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'Password cannot contain only spaces',
+        }),
+      );
+    });
+  });
 });

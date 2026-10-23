@@ -33,3 +33,37 @@ export interface RefreshResponse {
     refreshToken?: string;
   };
 }
+
+// ─────────────────────────────────────────────────────────────
+// Forgot Password / Reset Password
+// ─────────────────────────────────────────────────────────────
+
+export interface ForgotPasswordRequest {
+  phone: string;
+}
+
+export interface ForgotPasswordData {
+  bypass?: boolean;
+  demoOtp?: string;
+  otpVerificationEnabled?: boolean;
+  message?: string;
+}
+
+export interface ForgotPasswordResponse {
+  success: boolean;
+  message: string;
+  data: ForgotPasswordData;
+}
+
+export interface ResetPasswordRequest {
+  phone: string;
+  otp: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ResetPasswordResponse {
+  success: boolean;
+  message: string;
+  data: null;
+}

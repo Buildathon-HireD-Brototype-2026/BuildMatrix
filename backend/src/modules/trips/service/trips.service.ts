@@ -263,7 +263,7 @@ export class TripsService {
       });
     }
 
-    // Verify OTP via OtpsService (support demo code '123456' or matching trip.closing_otp)
+    // Verify OTP via OtpsService (supports direct matching against trip.closing_otp)
     try {
       await this.otpsService.verifyOtp({
         purpose: 'trip_close',
@@ -273,8 +273,6 @@ export class TripsService {
     } catch (err: any) {
       if (trip.closing_otp && dto.otp === trip.closing_otp) {
         this.logger.log(`[Trip Close] Direct closing_otp matched for Trip ${trip.id}`);
-      } else if (dto.otp === '123456') {
-        this.logger.warn(`[Trip Close] Demo/Testing OTP 123456 accepted for Trip ${trip.id}`);
       } else {
         throw err;
       }
