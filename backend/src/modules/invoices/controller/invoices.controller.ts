@@ -7,14 +7,20 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { INVOICES_ROUTES } from '../routes/invoices.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller([INVOICES_ROUTES.ROOT, INVOICES_ROUTES.ADMIN_ROOT, 'company/statements'])
+@Controller([
+  INVOICES_ROUTES.ROOT,
+  INVOICES_ROUTES.ADMIN_ROOT,
+  INVOICES_ROUTES.ADMIN_STATEMENTS,
+  INVOICES_ROUTES.STATEMENTS,
+  INVOICES_ROUTES.COMPANY_STATEMENTS,
+])
 export class InvoicesController {
   constructor(private readonly invoicesService: InvoicesService) {}
 
   @Get()
   async getAllStatements(@Req() req: any) {
     if (req.user?.role === 'partner' && req.user?.company_id) {
-      const data = await this.invoicesService.getCompanyStatements(Number(req.user.company_id));
+      const data = await this.invoicesService.getCompanyStatements(Number(req.user.company_id), true);
       return {
         message: MESSAGES.SUCCESS.DATA_RETRIEVED,
         data,
@@ -37,7 +43,8 @@ export class InvoicesController {
         data,
       };
     }
-    const data = await this.invoicesService.getCompanyStatements(Number(companyId));
+    const isPartner = req.user?.role === 'partner';
+    const data = await this.invoicesService.getCompanyStatements(Number(companyId), isPartner);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,
@@ -45,8 +52,28 @@ export class InvoicesController {
   }
 
   @Get('company/:companyId')
-  async getCompanyStatements(@Param('companyId', ParseIntPipe) companyId: number) {
-    const data = await this.invoicesService.getCompanyStatements(companyId);
+  async getCompanyStatements(
+    @Param('companyId', ParseIntPipe) companyId: number,
+    @Req() req: any,
+  ) {
+    const isPartner = req.user?.role === 'partner';
+    const targetCompanyId = isPartner ? Number(req.user.company_id) : companyId;
+    const data = await this.invoicesService.getCompanyStatements(targetCompanyId, isPartner);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get([':statementId/verification', ':id/verification'])
+  async getVerificationDetails(
+    @Param('statementId') paramStatementId: string,
+    @Param('id') paramId: string,
+    @Req() req: any,
+  ) {
+    const targetId = Number(paramStatementId || paramId);
+    const currentAdminId = req.user?.sub || req.user?.id || 1;
+    const data = await this.invoicesService.getVerificationDetails(targetId, currentAdminId);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,
@@ -54,8 +81,8 @@ export class InvoicesController {
   }
 
   @Get(':id/details')
-  async getStatementDetails(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.invoicesService.getStatementDetails(id);
+  async getStatementDetails(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    const data = await this.invoicesService.getStatementDetails(id, req.user);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,
@@ -73,8 +100,9 @@ export class InvoicesController {
     const targetCompanyId = req.user?.role === 'partner' && req.user?.company_id
       ? Number(req.user.company_id)
       : (body.company_id ? Number(body.company_id) : 1);
+    const adminUserId = req.user?.sub || req.user?.id || 1;
 
-    const data = await this.invoicesService.consolidateStatement(targetCompanyId, month, year);
+    const data = await this.invoicesService.consolidateStatement(targetCompanyId, month, year, adminUserId);
     return {
       message: `Month-end statement consolidated successfully for ${month}/${year}`,
       data,
@@ -91,24 +119,32 @@ export class InvoicesController {
   }
 
   @Post(INVOICES_ROUTES.GENERATE)
-  async generateInvoice(@Body() dto: GenerateInvoiceDto) {
-    const data = await this.invoicesService.generateInvoice(dto);
+  async generateInvoice(@Body() dto: GenerateInvoiceDto, @Req() req: any) {
+    const adminUserId = req.user?.sub || req.user?.id || 1;
+    const data = await this.invoicesService.generateInvoice({
+      ...dto,
+      created_by: dto.created_by || adminUserId,
+    });
     return {
       message: MESSAGES.INVOICES.GENERATED,
       data,
     };
   }
 
-  @Post(INVOICES_ROUTES.VERIFY)
+  @Post([':statementId/verify', ':id/verify'])
   async verifyInvoice(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('statementId') paramStatementId: string,
+    @Param('id') paramId: string,
     @Req() req: any,
     @Body() dto: VerifyInvoiceDto,
   ) {
+    const targetId = Number(paramStatementId || paramId);
     const adminUserId = req.user?.sub || req.user?.id || 1;
-    const data = await this.invoicesService.verifyInvoice(id, adminUserId, dto);
+    const data = await this.invoicesService.verifyInvoice(targetId, adminUserId, dto);
     const msg = data.statement.status === 'verified'
       ? MESSAGES.INVOICES.SECOND_VERIFICATION_COMPLETE
+      : dto.status === 'rejected'
+      ? 'Statement verification rejected'
       : MESSAGES.INVOICES.FIRST_VERIFICATION_COMPLETE;
 
     return {

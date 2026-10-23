@@ -112,7 +112,8 @@ describe('DriversService - Document Upload & Security (BEA-002)', () => {
   });
 
   function createTestFile(name: string, content: Buffer | string, mimeType: string, size?: number): Express.Multer.File {
-    const filePath = path.join(tempDir, name);
+    const diskFilename = path.basename(name);
+    const filePath = path.join(tempDir, diskFilename);
     if (typeof content === 'string') {
       fs.writeFileSync(filePath, content);
     } else {

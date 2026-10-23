@@ -41,7 +41,18 @@ class InMemoryDatabase {
         name: 'Admin Verifier',
         email: 'admin@hired.com',
         phone: '9999911111',
-        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$PdAN400ZSKB0rvdLLtmfNw$jxG+iHBr1RUv5J2lmEDvzYE2NQ0IkI1JdeWxwn7au9Y',
+        role: 'admin',
+        status: 'active',
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+      {
+        id: 5,
+        name: 'Demo Admin',
+        email: 'admin1@hired.com',
+        phone: '9999922222',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$PdAN400ZSKB0rvdLLtmfNw$jxG+iHBr1RUv5J2lmEDvzYE2NQ0IkI1JdeWxwn7au9Y',
         role: 'admin',
         status: 'active',
         created_at: new Date(),
@@ -53,7 +64,7 @@ class InMemoryDatabase {
         name: 'Apex Partner Account',
         email: 'partner@apexlogistics.com',
         phone: '+91 9876543210',
-        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$Vu25jsOeoAbhaHz1Y+X2YA$+aXRDFauqXKZ4bdSSuDw7q3VlBJn4qSDnw2QNHxTvoM',
+        password_hash: '$argon2id$v=19$m=65536,t=3,p=4$PdAN400ZSKB0rvdLLtmfNw$jxG+iHBr1RUv5J2lmEDvzYE2NQ0IkI1JdeWxwn7au9Y',
         role: 'partner',
         status: 'active',
         created_at: new Date(),
@@ -65,8 +76,16 @@ class InMemoryDatabase {
       { id: 2, user_id: 2, license_number: 'DL-9988776655443', license_types: ['car'], status: 'active', created_at: new Date(), updated_at: new Date() }
     ],
     driver_documents: [],
-    orders: [],
-    trips: [],
+    orders: [
+      { id: 1, order_number: 'ORD-2026-1011', company_id: 1, pickup_location: 'Kochi Container Terminal, Willingdon Island, Kerala', drop_location: 'Calicut Distribution Hub, Kozhikode, Kerala', vehicle_type: '14ft Closed Container', status: 'completed' },
+      { id: 2, order_number: 'ORD-2026-1012', company_id: 1, pickup_location: 'Aluva Industrial Estate, Kochi, Kerala', drop_location: 'Palakkad Industrial Corridor, Kerala', vehicle_type: '17ft High Deck', status: 'completed' },
+      { id: 3, order_number: 'ORD-2026-1013', company_id: 1, pickup_location: 'Kottayam Logistics Center, Kerala', drop_location: 'Ernakulam South Freight Depot, Kochi, Kerala', vehicle_type: '14ft Truck', status: 'completed' },
+    ],
+    trips: [
+      { id: 101, order_id: 1, trip_number: 'TRP-2026-1001', trip_amount: 4500.00, expenses: [{ id: 1, type: 'toll', amount: 300.00, description: 'FASTag Highway Toll' }], driver_id: 1, driver_share_percent: 30.00, platform_share_percent: 70.00, company_share_percent: 70.00, driver_share_amount: 1350.00, platform_share_amount: 3150.00, status: 'completed', end_time: new Date('2026-10-02T14:15:00Z'), created_at: new Date('2026-10-02T08:30:00Z') },
+      { id: 102, order_id: 2, trip_number: 'TRP-2026-1002', trip_amount: 5200.00, expenses: [{ id: 2, type: 'fuel', amount: 500.00, description: 'Emergency Diesel Refuel' }], driver_id: 2, driver_share_percent: 30.00, platform_share_percent: 70.00, company_share_percent: 70.00, driver_share_amount: 1560.00, platform_share_amount: 3640.00, status: 'completed', end_time: new Date('2026-10-06T15:45:00Z'), created_at: new Date('2026-10-06T09:00:00Z') },
+      { id: 103, order_id: 3, trip_number: 'TRP-2026-1003', trip_amount: 4800.00, expenses: [{ id: 3, type: 'parking', amount: 400.00, description: 'Freight Yard Parking Fee' }], driver_id: 1, driver_share_percent: 30.00, platform_share_percent: 70.00, company_share_percent: 70.00, driver_share_amount: 1440.00, platform_share_amount: 3360.00, status: 'completed', end_time: new Date('2026-10-12T13:00:00Z'), created_at: new Date('2026-10-12T07:15:00Z') },
+    ],
     otps: [],
     trip_expenses: [],
     expenses: [],
@@ -76,11 +95,217 @@ class InMemoryDatabase {
     ],
     wallet_transactions: [],
     payroll_records: [],
-    payroll: [],
-    monthly_statements: [],
+    monthly_statements: [
+      {
+        id: 1,
+        company_id: 1,
+        company_name: 'Apex Logistics Ltd',
+        company_email: 'partner@apexlogistics.com',
+        month: 10,
+        year: 2026,
+        total_trips: 3,
+        total_amount: 14500.00,
+        total_expenses: 1200.00,
+        net_amount: 15700.00,
+        status: 'pending_second_verification',
+        created_by: 1,
+        creator_name: 'Sidharth T',
+        creator_email: 'sidhartht900@gmail.com',
+        created_at: new Date('2026-10-01T10:00:00Z'),
+        updated_at: new Date('2026-10-02T12:00:00Z'),
+      },
+      {
+        id: 2,
+        company_id: 1,
+        company_name: 'Apex Logistics Ltd',
+        company_email: 'partner@apexlogistics.com',
+        month: 9,
+        year: 2026,
+        total_trips: 4,
+        total_amount: 19800.00,
+        total_expenses: 850.00,
+        net_amount: 20650.00,
+        status: 'verified',
+        created_by: 1,
+        creator_name: 'Sidharth T',
+        creator_email: 'sidhartht900@gmail.com',
+        created_at: new Date('2026-09-01T09:30:00Z'),
+        updated_at: new Date('2026-09-03T15:45:00Z'),
+      },
+      {
+        id: 3,
+        company_id: 1,
+        company_name: 'Apex Logistics Ltd',
+        company_email: 'partner@apexlogistics.com',
+        month: 11,
+        year: 2026,
+        total_trips: 2,
+        total_amount: 9200.00,
+        total_expenses: 400.00,
+        net_amount: 9600.00,
+        status: 'draft',
+        created_by: 3,
+        creator_name: 'Admin Verifier',
+        creator_email: 'admin@hired.com',
+        created_at: new Date('2026-10-20T11:00:00Z'),
+        updated_at: new Date('2026-10-20T11:00:00Z'),
+      },
+    ],
     statements: [],
-    statement_trips: [],
-    statement_verifications: [],
+    statement_trips: [
+      {
+        statement_id: 1,
+        statement_trip_amount: 4500.00,
+        id: 101,
+        trip_id: 101,
+        trip_number: 'TRP-2026-1001',
+        status: 'completed',
+        trip_amount: 4500.00,
+        expenses: [{ id: 1, type: 'toll', amount: 300.00, description: 'FASTag Highway Toll' }],
+        driver_share_percent: 30.00,
+        platform_share_percent: 70.00,
+        company_share_percent: 70.00,
+        driver_share_amount: 1350.00,
+        platform_share_amount: 3150.00,
+        company_share_amount: 3150.00,
+        driver_id: 1,
+        driver_name: 'Demo Driver',
+        order_number: 'ORD-2026-1011',
+        pickup_location: 'Kochi Container Terminal, Willingdon Island, Kerala',
+        drop_location: 'Calicut Distribution Hub, Kozhikode, Kerala',
+        vehicle_type: '14ft Closed Container',
+        created_at: new Date('2026-10-02T08:30:00Z'),
+        end_time: new Date('2026-10-02T14:15:00Z'),
+      },
+      {
+        statement_id: 1,
+        statement_trip_amount: 5200.00,
+        id: 102,
+        trip_id: 102,
+        trip_number: 'TRP-2026-1002',
+        status: 'completed',
+        trip_amount: 5200.00,
+        expenses: [{ id: 2, type: 'fuel', amount: 500.00, description: 'Emergency Diesel Refuel' }],
+        driver_share_percent: 30.00,
+        platform_share_percent: 70.00,
+        company_share_percent: 70.00,
+        driver_share_amount: 1560.00,
+        platform_share_amount: 3640.00,
+        company_share_amount: 3640.00,
+        driver_id: 2,
+        driver_name: 'Demo Driver',
+        order_number: 'ORD-2026-1012',
+        pickup_location: 'Aluva Industrial Estate, Kochi, Kerala',
+        drop_location: 'Palakkad Industrial Corridor, Kerala',
+        vehicle_type: '17ft High Deck',
+        created_at: new Date('2026-10-06T09:00:00Z'),
+        end_time: new Date('2026-10-06T15:45:00Z'),
+      },
+      {
+        statement_id: 1,
+        statement_trip_amount: 4800.00,
+        id: 103,
+        trip_id: 103,
+        trip_number: 'TRP-2026-1003',
+        status: 'completed',
+        trip_amount: 4800.00,
+        expenses: [{ id: 3, type: 'parking', amount: 400.00, description: 'Freight Yard Parking Fee' }],
+        driver_share_percent: 30.00,
+        platform_share_percent: 70.00,
+        company_share_percent: 70.00,
+        driver_share_amount: 1440.00,
+        platform_share_amount: 3360.00,
+        company_share_amount: 3360.00,
+        driver_id: 1,
+        driver_name: 'Demo Driver',
+        order_number: 'ORD-2026-1013',
+        pickup_location: 'Kottayam Logistics Center, Kerala',
+        drop_location: 'Ernakulam South Freight Depot, Kochi, Kerala',
+        vehicle_type: '14ft Truck',
+        created_at: new Date('2026-10-12T07:15:00Z'),
+        end_time: new Date('2026-10-12T13:00:00Z'),
+      },
+      {
+        statement_id: 2,
+        statement_trip_amount: 6000.00,
+        id: 201,
+        trip_id: 201,
+        trip_number: 'TRP-2026-0901',
+        status: 'completed',
+        trip_amount: 6000.00,
+        expenses: [{ id: 4, type: 'toll', amount: 350.00, description: 'FASTag Toll' }],
+        driver_share_percent: 30.00,
+        platform_share_percent: 70.00,
+        company_share_percent: 70.00,
+        driver_share_amount: 1800.00,
+        platform_share_amount: 4200.00,
+        company_share_amount: 4200.00,
+        driver_id: 1,
+        driver_name: 'Demo Driver',
+        order_number: 'ORD-2026-0901',
+        pickup_location: 'Kochi Hub, Kerala',
+        drop_location: 'Trivandrum Tech Hub, Kerala',
+        vehicle_type: '19ft Heavy Truck',
+        created_at: new Date('2026-09-05T08:00:00Z'),
+        end_time: new Date('2026-09-05T16:00:00Z'),
+      },
+      {
+        statement_id: 3,
+        statement_trip_amount: 4600.00,
+        id: 301,
+        trip_id: 301,
+        trip_number: 'TRP-2026-1101',
+        status: 'completed',
+        trip_amount: 4600.00,
+        expenses: [{ id: 5, type: 'toll', amount: 200.00, description: 'FASTag Toll' }],
+        driver_share_percent: 30.00,
+        platform_share_percent: 70.00,
+        company_share_percent: 70.00,
+        driver_share_amount: 1380.00,
+        platform_share_amount: 3220.00,
+        company_share_amount: 3220.00,
+        driver_id: 2,
+        driver_name: 'Demo Driver',
+        order_number: 'ORD-2026-1101',
+        pickup_location: 'Kochi Hub, Kerala',
+        drop_location: 'Thrissur Central Depot, Kerala',
+        vehicle_type: '14ft Truck',
+        created_at: new Date('2026-10-18T10:00:00Z'),
+        end_time: new Date('2026-10-18T14:30:00Z'),
+      },
+    ],
+    statement_verifications: [
+      {
+        id: 1,
+        statement_id: 1,
+        verified_by: 3,
+        verifier_name: 'Admin Verifier',
+        verifier_email: 'admin@hired.com',
+        status: 'approved',
+        comments: 'First administrative audit passed. Route billings and toll expenses verified.',
+        verified_at: new Date('2026-10-02T12:00:00Z'),
+      },
+      {
+        id: 2,
+        statement_id: 2,
+        verified_by: 3,
+        verifier_name: 'Admin Verifier',
+        verifier_email: 'admin@hired.com',
+        status: 'approved',
+        comments: 'First admin review approved.',
+        verified_at: new Date('2026-09-02T11:00:00Z'),
+      },
+      {
+        id: 3,
+        statement_id: 2,
+        verified_by: 1,
+        verifier_name: 'Sidharth T',
+        verifier_email: 'sidhartht900@gmail.com',
+        status: 'approved',
+        comments: 'Dual-verification final approval granted. Published to company portal.',
+        verified_at: new Date('2026-09-03T15:45:00Z'),
+      },
+    ],
     invoices: [],
     invoice_items: [],
     refresh_tokens: [],
@@ -176,6 +401,11 @@ class InMemoryDatabase {
           };
           return { rows: [this.tables[tableName][existingIdx] as T], rowCount: 1, command: 'INSERT', oid: 0, fields: [] };
         }
+      } else if (tableName === 'statement_verifications') {
+        record.verified_at = new Date();
+        const verifierUser = this.tables.users.find((u) => u.id === Number(record.verified_by));
+        record.verifier_name = verifierUser?.name || `Admin #${record.verified_by}`;
+        record.verifier_email = verifierUser?.email || 'admin@hired.com';
       }
 
       this.tables[tableName].push(record);
@@ -184,17 +414,26 @@ class InMemoryDatabase {
 
     // 3. SELECT Queries
     if (upperText.startsWith('SELECT')) {
-      const match = trimmed.match(/FROM (\w+)/i);
-      const tableName = match ? match[1].toLowerCase() : null;
-      const records = tableName && this.tables[tableName] ? [...this.tables[tableName]] : [];
+      let tableName: string | null = null;
+      if (upperText.includes('FROM MONTHLY_STATEMENTS')) {
+        tableName = 'monthly_statements';
+      } else if (upperText.includes('FROM STATEMENT_VERIFICATIONS')) {
+        tableName = 'statement_verifications';
+      } else if (upperText.includes('FROM STATEMENT_TRIPS')) {
+        tableName = 'statement_trips';
+      } else {
+        const match = trimmed.match(/FROM (\w+)/i);
+        tableName = match ? match[1].toLowerCase() : null;
+      }
+      let records = tableName && this.tables[tableName] ? [...this.tables[tableName]] : [];
 
       // Check for COUNT(*)
-      if (upperText.includes('COUNT(*)')) {
+      if (upperText.startsWith('SELECT COUNT(*)') || upperText.startsWith('SELECT COUNT(1)') || upperText.startsWith('SELECT COUNT (')) {
         return { rows: [{ count: records.length.toString() } as any], rowCount: 1, command: 'SELECT', oid: 0, fields: [] };
       }
 
       // Check for SUM/aggregates
-      if (upperText.includes('SUM(')) {
+      if (upperText.startsWith('SELECT SUM(') || upperText.startsWith('SELECT COALESCE(SUM(')) {
         const totalRev = records.reduce((acc, r) => acc + (parseFloat(r.trip_amount) || 0), 0);
         const totalPayouts = records.reduce((acc, r) => acc + (parseFloat(r.driver_amount) || 0), 0);
         return {
@@ -204,6 +443,37 @@ class InMemoryDatabase {
           oid: 0,
           fields: [],
         };
+      }
+
+      // Enriched joins
+      if (tableName === 'monthly_statements') {
+        records = records.map((r: any) => {
+          const company = this.tables.companies.find((c) => c.id === Number(r.company_id)) || this.tables.companies[0];
+          const creator = this.tables.users.find((u) => u.id === Number(r.created_by));
+          const vCount = (this.tables.statement_verifications || []).filter((v: any) => Number(v.statement_id) === Number(r.id)).length;
+          return {
+            ...r,
+            company_name: r.company_name || company?.name || 'Apex Logistics Ltd',
+            company_email: r.company_email || company?.email || 'partner@apexlogistics.com',
+            creator_name: r.creator_name || creator?.name || (r.created_by === 3 ? 'Admin Verifier' : 'Sidharth T'),
+            creator_email: r.creator_email || creator?.email || (r.created_by === 3 ? 'admin@hired.com' : 'sidhartht900@gmail.com'),
+            verification_count: vCount,
+          };
+        });
+      } else if (tableName === 'statement_verifications') {
+        records = records.map((r: any) => {
+          const verifier = this.tables.users.find((u) => u.id === Number(r.verified_by));
+          return {
+            ...r,
+            verifier_name: r.verifier_name || verifier?.name || `Admin #${r.verified_by}`,
+            verifier_email: r.verifier_email || verifier?.email || 'admin@hired.com',
+          };
+        });
+      } else if (tableName === 'statement_trips') {
+        records = records.map((r: any) => ({
+          ...r,
+          statement_trip_amount: r.statement_trip_amount || r.trip_amount || 0,
+        }));
       }
 
       // WHERE filtering by $1 / $2
@@ -217,10 +487,15 @@ class InMemoryDatabase {
           filtered = records.filter((r) => r.phone === params[0]);
         } else if (upperText.includes('PURPOSE = $1')) {
           filtered = records.filter((r) => r.purpose === params[0] && r.status === 'pending');
-        } else if (upperText.includes('ID = $1')) {
-          filtered = records.filter((r) => r.id === Number(params[0]));
-        } else if (upperText.includes('COMPANY_ID = $1')) {
-          filtered = records.filter((r) => r.company_id === Number(params[0]));
+        } else if (upperText.includes('ST.STATEMENT_ID = $1')) {
+          filtered = records.filter((r) => Number(r.statement_id) === Number(params[0]));
+        } else if (upperText.includes('MS.ID = $1') || upperText.includes('WHERE MS.ID = $1') || upperText.includes('ID = $1')) {
+          filtered = records.filter((r) => Number(r.id) === Number(params[0]));
+        } else if (upperText.includes('COMPANY_ID = $1') || upperText.includes('MS.COMPANY_ID = $1')) {
+          filtered = records.filter((r) => Number(r.company_id) === Number(params[0]));
+          if (upperText.includes("STATUS IN ('VERIFIED', 'SENT')") || upperText.includes("STATUS IN ('VERIFIED')")) {
+            filtered = filtered.filter((r) => r.status === 'verified' || r.status === 'sent');
+          }
         } else if (upperText.includes('DRIVER_ID = $1')) {
           filtered = records.filter((r) => r.driver_id === Number(params[0]));
         } else if (upperText.includes('TRIP_ID = $1')) {
@@ -229,9 +504,15 @@ class InMemoryDatabase {
           filtered = records.filter((r) => r.user_id === Number(params[0]));
         } else if (upperText.includes('ORDER_ID = $1') || upperText.includes('ORDER_ID = $')) {
           filtered = records.filter((r) => r.order_id === Number(params[0]));
+        } else if (upperText.includes('STATEMENT_ID = $1') || upperText.includes('SV.STATEMENT_ID = $1')) {
+          filtered = records.filter((r) => Number(r.statement_id) === Number(params[0]));
         } else if (upperText.includes('PINCODE = $1')) {
           filtered = records.filter((r) => r.pincode === params[0]);
         }
+      }
+
+      if (upperText.includes('EXTRACT(MONTH FROM') && tableName === 'trips') {
+        filtered = records.filter((r) => r.status === 'completed');
       }
 
       return { rows: filtered as T[], rowCount: filtered.length, command: 'SELECT', oid: 0, fields: [] };
@@ -242,6 +523,31 @@ class InMemoryDatabase {
       const match = trimmed.match(/UPDATE (\w+)/i);
       const tableName = match ? match[1].toLowerCase() : null;
       const records = tableName && this.tables[tableName] ? this.tables[tableName] : [];
+      if (tableName === 'monthly_statements' && params.length >= 2) {
+        if (upperText.includes('SET TOTAL_TRIPS = $1')) {
+          const stmtId = params[5];
+          const idx = records.findIndex((r) => Number(r.id) === Number(stmtId));
+          if (idx >= 0) {
+            records[idx].total_trips = params[0];
+            records[idx].total_amount = params[1];
+            records[idx].total_expenses = params[2];
+            records[idx].net_amount = params[3];
+            records[idx].status = 'draft';
+            records[idx].created_by = records[idx].created_by || params[4];
+            records[idx].updated_at = new Date();
+            return { rows: [records[idx] as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
+          }
+        } else {
+          const nextStatus = params[0];
+          const stmtId = params[1];
+          const idx = records.findIndex((r) => Number(r.id) === Number(stmtId));
+          if (idx >= 0) {
+            records[idx].status = nextStatus;
+            records[idx].updated_at = new Date();
+            return { rows: [records[idx] as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
+          }
+        }
+      }
       if (tableName === 'trips' && params.length > 0) {
         const tripId = params[0];
         const idx = records.findIndex((r) => String(r.id) === String(tripId) || String(r.trip_number) === String(tripId));
@@ -262,6 +568,25 @@ class InMemoryDatabase {
       }
       const updatedRecord = records.length > 0 ? records[records.length - 1] : { id: 1 };
       return { rows: [updatedRecord as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };
+    }
+
+    // 5. DELETE Queries
+    if (upperText.startsWith('DELETE')) {
+      const match = trimmed.match(/DELETE FROM (\w+)/i);
+      const tableName = match ? match[1].toLowerCase() : null;
+      if (tableName && this.tables[tableName]) {
+        if (upperText.includes('STATEMENT_ID = $1') && params.length > 0) {
+          this.tables[tableName] = this.tables[tableName].filter((r) => Number(r.statement_id) !== Number(params[0]));
+        } else if (upperText.includes('ID = $1') && params.length > 0) {
+          this.tables[tableName] = this.tables[tableName].filter((r) => Number(r.id) !== Number(params[0]));
+        }
+      }
+      return { rows: [] as T[], rowCount: 1, command: 'DELETE', oid: 0, fields: [] };
+    }
+
+    // 6. Transactions
+    if (upperText === 'BEGIN' || upperText === 'COMMIT' || upperText === 'ROLLBACK') {
+      return { rows: [] as T[], rowCount: 0, command: upperText, oid: 0, fields: [] };
     }
 
     return { rows: [] as T[], rowCount: 0, command: 'SQL', oid: 0, fields: [] };

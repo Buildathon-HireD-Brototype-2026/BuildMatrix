@@ -31,6 +31,7 @@ export const ROUTES = {
     WALLET: '/admin/wallet',
     INVOICES: '/admin/invoices',
     MONTHLY_STATEMENTS: '/admin/monthly-statements',
+    STATEMENT_DETAILS: (id: string | number) => `/admin/monthly-statements/${id}`,
     REPORTS: '/admin/reports',
     USERS: '/admin/users',
     SETTINGS: '/admin/settings',
