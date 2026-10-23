@@ -28,6 +28,7 @@ import {
   sanitizeOriginalFilename,
 } from '../../../shared/utils/file-validation.util';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
+import { PasswordUtil } from '../../../shared/utils/password.util';
 
 @Injectable()
 export class CompaniesService {
@@ -63,6 +64,16 @@ export class CompaniesService {
       });
     }
 
+    if (dto.password) {
+      const existingUser = await this.companiesRepository.findUserByEmail(normalizedEmail);
+      if (existingUser) {
+        throw new ConflictException({
+          code: ERROR_CODES.CONFLICT,
+          message: 'A user account with this email address already exists.',
+        });
+      }
+    }
+
     const createPlatformShare = dto.platform_share_percent ?? dto.company_share_percent;
     if (dto.driver_share_percent !== undefined && createPlatformShare !== undefined) {
       if (dto.driver_share_percent + createPlatformShare !== 100) {
@@ -72,11 +83,26 @@ export class CompaniesService {
         });
       }
     }
-    return this.companiesRepository.create({
+
+    const company = await this.companiesRepository.create({
       status: dto.status || 'onboarding',
       ...dto,
       email: normalizedEmail,
     });
+
+    if (dto.password) {
+      const passwordHash = await PasswordUtil.hash(dto.password);
+      await this.companiesRepository.createPartnerUser({
+        company_id: company.id,
+        name: company.contact_name || company.name,
+        email: normalizedEmail,
+        phone: company.phone || null,
+        password_hash: passwordHash,
+      });
+      this.logger.log(`[Company] Created partner user account for ${normalizedEmail} (Company ID: ${company.id})`);
+    }
+
+    return company;
   }
 
   async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {

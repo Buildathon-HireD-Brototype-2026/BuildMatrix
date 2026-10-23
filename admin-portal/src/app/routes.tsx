@@ -53,6 +53,9 @@ const WalletPage = React.lazy(() =>
 const InvoicesPage = React.lazy(() =>
   import('../features/invoices/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
 );
+const StatementDetailsPage = React.lazy(() =>
+  import('../features/invoices/pages/StatementDetailsPage').then((m) => ({ default: m.StatementDetailsPage }))
+);
 const ReportsPage = React.lazy(() =>
   import('../features/reports/pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
 );
@@ -226,8 +229,16 @@ export const router = createBrowserRouter([
             element: <LazyRoute component={InvoicesPage} />,
           },
           {
+            path: 'invoices/:id',
+            element: <LazyRoute component={StatementDetailsPage} />,
+          },
+          {
             path: 'monthly-statements',
             element: <LazyRoute component={InvoicesPage} />,
+          },
+          {
+            path: 'monthly-statements/:id',
+            element: <LazyRoute component={StatementDetailsPage} />,
           },
           {
             path: 'reports',

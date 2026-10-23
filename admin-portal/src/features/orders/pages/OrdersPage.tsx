@@ -11,6 +11,7 @@ import { AdminOrder, OrderStatus } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { AcceptOrderModal } from '../components/AcceptOrderModal';
 import { RejectOrderModal } from '../components/RejectOrderModal';
+import { CreateOrderModal } from '../components/CreateOrderModal';
 import { ROUTES } from '../../../app/config';
 
 function formatDuration(mins?: number | null): string | null {
@@ -101,7 +102,8 @@ export const OrdersPage: React.FC = () => {
     setCurrentPage(1);
   }, [statusFilter, debouncedSearch, sortBy]);
 
-  // Action Modals State (ADM-203)
+  // Action Modals State (ADM-203 & Manual Order)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [acceptingOrder, setAcceptingOrder] = useState<AdminOrder | null>(null);
   const [rejectingOrder, setRejectingOrder] = useState<AdminOrder | null>(null);
 
@@ -440,6 +442,13 @@ export const OrdersPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <Button
+            variant="primary"
+            onClick={() => setIsCreateModalOpen(true)}
+            leftIcon={<span className="material-symbols-outlined text-[18px]">add_circle</span>}
+          >
+            Create Order
+          </Button>
+          <Button
             variant="secondary"
             onClick={fetchOrders}
             disabled={isLoading}
@@ -757,6 +766,16 @@ export const OrdersPage: React.FC = () => {
         order={rejectingOrder}
         onClose={() => setRejectingOrder(null)}
         onSuccess={handleRejectSuccess}
+      />
+
+      {/* Manual Order Intake Modal (Phone / WhatsApp Request) */}
+      <CreateOrderModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={(created) => {
+          fetchOrders();
+          showToast(`Order #${created.order_number || created.id} created successfully!`);
+        }}
       />
     </PageContainer>
   );

@@ -41,6 +41,7 @@ export class CompaniesRepository {
   }
 
   async create(data: Partial<Company>): Promise<Company> {
+    const platformShare = data.platform_share_percent ?? data.company_share_percent ?? 70.00;
     const query = `
       INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, platform_share_percent, status)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -53,7 +54,8 @@ export class CompaniesRepository {
       data.phone || null,
       data.address || null,
       data.driver_share_percent ?? 30.00,
-      data.company_share_percent ?? 70.00,
+      data.company_share_percent ?? platformShare,
+      platformShare,
       data.status || 'onboarding',
     ];
     const res = await pool.query<Company>(query, values);
@@ -247,4 +249,36 @@ export class CompaniesRepository {
     const res = await pool.query<CompanyDocument>(query, [companyId, documentId]);
     return res.rows[0] || null;
   }
+
+  async findUserByEmail(email: string): Promise<{ id: number } | null> {
+    const res = await pool.query<{ id: number }>(
+      'SELECT id FROM users WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+      [email.trim().toLowerCase()],
+    );
+    return res.rows[0] || null;
+  }
+
+  async createPartnerUser(data: {
+    company_id: number;
+    name: string;
+    email: string;
+    phone?: string | null;
+    password_hash: string;
+  }): Promise<{ id: number }> {
+    const query = `
+      INSERT INTO users (company_id, name, email, phone, password_hash, role, status)
+      VALUES ($1, $2, $3, $4, $5, 'partner', 'active')
+      RETURNING id
+    `;
+    const values = [
+      data.company_id,
+      data.name,
+      data.email.trim().toLowerCase(),
+      data.phone || null,
+      data.password_hash,
+    ];
+    const res = await pool.query<{ id: number }>(query, values);
+    return res.rows[0];
+  }
 }
+

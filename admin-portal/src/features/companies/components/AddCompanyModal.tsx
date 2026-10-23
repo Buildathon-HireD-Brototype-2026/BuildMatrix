@@ -20,6 +20,8 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [phoneDigits, setPhoneDigits] = useState('');
   const [address, setAddress] = useState('');
   const [driverShare, setDriverShare] = useState<number | string>(30);
@@ -33,6 +35,8 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
     setName('');
     setContactName('');
     setEmail('');
+    setPassword('');
+    setShowPassword(false);
     setPhoneDigits('');
     setAddress('');
     setDriverShare(30);
@@ -44,6 +48,24 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const handleClose = () => {
     resetForm();
     onClose();
+  };
+
+  const handleGeneratePassword = () => {
+    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*';
+    let result = '';
+    result += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)];
+    result += 'abcdefghjkmnpqrstuvwxyz'[Math.floor(Math.random() * 23)];
+    result += '23456789'[Math.floor(Math.random() * 8)];
+    result += '!@#$%&*'[Math.floor(Math.random() * 7)];
+    for (let i = 0; i < 6; i++) {
+      result += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const shuffled = result.split('').sort(() => 0.5 - Math.random()).join('');
+    setPassword(shuffled);
+    setShowPassword(true);
+    if (fieldErrors.password) {
+      setFieldErrors((prev) => ({ ...prev, password: '' }));
+    }
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -93,11 +115,12 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
       name: name.trim(),
       contact_name: contactName.trim(),
       email: email.trim(),
+      password: password.trim(),
       phone: formattedPhone,
       address: address.trim() || undefined,
       driver_share_percent: isNaN(dShare) ? 0 : dShare,
       platform_share_percent: isNaN(cShare) ? 0 : cShare,
-          company_share_percent: isNaN(cShare) ? 0 : cShare,
+      company_share_percent: isNaN(cShare) ? 0 : cShare,
     };
 
     const validationResult = createCompanySchema.safeParse(payload);
@@ -295,6 +318,63 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
                 Please enter {10 - phoneDigits.length} more digit{10 - phoneDigits.length > 1 ? 's' : ''} to complete the 10-digit number.
               </span>
             ) : null}
+          </div>
+
+          {/* Initial Partner Portal Login Password */}
+          <div className="sm:col-span-2 flex flex-col gap-1.5 p-3.5 rounded-xl bg-surface-container-low border border-border">
+            <div className="flex items-center justify-between">
+              <label htmlFor="company-password-add" className="font-label-md text-label-md text-on-surface font-semibold flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[18px] text-primary">key</span>
+                Company Portal Login Password *
+              </label>
+              <button
+                type="button"
+                onClick={handleGeneratePassword}
+                className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:bg-primary/10"
+                title="Generate a secure random password"
+              >
+                <span className="material-symbols-outlined text-[14px]">autorenew</span>
+                Generate Password
+              </button>
+            </div>
+
+            <div className="relative flex items-center w-full">
+              <span className="absolute left-3 material-symbols-outlined text-outline text-[18px] pointer-events-none">
+                lock
+              </span>
+              <input
+                id="company-password-add"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Enter password (min 8 chars, letter & number)"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
+                }}
+                className={`w-full h-10 pl-9 pr-10 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary ${
+                  fieldErrors.password ? 'border-error focus:border-error focus:ring-error' : ''
+                }`}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 text-on-surface-variant hover:text-on-surface p-1 transition-colors flex items-center"
+                title={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
+
+            {fieldErrors.password ? (
+              <span className="font-label-sm text-label-sm text-error">{fieldErrors.password}</span>
+            ) : (
+              <p className="text-[11px] text-on-surface-variant">
+                The partner company will use this password along with their email to log into the B2B portal.
+              </p>
+            )}
           </div>
 
           <div className="sm:col-span-2 flex flex-col gap-1.5">

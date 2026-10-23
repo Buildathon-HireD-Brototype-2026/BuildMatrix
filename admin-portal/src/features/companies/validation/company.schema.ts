@@ -32,6 +32,12 @@ export const createCompanySchema = z
       .trim()
       .optional()
       .or(z.literal('')),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters long.')
+      .max(100, 'Password cannot exceed 100 characters.')
+      .regex(/[A-Za-z]/, 'Password must contain at least one letter.')
+      .regex(/\d/, 'Password must contain at least one number.'),
     driver_share_percent: z
       .number({ message: 'Driver share must be a valid number.' })
       .min(0, 'Driver share must be at least 0%.')

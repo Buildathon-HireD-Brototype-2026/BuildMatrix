@@ -13,6 +13,10 @@ export class GenerateInvoiceDto {
   @IsInt()
   @Min(2020)
   year: number;
+
+  @IsOptional()
+  @IsInt()
+  created_by?: number;
 }
 
 export class VerifyInvoiceDto {

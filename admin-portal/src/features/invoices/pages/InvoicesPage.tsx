@@ -1,33 +1,415 @@
-import React from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { PageContainer } from '../../../components/layout/PageContainer';
-import { EmptyState } from '../../../components/common/EmptyState';
 import { Button } from '../../../components/common/Button';
+import { Input } from '../../../components/common/Input';
+import { EmptyState } from '../../../components/common/EmptyState';
+import { statementsApi } from '../services/statementsApi';
+import { MonthlyStatement } from '../types';
+import { StatementsMetrics } from '../components/StatementsMetrics';
+import { StatementStatusBadge } from '../components/StatementStatusBadge';
+import { StatementDossierModal } from '../components/StatementDossierModal';
+import { ConsolidateStatementModal } from '../components/ConsolidateStatementModal';
+
+const MONTH_NAMES = [
+  '',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 export const InvoicesPage: React.FC = () => {
+  const [statements, setStatements] = useState<MonthlyStatement[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [selectedYear, setSelectedYear] = useState<string>('all');
+
+  // Unified Dossier Modal
+  const [selectedStatementId, setSelectedStatementId] = useState<number | null>(null);
+  const [isConsolidateOpen, setIsConsolidateOpen] = useState<boolean>(false);
+
+  // Toast feedback
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const fetchStatements = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await statementsApi.getAllStatements();
+      setStatements(data);
+    } catch (err: any) {
+      console.error('Failed to load statements:', err);
+      setError(err.message || 'Failed to retrieve monthly company statements from backend.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStatements();
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 4500);
+  };
+
+  const handleVerificationSuccess = (updatedStatement: MonthlyStatement) => {
+    showToast(
+      updatedStatement.status === 'verified'
+        ? 'Statement verified & approved! Now published to corporate client portal.'
+        : 'First verification recorded! Statement now awaiting second administrator audit.'
+    );
+    fetchStatements();
+    // Also refresh details modal if open
+    if (selectedStatementId === updatedStatement.id) {
+      setSelectedStatementId(updatedStatement.id);
+    }
+  };
+
+  const handleConsolidateSuccess = (newStatement: MonthlyStatement) => {
+    showToast(`Month-end statement #${newStatement.id} consolidated successfully!`);
+    fetchStatements();
+    setSelectedStatementId(newStatement.id);
+  };
+
+  // Filtered statements
+  const filteredStatements = useMemo(() => {
+    return statements.filter((stmt) => {
+      // Status filter
+      if (selectedStatus !== 'all' && stmt.status !== selectedStatus) {
+        return false;
+      }
+      // Year filter
+      if (selectedYear !== 'all' && String(stmt.year) !== selectedYear) {
+        return false;
+      }
+      // Search filter
+      if (searchQuery.trim() !== '') {
+        const query = searchQuery.toLowerCase();
+        const matchesCompany = (stmt.company_name || '').toLowerCase().includes(query);
+        const matchesEmail = (stmt.company_email || '').toLowerCase().includes(query);
+        const matchesId = String(stmt.id).includes(query);
+        const matchesPeriod = `${MONTH_NAMES[stmt.month]} ${stmt.year}`.toLowerCase().includes(query);
+        return matchesCompany || matchesEmail || matchesId || matchesPeriod;
+      }
+      return true;
+    });
+  }, [statements, selectedStatus, selectedYear, searchQuery]);
+
+  const formatCurrency = (val: number | string | undefined) =>
+    `₹${Number(val || 0).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
   return (
     <PageContainer>
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-6 right-6 z-50 bg-tertiary text-on-tertiary px-4 py-3 rounded-xl shadow-xl font-body-md text-sm font-semibold flex items-center gap-2.5 animate-slide-in">
+          <span className="material-symbols-outlined text-[20px]">check_circle</span>
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-xl sm:text-2xl lg:text-[28px] font-headline-xl font-bold text-on-surface">Invoices & Statements</h1>
-          <p className="font-body-md text-on-surface-variant text-xs sm:text-[14px]">
-            Generate and audit monthly billing statements, freight tax invoices, and remittances
+          <h1 className="text-xl sm:text-2xl lg:text-[28px] font-headline-xl font-bold text-on-surface">
+            Monthly Company Statements
+          </h1>
+          <p className="font-body-md text-on-surface-variant text-xs sm:text-[14px] mt-0.5">
+            Audit itemized freight dispatches, verify financial splits, and authorize two-admin publishing
           </p>
         </div>
-        <Button variant="primary" leftIcon={<span className="material-symbols-outlined text-[18px]">receipt_long</span>}>
-          Generate Statement
-        </Button>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={fetchStatements}
+            leftIcon={<span className="material-symbols-outlined text-[18px]">refresh</span>}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
+
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => setIsConsolidateOpen(true)}
+            leftIcon={<span className="material-symbols-outlined text-[18px]">receipt_long</span>}
+          >
+            Generate Statement
+          </Button>
+        </div>
       </div>
 
-      <EmptyState
-        icon="receipt_long"
-        title="Invoices & Statements Module"
-        description="Connect with the Invoices backend API to automate client billing cycles and statement downloads."
-        action={
-          <Button variant="secondary">
-            Configure Invoices API
-          </Button>
-        }
-      />
+      {/* KPI Metrics */}
+      <StatementsMetrics statements={statements} />
+
+      {/* Filter and Search Bar */}
+      <div className="bg-surface rounded-xl p-4 border border-border shadow-xs mb-6 space-y-3">
+        <div className="flex flex-col md:flex-row items-center gap-3">
+          {/* Search Input */}
+          <div className="w-full md:flex-1">
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by company name, billing period, or statement ID..."
+              leftIcon={<span className="material-symbols-outlined text-[18px]">search</span>}
+              className="text-xs"
+            />
+          </div>
+
+          {/* Status Filter */}
+          <div className="w-full md:w-56">
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-medium"
+            >
+              <option value="all">All Verification Statuses</option>
+              <option value="draft">Draft (Pending Review)</option>
+              <option value="pending_second_verification">Pending 2nd Verification</option>
+              <option value="verified">Dual-Verified & Approved</option>
+              <option value="sent">Settled & Published</option>
+            </select>
+          </div>
+
+          {/* Year Filter */}
+          <div className="w-full md:w-36">
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-medium"
+            >
+              <option value="all">All Years</option>
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+            </select>
+          </div>
+
+          {/* Clear Filters */}
+          {(searchQuery || selectedStatus !== 'all' || selectedYear !== 'all') && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedStatus('all');
+                setSelectedYear('all');
+              }}
+              className="text-xs text-on-surface-variant hover:text-on-surface font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap px-2"
+            >
+              <span className="material-symbols-outlined text-[16px]">clear</span>
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Table / UI States */}
+      {loading ? (
+        <div className="bg-surface rounded-xl border border-border p-12 text-center shadow-xs">
+          <span className="w-9 h-9 border-3 border-primary border-t-transparent rounded-full animate-spin inline-block mb-3" />
+          <h3 className="text-base font-bold text-on-surface">Loading Statements Ledger</h3>
+          <p className="text-xs text-on-surface-variant mt-1">
+            Querying monthly company billing records and verification states...
+          </p>
+        </div>
+      ) : error ? (
+        <div className="bg-error-container text-on-error-container rounded-xl border border-error/20 p-6 shadow-xs">
+          <div className="flex items-start gap-3">
+            <span className="material-symbols-outlined text-error text-[24px] shrink-0 mt-0.5">
+              error
+            </span>
+            <div>
+              <h3 className="text-base font-bold">Failed to Load Statements</h3>
+              <p className="text-xs mt-1 opacity-90">{error}</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4 text-xs"
+                onClick={fetchStatements}
+              >
+                Try Again
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : filteredStatements.length === 0 ? (
+        <EmptyState
+          icon="receipt_long"
+          title="No Monthly Statements Found"
+          description={
+            searchQuery || selectedStatus !== 'all' || selectedYear !== 'all'
+              ? 'No monthly statements match your selected filters. Try resetting the search or filter criteria.'
+              : 'No month-end billing statements have been generated yet. Generate completed client dispatches to create financial statements.'
+          }
+          action={
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setIsConsolidateOpen(true)}
+              leftIcon={<span className="material-symbols-outlined text-[18px]">play_arrow</span>}
+            >
+              Generate Statement
+            </Button>
+          }
+        />
+      ) : (
+        <div className="bg-surface rounded-xl border border-border shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="bg-surface-variant/40 border-b border-border text-on-surface-variant font-semibold select-none">
+                  <th className="py-3.5 px-4">Billing Period</th>
+                  <th className="py-3.5 px-4">Company</th>
+                  <th className="py-3.5 px-4">Dispatches</th>
+                  <th className="py-3.5 px-4">Freight Fares</th>
+                  <th className="py-3.5 px-4">Expenses</th>
+                  <th className="py-3.5 px-4">Net Payable</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4">Creator / Verifier</th>
+                  <th className="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredStatements.map((stmt, idx) => {
+                  const isPendingVerification =
+                    stmt.status === 'draft' || stmt.status === 'pending_second_verification';
+
+                  return (
+                    <tr
+                      key={stmt.id ? `stmt-${stmt.id}` : `stmt-idx-${idx}`}
+                      className="hover:bg-surface-variant/20 transition-colors group"
+                    >
+                      {/* Period & Reference */}
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-sm text-on-surface">
+                          {MONTH_NAMES[stmt.month] || 'Statement Period'} {stmt.year || ''}
+                        </div>
+                        <div className="font-mono text-[11px] text-on-surface-variant mt-0.5">
+                          #STM-{stmt.id ? String(stmt.id).padStart(4, '0') : '0000'}
+                        </div>
+                      </td>
+
+                      {/* Company Name & Email */}
+                      <td className="py-3.5 px-4 max-w-[200px]">
+                        <div className="font-semibold text-on-surface truncate">
+                          {stmt.company_name || (stmt.company_id ? `Company #${stmt.company_id}` : 'Apex Logistics Ltd')}
+                        </div>
+                        {stmt.company_email && (
+                          <div className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                            {stmt.company_email}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Completed Trips */}
+                      <td className="py-3.5 px-4">
+                        <span className="font-semibold text-on-surface bg-surface-variant/60 px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap">
+                          {stmt.total_trips} Trips
+                        </span>
+                      </td>
+
+                      {/* Freight Fares */}
+                      <td className="py-3.5 px-4 font-mono font-semibold text-on-surface">
+                        {formatCurrency(stmt.total_amount)}
+                      </td>
+
+                      {/* Expenses */}
+                      <td className="py-3.5 px-4 font-mono text-on-surface-variant">
+                        {formatCurrency(stmt.total_expenses)}
+                      </td>
+
+                      {/* Net Payable */}
+                      <td className="py-3.5 px-4">
+                        <span className="font-mono font-bold text-sm text-on-surface">
+                          {formatCurrency(stmt.net_amount)}
+                        </span>
+                      </td>
+
+                      {/* Verification Status */}
+                      <td className="py-3.5 px-4">
+                        <StatementStatusBadge status={stmt.status} />
+                      </td>
+
+                      {/* Creator / Audit info */}
+                      <td className="py-3.5 px-4 text-on-surface-variant text-[11px]">
+                        {stmt.creator_name ? (
+                          <div>
+                            <span className="font-semibold text-on-surface block">
+                              {stmt.creator_name}
+                            </span>
+                            <span className="text-[10px] opacity-80">Author</span>
+                          </div>
+                        ) : stmt.created_by ? (
+                          <span>Admin #{stmt.created_by}</span>
+                        ) : (
+                          <span>System</span>
+                        )}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end">
+                          <Button
+                            variant={isPendingVerification ? 'primary' : 'secondary'}
+                            size="sm"
+                            onClick={() => setSelectedStatementId(stmt.id)}
+                            leftIcon={
+                              <span className="material-symbols-outlined text-[16px]">
+                                {isPendingVerification ? 'verified_user' : 'visibility'}
+                              </span>
+                            }
+                          >
+                            {isPendingVerification ? 'Review & Verify' : 'View Dossier'}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Unified Statement Dossier & Verification Modal */}
+      {selectedStatementId && (
+        <StatementDossierModal
+          isOpen={Boolean(selectedStatementId)}
+          onClose={() => setSelectedStatementId(null)}
+          statementId={selectedStatementId}
+          onSuccess={handleVerificationSuccess}
+        />
+      )}
+
+      {/* Consolidate Month-End Modal */}
+      {isConsolidateOpen && (
+        <ConsolidateStatementModal
+          isOpen={isConsolidateOpen}
+          onClose={() => setIsConsolidateOpen(false)}
+          onSuccess={handleConsolidateSuccess}
+        />
+      )}
     </PageContainer>
   );
 };
