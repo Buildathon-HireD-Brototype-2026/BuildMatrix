@@ -13,7 +13,6 @@ import {
   LoaderCircle,
   MapPin,
   Navigation,
-  Phone,
   RefreshCw,
   Route,
   Search,
@@ -570,17 +569,6 @@ function TripCard({ trip }: { trip: CompanyTrip }) {
                 <span className="trip-card-driver-avatar">{getInitials(trip.driver_name)}</span>
                 <div className="trip-card-driver-meta">
                   <span className="trip-card-driver-name">{trip.driver_name}</span>
-                  {trip.driver_phone && (
-                    <a
-                      href={`tel:${trip.driver_phone}`}
-                      className="trip-card-driver-phone"
-                      onClick={(e) => e.stopPropagation()}
-                      title={`Call driver ${trip.driver_name}`}
-                    >
-                      <Phone size={11} aria-hidden="true" />
-                      <span>{trip.driver_phone}</span>
-                    </a>
-                  )}
                 </div>
               </div>
             ) : (

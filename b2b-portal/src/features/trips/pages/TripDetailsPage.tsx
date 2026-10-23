@@ -376,11 +376,6 @@ function TripDetailsContent({
                     <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--on-surface)' }}>
                       {trip.driver_name}
                     </div>
-                    {trip.driver_phone && (
-                      <div style={{ fontSize: '13px', color: 'var(--on-surface-variant)', fontFamily: 'monospace', marginTop: '2px' }}>
-                        {trip.driver_phone}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -393,15 +388,6 @@ function TripDetailsContent({
                     borderTop: '1px solid var(--border)',
                   }}
                 >
-                  {trip.driver_license_number && (
-                    <div>
-                      <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>License Number</div>
-                      <div style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: 600, marginTop: '2px' }}>
-                        {trip.driver_license_number}
-                      </div>
-                    </div>
-                  )}
-
                   <div>
                     <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>Vehicle Preference</div>
                     <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>
