@@ -265,38 +265,38 @@ export const WalletPage: React.FC = () => {
               </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 shadow-sm flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 dark:border-emerald-500/30 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Total Wallet Balance</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-emerald-950 mt-1">
+                <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">Total Wallet Balance</p>
+                <h3 className="text-xl sm:text-2xl font-bold text-emerald-950 dark:text-emerald-100 mt-1">
                   {formatCurrency(fleetStats.totalBalance)}
                 </h3>
               </div>
-              <span className="p-2.5 rounded-lg bg-emerald-500/20 text-emerald-800 material-symbols-outlined text-[22px]">
+              <span className="p-2.5 rounded-lg bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 material-symbols-outlined text-[22px]">
                 account_balance_wallet
               </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/25 shadow-sm flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-blue-500/10 dark:bg-blue-500/15 border border-blue-500/25 dark:border-blue-500/30 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-blue-800 uppercase tracking-wider">Total Driver Earnings</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-blue-950 mt-1">
+                <p className="text-xs font-semibold text-blue-800 dark:text-blue-300 uppercase tracking-wider">Total Driver Earnings</p>
+                <h3 className="text-xl sm:text-2xl font-bold text-blue-950 dark:text-blue-100 mt-1">
                   {formatCurrency(fleetStats.totalCredits)}
                 </h3>
               </div>
-              <span className="p-2.5 rounded-lg bg-blue-500/20 text-blue-800 material-symbols-outlined text-[22px]">
+              <span className="p-2.5 rounded-lg bg-blue-500/20 text-blue-800 dark:text-blue-300 material-symbols-outlined text-[22px]">
                 arrow_downward
               </span>
             </div>
 
-            <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 shadow-sm flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/25 dark:border-rose-500/30 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-rose-800 uppercase tracking-wider">Total Payouts Disbursed</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-rose-950 mt-1">
+                <p className="text-xs font-semibold text-rose-800 dark:text-rose-300 uppercase tracking-wider">Total Payouts Disbursed</p>
+                <h3 className="text-xl sm:text-2xl font-bold text-rose-950 dark:text-rose-100 mt-1">
                   {formatCurrency(fleetStats.totalDebits)}
                 </h3>
               </div>
-              <span className="p-2.5 rounded-lg bg-rose-500/20 text-rose-800 material-symbols-outlined text-[22px]">
+              <span className="p-2.5 rounded-lg bg-rose-500/20 text-rose-800 dark:text-rose-300 material-symbols-outlined text-[22px]">
                 arrow_upward
               </span>
             </div>
@@ -595,66 +595,66 @@ export const WalletPage: React.FC = () => {
               {/* 1. Driver Wallet Overview KPI Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {/* Balance Card */}
-                <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 border border-emerald-500/25 shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-emerald-800 font-semibold">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 dark:from-emerald-950/40 dark:to-emerald-900/20 border border-emerald-500/25 dark:border-emerald-500/30 shadow-sm">
+                  <div className="flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
                     <span>Current Wallet Balance</span>
-                    <span className="p-1 rounded-md bg-emerald-500/20 text-emerald-800 material-symbols-outlined text-[18px]">
+                    <span className="p-1 rounded-md bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 material-symbols-outlined text-[18px]">
                       account_balance_wallet
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-emerald-950 font-mono tracking-tight">
+                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-emerald-950 dark:text-emerald-100 font-mono tracking-tight">
                     {formatCurrency(wallet?.balance)}
                   </div>
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-800 font-medium">
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-800 dark:text-emerald-300/90 font-medium">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span>Real-time Available Payout</span>
                   </div>
                 </div>
 
                 {/* Total Credits Card */}
-                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/15 to-blue-500/5 border border-blue-500/25 shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-blue-800 font-semibold">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/15 to-blue-500/5 dark:from-blue-950/40 dark:to-blue-900/20 border border-blue-500/25 dark:border-blue-500/30 shadow-sm">
+                  <div className="flex items-center justify-between text-xs text-blue-800 dark:text-blue-300 font-semibold">
                     <span>Total Driver Earnings</span>
-                    <span className="p-1 rounded-md bg-blue-500/20 text-blue-800 material-symbols-outlined text-[18px]">
+                    <span className="p-1 rounded-md bg-blue-500/20 text-blue-800 dark:text-blue-300 material-symbols-outlined text-[18px]">
                       arrow_downward
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-blue-950 font-mono tracking-tight">
+                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-blue-950 dark:text-blue-100 font-mono tracking-tight">
                     {formatCurrency(wallet?.total_credits)}
                   </div>
-                  <div className="mt-2 text-[11px] text-blue-800 font-medium">
+                  <div className="mt-2 text-[11px] text-blue-800 dark:text-blue-300/90 font-medium">
                     Cumulative Trip Earnings Credited
                   </div>
                 </div>
 
                 {/* Total Debits Card */}
-                <div className="p-4 rounded-xl bg-gradient-to-br from-rose-500/15 to-rose-500/5 border border-rose-500/25 shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-rose-800 font-semibold">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-rose-500/15 to-rose-500/5 dark:from-rose-950/40 dark:to-rose-900/20 border border-rose-500/25 dark:border-rose-500/30 shadow-sm">
+                  <div className="flex items-center justify-between text-xs text-rose-800 dark:text-rose-300 font-semibold">
                     <span>Total Payouts Disbursed</span>
-                    <span className="p-1 rounded-md bg-rose-500/20 text-rose-800 material-symbols-outlined text-[18px]">
+                    <span className="p-1 rounded-md bg-rose-500/20 text-rose-800 dark:text-rose-300 material-symbols-outlined text-[18px]">
                       arrow_upward
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-rose-950 font-mono tracking-tight">
+                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-rose-950 dark:text-rose-100 font-mono tracking-tight">
                     {formatCurrency(wallet?.total_debits)}
                   </div>
-                  <div className="mt-2 text-[11px] text-rose-800 font-medium">
+                  <div className="mt-2 text-[11px] text-rose-800 dark:text-rose-300/90 font-medium">
                     Completed Bank Payouts
                   </div>
                 </div>
 
                 {/* Total Transactions Card */}
-                <div className="p-4 rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 border border-amber-500/25 shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-amber-800 font-semibold">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 dark:from-amber-950/40 dark:to-amber-900/20 border border-amber-500/25 dark:border-amber-500/30 shadow-sm">
+                  <div className="flex items-center justify-between text-xs text-amber-800 dark:text-amber-300 font-semibold">
                     <span>Total Transactions</span>
-                    <span className="p-1 rounded-md bg-amber-500/20 text-amber-800 material-symbols-outlined text-[18px]">
+                    <span className="p-1 rounded-md bg-amber-500/20 text-amber-800 dark:text-amber-300 material-symbols-outlined text-[18px]">
                       receipt_long
                     </span>
                   </div>
-                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-amber-950 font-mono tracking-tight">
+                  <div className="mt-2 text-2xl sm:text-3xl font-bold text-amber-950 dark:text-amber-100 font-mono tracking-tight">
                     {transactions.length}
                   </div>
-                  <div className="mt-2 text-[11px] text-amber-800 font-medium">
+                  <div className="mt-2 text-[11px] text-amber-800 dark:text-amber-300/90 font-medium">
                     Audited Ledger Entries
                   </div>
                 </div>
@@ -789,8 +789,8 @@ export const WalletPage: React.FC = () => {
                                 <span
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${
                                     isCredit
-                                      ? 'bg-emerald-500/15 text-emerald-800'
-                                      : 'bg-rose-500/15 text-rose-800'
+                                      ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 dark:bg-emerald-500/20'
+                                      : 'bg-rose-500/15 text-rose-800 dark:text-rose-300 dark:bg-rose-500/20'
                                   }`}
                                 >
                                   <span className="material-symbols-outlined text-[13px]">
@@ -803,7 +803,7 @@ export const WalletPage: React.FC = () => {
                               {/* Amount */}
                               <td
                                 className={`py-3 px-4 text-right font-mono font-bold whitespace-nowrap text-[13px] ${
-                                  isCredit ? 'text-emerald-700' : 'text-rose-700'
+                                  isCredit ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'
                                 }`}
                               >
                                 {isCredit ? '+' : '-'}
