@@ -18,9 +18,12 @@ jobs:
   build-and-distribute:
     name: Build APK and Upload to Firebase App Distribution
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL || vars.EXPO_PUBLIC_API_BASE_URL || 'https://hired-be.sidhartht.online/api/v1' }}
       EXPO_PUBLIC_APP_ENV: production
+      FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
 
     steps:
       - name: ⬇️ Checkout Repository
@@ -132,10 +135,21 @@ jobs:
 
       - name: 💾 Save APK as GitHub Artifact
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: driver-app-release.apk
           path: driver-app/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 14
+          retention-days: 1
+
+      - name: 🚀 Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        if: success()
+        continue-on-error: true
+        with:
+          tag_name: driver-app-latest
+          name: Driver App (Build ${{ github.run_number }})
+          files: driver-app/android/app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
 
       - name: 🔥 Upload to Firebase App Distribution
         if: env.FIREBASE_APP_ID != ''
