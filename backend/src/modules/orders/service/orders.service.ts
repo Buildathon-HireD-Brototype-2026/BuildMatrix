@@ -81,7 +81,51 @@ export class OrdersService {
       });
     }
 
-    return this.ordersRepository.create(dto);
+    // Require either scheduled_at OR (requested_date + requested_time)
+    if (!dto.scheduled_at && (!dto.requested_date || !dto.requested_time)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message:
+          'Provide either scheduled_at (ISO8601 datetime) or both requested_date (YYYY-MM-DD) and requested_time (HH:MM).',
+      });
+    }
+
+    const { requested_date, requested_time, scheduled_at } = this.parseDatetime(dto);
+
+    // Validate future pickup time if scheduled_at is provided
+    if (scheduled_at) {
+      const scheduledTime = new Date(scheduled_at).getTime();
+      if (!isNaN(scheduledTime) && scheduledTime <= Date.now()) {
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: 'Pickup date and time must be in the future.',
+        });
+      }
+    }
+
+    const order = await this.ordersRepository.create({
+      company_id: dto.company_id,
+      pickup_location: dto.pickup_location,
+      drop_location: dto.drop_location,
+      requested_date: requested_date!,
+      requested_time: requested_time!,
+      scheduled_at,
+      vehicle_type: dto.vehicle_type,
+      passenger_count: dto.passenger_count || 1,
+      estimated_amount: dto.estimated_amount,
+      estimated_duration_minutes: dto.estimated_duration_minutes,
+      estimated_distance_km: dto.estimated_distance_km,
+      contact_person: dto.contact_person,
+      contact_phone: dto.contact_phone,
+      receiver_phone: dto.receiver_phone,
+      notes: dto.notes,
+    });
+
+    this.logger.log(
+      `[Admin] Manual Order #${order.id} (${order.order_number}) created for Company ${dto.company_id} — ${order.pickup_location} → ${order.drop_location}`,
+    );
+
+    return order;
   }
 
   async acceptOrder(id: number | string, dto: AcceptOrderDto): Promise<{ order: Order; trip: Trip }> {
@@ -223,7 +267,7 @@ export class OrdersService {
    * `requested_date` + `requested_time` fields.
    * Returns { requested_date, requested_time, scheduled_at }.
    */
-  private parseDatetime(dto: CreateCompanyOrderDto | UpdateCompanyOrderDto): {
+  private parseDatetime(dto: CreateOrderDto | CreateCompanyOrderDto | UpdateCompanyOrderDto): {
     requested_date?: string;
     requested_time?: string;
     scheduled_at?: string | null;

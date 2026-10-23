@@ -22,28 +22,45 @@ export class CreateOrderDto {
 
   @ApiProperty({ description: "Pickup address", example: "Kochi Airport, Kerala" })
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Pickup address is required" })
+  @MaxLength(500)
   pickup_location: string;
 
   @ApiProperty({ description: "Drop address", example: "Infopark Kochi, Kerala" })
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: "Drop address is required" })
+  @MaxLength(500)
   drop_location: string;
 
-  @ApiProperty({ description: "Pickup date (YYYY-MM-DD)", example: "2026-10-15" })
-  @IsString()
-  @IsNotEmpty()
-  requested_date: string;
+  @ApiPropertyOptional({
+    description: "Scheduled pickup as ISO 8601. Use this OR (requested_date + requested_time).",
+    example: "2026-10-15T10:00:00Z",
+  })
+  @IsOptional()
+  @IsISO8601({}, { message: "scheduled_at must be a valid ISO 8601 datetime" })
+  scheduled_at?: string;
 
-  @ApiProperty({ description: "Pickup time (HH:MM)", example: "10:00" })
-  @IsString()
-  @IsNotEmpty()
-  requested_time: string;
+  @ApiPropertyOptional({ description: "Pickup date (YYYY-MM-DD)", example: "2026-10-15" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "requested_date must be in YYYY-MM-DD format" })
+  requested_date?: string;
 
-  @ApiPropertyOptional({ description: "Vehicle type", example: "sedan" })
+  @ApiPropertyOptional({ description: "Pickup time (HH:MM)", example: "10:00" })
+  @IsOptional()
+  @Matches(/^\d{2}:\d{2}(:\d{2})?$/, { message: "requested_time must be in HH:MM or HH:MM:SS format" })
+  requested_time?: string;
+
+  @ApiPropertyOptional({ description: "Vehicle type", example: "sedan", enum: ["sedan", "suv", "van", "bus", "truck"] })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   vehicle_type?: string;
+
+  @ApiPropertyOptional({ description: "Number of passengers", example: 1, minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  passenger_count?: number;
 
   @ApiPropertyOptional({ description: "Estimated amount (INR)", example: 850.0 })
   @IsOptional()
@@ -64,16 +81,25 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ description: "Contact person at pickup", example: "Rahul Sharma" })
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   contact_person?: string;
 
   @ApiPropertyOptional({ description: "Contact phone at pickup", example: "9876543210" })
   @IsOptional()
   @IsString()
+  @MaxLength(20)
   contact_phone?: string;
 
-  @ApiPropertyOptional({ description: "Special instructions", example: "Handle with care" })
+  @ApiPropertyOptional({ description: "Receiver phone at drop (optional, no strict format validation)", example: "9876543211" })
   @IsOptional()
   @IsString()
+  @MaxLength(50)
+  receiver_phone?: string;
+
+  @ApiPropertyOptional({ description: "Special instructions / dispatch notes", example: "Handle with care" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
   notes?: string;
 }
 
