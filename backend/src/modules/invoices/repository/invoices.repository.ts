@@ -53,7 +53,7 @@ export class InvoicesRepository {
 
     const tripsRes = await pool.query(
       `SELECT st.trip_amount AS statement_trip_amount,
-              t.id, t.trip_number, t.status, t.trip_amount, t.expenses, t.start_time, t.end_time, t.created_at,
+              t.id, t.trip_number, t.status, t.trip_amount, t.start_time, t.end_time, t.created_at,
               t.driver_share_percent, t.company_share_percent, t.platform_share_percent,
               t.driver_share_amount, t.company_share_amount, t.platform_share_amount,
               t.driver_id,
@@ -70,6 +70,33 @@ export class InvoicesRepository {
     );
 
     const rawStmt = stmtRes.rows[0];
+    const tripIds = tripsRes.rows.map((trip: any) => trip.id).filter(Boolean);
+    const expensesByTripId: Record<string, any[]> = {};
+    if (tripIds.length > 0) {
+      try {
+        const expRes = await pool.query(
+          `SELECT id, trip_id, expense_type, amount, description, receipt_url, created_at
+             FROM trip_expenses
+            WHERE trip_id = ANY($1::bigint[])
+            ORDER BY id ASC`,
+          [tripIds],
+        );
+        for (const exp of expRes.rows) {
+          const tid = String(exp.trip_id);
+          if (!expensesByTripId[tid]) expensesByTripId[tid] = [];
+          expensesByTripId[tid].push({
+            id: exp.id,
+            type: exp.expense_type,
+            amount: Number(exp.amount),
+            description: exp.description,
+            receipt_url: exp.receipt_url,
+          });
+        }
+      } catch (_err) {
+        // Fallback gracefully if trip_expenses is inaccessible
+      }
+    }
+
     const trips = tripsRes.rows.map((trip: any) => {
       const tripAmount = Number(trip.statement_trip_amount || trip.trip_amount || 0);
       const driverPercent = Number(trip.driver_share_percent || rawStmt.company_driver_share_percent || 30.00);
@@ -83,8 +110,11 @@ export class InvoicesRepository {
         ? Number(trip.company_share_amount)
         : Math.round(tripAmount * (platformPercent / 100) * 100) / 100;
 
+      const expenses = expensesByTripId[String(trip.id)] || (Array.isArray(trip.expenses) ? trip.expenses : []);
+
       return {
         ...trip,
+        expenses,
         trip_amount: tripAmount,
         driver_share_percent: driverPercent,
         platform_share_percent: platformPercent,
@@ -120,7 +150,8 @@ export class InvoicesRepository {
       await client.query('BEGIN');
 
       const tripsRes = await client.query(
-        `SELECT t.id, t.trip_number, t.trip_amount, t.expenses, t.end_time, t.created_at,
+        `SELECT t.id, t.trip_number, t.trip_amount, t.end_time, t.created_at,
+                COALESCE((SELECT SUM(amount) FROM trip_expenses te WHERE te.trip_id = t.id), 0) AS expenses_amount,
                 o.order_number, o.pickup_location, o.drop_location
            FROM trips t
            JOIN orders o ON t.order_id = o.id
@@ -136,6 +167,9 @@ export class InvoicesRepository {
       const totalTrips = trips.length;
       const totalAmount = trips.reduce((sum, trip) => sum + Number(trip.trip_amount || 0), 0);
       const totalExpenses = trips.reduce((sum, trip) => {
+        if (trip.expenses_amount !== undefined && trip.expenses_amount !== null) {
+          return sum + Number(trip.expenses_amount || 0);
+        }
         const expenses = Array.isArray(trip.expenses) ? trip.expenses : [];
         return sum + expenses.reduce((sub: number, e: any) => sub + Number(e.amount || 0), 0);
       }, 0);
