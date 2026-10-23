@@ -169,7 +169,7 @@ export class OrdersService {
           requestedDate: order.requested_date,
           requestedTime: order.requested_time,
           vehicleType: order.vehicle_type,
-          tripAmount: trip.trip_amount,
+          tripAmount: Number(trip.trip_amount) || 0,
         });
       }
     } catch (emailErr: any) {
