@@ -23,6 +23,8 @@ function RootNavigation() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="forgot-password-phone" options={{ headerShown: false }} />
+        <Stack.Screen name="forgot-password-reset" options={{ headerShown: false }} />
         <Stack.Screen name="signup-phone" options={{ headerShown: false }} />
         <Stack.Screen name="signup-otp" options={{ headerShown: false }} />
         <Stack.Screen name="signup-details" options={{ headerShown: false }} />

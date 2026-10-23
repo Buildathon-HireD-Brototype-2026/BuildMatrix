@@ -144,6 +144,45 @@ export class RefreshTokenDto {
   refreshToken?: string;
 }
 
+export class DriverForgotPasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  phone: string;
+}
+
+export class DriverResetPasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  phone: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'OTP code is required' })
+  @MinLength(6, { message: 'OTP code must be 6 digits' })
+  @MaxLength(6, { message: 'OTP code must be 6 digits' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  otp: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'New password is required' })
+  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MaxLength(100, { message: 'New password must not exceed 100 characters' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  newPassword: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Confirm password is required' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  confirmPassword: string;
+}
+
 export class CompanyForgotPasswordDto {
   @IsEmail({}, { message: 'Please provide a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
