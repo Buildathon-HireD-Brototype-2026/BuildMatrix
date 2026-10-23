@@ -316,14 +316,23 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
             <div className="status-banner-title-row">
               <h3>
                 {isReceived && <><span>Order Received</span> <span className="status-sub">· Under Review</span></>}
-                {isAccepted && <><span>Order Accepted</span> <span className="status-sub">· Dispatch Scheduled</span></>}
+                {isAccepted && (
+                  <>
+                    <span>Order Accepted</span>{' '}
+                    <span className="status-sub">
+                      {order.trip_number ? `· Dispatched to Trip #${order.trip_number}` : '· Dispatch Scheduled'}
+                    </span>
+                  </>
+                )}
                 {isRejected && <><span>Order Rejected</span> <span className="status-sub">· Declined by Operations</span></>}
                 {isCancelled && <span>Order Cancelled</span>}
               </h3>
             </div>
             <p>
               {isReceived && 'Your transport request is currently under review by our operations team. You will be notified once dispatch assigns a driver.'}
-              {isAccepted && 'Your order has been approved and scheduled for dispatch fulfillment. Direct editing is restricted — to request changes, please contact Admin operations.'}
+              {isAccepted && (order.trip_number
+                ? `Your order has been confirmed and dispatched under Trip #${order.trip_number}. Driver assignment and vehicle tracking are active on the Trip page.`
+                : 'Your order has been approved and scheduled for dispatch fulfillment. Direct editing is restricted — to request changes, please contact Admin operations.')}
               {isRejected && (order.rejection_reason ? `Reason: ${order.rejection_reason}` : 'This order was declined by dispatch operations. Contact support if you need assistance.')}
               {isCancelled && 'This order has been cancelled.'}
             </p>
@@ -331,218 +340,285 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
         </div>
 
         {!isRejected && !isCancelled && (
-          <div className="status-stepper" aria-hidden="true">
-            <div className={`step-item ${isReceived || isAccepted ? 'is-active' : ''}`}>
-              <span className="step-dot" />
-              <span className="step-name">Received</span>
+          <div className="status-stepper-wrap">
+            <div className="status-stepper" aria-hidden="true">
+              <div className={`step-item ${isReceived || isAccepted ? 'is-active' : ''}`}>
+                <span className="step-dot" />
+                <span className="step-name">Received</span>
+              </div>
+              <div className={`step-connector ${isAccepted ? 'is-active' : ''}`} />
+              <div className={`step-item ${isAccepted ? 'is-active' : ''}`}>
+                <span className="step-dot" />
+                <span className="step-name">Accepted</span>
+              </div>
+              <div className={`step-connector ${Boolean(order.trip_id) ? 'is-active' : ''}`} />
+              <div className={`step-item ${Boolean(order.trip_id) ? 'is-active' : ''}`}>
+                <span className="step-dot" />
+                <span className="step-name">Dispatched</span>
+              </div>
             </div>
-            <div className={`step-connector ${isAccepted ? 'is-active' : ''}`} />
-            <div className={`step-item ${isAccepted ? 'is-active' : ''}`}>
-              <span className="step-dot" />
-              <span className="step-name">Accepted</span>
-            </div>
-            <div className={`step-connector ${Boolean(order.trip_id) ? 'is-active' : ''}`} />
-            <div className={`step-item ${Boolean(order.trip_id) ? 'is-active' : ''}`}>
-              <span className="step-dot" />
-              <span className="step-name">Dispatched</span>
-            </div>
+            {order.trip_number && (
+              <Link to={`/trips/${order.trip_number}`} className="stepper-trip-pill" title="View trip tracking and closing OTP">
+                <span className="trip-pulse-dot" aria-hidden="true" />
+                <span>Trip #{order.trip_number}</span>
+                <ArrowRight size={12} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         )}
       </section>
 
-      {/* Active Trip Callout (OTP is viewed on the Trip Details page) */}
-      {order.trip_number && (
-        <section className="order-dispatched-trip-bar" aria-label="Dispatched Trip Information">
-          <div className="trip-bar-left">
-            <span className="trip-bar-icon-wrap" aria-hidden="true">
-              <Route size={18} />
-            </span>
-            <div>
-              <span className="trip-bar-eyebrow">ACTIVE DISPATCHED TRIP</span>
-              <h4 className="trip-bar-title">Trip #{order.trip_number}</h4>
-            </div>
-          </div>
-          <div className="trip-bar-right">
-            <span className="trip-bar-status-badge">
-              <span className="status-dot" aria-hidden="true" />
-              {order.trip_status ? capitalize(order.trip_status) : 'Dispatched'}
-            </span>
-            <Link to={`/trips/${order.trip_number}`} className="view-trip-action-btn">
-              <span>View Trip Details &amp; OTP</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
-      )}
-
-      <div className="order-details-grid">
-        {/* Route and Schedule Card */}
-        <section className="order-details-card" aria-labelledby="route-card-heading">
-          <div className="order-details-card-header">
-            <span className="portal-section-icon">
-              <MapPin size={18} aria-hidden="true" />
-            </span>
-            <h2 id="route-card-heading">Route &amp; Schedule</h2>
-          </div>
-
-          <div className="order-route-journey">
-            <div className="journey-stop is-pickup">
-              <div className="journey-indicator">
-                <span className="journey-dot pickup-dot" />
-                <span className="journey-line" />
-              </div>
-              <div className="journey-text">
-                <span className="journey-sub">PICKUP ADDRESS</span>
-                <p className="journey-address">{order.pickup_location}</p>
+      {/* Modern 2-Column Dashboard Layout */}
+      <div className="order-details-layout">
+        {/* Left Column: Route, Schedule & Instructions */}
+        <div className="order-details-left">
+          {/* Route and Schedule Card */}
+          <section className="order-details-card" aria-labelledby="route-card-heading">
+            <div className="order-details-card-header">
+              <span className="portal-section-icon">
+                <MapPin size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="route-card-heading">Route &amp; Journey Schedule</h2>
+                <p className="card-header-sub">Pickup station, destination, and estimated route telemetry</p>
               </div>
             </div>
 
-            {(order.estimated_distance_km || order.estimated_duration_minutes) && (
-              <div className="journey-pill-wrap">
-                <div className="journey-telemetry-pill">
-                  <Route size={13} aria-hidden="true" />
-                  {order.estimated_distance_km && <span>Distance: {order.estimated_distance_km} km</span>}
-                  {order.estimated_distance_km && order.estimated_duration_minutes && <span className="telemetry-sep">·</span>}
-                  {order.estimated_duration_minutes && <span>Est. Duration: {order.estimated_duration_minutes} mins</span>}
+            <div className="order-route-journey">
+              {/* Pickup Stop */}
+              <div className="journey-stop is-pickup">
+                <div className="journey-indicator">
+                  <span className="journey-dot pickup-dot" />
+                  <span className="journey-line" />
                 </div>
+                <div className="journey-text">
+                  <div className="journey-stop-header">
+                    <span className="journey-sub">ORIGIN PICKUP</span>
+                    {order.contact_phone && (
+                      <span className="journey-contact-hint">
+                        Contact: {order.contact_person || 'On-site'} ({order.contact_phone})
+                      </span>
+                    )}
+                  </div>
+                  <p className="journey-address">{order.pickup_location}</p>
+                </div>
+              </div>
+
+              {/* Route Telemetry Transit Chip */}
+              {(order.estimated_distance_km || order.estimated_duration_minutes) && (
+                <div className="journey-pill-wrap">
+                  <div className="journey-telemetry-pill">
+                    <Route size={14} className="telemetry-icon" aria-hidden="true" />
+                    {order.estimated_distance_km && (
+                      <span className="telemetry-item">
+                        <strong>{order.estimated_distance_km} km</strong> total distance
+                      </span>
+                    )}
+                    {order.estimated_distance_km && order.estimated_duration_minutes && (
+                      <span className="telemetry-sep">·</span>
+                    )}
+                    {order.estimated_duration_minutes && (
+                      <span className="telemetry-item">
+                        <strong>~{order.estimated_duration_minutes} mins</strong> transit ETA
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Drop Stop */}
+              <div className="journey-stop is-drop">
+                <div className="journey-indicator">
+                  <span className="journey-dot drop-dot" />
+                </div>
+                <div className="journey-text">
+                  <div className="journey-stop-header">
+                    <span className="journey-sub">FINAL DESTINATION</span>
+                    {order.receiver_phone && (
+                      <span className="journey-contact-hint">Receiver: {order.receiver_phone}</span>
+                    )}
+                  </div>
+                  <p className="journey-address">{order.drop_location}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Requested Pickup Schedule Banner */}
+            <div className="journey-schedule-card">
+              <div className="schedule-icon-wrap">
+                <CalendarDays size={20} aria-hidden="true" />
+              </div>
+              <div className="schedule-content">
+                <span className="schedule-label">REQUESTED PICKUP DATE &amp; TIME</span>
+                <p className="schedule-value">{formatSchedule(order)}</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Delivery Instructions & Special Notes */}
+          <section className="order-details-card" aria-labelledby="notes-card-heading">
+            <div className="order-details-card-header">
+              <span className="portal-section-icon">
+                <FileText size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="notes-card-heading">Delivery Notes &amp; Instructions</h2>
+                <p className="card-header-sub">Special access requirements, gate passes, or handling guidelines</p>
+              </div>
+            </div>
+
+            {order.notes ? (
+              <div className="order-notes-box">
+                <FileText size={18} className="notes-icon" aria-hidden="true" />
+                <p className="order-details-notes-content">{order.notes}</p>
+              </div>
+            ) : (
+              <div className="notes-empty-wrap">
+                <FileText size={26} className="notes-empty-icon" aria-hidden="true" />
+                <p>No special delivery instructions or access notes were attached to this order.</p>
               </div>
             )}
+          </section>
+        </div>
 
-            <div className="journey-stop is-drop">
-              <div className="journey-indicator">
-                <span className="journey-dot drop-dot" />
+        {/* Right Column: Active Trip (if dispatched), Fleet Specs, Contacts */}
+        <div className="order-details-right">
+          {/* Active Trip Highlights Card (When order is dispatched) */}
+          {order.trip_number && (
+            <section className="order-details-card order-trip-highlight-card" aria-labelledby="trip-highlight-heading">
+              <div className="trip-highlight-header">
+                <div className="trip-highlight-badge">
+                  <Route size={16} aria-hidden="true" />
+                  <span>ACTIVE TRIP</span>
+                </div>
+                <span className="trip-highlight-status">
+                  <span className="status-dot" aria-hidden="true" />
+                  {order.trip_status ? capitalize(order.trip_status) : 'Dispatched'}
+                </span>
               </div>
-              <div className="journey-text">
-                <span className="journey-sub">DROP LOCATION</span>
-                <p className="journey-address">{order.drop_location}</p>
-              </div>
-            </div>
-          </div>
 
-          <div className="journey-schedule-card">
-            <CalendarDays size={18} className="schedule-icon" aria-hidden="true" />
-            <div>
-              <span className="schedule-label">REQUESTED PICKUP</span>
-              <p className="schedule-value">{formatSchedule(order)}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Vehicle and Preferences Card */}
-        <section className="order-details-card" aria-labelledby="vehicle-card-heading">
-          <div className="order-details-card-header">
-            <span className="portal-section-icon">
-              <CarFront size={18} aria-hidden="true" />
-            </span>
-            <h2 id="vehicle-card-heading">Vehicle &amp; Requirements</h2>
-          </div>
-
-          <div className="vehicle-showcase-box">
-            <div className="vehicle-showcase-header">
-              <div className="vehicle-icon-bubble">
-                <CarFront size={22} aria-hidden="true" />
-              </div>
-              <div>
-                <span className="vehicle-sub">VEHICLE MODEL</span>
-                <h3 className="vehicle-model-name">
-                  {order.vehicle_type ? capitalize(order.vehicle_type) : 'Standard Fleet'}
+              <div className="trip-highlight-body">
+                <h3 id="trip-highlight-heading" className="trip-highlight-title">
+                  Trip #{order.trip_number}
                 </h3>
+                <p className="trip-highlight-desc">
+                  This order has been dispatched into an active trip. View live driver assignment, vehicle telemetry,
+                  and destination closing OTP on the Trip Details page.
+                </p>
               </div>
-            </div>
 
-            <div className="vehicle-chips-row">
-              {order.passenger_count !== undefined && order.passenger_count !== null && (
-                <div className="vehicle-spec-chip">
-                  <Users size={14} aria-hidden="true" />
-                  <span>{order.passenger_count} {order.passenger_count === 1 ? 'passenger' : 'passengers'}</span>
-                </div>
-              )}
-              {order.estimated_amount !== undefined && order.estimated_amount !== null && (
-                <div className="vehicle-spec-chip fare-chip">
-                  <IndianRupee size={14} aria-hidden="true" />
-                  <span>Est. <span>₹{Number(order.estimated_amount).toFixed(2)}</span></span>
-                </div>
-              )}
-            </div>
-          </div>
+              <Link to={`/trips/${order.trip_number}`} className="trip-highlight-cta">
+                <span>Open Trip Details &amp; Closing OTP</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </section>
+          )}
 
-          <div className="order-spec-row">
-            <span className="spec-label">ORDER STATUS</span>
-            <span className={`company-order-status is-${order.status}`}>
-              <span className="status-dot" aria-hidden="true" />
-              {statusLabels[order.status]}
-            </span>
-          </div>
-        </section>
-
-        {/* Contact Information */}
-        <section className="order-details-card" aria-labelledby="contacts-card-heading">
-          <div className="order-details-card-header">
-            <span className="portal-section-icon">
-              <UserRound size={18} aria-hidden="true" />
-            </span>
-            <h2 id="contacts-card-heading">Contact Details</h2>
-          </div>
-
-          <div className="contacts-content-wrap">
-            <div className="contact-person-badge">
-              <div className="contact-avatar">
-                {order.contact_person
-                  ? order.contact_person.slice(0, 2).toUpperCase()
-                  : <UserRound size={16} />}
-              </div>
+          {/* Vehicle and Requirements Card */}
+          <section className="order-details-card" aria-labelledby="vehicle-card-heading">
+            <div className="order-details-card-header">
+              <span className="portal-section-icon">
+                <CarFront size={18} aria-hidden="true" />
+              </span>
               <div>
-                <span className="contact-sub">CONTACT PERSON</span>
-                <p className="contact-name">{order.contact_person || 'Not specified'}</p>
+                <h2 id="vehicle-card-heading">Vehicle &amp; Fleet Requirements</h2>
+                <p className="card-header-sub">Capacity, vehicle tier, and fare estimation</p>
               </div>
             </div>
 
-            <div className="contact-phones-list">
-              <div>
-                <span className="contact-sub">CONTACT PHONE (PICKUP)</span>
-                {order.contact_phone ? (
-                  <a href={`tel:${order.contact_phone}`} className="phone-call-btn">
-                    <Phone size={14} aria-hidden="true" />
-                    <span>{order.contact_phone}</span>
-                  </a>
-                ) : (
-                  <p className="contact-muted">Not provided</p>
+            <div className="vehicle-showcase-box">
+              <div className="vehicle-showcase-header">
+                <div className="vehicle-icon-bubble">
+                  <CarFront size={22} aria-hidden="true" />
+                </div>
+                <div>
+                  <span className="vehicle-sub">REQUESTED VEHICLE</span>
+                  <h3 className="vehicle-model-name">
+                    {order.vehicle_type ? capitalize(order.vehicle_type) : 'Standard Fleet'}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="vehicle-chips-row">
+                {order.passenger_count !== undefined && order.passenger_count !== null && (
+                  <div className="vehicle-spec-chip">
+                    <Users size={14} aria-hidden="true" />
+                    <span>
+                      {order.passenger_count} {order.passenger_count === 1 ? 'passenger' : 'passengers'}
+                    </span>
+                  </div>
+                )}
+                {order.estimated_amount !== undefined && order.estimated_amount !== null && (
+                  <div className="vehicle-spec-chip fare-chip">
+                    <IndianRupee size={14} aria-hidden="true" />
+                    <span>
+                      Est. Fare: <strong>₹{Number(order.estimated_amount).toFixed(2)}</strong>
+                    </span>
+                  </div>
                 )}
               </div>
+            </div>
 
-              {order.receiver_phone && (
-                <div>
-                  <span className="contact-sub">RECEIVER PHONE (DROP)</span>
-                  <a href={`tel:${order.receiver_phone}`} className="phone-call-btn">
-                    <Phone size={14} aria-hidden="true" />
-                    <span>{order.receiver_phone}</span>
-                  </a>
+            <div className="order-spec-row">
+              <span className="spec-label">DISPATCH STATUS</span>
+              <span className={`company-order-status is-${order.status}`}>
+                <span className="status-dot" aria-hidden="true" />
+                {statusLabels[order.status]}
+              </span>
+            </div>
+          </section>
+
+          {/* Contact Information Card */}
+          <section className="order-details-card" aria-labelledby="contacts-card-heading">
+            <div className="order-details-card-header">
+              <span className="portal-section-icon">
+                <UserRound size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="contacts-card-heading">Contact &amp; Coordination</h2>
+                <p className="card-header-sub">Point of contact for pickup and delivery handoff</p>
+              </div>
+            </div>
+
+            <div className="contacts-content-wrap">
+              <div className="contact-person-badge">
+                <div className="contact-avatar">
+                  {order.contact_person
+                    ? order.contact_person.slice(0, 2).toUpperCase()
+                    : <UserRound size={16} />}
                 </div>
-              )}
-            </div>
-          </div>
-        </section>
+                <div>
+                  <span className="contact-sub">COORDINATOR / PASSENGER</span>
+                  <p className="contact-name">{order.contact_person || 'Not specified'}</p>
+                </div>
+              </div>
 
-        {/* Special Instructions & Notes */}
-        <section className="order-details-card" aria-labelledby="notes-card-heading">
-          <div className="order-details-card-header">
-            <span className="portal-section-icon">
-              <FileText size={18} aria-hidden="true" />
-            </span>
-            <h2 id="notes-card-heading">Notes &amp; Instructions</h2>
-          </div>
-          {order.notes ? (
-            <div className="order-notes-box">
-              <FileText size={16} className="notes-icon" aria-hidden="true" />
-              <p className="order-details-notes-content">{order.notes}</p>
+              <div className="contact-phones-list">
+                <div className="contact-phone-item">
+                  <span className="contact-sub">PICKUP CONTACT PHONE</span>
+                  {order.contact_phone ? (
+                    <a href={`tel:${order.contact_phone}`} className="phone-call-btn">
+                      <Phone size={14} aria-hidden="true" />
+                      <span>{order.contact_phone}</span>
+                    </a>
+                  ) : (
+                    <p className="contact-muted">Not provided</p>
+                  )}
+                </div>
+
+                {order.receiver_phone && (
+                  <div className="contact-phone-item">
+                    <span className="contact-sub">DESTINATION RECEIVER PHONE</span>
+                    <a href={`tel:${order.receiver_phone}`} className="phone-call-btn">
+                      <Phone size={14} aria-hidden="true" />
+                      <span>{order.receiver_phone}</span>
+                    </a>
+                  </div>
+                )}
+              </div>
             </div>
-          ) : (
-            <div className="notes-empty-wrap">
-              <FileText size={26} className="notes-empty-icon" aria-hidden="true" />
-              <p>No special delivery or access instructions were provided for this order.</p>
-            </div>
-          )}
-        </section>
+          </section>
+        </div>
       </div>
 
       <div className="order-details-actions">
