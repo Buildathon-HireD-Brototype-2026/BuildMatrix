@@ -15,7 +15,6 @@ import {
   MapPin,
   Pencil,
   Phone,
-  Plus,
   RefreshCw,
   Route,
   ShieldAlert,
@@ -229,6 +228,7 @@ function OrderDetailsContent({
 function OrderDetailsView({ order }: { order: CompanyOrder }) {
   const location = useLocation();
   const [copiedRef, setCopiedRef] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const isJustUpdated = Boolean((location.state as any)?.updated);
   const orderRef = order.order_number || order.id;
 
@@ -236,6 +236,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
   const isAccepted = order.status === 'accepted';
   const isRejected = order.status === 'rejected';
   const isCancelled = order.status === 'cancelled';
+  const isDispatched = Boolean(order.trip_id || order.trip_number);
 
   return (
     <>
@@ -249,9 +250,10 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
         </div>
       )}
 
+      {/* Modern Order Header */}
       <div className="portal-page-heading order-details-heading">
         <div>
-          <p className="portal-eyebrow">Company order</p>
+          <p className="portal-eyebrow">B2B Transport Order</p>
           <div className="order-details-title-row">
             <h1 id="order-details-title">Order #{orderRef}</h1>
             <button
@@ -262,7 +264,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                 setCopiedRef(true);
                 setTimeout(() => setCopiedRef(false), 2000);
               }}
-              title="Copy Order ID"
+              title="Copy Order Reference"
               aria-label={`Copy order ID ${orderRef}`}
             >
               {copiedRef ? (
@@ -279,7 +281,9 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
             </button>
           </div>
           <p className="portal-page-description">
-            {order.created_at ? `Created on ${formatDateTime(order.created_at)}` : 'Transport request details and current dispatch status.'}
+            {order.created_at
+              ? `Created on ${formatDateTime(order.created_at)} · Transport request and dispatch tracking`
+              : 'Transport request details and fulfillment tracking.'}
           </p>
         </div>
         <div className="order-details-header-badge">
@@ -289,8 +293,8 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               className="order-header-edit-btn"
               aria-label={`Edit Order #${orderRef}`}
             >
-              <Pencil size={15} aria-hidden="true" />
-              Edit Order
+              <Pencil size={14} aria-hidden="true" />
+              <span>Edit Order</span>
             </Link>
           )}
           <span className={`company-order-status is-${order.status}`}>
@@ -300,41 +304,39 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
         </div>
       </div>
 
-      {/* Modern Status Banner */}
+      {/* Sleek Progress & Lifecycle Banner */}
       <section
         className={`order-details-status-banner is-${order.status}`}
-        aria-label="Current order status"
+        aria-label="Order lifecycle status"
       >
         <div className="status-banner-left">
           <div className="status-banner-icon-wrap">
-            {isReceived && <Clock size={24} aria-hidden="true" />}
-            {isAccepted && <CheckCircle2 size={24} aria-hidden="true" />}
-            {isRejected && <XCircle size={24} aria-hidden="true" />}
-            {isCancelled && <CircleAlert size={24} aria-hidden="true" />}
+            {isReceived && <Clock size={22} aria-hidden="true" />}
+            {isAccepted && <CheckCircle2 size={22} aria-hidden="true" />}
+            {isRejected && <XCircle size={22} aria-hidden="true" />}
+            {isCancelled && <CircleAlert size={22} aria-hidden="true" />}
           </div>
-          <div>
+          <div className="status-banner-text">
             <div className="status-banner-title-row">
               <h3>
-                {isReceived && <><span>Order Received</span> <span className="status-sub">· Under Review</span></>}
-                {isAccepted && (
-                  <>
-                    <span>Order Accepted</span>{' '}
-                    <span className="status-sub">
-                      {order.trip_number ? `· Dispatched to Trip #${order.trip_number}` : '· Dispatch Scheduled'}
-                    </span>
-                  </>
-                )}
-                {isRejected && <><span>Order Rejected</span> <span className="status-sub">· Declined by Operations</span></>}
-                {isCancelled && <span>Order Cancelled</span>}
+                {isReceived && 'Order Received · Pending Review'}
+                {isAccepted && (isDispatched ? 'Order Dispatched · Trip Active' : 'Order Accepted · Scheduled')}
+                {isRejected && 'Order Rejected by Operations'}
+                {isCancelled && 'Order Cancelled'}
               </h3>
             </div>
             <p>
-              {isReceived && 'Your transport request is currently under review by our operations team. You will be notified once dispatch assigns a driver.'}
-              {isAccepted && (order.trip_number
-                ? `Your order has been confirmed and dispatched under Trip #${order.trip_number}. Driver assignment and vehicle tracking are active on the Trip page.`
-                : 'Your order has been approved and scheduled for dispatch fulfillment. Direct editing is restricted — to request changes, please contact Admin operations.')}
-              {isRejected && (order.rejection_reason ? `Reason: ${order.rejection_reason}` : 'This order was declined by dispatch operations. Contact support if you need assistance.')}
-              {isCancelled && 'This order has been cancelled.'}
+              {isReceived &&
+                'Your transport request is under review by operations. You can still modify details if needed.'}
+              {isAccepted &&
+                (isDispatched
+                  ? `Vehicle and driver assigned under Trip #${order.trip_number}. Track live fulfillment on the Trip page.`
+                  : 'Your order is confirmed and scheduled for dispatch fulfillment. Contact admin operations for any changes.')}
+              {isRejected &&
+                (order.rejection_reason
+                  ? `Reason: ${order.rejection_reason}`
+                  : 'This order was declined by dispatch operations. Contact support if you need assistance.')}
+              {isCancelled && 'This transport request has been cancelled.'}
             </p>
           </div>
         </div>
@@ -344,35 +346,28 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
             <div className="status-stepper" aria-hidden="true">
               <div className={`step-item ${isReceived || isAccepted ? 'is-active' : ''}`}>
                 <span className="step-dot" />
-                <span className="step-name">Received</span>
+                <span className="step-name">Submitted</span>
               </div>
               <div className={`step-connector ${isAccepted ? 'is-active' : ''}`} />
               <div className={`step-item ${isAccepted ? 'is-active' : ''}`}>
                 <span className="step-dot" />
-                <span className="step-name">Accepted</span>
+                <span className="step-name">Approved</span>
               </div>
-              <div className={`step-connector ${Boolean(order.trip_id) ? 'is-active' : ''}`} />
-              <div className={`step-item ${Boolean(order.trip_id) ? 'is-active' : ''}`}>
+              <div className={`step-connector ${isDispatched ? 'is-active' : ''}`} />
+              <div className={`step-item ${isDispatched ? 'is-active' : ''}`}>
                 <span className="step-dot" />
                 <span className="step-name">Dispatched</span>
               </div>
             </div>
-            {order.trip_number && (
-              <Link to={`/trips/${order.trip_number}`} className="stepper-trip-pill" title="View trip tracking and closing OTP">
-                <span className="trip-pulse-dot" aria-hidden="true" />
-                <span>Trip #{order.trip_number}</span>
-                <ArrowRight size={12} aria-hidden="true" />
-              </Link>
-            )}
           </div>
         )}
       </section>
 
-      {/* Modern 2-Column Dashboard Layout */}
+      {/* Executive 2-Column Dashboard Layout */}
       <div className="order-details-layout">
-        {/* Left Column: Route, Schedule & Instructions */}
+        {/* Left Column: Journey Details & Instructions */}
         <div className="order-details-left">
-          {/* Route and Schedule Card */}
+          {/* Journey Route & Schedule */}
           <section className="order-details-card" aria-labelledby="route-card-heading">
             <div className="order-details-card-header">
               <span className="portal-section-icon">
@@ -380,27 +375,27 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               </span>
               <div>
                 <h2 id="route-card-heading">Route &amp; Journey Schedule</h2>
-                <p className="card-header-sub">Pickup station, destination, and estimated route telemetry</p>
+                <p className="card-header-sub">Pickup station, route telemetry, and destination drop-off</p>
               </div>
             </div>
 
             <div className="order-route-journey">
-              {/* Pickup Stop */}
+              {/* Origin Stop */}
               <div className="journey-stop is-pickup">
                 <div className="journey-indicator">
                   <span className="journey-dot pickup-dot" />
                   <span className="journey-line" />
                 </div>
                 <div className="journey-text">
-                  <div className="journey-stop-header">
-                    <span className="journey-sub">ORIGIN PICKUP</span>
-                    {order.contact_phone && (
-                      <span className="journey-contact-hint">
-                        Contact: {order.contact_person || 'On-site'} ({order.contact_phone})
-                      </span>
-                    )}
-                  </div>
+                  <span className="journey-sub">ORIGIN PICKUP</span>
                   <p className="journey-address">{order.pickup_location}</p>
+                  {order.contact_phone && (
+                    <div className="journey-stop-contact">
+                      <span>Pickup Contact:</span>
+                      <strong>{order.contact_person || 'Coordinator'}</strong>
+                      <span>({order.contact_phone})</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -411,7 +406,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                     <Route size={14} className="telemetry-icon" aria-hidden="true" />
                     {order.estimated_distance_km && (
                       <span className="telemetry-item">
-                        <strong>{order.estimated_distance_km} km</strong> total distance
+                        <strong>{order.estimated_distance_km} km</strong> distance
                       </span>
                     )}
                     {order.estimated_distance_km && order.estimated_duration_minutes && (
@@ -419,26 +414,27 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                     )}
                     {order.estimated_duration_minutes && (
                       <span className="telemetry-item">
-                        <strong>~{order.estimated_duration_minutes} mins</strong> transit ETA
+                        <strong>~{order.estimated_duration_minutes} mins</strong> transit time
                       </span>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* Drop Stop */}
+              {/* Final Destination Stop */}
               <div className="journey-stop is-drop">
                 <div className="journey-indicator">
                   <span className="journey-dot drop-dot" />
                 </div>
                 <div className="journey-text">
-                  <div className="journey-stop-header">
-                    <span className="journey-sub">FINAL DESTINATION</span>
-                    {order.receiver_phone && (
-                      <span className="journey-contact-hint">Receiver: {order.receiver_phone}</span>
-                    )}
-                  </div>
+                  <span className="journey-sub">FINAL DESTINATION</span>
                   <p className="journey-address">{order.drop_location}</p>
+                  {order.receiver_phone && (
+                    <div className="journey-stop-contact">
+                      <span>Drop Contact:</span>
+                      <strong>{order.receiver_phone}</strong>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -462,8 +458,8 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                 <FileText size={18} aria-hidden="true" />
               </span>
               <div>
-                <h2 id="notes-card-heading">Delivery Notes &amp; Instructions</h2>
-                <p className="card-header-sub">Special access requirements, gate passes, or handling guidelines</p>
+                <h2 id="notes-card-heading">Delivery Notes &amp; Special Instructions</h2>
+                <p className="card-header-sub">Access guidelines, security procedures, or cargo handling</p>
               </div>
             </div>
 
@@ -474,22 +470,22 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               </div>
             ) : (
               <div className="notes-empty-wrap">
-                <FileText size={26} className="notes-empty-icon" aria-hidden="true" />
+                <FileText size={24} className="notes-empty-icon" aria-hidden="true" />
                 <p>No special delivery instructions or access notes were attached to this order.</p>
               </div>
             )}
           </section>
         </div>
 
-        {/* Right Column: Active Trip (if dispatched), Fleet Specs, Contacts */}
+        {/* Right Column: Active Trip (if any), Vehicle Specs & Contacts */}
         <div className="order-details-right">
           {/* Active Trip Highlights Card (When order is dispatched) */}
           {order.trip_number && (
             <section className="order-details-card order-trip-highlight-card" aria-labelledby="trip-highlight-heading">
               <div className="trip-highlight-header">
                 <div className="trip-highlight-badge">
-                  <Route size={16} aria-hidden="true" />
-                  <span>ACTIVE TRIP</span>
+                  <Route size={15} aria-hidden="true" />
+                  <span>DISPATCHED TRIP</span>
                 </div>
                 <span className="trip-highlight-status">
                   <span className="status-dot" aria-hidden="true" />
@@ -502,27 +498,27 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                   Trip #{order.trip_number}
                 </h3>
                 <p className="trip-highlight-desc">
-                  This order has been dispatched into an active trip. View live driver assignment, vehicle telemetry,
-                  and destination closing OTP on the Trip Details page.
+                  Driver and vehicle assigned. Live transit route, driver identity, and destination closing OTP are
+                  available on the Trip Details page.
                 </p>
               </div>
 
               <Link to={`/trips/${order.trip_number}`} className="trip-highlight-cta">
-                <span>Open Trip Details &amp; Closing OTP</span>
+                <span>View Trip Details &amp; Closing OTP</span>
                 <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </section>
           )}
 
-          {/* Vehicle and Requirements Card */}
+          {/* Vehicle and Fleet Requirements Card */}
           <section className="order-details-card" aria-labelledby="vehicle-card-heading">
             <div className="order-details-card-header">
               <span className="portal-section-icon">
                 <CarFront size={18} aria-hidden="true" />
               </span>
               <div>
-                <h2 id="vehicle-card-heading">Vehicle &amp; Fleet Requirements</h2>
-                <p className="card-header-sub">Capacity, vehicle tier, and fare estimation</p>
+                <h2 id="vehicle-card-heading">Vehicle &amp; Fleet Details</h2>
+                <p className="card-header-sub">Vehicle tier, passenger capacity, and pricing</p>
               </div>
             </div>
 
@@ -532,7 +528,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                   <CarFront size={22} aria-hidden="true" />
                 </div>
                 <div>
-                  <span className="vehicle-sub">REQUESTED VEHICLE</span>
+                  <span className="vehicle-sub">VEHICLE MODEL / TIER</span>
                   <h3 className="vehicle-model-name">
                     {order.vehicle_type ? capitalize(order.vehicle_type) : 'Standard Fleet'}
                   </h3>
@@ -558,17 +554,9 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                 )}
               </div>
             </div>
-
-            <div className="order-spec-row">
-              <span className="spec-label">DISPATCH STATUS</span>
-              <span className={`company-order-status is-${order.status}`}>
-                <span className="status-dot" aria-hidden="true" />
-                {statusLabels[order.status]}
-              </span>
-            </div>
           </section>
 
-          {/* Contact Information Card */}
+          {/* Contact & Coordination Card */}
           <section className="order-details-card" aria-labelledby="contacts-card-heading">
             <div className="order-details-card-header">
               <span className="portal-section-icon">
@@ -576,7 +564,7 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               </span>
               <div>
                 <h2 id="contacts-card-heading">Contact &amp; Coordination</h2>
-                <p className="card-header-sub">Point of contact for pickup and delivery handoff</p>
+                <p className="card-header-sub">Primary on-site contact for handover</p>
               </div>
             </div>
 
@@ -597,10 +585,25 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                 <div className="contact-phone-item">
                   <span className="contact-sub">PICKUP CONTACT PHONE</span>
                   {order.contact_phone ? (
-                    <a href={`tel:${order.contact_phone}`} className="phone-call-btn">
-                      <Phone size={14} aria-hidden="true" />
-                      <span>{order.contact_phone}</span>
-                    </a>
+                    <div className="phone-actions-wrap">
+                      <a href={`tel:${order.contact_phone}`} className="phone-call-btn">
+                        <Phone size={14} aria-hidden="true" />
+                        <span>{order.contact_phone}</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="phone-copy-btn"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(order.contact_phone!);
+                          setCopiedPhone(true);
+                          setTimeout(() => setCopiedPhone(false), 2000);
+                        }}
+                        title="Copy phone number"
+                        aria-label="Copy pickup contact phone number"
+                      >
+                        {copiedPhone ? <Check size={13} className="text-success" /> : <Copy size={13} />}
+                      </button>
+                    </div>
                   ) : (
                     <p className="contact-muted">Not provided</p>
                   )}
@@ -619,27 +622,6 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
             </div>
           </section>
         </div>
-      </div>
-
-      <div className="order-details-actions">
-        <Link to="/orders" className="action-btn-back">
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back to My Orders
-        </Link>
-        {order.status === 'received' && (
-          <Link
-            to={`/orders/${orderRef}/edit`}
-            className="action-btn-edit"
-            aria-label={`Edit Order #${orderRef}`}
-          >
-            <Pencil size={15} aria-hidden="true" />
-            Edit Order
-          </Link>
-        )}
-        <Link to="/orders/create" className="action-btn-new">
-          <Plus size={16} aria-hidden="true" />
-          Create New Order
-        </Link>
       </div>
     </>
   );
