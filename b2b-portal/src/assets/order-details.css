@@ -44,12 +44,20 @@
   min-width: min(100%, 460px);
 }
 
+.order-details-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
 .order-details-heading h1 {
   color: var(--on-surface);
   font-size: clamp(24px, 2vw + 0.3rem, 30px);
   font-weight: 800;
   letter-spacing: -0.02em;
-  margin: 0 0 6px;
+  margin: 0;
 }
 
 .order-details-heading .portal-eyebrow {
@@ -340,6 +348,113 @@
   height: 6px;
   border-radius: 50%;
   background: var(--error);
+}
+
+
+/* ─── Dispatched Trip Callout ──────────────────────────────────────────────── */
+.order-dispatched-trip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 22px;
+  margin-bottom: 24px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, var(--surface-container) 100%);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.trip-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.trip-bar-icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.trip-bar-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin-bottom: 2px;
+}
+
+.trip-bar-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--on-surface);
+  letter-spacing: -0.01em;
+}
+
+.trip-bar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.trip-bar-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  border: 1px solid color-mix(in srgb, #10b981 30%, transparent);
+  color: #10b981;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trip-bar-status-badge .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+}
+
+.view-trip-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 30%, transparent);
+  transition: all 0.15s ease;
+}
+
+.view-trip-action-btn:hover {
+  background: color-mix(in srgb, var(--primary) 85%, #000);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.view-trip-action-btn svg {
+  transition: transform 0.15s ease;
+}
+.view-trip-action-btn:hover svg {
+  transform: translateX(2px);
 }
 
 /* ─── Grid & Cards Layout ─────────────────────────────────────────────────── */
@@ -833,4 +948,287 @@
   .order-details-card {
     padding: 16px 18px;
   }
+}
+
+
+/* ─── Unified Status Stepper Wrap & Trip Pill ──────────────────────────────── */
+.status-stepper-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .status-stepper-wrap {
+    align-items: flex-start;
+    width: 100%;
+  }
+}
+
+.stepper-trip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, #10b981 14%, var(--surface-container-high));
+  border: 1px solid color-mix(in srgb, #10b981 30%, transparent);
+  color: #10b981;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+.stepper-trip-pill:hover {
+  background: color-mix(in srgb, #10b981 22%, var(--surface-container-high));
+  transform: translateY(-1px);
+}
+.trip-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px #10b981;
+}
+
+/* ─── Dispatched Trip Highlight Card (Right Column) ────────────────────────── */
+.order-trip-highlight-card {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(16, 185, 129, 0.06) 60%, var(--surface-container) 100%) !important;
+  border: 1.5px solid color-mix(in srgb, var(--primary) 40%, var(--border)) !important;
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--primary) 18%, transparent) !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.trip-highlight-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trip-highlight-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.trip-highlight-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  border: 1px solid color-mix(in srgb, #10b981 25%, transparent);
+  color: #10b981;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.trip-highlight-title {
+  margin: 8px 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--on-surface);
+  letter-spacing: -0.01em;
+}
+
+.trip-highlight-desc {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--on-surface-variant);
+}
+
+.trip-highlight-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #ffffff !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 35%, transparent);
+  transition: all 0.15s ease;
+  width: 100%;
+}
+.trip-highlight-cta:hover {
+  background: color-mix(in srgb, var(--primary) 85%, #000);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.trip-highlight-cta svg {
+  transition: transform 0.15s ease;
+}
+.trip-highlight-cta:hover svg {
+  transform: translateX(3px);
+}
+
+/* ─── Card Header Subtitles & Polish ───────────────────────────────────────── */
+.card-header-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* ─── Stop Header with Contact Hint ────────────────────────────────────────── */
+.journey-stop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.journey-contact-hint {
+  font-size: 11.5px;
+  color: var(--on-surface-variant);
+  font-weight: 500;
+}
+
+/* ─── Telemetry Chip Inside Route ──────────────────────────────────────────── */
+.journey-pill-wrap {
+  padding-left: 28px;
+  margin: 4px 0 12px;
+}
+
+.journey-telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--surface-container-high) 80%, var(--primary-container));
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border));
+  color: var(--on-surface);
+  font-size: 12.5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.journey-telemetry-pill .telemetry-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.journey-schedule-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-container-high) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  margin-top: 8px;
+}
+
+.schedule-icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.schedule-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schedule-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+.schedule-value {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+/* Contact phone item */
+.contact-phone-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.journey-stop-contact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface-container-high) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  width: fit-content;
+  flex-wrap: wrap;
+}
+
+.journey-stop-contact strong {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+.phone-actions-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.phone-actions-wrap .phone-call-btn {
+  margin-top: 0;
+}
+
+.phone-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface-container);
+  border: 1px solid var(--border);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.phone-copy-btn:hover {
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  border-color: var(--outline-variant);
+}
+
+.text-success {
+  color: #10b981 !important;
 }
