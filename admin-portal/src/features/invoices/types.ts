@@ -86,6 +86,7 @@ export interface VerificationDetailsResponse {
     email: string;
   } | null;
   current_status: StatementStatus;
+  current_step?: 'creator_signoff' | 'second_admin_verification' | 'completed';
   verifications: StatementVerification[];
   can_verify: boolean;
   restriction_reason?: string;

@@ -60,6 +60,7 @@ export class InvoicesService {
   async getVerificationDetails(statementId: number, currentAdminId?: number): Promise<any> {
     const statement = await this.getStatementById(statementId);
     const verifications = await this.invoicesRepository.findVerifications(statementId);
+    const approvedVerifications = verifications.filter((v) => v.status === 'approved');
 
     const isCreator = Boolean(
       currentAdminId && statement.created_by && Number(statement.created_by) === Number(currentAdminId)
@@ -69,20 +70,35 @@ export class InvoicesService {
     );
     const isAlreadyVerified = statement.status === 'verified' || statement.status === 'sent';
 
-    let canVerify = true;
+    let canVerify = false;
     let restrictionReason: string | undefined = undefined;
+    let currentStep: 'creator_signoff' | 'second_admin_verification' | 'completed' = 'creator_signoff';
 
-    if (isCreator) {
-      canVerify = false;
-      restrictionReason =
-        'The statement creator cannot verify their own statement. Dual-admin verification requires a different administrator.';
-    } else if (hasVerified) {
-      canVerify = false;
-      restrictionReason =
-        'You have already verified this statement. Dual-admin policy requires the second verification to be performed by a different administrator.';
-    } else if (isAlreadyVerified) {
+    if (isAlreadyVerified) {
+      currentStep = 'completed';
       canVerify = false;
       restrictionReason = 'This statement has already received dual-admin approval and is fully verified.';
+    } else if (approvedVerifications.length === 0) {
+      currentStep = 'creator_signoff';
+      if (isCreator) {
+        canVerify = true;
+      } else {
+        canVerify = false;
+        restrictionReason =
+          `Awaiting Creator Sign-Off. The administrator who created/consolidated this statement (${statement.creator_name || 'Admin #' + statement.created_by}) must review and approve it first.`;
+      }
+    } else if (approvedVerifications.length === 1) {
+      currentStep = 'second_admin_verification';
+      if (isCreator) {
+        canVerify = false;
+        restrictionReason =
+          'You have already approved this statement as Creator. Dual-admin policy requires the second verification to be signed off by a different administrator.';
+      } else if (hasVerified) {
+        canVerify = false;
+        restrictionReason = 'You have already submitted a verification decision for this statement.';
+      } else {
+        canVerify = true;
+      }
     }
 
     return {
@@ -95,6 +111,7 @@ export class InvoicesService {
           }
         : null,
       current_status: statement.status,
+      current_step: currentStep,
       verifications,
       can_verify: canVerify,
       restriction_reason: restrictionReason,
@@ -126,35 +143,51 @@ export class InvoicesService {
   ): Promise<{ verification: StatementVerification; statement: MonthlyStatement }> {
     const statement = await this.getStatementById(statementId);
     const existingVerifications = await this.invoicesRepository.findVerifications(statementId);
+    const approvedVerifications = existingVerifications.filter((v) => v.status === 'approved');
 
-    // Rule 1: Creator restriction - The admin who created the statement must not verify their own statement
-    if (statement.created_by && Number(statement.created_by) === Number(adminUserId)) {
-      this.logger.warn(
-        `[Invoice Verification Denied] Admin User ${adminUserId} is the creator of Statement ${statementId} and cannot verify it`,
-      );
-      throw new BadRequestException({
-        code: ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED,
-        message: 'The statement creator cannot verify their own statement. Dual-admin verification requires a different administrator.',
-      });
-    }
-
-    // Rule 2: Verifier restriction - Second verification must be performed by a different admin
+    // Rule 1: Prevent duplicate verification by same user
     if (existingVerifications.some((v) => Number(v.verified_by) === Number(adminUserId))) {
       this.logger.warn(
-        `[Invoice Verification Failure] Admin User ${adminUserId} denied dual verification on Statement ${statementId}`,
+        `[Invoice Verification Duplicate] Admin User ${adminUserId} already submitted a verification decision for Statement ${statementId}`,
       );
       throw new BadRequestException({
         code: ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED,
-        message: MESSAGES.INVOICES.SAME_ADMIN_VERIFICATION_DENIED,
+        message: 'You have already submitted a verification decision for this statement.',
       });
     }
 
-    // Rule 3: Do not re-verify already finalized statements
+    // Rule 2: Prevent re-verification of already verified / sent statements
     if (statement.status === 'verified' || statement.status === 'sent') {
       throw new BadRequestException({
         code: ERROR_CODES.VALIDATION_ERROR,
-        message: 'Statement has already been dual-verified and approved.',
+        message: 'Statement has already received dual-admin approval and is fully verified.',
       });
+    }
+
+    // Rule 3: Step 1 (Creator Approval) - Must be approved by statement creator
+    if (approvedVerifications.length === 0) {
+      if (statement.created_by && Number(statement.created_by) !== Number(adminUserId)) {
+        this.logger.warn(
+          `[Invoice Verification Denied] Admin User ${adminUserId} is not the creator of Statement ${statementId} (Created by ${statement.created_by})`,
+        );
+        throw new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message:
+            `The initial statement verification must be performed by the statement creator (${statement.creator_name || 'Admin #' + statement.created_by}).`,
+        });
+      }
+    } else if (approvedVerifications.length === 1) {
+      // Rule 4: Step 2 (Second Admin Verification) - Must be approved by a DIFFERENT administrator
+      if (statement.created_by && Number(statement.created_by) === Number(adminUserId)) {
+        this.logger.warn(
+          `[Invoice Verification Denied] Admin User ${adminUserId} is the creator of Statement ${statementId} and cannot perform second verification`,
+        );
+        throw new BadRequestException({
+          code: ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED,
+          message:
+            'Dual-admin policy requires the second verification to be performed by a different administrator (segregation of duties).',
+        });
+      }
     }
 
     const verification = await this.invoicesRepository.addVerification(
@@ -167,9 +200,9 @@ export class InvoicesService {
     let nextStatus: MonthlyStatement['status'] = statement.status;
     if (dto.status === 'rejected') {
       nextStatus = 'draft';
-    } else if (existingVerifications.length === 0) {
+    } else if (approvedVerifications.length === 0 && dto.status === 'approved') {
       nextStatus = 'pending_second_verification';
-    } else if (existingVerifications.length >= 1 && dto.status === 'approved') {
+    } else if (approvedVerifications.length >= 1 && dto.status === 'approved') {
       nextStatus = 'verified';
     }
 

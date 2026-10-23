@@ -109,8 +109,8 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
     });
   });
 
-  describe('ADM-306: Two-Admin Verification Governance', () => {
-    it('verifies that statement creator is flagged as ineligible for verification', async () => {
+  describe('ADM-306: Two-Admin Verification Governance (Creator + Second Admin)', () => {
+    it('verifies that statement creator is eligible for initial review (Step 1)', async () => {
       const originalFetch = globalThis.fetch;
       const mockAuditData: VerificationDetailsResponse = {
         statement: {
@@ -129,12 +129,11 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
         },
         creator: { id: 1, name: 'Admin Creator', email: 'creator@hired.com' },
         current_status: 'draft',
+        current_step: 'creator_signoff',
         verifications: [],
-        can_verify: false,
+        can_verify: true,
         is_creator: true,
         has_verified: false,
-        restriction_reason:
-          'The statement creator cannot verify their own statement. Dual-admin verification requires a different administrator.',
       };
 
       globalThis.fetch = async () => {
@@ -148,14 +147,14 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
         const api = new StatementsApi();
         const audit = await api.getVerificationDetails(1);
         assert.equal(audit.is_creator, true);
-        assert.equal(audit.can_verify, false);
-        assert.ok(audit.restriction_reason?.includes('creator'));
+        assert.equal(audit.can_verify, true);
+        assert.equal(audit.current_step, 'creator_signoff');
       } finally {
         globalThis.fetch = originalFetch;
       }
     });
 
-    it('verifies that first verifier is flagged as ineligible for second verification (dual-admin separation)', async () => {
+    it('verifies that non-creator is flagged as awaiting Creator sign-off during Step 1', async () => {
       const originalFetch = globalThis.fetch;
       const mockAuditData: VerificationDetailsResponse = {
         statement: {
@@ -167,29 +166,20 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
           total_amount: 50000,
           total_expenses: 2000,
           net_amount: 52000,
-          status: 'pending_second_verification',
+          status: 'draft',
           created_by: 1,
           created_at: '2026-10-01',
-          updated_at: '2026-10-02',
+          updated_at: '2026-10-01',
         },
         creator: { id: 1, name: 'Admin Creator', email: 'creator@hired.com' },
-        current_status: 'pending_second_verification',
-        verifications: [
-          {
-            id: 1,
-            statement_id: 1,
-            verified_by: 2,
-            verifier_name: 'Admin Verifier 1',
-            status: 'approved',
-            comments: 'Passed first level audit',
-            verified_at: '2026-10-02T10:00:00Z',
-          },
-        ],
+        current_status: 'draft',
+        current_step: 'creator_signoff',
+        verifications: [],
         can_verify: false,
         is_creator: false,
-        has_verified: true,
+        has_verified: false,
         restriction_reason:
-          'You have already verified this statement. Dual-admin policy requires the second verification to be performed by a different administrator.',
+          'Awaiting Creator Sign-Off. The administrator who created/consolidated this statement must review and approve it first.',
       };
 
       globalThis.fetch = async () => {
@@ -202,9 +192,9 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
       try {
         const api = new StatementsApi();
         const audit = await api.getVerificationDetails(1);
-        assert.equal(audit.has_verified, true);
+        assert.equal(audit.is_creator, false);
         assert.equal(audit.can_verify, false);
-        assert.ok(audit.restriction_reason?.includes('already verified'));
+        assert.ok(audit.restriction_reason?.includes('Creator'));
       } finally {
         globalThis.fetch = originalFetch;
       }

@@ -3,13 +3,11 @@ import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { useAuth } from '../../auth/hooks/useAuth';
 import { statementsApi } from '../services/statementsApi';
 import { MonthlyStatement } from '../types';
 import { StatementsMetrics } from '../components/StatementsMetrics';
 import { StatementStatusBadge } from '../components/StatementStatusBadge';
-import { StatementDetailsModal } from '../components/StatementDetailsModal';
-import { StatementVerificationModal } from '../components/StatementVerificationModal';
+import { StatementDossierModal } from '../components/StatementDossierModal';
 import { ConsolidateStatementModal } from '../components/ConsolidateStatementModal';
 
 const MONTH_NAMES = [
@@ -29,7 +27,6 @@ const MONTH_NAMES = [
 ];
 
 export const InvoicesPage: React.FC = () => {
-  const { user } = useAuth();
   const [statements, setStatements] = useState<MonthlyStatement[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,9 +36,8 @@ export const InvoicesPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedYear, setSelectedYear] = useState<string>('all');
 
-  // Modals
-  const [detailsStatementId, setDetailsStatementId] = useState<number | null>(null);
-  const [verifyStatementId, setVerifyStatementId] = useState<number | null>(null);
+  // Unified Dossier Modal
+  const [selectedStatementId, setSelectedStatementId] = useState<number | null>(null);
   const [isConsolidateOpen, setIsConsolidateOpen] = useState<boolean>(false);
 
   // Toast feedback
@@ -80,15 +76,15 @@ export const InvoicesPage: React.FC = () => {
     );
     fetchStatements();
     // Also refresh details modal if open
-    if (detailsStatementId === updatedStatement.id) {
-      setDetailsStatementId(updatedStatement.id);
+    if (selectedStatementId === updatedStatement.id) {
+      setSelectedStatementId(updatedStatement.id);
     }
   };
 
   const handleConsolidateSuccess = (newStatement: MonthlyStatement) => {
     showToast(`Month-end statement #${newStatement.id} consolidated successfully!`);
     fetchStatements();
-    setDetailsStatementId(newStatement.id);
+    setSelectedStatementId(newStatement.id);
   };
 
   // Filtered statements
@@ -120,8 +116,6 @@ export const InvoicesPage: React.FC = () => {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
-
-  const currentUserId = user?.id ? Number(user.id) : null;
 
   return (
     <PageContainer>
@@ -297,9 +291,6 @@ export const InvoicesPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredStatements.map((stmt, idx) => {
-                  const isCreator = Boolean(
-                    currentUserId && stmt.created_by && Number(stmt.created_by) === currentUserId
-                  );
                   const isPendingVerification =
                     stmt.status === 'draft' || stmt.status === 'pending_second_verification';
 
@@ -377,37 +368,19 @@ export const InvoicesPage: React.FC = () => {
 
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end">
                           <Button
-                            variant="secondary"
+                            variant={isPendingVerification ? 'primary' : 'secondary'}
                             size="sm"
-                            onClick={() => setDetailsStatementId(stmt.id)}
+                            onClick={() => setSelectedStatementId(stmt.id)}
                             leftIcon={
-                              <span className="material-symbols-outlined text-[16px]">visibility</span>
+                              <span className="material-symbols-outlined text-[16px]">
+                                {isPendingVerification ? 'verified_user' : 'visibility'}
+                              </span>
                             }
                           >
-                            Details
+                            {isPendingVerification ? 'Review & Verify' : 'View Dossier'}
                           </Button>
-
-                          {isPendingVerification && (
-                            <Button
-                              variant={isCreator ? 'outline' : 'primary'}
-                              size="sm"
-                              onClick={() => setVerifyStatementId(stmt.id)}
-                              leftIcon={
-                                <span className="material-symbols-outlined text-[16px]">
-                                  verified_user
-                                </span>
-                              }
-                              title={
-                                isCreator
-                                  ? 'As creator, you cannot verify your own statement'
-                                  : 'Review & Verify Statement'
-                              }
-                            >
-                              Verify
-                            </Button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -419,25 +392,12 @@ export const InvoicesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Statement Details Dossier Modal */}
-      {detailsStatementId && (
-        <StatementDetailsModal
-          isOpen={Boolean(detailsStatementId)}
-          onClose={() => setDetailsStatementId(null)}
-          statementId={detailsStatementId}
-          onOpenVerification={(id) => {
-            setDetailsStatementId(null);
-            setVerifyStatementId(id);
-          }}
-        />
-      )}
-
-      {/* Two-Admin Statement Verification Modal */}
-      {verifyStatementId && (
-        <StatementVerificationModal
-          isOpen={Boolean(verifyStatementId)}
-          onClose={() => setVerifyStatementId(null)}
-          statementId={verifyStatementId}
+      {/* Unified Statement Dossier & Verification Modal */}
+      {selectedStatementId && (
+        <StatementDossierModal
+          isOpen={Boolean(selectedStatementId)}
+          onClose={() => setSelectedStatementId(null)}
+          statementId={selectedStatementId}
           onSuccess={handleVerificationSuccess}
         />
       )}

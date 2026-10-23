@@ -125,29 +125,28 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
     });
   });
 
-  describe('ADM-306: Two-Admin Verification Guard & Creator Restriction', () => {
-    it('strictly forbids the statement creator from verifying their own statement', async () => {
-      // mockStatement.created_by is 1, caller is Admin 1
+  describe('ADM-306: Two-Admin Verification (Creator + Second Admin)', () => {
+    it('requires the statement creator (Admin 1) to perform initial verification (Step 1)', async () => {
+      // Caller is Admin 2 (not creator, who is Admin 1)
       await expect(
-        service.verifyInvoice(101, 1, { status: 'approved', comments: 'Self verification attempt' }),
+        service.verifyInvoice(101, 2, { status: 'approved', comments: 'Premature peer verification attempt' }),
       ).rejects.toThrow(BadRequestException);
 
       try {
-        await service.verifyInvoice(101, 1, { status: 'approved' });
+        await service.verifyInvoice(101, 2, { status: 'approved' });
       } catch (err: any) {
-        expect(err.response.code).toBe(ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED);
+        expect(err.response.code).toBe(ERROR_CODES.VALIDATION_ERROR);
         expect(err.response.message).toContain('creator');
       }
     });
 
-    it('allows a different administrator to perform the first verification', async () => {
-      // Caller is Admin 2 (created_by is 1)
+    it('allows statement creator (Admin 1) to approve initial verification (Step 1)', async () => {
       const mockVerification: StatementVerification = {
         id: 1,
         statement_id: 101,
-        verified_by: 2,
+        verified_by: 1,
         status: 'approved',
-        comments: 'First admin review approved by Admin 2',
+        comments: 'Creator initial verification sign-off',
         verified_at: new Date(),
       };
       repository.addVerification.mockResolvedValueOnce(mockVerification);
@@ -156,16 +155,16 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         status: 'pending_second_verification',
       });
 
-      const result = await service.verifyInvoice(101, 2, {
+      const result = await service.verifyInvoice(101, 1, {
         status: 'approved',
-        comments: 'First admin review approved by Admin 2',
+        comments: 'Creator initial verification sign-off',
       });
 
       expect(repository.addVerification).toHaveBeenCalledWith(
         101,
-        2,
+        1,
         'approved',
-        'First admin review approved by Admin 2',
+        'Creator initial verification sign-off',
       );
       expect(repository.updateStatementStatus).toHaveBeenCalledWith(
         101,
@@ -174,21 +173,21 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       expect(result.statement.status).toBe('pending_second_verification');
     });
 
-    it('strictly forbids the same administrator from performing second verification', async () => {
-      // Statement already verified by Admin 2
+    it('strictly forbids the statement creator from performing second verification', async () => {
+      // Step 1 already verified by Admin 1 (Creator)
       repository.findVerifications.mockResolvedValueOnce([
         {
           id: 1,
           statement_id: 101,
-          verified_by: 2,
+          verified_by: 1,
           status: 'approved',
           verified_at: new Date(),
         },
       ]);
 
-      // Admin 2 attempts second verification
+      // Admin 1 attempts second verification
       await expect(
-        service.verifyInvoice(101, 2, { status: 'approved', comments: 'Second attempt' }),
+        service.verifyInvoice(101, 1, { status: 'approved', comments: 'Self second attempt' }),
       ).rejects.toThrow(BadRequestException);
 
       try {
@@ -196,25 +195,24 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
           {
             id: 1,
             statement_id: 101,
-            verified_by: 2,
+            verified_by: 1,
             status: 'approved',
             verified_at: new Date(),
           },
         ]);
-        await service.verifyInvoice(101, 2, { status: 'approved' });
+        await service.verifyInvoice(101, 1, { status: 'approved' });
       } catch (err: any) {
         expect(err.response.code).toBe(ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED);
-        expect(err.response.message).toBe(MESSAGES.INVOICES.SAME_ADMIN_VERIFICATION_DENIED);
       }
     });
 
-    it('allows a second distinct administrator (Admin 3) to complete dual verification', async () => {
-      // Statement has 1 verification by Admin 2
+    it('allows a second distinct administrator (Admin 2) to complete dual verification', async () => {
+      // Step 1 verified by Admin 1 (Creator)
       repository.findVerifications.mockResolvedValueOnce([
         {
           id: 1,
           statement_id: 101,
-          verified_by: 2,
+          verified_by: 1,
           status: 'approved',
           verified_at: new Date(),
         },
@@ -223,9 +221,9 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       const secondVerification: StatementVerification = {
         id: 2,
         statement_id: 101,
-        verified_by: 3,
+        verified_by: 2,
         status: 'approved',
-        comments: 'Second admin sign-off verified',
+        comments: 'Second admin independent audit completed',
         verified_at: new Date(),
       };
       repository.addVerification.mockResolvedValueOnce(secondVerification);
@@ -234,9 +232,9 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         status: 'verified',
       });
 
-      const result = await service.verifyInvoice(101, 3, {
+      const result = await service.verifyInvoice(101, 2, {
         status: 'approved',
-        comments: 'Second admin sign-off verified',
+        comments: 'Second admin independent audit completed',
       });
 
       expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'verified');
@@ -244,32 +242,36 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
     });
 
     it('provides accurate verification status and restriction reasons in getVerificationDetails', async () => {
-      // 1. For creator Admin 1
+      // 1. In Step 1: Creator Admin 1 is eligible
       const creatorAudit = await service.getVerificationDetails(101, 1);
       expect(creatorAudit.is_creator).toBe(true);
-      expect(creatorAudit.can_verify).toBe(false);
-      expect(creatorAudit.restriction_reason).toContain('creator');
+      expect(creatorAudit.can_verify).toBe(true);
+      expect(creatorAudit.current_step).toBe('creator_signoff');
 
-      // 2. For non-creator Admin 2 (before verifying)
-      const eligibleAudit = await service.getVerificationDetails(101, 2);
-      expect(eligibleAudit.is_creator).toBe(false);
-      expect(eligibleAudit.has_verified).toBe(false);
-      expect(eligibleAudit.can_verify).toBe(true);
+      // 2. In Step 1: Non-creator Admin 2 is not eligible yet
+      const nonCreatorAudit = await service.getVerificationDetails(101, 2);
+      expect(nonCreatorAudit.is_creator).toBe(false);
+      expect(nonCreatorAudit.can_verify).toBe(false);
+      expect(nonCreatorAudit.restriction_reason).toContain('Creator');
 
-      // 3. For Admin 2 after first verification
-      repository.findVerifications.mockResolvedValueOnce([
+      // 3. In Step 2: Step 1 is done by Creator Admin 1
+      repository.findVerifications.mockResolvedValue([
         {
           id: 1,
           statement_id: 101,
-          verified_by: 2,
+          verified_by: 1,
           status: 'approved',
           verified_at: new Date(),
         },
       ]);
-      const prevVerifierAudit = await service.getVerificationDetails(101, 2);
-      expect(prevVerifierAudit.has_verified).toBe(true);
-      expect(prevVerifierAudit.can_verify).toBe(false);
-      expect(prevVerifierAudit.restriction_reason).toContain('already verified');
+      const secondAdminAudit = await service.getVerificationDetails(101, 2);
+      expect(secondAdminAudit.current_step).toBe('second_admin_verification');
+      expect(secondAdminAudit.can_verify).toBe(true);
+
+      // 4. In Step 2: Creator Admin 1 cannot verify again
+      const creatorInStep2Audit = await service.getVerificationDetails(101, 1);
+      expect(creatorInStep2Audit.can_verify).toBe(false);
+      expect(creatorInStep2Audit.restriction_reason).toContain('Creator');
     });
   });
 });
