@@ -22,6 +22,8 @@ import {
   CompanyLoginDto,
   DriverLoginDto,
   DriverRegisterDto,
+  DriverForgotPasswordDto,
+  DriverResetPasswordDto,
   CompanyForgotPasswordDto,
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
@@ -639,6 +641,162 @@ export class AuthService {
     await this.authRepository.revokeAllUserRefreshTokens(user.id);
 
     this.logger.log(`[Reset Password] Password successfully updated for company user: ${email} (ID: ${user.id})`);
+
+    return {
+      message: 'Password has been reset successfully. You can now log in with your new password.',
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // DRIVER FORGOT PASSWORD FLOW
+  // ─────────────────────────────────────────────────────────────
+
+  /**
+   * Request a password reset OTP for a driver.
+   * Always returns a generic success message — never reveals whether the phone exists.
+   * The admin OTP bypass setting is passed from the controller (which has SettingsService injected).
+   *
+   * @param dto         DriverForgotPasswordDto { phone }
+   * @param settings    Driver auth settings { otpVerificationEnabled, demoOtp } from the controller
+   */
+  async driverForgotPassword(
+    dto: DriverForgotPasswordDto,
+    settings?: { otpVerificationEnabled: boolean; demoOtp?: string },
+  ): Promise<{ message: string; bypass?: boolean; demoOtp?: string; otpVerificationEnabled?: boolean }> {
+    const normalizedPhone = dto.phone.trim();
+
+    // Security: always return the same generic message regardless of whether the phone exists
+    const genericResponse = {
+      message: 'If an account exists for this phone, you will receive an OTP to reset your password.',
+    };
+
+    // Look up the driver by phone
+    const user = await this.authRepository.findByPhone(normalizedPhone);
+
+    // If not found or not a driver, return generic success (prevent account enumeration)
+    if (!user || user.role !== 'driver') {
+      this.logger.warn(`[Driver Forgot Password] No driver account found for phone: ${normalizedPhone}`);
+      return genericResponse;
+    }
+
+    // If the account is suspended/blocked/inactive, return generic success without revealing
+    if (user.status === 'suspended' || user.status === 'blocked' || user.status === 'inactive') {
+      this.logger.warn(`[Driver Forgot Password] Driver account not active for phone: ${normalizedPhone} (status: ${user.status})`);
+      return genericResponse;
+    }
+
+    // Check admin OTP bypass setting
+    if (settings && !settings.otpVerificationEnabled) {
+      this.logger.log(`[Driver Forgot Password] OTP verification bypassed by admin for phone: ${normalizedPhone}`);
+      return {
+        ...genericResponse,
+        bypass: true,
+        demoOtp: settings.demoOtp,
+        otpVerificationEnabled: false,
+      };
+    }
+
+    // Strict mode: generate and store the phone OTP
+    await this.otpsService.sendPhoneOtp(normalizedPhone, 'driver_password_reset');
+    this.logger.log(`[Driver Forgot Password] OTP generated for driver phone: ${normalizedPhone}`);
+
+    return {
+      ...genericResponse,
+      otpVerificationEnabled: true,
+    };
+  }
+
+  /**
+   * Reset a driver's password using a verified OTP.
+   * The admin OTP bypass setting is passed from the controller.
+   *
+   * @param dto         DriverResetPasswordDto { phone, otp, newPassword, confirmPassword }
+   * @param settings    Driver auth settings { otpVerificationEnabled, demoOtp } from the controller
+   */
+  async driverResetPassword(
+    dto: DriverResetPasswordDto,
+    settings?: { otpVerificationEnabled: boolean; demoOtp?: string },
+  ): Promise<{ message: string }> {
+    const phone = dto.phone.trim();
+
+    // ── Password validation (mirrors companyResetPassword) ──
+    if (!dto.newPassword || dto.newPassword.length < 8) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password must be at least 8 characters long',
+      });
+    }
+
+    if (dto.newPassword.length > 100) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password cannot exceed 100 characters',
+      });
+    }
+
+    if (!dto.newPassword.trim()) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password cannot contain only spaces',
+      });
+    }
+
+    if (!dto.confirmPassword) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Confirm password is required',
+      });
+    }
+
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException({
+        code: 'PASSWORDS_DO_NOT_MATCH',
+        message: 'New password and confirm password do not match',
+      });
+    }
+
+    // ── Look up driver by phone ──
+    const user = await this.authRepository.findByPhone(phone);
+
+    // If not found or not a driver, throw INVALID_OTP (don't reveal account doesn't exist)
+    if (!user || user.role !== 'driver') {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
+
+    // ── OTP verification (bypass or strict mode) ──
+    if (settings && !settings.otpVerificationEnabled) {
+      // Admin bypass mode: accept only the admin-configured demo OTP
+      const allowedCode = (settings.demoOtp || '123456').trim();
+      if (dto.otp !== allowedCode) {
+        throw new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: `Invalid code. Admin verification bypass is active; enter code: ${allowedCode}`,
+        });
+      }
+      this.logger.warn(`[Driver Reset Password] Admin bypass OTP accepted for phone: ${phone}`);
+    } else {
+      // Strict mode: verify the phone OTP via OtpsService
+      try {
+        await this.otpsService.verifyPhoneOtp(phone, dto.otp, 'driver_password_reset');
+      } catch (err: any) {
+        throw new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        });
+      }
+    }
+
+    // ── Hash and update password ──
+    const passwordHash = await PasswordUtil.hash(dto.newPassword);
+    await this.authRepository.updatePassword(user.id, passwordHash);
+
+    // ── Revoke all active sessions for security ──
+    await this.authRepository.revokeAllUserRefreshTokens(user.id);
+
+    this.logger.log(`[Driver Reset Password] Password successfully updated for driver phone: ${phone} (ID: ${user.id})`);
 
     return {
       message: 'Password has been reset successfully. You can now log in with your new password.',

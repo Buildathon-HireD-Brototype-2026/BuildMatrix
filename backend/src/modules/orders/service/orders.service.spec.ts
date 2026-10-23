@@ -246,5 +246,57 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
         }),
       ).rejects.toThrow(NotFoundException);
     });
+
+    it('should create manual order with scheduled_at, passenger_count and receiver_phone', async () => {
+      const futureDate = new Date(Date.now() + 86400000).toISOString();
+      const result = await service.createOrder({
+        company_id: 10,
+        pickup_location: 'MG Road, Kochi',
+        drop_location: 'Infopark, Kakkanad',
+        scheduled_at: futureDate,
+        passenger_count: 3,
+        vehicle_type: 'suv',
+        contact_person: 'Anil Kumar',
+        contact_phone: '+91 9876543210',
+        receiver_phone: '+91 9876543211',
+        notes: 'VIP client from WhatsApp booking',
+      });
+      expect(result).toBeDefined();
+      expect(mockOrdersRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          company_id: 10,
+          pickup_location: 'MG Road, Kochi',
+          drop_location: 'Infopark, Kakkanad',
+          passenger_count: 3,
+          vehicle_type: 'suv',
+          contact_person: 'Anil Kumar',
+          contact_phone: '+91 9876543210',
+          receiver_phone: '+91 9876543211',
+          notes: 'VIP client from WhatsApp booking',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException if scheduled_at is in the past', async () => {
+      const pastDate = new Date(Date.now() - 86400000).toISOString();
+      await expect(
+        service.createOrder({
+          company_id: 10,
+          pickup_location: 'MG Road',
+          drop_location: 'Airport',
+          scheduled_at: pastDate,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if neither scheduled_at nor date/time provided', async () => {
+      await expect(
+        service.createOrder({
+          company_id: 10,
+          pickup_location: 'MG Road',
+          drop_location: 'Airport',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 });

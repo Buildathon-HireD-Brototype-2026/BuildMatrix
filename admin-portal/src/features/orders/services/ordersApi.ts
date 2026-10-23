@@ -1,6 +1,12 @@
 import { apiClient } from '../../../services/apiClient';
 import { ApiResponse } from '../../../types/common';
-import { AdminOrder, AcceptOrderPayload, RejectOrderPayload, OrderQueryParams } from '../types';
+import {
+  AdminOrder,
+  AcceptOrderPayload,
+  RejectOrderPayload,
+  OrderQueryParams,
+  CreateManualOrderPayload,
+} from '../types';
 
 export interface AssignableDriver {
   id: number;
@@ -72,6 +78,18 @@ export class OrdersApi {
       return res;
     }
     return [];
+  }
+
+  /**
+   * Create an order manually on behalf of a company.
+   * Endpoint: POST /api/v1/admin/orders
+   */
+  async create(payload: CreateManualOrderPayload): Promise<AdminOrder> {
+    const res = await apiClient.post<ApiResponse<AdminOrder> | AdminOrder>('/admin/orders', payload);
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as AdminOrder;
   }
 
   /**

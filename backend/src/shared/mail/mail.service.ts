@@ -208,7 +208,7 @@ export class MailService {
       requestedDate: string | Date;
       requestedTime: string;
       vehicleType?: string;
-      tripAmount: number;
+      tripAmount: number | string;
     },
   ): Promise<boolean> {
     const fromName = process.env.SMTP_FROM || 'HireD Logistics <noreply@hired.com>';
@@ -217,11 +217,12 @@ export class MailService {
     const formattedDate = details.requestedDate instanceof Date
       ? details.requestedDate.toISOString().split('T')[0]
       : String(details.requestedDate);
+    const numericAmount = Number(details.tripAmount) || 0;
 
     const textContent =
       `Hello ${nameStr},\n\n` +
       `Great news! Your freight order #${details.orderId} has been accepted by HireD dispatch.\n\n` +
-      `Trip #${details.tripId} has been created with fare: ₹${details.tripAmount.toFixed(2)}.\n\n` +
+      `Trip #${details.tripId} has been created with fare: ₹${numericAmount.toFixed(2)}.\n\n` +
       `Route: ${details.pickupLocation} → ${details.dropLocation}\n` +
       `Schedule: ${formattedDate} at ${details.requestedTime}\n\n` +
       `You can track trip status in real-time through the HireD Company Portal.\n\n` +
@@ -241,7 +242,7 @@ export class MailService {
 
         <div style="background-color: #ebf8ff; border-left: 4px solid #3182ce; padding: 14px 18px; border-radius: 6px; margin: 20px 0;">
           <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #2b6cb0; margin-bottom: 4px;">Agreed Fare</div>
-          <div style="font-size: 20px; font-weight: 700; color: #1a365d;">₹${details.tripAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+          <div style="font-size: 20px; font-weight: 700; color: #1a365d;">₹${numericAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
         </div>
 
         <div style="background-color: #f7fafc; border: 1px solid #edf2f7; border-radius: 8px; padding: 16px; margin: 20px 0;">

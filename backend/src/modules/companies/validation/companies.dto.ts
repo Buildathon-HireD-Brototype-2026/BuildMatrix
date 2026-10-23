@@ -1,7 +1,7 @@
-﻿import {
+import {
   IsString, IsNotEmpty, IsEmail, IsOptional,
   IsNumber, Min, Max, IsIn, IsArray, IsBoolean,
-  IsEnum, IsInt, Matches, MaxLength,
+  IsEnum, IsInt, Matches, MaxLength, MinLength,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { CompanyStatus } from "../model/companies.model";
@@ -24,6 +24,16 @@ export class CreateCompanyDto {
   @IsEmail({}, { message: "Must be a valid company email address" })
   @IsNotEmpty({ message: "Company email address is required" })
   email: string;
+
+  @ApiPropertyOptional({
+    description: "Initial login password for company portal account (minimum 8 characters)",
+    example: "SecurePartner123!",
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(8, { message: "Password must be at least 8 characters long" })
+  @MaxLength(100, { message: "Password must be 100 characters or fewer" })
+  password?: string;
 
   @ApiPropertyOptional({ description: "Contact phone number", example: "9876543210" })
   @IsOptional()
