@@ -1,6 +1,7 @@
 import axios from 'axios';
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
   CarFront,
   Check,
@@ -10,7 +11,6 @@ import {
   Copy,
   FileText,
   IndianRupee,
-  KeyRound,
   LoaderCircle,
   MapPin,
   Pencil,
@@ -228,7 +228,7 @@ function OrderDetailsContent({
 
 function OrderDetailsView({ order }: { order: CompanyOrder }) {
   const location = useLocation();
-  const [copiedOtp, setCopiedOtp] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
   const isJustUpdated = Boolean((location.state as any)?.updated);
   const orderRef = order.order_number || order.id;
 
@@ -252,7 +252,32 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
       <div className="portal-page-heading order-details-heading">
         <div>
           <p className="portal-eyebrow">Company order</p>
-          <h1 id="order-details-title">Order #{orderRef}</h1>
+          <div className="order-details-title-row">
+            <h1 id="order-details-title">Order #{orderRef}</h1>
+            <button
+              type="button"
+              className="order-copy-chip"
+              onClick={() => {
+                navigator.clipboard?.writeText(String(orderRef));
+                setCopiedRef(true);
+                setTimeout(() => setCopiedRef(false), 2000);
+              }}
+              title="Copy Order ID"
+              aria-label={`Copy order ID ${orderRef}`}
+            >
+              {copiedRef ? (
+                <>
+                  <Check size={12} className="text-success" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={12} aria-hidden="true" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
           <p className="portal-page-description">
             {order.created_at ? `Created on ${formatDateTime(order.created_at)}` : 'Transport request details and current dispatch status.'}
           </p>
@@ -325,134 +350,28 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
         )}
       </section>
 
-      {/* Trip Completion OTP Card if trip exists with closing_otp */}
-      {order.closing_otp && (
-        <section
-          className="order-details-card"
-          style={{
-            marginBottom: '24px',
-            border: order.trip_status === 'completed' ? '1px solid var(--border)' : '1.5px solid var(--primary)',
-            background: order.trip_status === 'completed'
-              ? 'var(--surface-container-high)'
-              : 'linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)) 0%, var(--surface) 100%)',
-            boxShadow: order.trip_status === 'completed' ? 'none' : '0 4px 16px -2px rgba(99, 102, 241, 0.15)',
-          }}
-          aria-labelledby="order-otp-card-heading"
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  backgroundColor: order.trip_status === 'completed'
-                    ? 'color-mix(in srgb, #10b981 15%, transparent)'
-                    : 'color-mix(in srgb, var(--primary) 20%, transparent)',
-                  color: order.trip_status === 'completed' ? '#10b981' : 'var(--primary)',
-                }}
-              >
-                <KeyRound size={20} />
-              </span>
-              <div>
-                <h2 id="order-otp-card-heading" style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
-                  Trip Completion Verification OTP
-                </h2>
-                <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
-                  {order.trip_number ? `Linked to Trip #${order.trip_number} · ` : ''}D-09 Delivery Security Authorization Code
-                </span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              {order.trip_number && (
-                <Link
-                  to={`/trips/${order.trip_number}`}
-                  className="company-orders-button"
-                  style={{ padding: '6px 12px', fontSize: '12px' }}
-                >
-                  View Trip
-                </Link>
-              )}
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  padding: '3px 10px',
-                  borderRadius: '999px',
-                  background: order.trip_status === 'completed'
-                    ? 'color-mix(in srgb, #10b981 15%, transparent)'
-                    : 'color-mix(in srgb, var(--primary) 15%, transparent)',
-                  color: order.trip_status === 'completed' ? '#10b981' : 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                {order.trip_status === 'completed' ? <CheckCircle2 size={12} /> : <ShieldAlert size={12} />}
-                {order.trip_status === 'completed' ? 'Verified & Closed' : 'Active Passcode'}
-              </span>
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '14px 20px',
-              borderRadius: '10px',
-              backgroundColor: 'var(--surface-container-high)',
-              border: '1px solid var(--border)',
-            }}
-          >
+      {/* Active Trip Callout (OTP is viewed on the Trip Details page) */}
+      {order.trip_number && (
+        <section className="order-dispatched-trip-bar" aria-label="Dispatched Trip Information">
+          <div className="trip-bar-left">
+            <span className="trip-bar-icon-wrap" aria-hidden="true">
+              <Route size={18} />
+            </span>
             <div>
-              <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--on-surface-variant)', fontWeight: 600 }}>
-                Delivery Completion Code (Give to Driver)
-              </div>
-              <div
-                style={{
-                  fontSize: '30px',
-                  fontWeight: 800,
-                  fontFamily: 'monospace',
-                  letterSpacing: '0.3em',
-                  color: order.trip_status === 'completed' ? 'var(--on-surface-variant)' : 'var(--primary)',
-                  marginTop: '4px',
-                }}
-              >
-                {order.closing_otp}
-              </div>
+              <span className="trip-bar-eyebrow">ACTIVE DISPATCHED TRIP</span>
+              <h4 className="trip-bar-title">Trip #{order.trip_number}</h4>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (order.closing_otp) {
-                  navigator.clipboard.writeText(order.closing_otp);
-                  setCopiedOtp(true);
-                  setTimeout(() => setCopiedOtp(false), 2000);
-                }
-              }}
-              className="company-orders-button"
-              style={{
-                padding: '8px 16px',
-                fontSize: '13px',
-                fontWeight: 600,
-                gap: '6px',
-              }}
-              title="Copy OTP to clipboard"
-            >
-              {copiedOtp ? <Check size={15} className="text-emerald-500" /> : <Copy size={15} />}
-              <span>{copiedOtp ? 'Copied!' : 'Copy OTP'}</span>
-            </button>
           </div>
-
-          <p style={{ fontSize: '12px', color: 'var(--on-surface-variant)', lineHeight: 1.5, margin: '12px 0 0 0' }}>
-            💡 <strong>Company Partner Notice:</strong> Provide this 6-digit passcode to the driver upon vehicle arrival and goods unloading. The driver enters this into their driver mobile app to verify destination handover and close the trip.
-          </p>
+          <div className="trip-bar-right">
+            <span className="trip-bar-status-badge">
+              <span className="status-dot" aria-hidden="true" />
+              {order.trip_status ? capitalize(order.trip_status) : 'Dispatched'}
+            </span>
+            <Link to={`/trips/${order.trip_number}`} className="view-trip-action-btn">
+              <span>View Trip Details &amp; OTP</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
         </section>
       )}
 

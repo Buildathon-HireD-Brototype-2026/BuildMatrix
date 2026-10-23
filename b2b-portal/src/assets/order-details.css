@@ -44,12 +44,20 @@
   min-width: min(100%, 460px);
 }
 
+.order-details-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
 .order-details-heading h1 {
   color: var(--on-surface);
   font-size: clamp(24px, 2vw + 0.3rem, 30px);
   font-weight: 800;
   letter-spacing: -0.02em;
-  margin: 0 0 6px;
+  margin: 0;
 }
 
 .order-details-heading .portal-eyebrow {
@@ -340,6 +348,113 @@
   height: 6px;
   border-radius: 50%;
   background: var(--error);
+}
+
+
+/* ─── Dispatched Trip Callout ──────────────────────────────────────────────── */
+.order-dispatched-trip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 22px;
+  margin-bottom: 24px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, var(--surface-container) 100%);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.trip-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.trip-bar-icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.trip-bar-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin-bottom: 2px;
+}
+
+.trip-bar-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--on-surface);
+  letter-spacing: -0.01em;
+}
+
+.trip-bar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.trip-bar-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  border: 1px solid color-mix(in srgb, #10b981 30%, transparent);
+  color: #10b981;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trip-bar-status-badge .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+}
+
+.view-trip-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 30%, transparent);
+  transition: all 0.15s ease;
+}
+
+.view-trip-action-btn:hover {
+  background: color-mix(in srgb, var(--primary) 85%, #000);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.view-trip-action-btn svg {
+  transition: transform 0.15s ease;
+}
+.view-trip-action-btn:hover svg {
+  transform: translateX(2px);
 }
 
 /* ─── Grid & Cards Layout ─────────────────────────────────────────────────── */
