@@ -201,48 +201,48 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
           <>
             {/* KPI Metrics Ribbon */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                <div className="flex items-center justify-between text-xs text-emerald-800 font-medium">
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 dark:border-emerald-500/30">
+                <div className="flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 font-medium">
                   <span>Current Wallet Balance</span>
                   <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-950 mt-1">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-950 dark:text-emerald-100 mt-1">
                   {formatCurrency(wallet?.balance)}
                 </div>
-                <div className="text-[11px] text-emerald-700/80 mt-0.5">Available for payout</div>
+                <div className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 mt-0.5">Available for payout</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20">
-                <div className="flex items-center justify-between text-xs text-blue-800 font-medium">
+              <div className="p-3.5 rounded-xl bg-blue-500/10 dark:bg-blue-500/15 border border-blue-500/20 dark:border-blue-500/30">
+                <div className="flex items-center justify-between text-xs text-blue-800 dark:text-blue-300 font-medium">
                   <span>Total Driver Earnings</span>
                   <span className="material-symbols-outlined text-[18px]">trending_up</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-blue-950 mt-1">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-blue-950 dark:text-blue-100 mt-1">
                   {formatCurrency(wallet?.total_credits)}
                 </div>
-                <div className="text-[11px] text-blue-700/80 mt-0.5">Lifetime trip disbursements</div>
+                <div className="text-[11px] text-blue-700/80 dark:text-blue-300/80 mt-0.5">Lifetime trip disbursements</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                <div className="flex items-center justify-between text-xs text-amber-800 font-medium">
+              <div className="p-3.5 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/20 dark:border-amber-500/30">
+                <div className="flex items-center justify-between text-xs text-amber-800 dark:text-amber-300 font-medium">
                   <span>Total Payouts Disbursed</span>
                   <span className="material-symbols-outlined text-[18px]">trending_down</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-amber-950 mt-1">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-amber-950 dark:text-amber-100 mt-1">
                   {formatCurrency(wallet?.total_debits)}
                 </div>
-                <div className="text-[11px] text-amber-700/80 mt-0.5">Withdrawals & deductions</div>
+                <div className="text-[11px] text-amber-700/80 dark:text-amber-300/80 mt-0.5">Withdrawals & deductions</div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                <div className="flex items-center justify-between text-xs text-purple-800 font-medium">
+              <div className="p-3.5 rounded-xl bg-purple-500/10 dark:bg-purple-500/15 border border-purple-500/20 dark:border-purple-500/30">
+                <div className="flex items-center justify-between text-xs text-purple-800 dark:text-purple-300 font-medium">
                   <span>Ledger Records</span>
                   <span className="material-symbols-outlined text-[18px]">receipt_long</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-purple-950 mt-1">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-purple-950 dark:text-purple-100 mt-1">
                   {transactions.length}
                 </div>
-                <div className="text-[11px] text-purple-700/80 mt-0.5">Total audit entries</div>
+                <div className="text-[11px] text-purple-700/80 dark:text-purple-300/80 mt-0.5">Total audit entries</div>
               </div>
             </div>
 
@@ -271,8 +271,8 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
                   }}
                   className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1 ${
                     typeFilter === 'credit'
-                      ? 'bg-surface text-emerald-800 shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-emerald-700'
+                      ? 'bg-surface text-emerald-800 dark:text-emerald-300 shadow-sm font-bold'
+                      : 'text-on-surface-variant hover:text-emerald-700 dark:hover:text-emerald-400'
                   }`}
                 >
                   Credits ({transactions.filter((t) => t.transaction_type === 'credit').length})
@@ -285,8 +285,8 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
                   }}
                   className={`px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1 ${
                     typeFilter === 'debit'
-                      ? 'bg-surface text-amber-800 shadow-sm font-bold'
-                      : 'text-on-surface-variant hover:text-amber-700'
+                      ? 'bg-surface text-amber-800 dark:text-amber-300 shadow-sm font-bold'
+                      : 'text-on-surface-variant hover:text-amber-700 dark:hover:text-amber-400'
                   }`}
                 >
                   Debits ({transactions.filter((t) => t.transaction_type === 'debit').length})
@@ -363,8 +363,8 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
                               <span
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider ${
                                   isCredit
-                                    ? 'bg-emerald-500/15 text-emerald-800 border border-emerald-500/30'
-                                    : 'bg-rose-500/15 text-rose-800 border border-rose-500/30'
+                                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 dark:bg-emerald-500/20 border border-emerald-500/30'
+                                    : 'bg-rose-500/15 text-rose-800 dark:text-rose-300 dark:bg-rose-500/20 border border-rose-500/30'
                                 }`}
                               >
                                 <span className="material-symbols-outlined text-[13px]">
@@ -375,7 +375,7 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
                             </td>
                             <td
                               className={`py-2.5 px-3.5 text-right font-mono font-bold whitespace-nowrap ${
-                                isCredit ? 'text-emerald-800' : 'text-rose-800'
+                                isCredit ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-800 dark:text-rose-300'
                               }`}
                             >
                               {isCredit ? '+' : '-'}
