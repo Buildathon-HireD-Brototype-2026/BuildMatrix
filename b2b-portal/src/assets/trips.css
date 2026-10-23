@@ -359,3 +359,139 @@
   color: var(--on-surface-variant);
   margin-top: 2px;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Trips Page Modern Layout & Card Enhancements
+   ───────────────────────────────────────────────────────────── */
+
+.trip-id-badge-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.trip-linked-order-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-container));
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.trip-linked-order-pill:hover {
+  background: color-mix(in srgb, var(--primary) 20%, var(--surface-container));
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.trips-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 0 4px;
+}
+
+.trips-summary-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  font-weight: 500;
+}
+
+.trips-summary-text span {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  opacity: 0.8;
+}
+
+/* Driver Spec Mini Chip inside Card */
+.order-spec-card.is-driver {
+  min-width: 0;
+}
+
+.trip-card-driver-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  min-width: 0;
+}
+
+.trip-card-driver-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.trip-card-driver-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.trip-card-driver-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.trip-card-driver-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-family: monospace;
+  color: var(--on-surface-variant);
+  text-decoration: none;
+  margin-top: 1px;
+  transition: color 0.15s ease;
+}
+
+.trip-card-driver-phone:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.order-spec-value.is-pending {
+  color: var(--on-surface-variant);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 12.5px;
+}
+
+.company-order-card.is-trip-ongoing {
+  border-color: color-mix(in srgb, #10b981 30%, var(--border));
+}
+
+.company-order-card.is-trip-assigned {
+  border-color: color-mix(in srgb, #0ea5e9 25%, var(--border));
+}
+
+.company-order-card.is-trip-completed {
+  border-color: color-mix(in srgb, #10b981 20%, var(--border));
+}

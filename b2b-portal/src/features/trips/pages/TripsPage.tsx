@@ -1,16 +1,22 @@
 import axios from 'axios';
 import {
+  ArrowRight,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
   Clock,
+  Copy,
+  FileText,
+  IndianRupee,
   LoaderCircle,
   MapPin,
   Navigation,
   RefreshCw,
   Route,
   Search,
+  SearchX,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -299,7 +305,7 @@ function TripsContent({ companyId }: { companyId: number }) {
         <>
           {/* Toolbar: Filter Tabs + Search */}
           <div className="trips-toolbar">
-            <div className="trips-filter-tabs">
+            <div className="trips-filter-tabs" role="tablist" aria-label="Filter trips by status">
               {(
                 [
                   { id: 'all', label: 'All Trips', count: metrics.total },
@@ -313,6 +319,8 @@ function TripsContent({ companyId }: { companyId: number }) {
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={statusFilter === tab.id}
                   onClick={() => setStatusFilter(tab.id)}
                   className={`trips-tab-btn${statusFilter === tab.id ? ' is-active' : ''}`}
                 >
@@ -330,6 +338,7 @@ function TripsContent({ companyId }: { companyId: number }) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search trip #, order #, driver, route..."
                 className="trips-search-input"
+                aria-label="Search trips"
               />
               {searchQuery && (
                 <button
@@ -338,16 +347,37 @@ function TripsContent({ companyId }: { companyId: number }) {
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
                 >
-                  <X size={15} />
+                  <X size={15} aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
 
+          <div className="trips-summary-bar">
+            <p className="trips-summary-text">
+              {searchQuery.trim()
+                ? `${filteredTrips.length} of ${metrics.total} ${metrics.total === 1 ? 'trip' : 'trips'}`
+                : `${metrics.total} ${metrics.total === 1 ? 'trip' : 'trips'}`}
+              <span>Latest first</span>
+            </p>
+            {(searchQuery.trim() || statusFilter !== 'all') && (
+              <button
+                type="button"
+                className="orders-reset-filters-btn"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSearchQuery('');
+                }}
+              >
+                Clear all filters
+              </button>
+            )}
+          </div>
+
           {/* Trips List / Empty State */}
           {filteredTrips.length === 0 ? (
-            <section className="company-orders-state" aria-labelledby="trips-empty-heading">
-              <Route size={36} aria-hidden="true" />
+            <section className="company-orders-state is-empty-filter" aria-labelledby="trips-empty-heading">
+              <SearchX size={36} aria-hidden="true" />
               <h2 id="trips-empty-heading">No trips found</h2>
               <p>
                 {searchQuery || statusFilter !== 'all'
@@ -363,7 +393,7 @@ function TripsContent({ companyId }: { companyId: number }) {
                     setSearchQuery('');
                   }}
                 >
-                  Clear Filters
+                  Clear filters
                 </button>
               )}
             </section>
@@ -410,24 +440,66 @@ function TripsContent({ companyId }: { companyId: number }) {
 }
 
 function TripCard({ trip }: { trip: CompanyTrip }) {
+  const [copied, setCopied] = useState(false);
   const tripRef = trip.trip_number || `TRP-${trip.id}`;
   const orderRef = trip.order_number || (trip.order_id ? `ORD-${trip.order_id}` : null);
   const fare = Number(trip.trip_amount || 0);
   const durationStr = formatDuration(trip.estimated_duration_minutes);
+  const statusNorm = (trip.status || '').toLowerCase();
+
+  function copyTripRef(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    navigator.clipboard?.writeText(String(tripRef));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  const schedDate = formatScheduleDate(trip.scheduled_at || trip.requested_date || trip.created_at);
+  const schedTime = trip.requested_time
+    ? ` at ${String(trip.requested_time).slice(0, 5)}`
+    : trip.scheduled_at && !trip.requested_date
+    ? ` at ${new Date(trip.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    : '';
 
   return (
-    <article className="company-order-card" aria-labelledby={`trip-${trip.id}-heading`}>
+    <article className={`company-order-card is-trip-${statusNorm}`} aria-labelledby={`trip-${trip.id}-heading`}>
       {/* Header */}
       <div className="company-order-heading">
-        <div>
-          <h2 id={`trip-${trip.id}-heading`}>
-            <Link to={`/trips/${tripRef}`} className="company-order-title-link">
-              Trip #{tripRef}
-            </Link>
-          </h2>
+        <div className="order-heading-primary">
+          <div className="trip-id-badge-wrap">
+            <span className="order-icon-badge" aria-hidden="true">
+              <Route size={18} />
+            </span>
+            <h2 id={`trip-${trip.id}-heading`}>
+              <Link to={`/trips/${tripRef}`} className="company-order-title-link">
+                Trip #{tripRef}
+              </Link>
+            </h2>
+            <button
+              type="button"
+              className="order-copy-chip"
+              onClick={copyTripRef}
+              title="Copy Trip Reference"
+              aria-label={`Copy trip ID ${tripRef}`}
+            >
+              {copied ? (
+                <>
+                  <Check size={12} className="text-success" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={12} aria-hidden="true" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
           {orderRef && (
-            <Link to={`/orders/${orderRef}`} className="trip-order-link" title="View linked order">
-              Order #{orderRef}
+            <Link to={`/orders/${orderRef}`} className="trip-linked-order-pill" title="View linked order">
+              <FileText size={12} aria-hidden="true" />
+              <span>Order #{orderRef}</span>
             </Link>
           )}
         </div>
@@ -439,78 +511,93 @@ function TripCard({ trip }: { trip: CompanyTrip }) {
             className="company-orders-button company-order-view-btn"
             aria-label={`View details for Trip #${tripRef}`}
           >
-            Track / Details
+            <span>Track &amp; Details</span>
+            <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
       </div>
 
-      {/* Corridor Route */}
-      <dl className="company-order-route">
-        <div>
-          <dt>
-            <MapPin size={16} aria-hidden="true" className="text-emerald-500" />
-            Pickup Location
-          </dt>
-          <dd>{trip.pickup_location || 'Address pending'}</dd>
-        </div>
-        <div>
-          <dt>
-            <MapPin size={16} aria-hidden="true" className="text-rose-500" />
-            Drop Location
-          </dt>
-          <dd>{trip.drop_location || 'Address pending'}</dd>
-        </div>
-      </dl>
-
-      {/* Meta Grid */}
-      <dl className="company-order-meta">
-        <div>
-          <dt>
-            <CalendarDays size={16} aria-hidden="true" />
-            Scheduled Departure
-          </dt>
-          <dd>
-            {formatScheduleDate(trip.scheduled_at || trip.requested_date || trip.created_at)}
-            {trip.requested_time ? ` at ${String(trip.requested_time).slice(0, 5)}` : ''}
-          </dd>
+      {/* Visual Connected Journey Track */}
+      <div className="company-order-journey-track">
+        <div className="journey-stop is-pickup">
+          <div className="journey-node">
+            <span className="journey-dot is-pickup" aria-hidden="true" />
+            <span className="journey-connector" aria-hidden="true" />
+          </div>
+          <div className="journey-info">
+            <span className="journey-label">
+              <MapPin size={13} aria-hidden="true" />
+              Origin Pickup
+            </span>
+            <p className="journey-address">{trip.pickup_location || 'Address pending'}</p>
+          </div>
         </div>
 
-        <div>
-          <dt>
-            <UserCheck size={16} aria-hidden="true" />
-            Assigned Driver
-          </dt>
-          <dd>
+        <div className="journey-stop is-drop">
+          <div className="journey-node">
+            <span className="journey-dot is-drop" aria-hidden="true" />
+          </div>
+          <div className="journey-info">
+            <span className="journey-label">
+              <MapPin size={13} aria-hidden="true" />
+              Final Destination
+            </span>
+            <p className="journey-address">{trip.drop_location || 'Address pending'}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Logistics & Specifications Grid */}
+      <div className="company-order-meta-grid">
+        <div className="order-spec-card">
+          <CalendarDays size={16} className="order-spec-icon" aria-hidden="true" />
+          <div>
+            <span className="order-spec-label">Scheduled departure</span>
+            <span className="order-spec-value">
+              {schedDate}
+              {schedTime}
+            </span>
+          </div>
+        </div>
+
+        <div className="order-spec-card is-driver">
+          <UserCheck size={16} className="order-spec-icon" aria-hidden="true" />
+          <div>
+            <span className="order-spec-label">Assigned Driver</span>
             {trip.driver_name ? (
-              <div className="trip-driver-box">
-                <div className="trip-driver-avatar">{getInitials(trip.driver_name)}</div>
-                <div className="trip-driver-info">
-                  <div className="trip-driver-name">{trip.driver_name}</div>
-                  {trip.driver_phone && (
-                    <div className="trip-driver-phone">{trip.driver_phone}</div>
-                  )}
+              <div className="trip-card-driver-chip">
+                <span className="trip-card-driver-avatar">{getInitials(trip.driver_name)}</span>
+                <div className="trip-card-driver-meta">
+                  <span className="trip-card-driver-name">{trip.driver_name}</span>
                 </div>
               </div>
             ) : (
-              <span className="text-on-surface-variant font-medium">Awaiting driver allocation</span>
+              <span className="order-spec-value is-pending">Awaiting driver allocation</span>
             )}
-          </dd>
+          </div>
         </div>
 
-        <div>
-          <dt>
-            <Clock size={16} aria-hidden="true" />
-            Corridor & Fare
-          </dt>
-          <dd>
-            {trip.estimated_distance_km ? `${trip.estimated_distance_km} km` : ''}
-            {durationStr ? ` · ~${durationStr}` : ''}
-            <div className="font-mono font-bold text-on-surface mt-1">
-              ₹{fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-          </dd>
+        <div className="order-spec-card">
+          <Clock size={16} className="order-spec-icon" aria-hidden="true" />
+          <div>
+            <span className="order-spec-label">Corridor &amp; Transit</span>
+            <span className="order-spec-value">
+              {trip.estimated_distance_km ? `${trip.estimated_distance_km} km` : '—'}
+              {durationStr ? ` · ~${durationStr}` : ''}
+            </span>
+          </div>
         </div>
-      </dl>
+
+        <div className="order-spec-card is-fare">
+          <IndianRupee size={16} className="order-spec-icon" aria-hidden="true" />
+          <div>
+            <span className="order-spec-label">Trip Fare</span>
+            <span className="order-spec-value">
+              ₹{fare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+      </div>
 
       {trip.notes && (
         <details className="company-order-notes">

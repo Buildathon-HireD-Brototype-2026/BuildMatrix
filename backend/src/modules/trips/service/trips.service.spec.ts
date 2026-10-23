@@ -414,6 +414,10 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       ...mockTrip,
       id: 202,
       driver_id: 7,
+      driver_name: 'Sidharth T',
+      driver_phone: '8848096746',
+      driver_license_number: 'KSGG35727VSGHEV',
+      driver_address: 'Kannur, Kerala',
       status: 'ongoing',
       trip_amount: 10000,
       driver_share_percent: 80,
@@ -465,6 +469,31 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(partnerView!.trip_amount).toBe(10000);
       expect(partnerView!.driver_share_percent).toBe(80);
       expect(partnerView!.platform_share_amount).toBe(2000);
+      expect(partnerView!.driver_name).toBe('Sidharth T');
+      // Driver personal contact details and license number must be strictly stripped for company partner
+      expect(partnerView!.driver_phone).toBeUndefined();
+      expect(partnerView!.driver_license_number).toBeUndefined();
+      expect(partnerView!.driver_address).toBeUndefined();
+      expect(adminView!.driver_phone).toBe('8848096746');
+      expect(adminView!.driver_license_number).toBe('KSGG35727VSGHEV');
+    });
+
+    it('should strip driver contact and license details from getTripReport for partner role', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...fullFinancialTrip,
+        status: 'completed',
+        driver_name: 'Sidharth T',
+        driver_phone: '8848096746',
+        driver_license_number: 'KSGG35727VSGHEV',
+        start_time: new Date('2026-10-15T10:00:00Z'),
+        end_time: new Date('2026-10-15T12:00:00Z'),
+      });
+
+      const report = await service.getTripReport(202, { id: 2, role: 'partner', company_id: 1 });
+      expect(report.is_closed).toBe(true);
+      expect(report.driver.name).toBe('Sidharth T');
+      expect((report.driver as any).phone).toBeUndefined();
+      expect((report.driver as any).license_number).toBeUndefined();
     });
 
     it('should sanitize getTripReport for driver role to exclude agreed_fare and split percentages', async () => {
