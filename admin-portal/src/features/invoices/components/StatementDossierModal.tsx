@@ -476,6 +476,12 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                 <span className="material-symbols-outlined text-[16px]">local_shipping</span>
                 Consolidated Dispatches ({details.trips?.length || 0})
               </h4>
+              {(details.trips?.length || 0) > 3 && (
+                <span className="text-[11px] text-on-surface-variant flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[14px]">swap_vert</span>
+                  Scroll to view all {details.trips.length} dispatches
+                </span>
+              )}
             </div>
 
             {(!details.trips || details.trips.length === 0) ? (
@@ -485,10 +491,10 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="border border-border rounded-xl overflow-hidden bg-surface">
-                <div className="overflow-x-auto max-h-[260px] overflow-y-auto">
+              <div className="border border-border rounded-xl overflow-hidden bg-surface shadow-sm">
+                <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-surface-variant/60 sticky top-0 z-10 border-b border-border text-[11px] font-semibold text-on-surface-variant">
+                    <thead className="bg-surface-variant sticky top-0 z-10 border-b border-border text-[11px] font-semibold text-on-surface-variant shadow-sm">
                       <tr>
                         <th className="py-2.5 px-3">Trip Number</th>
                         <th className="py-2.5 px-3">Order</th>
@@ -660,10 +666,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                 </div>
 
                 {/* Submit Action */}
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <Button variant="secondary" size="sm" onClick={onClose} disabled={submitting}>
-                    Close
-                  </Button>
+                <div className="flex items-center justify-end pt-1">
                   <Button
                     type="submit"
                     variant={decision === 'approved' ? 'primary' : 'destructive'}
