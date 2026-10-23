@@ -316,8 +316,8 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
               <span className="step-dot" />
               <span className="step-name">Accepted</span>
             </div>
-            <div className="step-connector" />
-            <div className="step-item">
+            <div className={`step-connector ${Boolean(order.trip_id) ? 'is-active' : ''}`} />
+            <div className={`step-item ${Boolean(order.trip_id) ? 'is-active' : ''}`}>
               <span className="step-dot" />
               <span className="step-name">Dispatched</span>
             </div>

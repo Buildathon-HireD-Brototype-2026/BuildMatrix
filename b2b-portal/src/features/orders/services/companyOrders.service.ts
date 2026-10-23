@@ -43,6 +43,10 @@ const orderResponseSchema = z.object({
   estimated_amount: numericField.nullish(),
   estimated_duration_minutes: numericField.nullish(),
   estimated_distance_km: numericField.nullish(),
+  trip_id: z.number().nullish(),
+  trip_number: z.string().nullish(),
+  trip_status: z.string().nullish(),
+  closing_otp: z.string().nullish(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
