@@ -62,6 +62,18 @@ export class TripsService {
       }
       return clone as Trip;
     }
+
+    if (user?.role === 'partner' || user?.company_id) {
+      const clone: any = { ...trip };
+      // Company partner must NEVER see driver personal contact details or license details
+      delete clone.driver_phone;
+      delete clone.driver_license_number;
+      delete clone.driver_license_expiry;
+      delete clone.driver_address;
+      delete clone.driver_snapshot;
+      return clone as Trip;
+    }
+
     return trip;
   }
 
@@ -140,7 +152,8 @@ export class TripsService {
   async getCompanyTrips(companyId: number): Promise<Trip[]> {
     const list = await this.tripsRepository.findByCompanyId(companyId);
     await Promise.all(list.map((t) => this.ensureClosingOtp(t)));
-    return Promise.all(list.map((t) => this.enrichTripUrls(t) as Promise<Trip>));
+    const enrichedList = await Promise.all(list.map((t) => this.enrichTripUrls(t) as Promise<Trip>));
+    return enrichedList.map((t) => this.sanitizeTripForUser(t, { role: 'partner', company_id: companyId })!);
   }
 
   async createTrip(dto: CreateTripDto): Promise<Trip> {
@@ -511,8 +524,12 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
       driver: {
         id: trip.driver_id,
         name: trip.driver_name || 'Assigned Driver',
-        phone: trip.driver_phone,
-        license_number: trip.driver_license_number,
+        ...(user?.role === 'partner' || user?.company_id
+          ? {}
+          : {
+              phone: trip.driver_phone,
+              license_number: trip.driver_license_number,
+            }),
       },
       route: {
         pickup_location: trip.pickup_location,
