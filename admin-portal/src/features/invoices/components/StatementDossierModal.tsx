@@ -52,6 +52,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
   // Form state
   const [decision, setDecision] = useState<'approved' | 'rejected'>('approved');
   const [comments, setComments] = useState<string>('');
+  const [regenerating, setRegenerating] = useState<boolean>(false);
 
   const formatCurrency = (val: number | string | undefined): string => {
     const num = Number(val || 0);
@@ -93,9 +94,37 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
     }
   }, [isOpen, statementId]);
 
+  const handleRegenerate = async () => {
+    if (!details) return;
+    try {
+      setRegenerating(true);
+      setSubmitError(null);
+      const updated = await statementsApi.consolidateStatement({
+        company_id: details.company_id,
+        month: details.month,
+        year: details.year,
+      });
+      setSuccessMsg('Statement re-generated successfully! Dispatches have been re-synced and verification workflow reset.');
+      if (onSuccess) {
+        onSuccess(updated);
+      }
+      await loadData();
+    } catch (err: any) {
+      console.error('Re-generation failed:', err);
+      setSubmitError(err.message || 'Failed to re-generate statement.');
+    } finally {
+      setRegenerating(false);
+    }
+  };
+
   const handleSubmitVerification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!statementId) return;
+
+    if (decision === 'rejected' && comments.trim().length < 5) {
+      setSubmitError('A detailed reason of at least 5 characters is required to reject a statement.');
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -113,7 +142,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
         isDualApproved
           ? 'Dual-verification completed successfully! The statement is now published to the company.'
           : decision === 'rejected'
-          ? 'Statement has been rejected and returned to draft for corrections.'
+          ? `Statement rejected and returned to draft. A notification email has been dispatched to ${auditData?.creator?.email || 'the creator'}.`
           : 'First administrator verification recorded! Statement is now pending second admin verification.'
       );
 
@@ -235,6 +264,55 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
             </div>
           </div>
 
+          {/* Rejection Alert Banner */}
+          {auditData?.is_rejected && (
+            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-xs space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="material-symbols-outlined text-red-600 dark:text-red-400 text-xl shrink-0 mt-0.5">
+                    cancel
+                  </span>
+                  <div>
+                    <h4 className="font-bold text-red-700 dark:text-red-400 text-sm">
+                      Statement Rejected by Peer Reviewer ({auditData.rejection_details?.verifier_name || 'Second Admin'})
+                    </h4>
+                    <p className="text-on-surface-variant mt-0.5">
+                      Rejected on{' '}
+                      {auditData.rejection_details?.verified_at
+                        ? new Date(auditData.rejection_details.verified_at).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Recent review'}
+                      . An email notification was dispatched to creator ({auditData.creator?.email || 'Creator'}).
+                    </p>
+                  </div>
+                </div>
+                {auditData.is_creator && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleRegenerate}
+                    isLoading={regenerating}
+                    leftIcon={<span className="material-symbols-outlined text-[16px]">sync</span>}
+                    className="shrink-0"
+                  >
+                    Re-Generate Statement
+                  </Button>
+                )}
+              </div>
+              <div className="p-3 bg-surface/80 rounded-lg border border-red-500/20 text-on-surface">
+                <span className="font-semibold text-red-600 dark:text-red-400 block mb-0.5">
+                  Mandatory Rejection Reason:
+                </span>
+                <p className="italic text-xs font-mono">"{auditData.rejection_details?.comments}"</p>
+              </div>
+            </div>
+          )}
+
           {/* Two-Admin Governance Audit Progress Tracker */}
           <div className="bg-surface rounded-xl p-4 border border-border">
             <div className="flex items-center justify-between mb-3.5">
@@ -248,13 +326,13 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              {/* Step 1: Consolidation */}
+              {/* Step 1: Statement Generated */}
               <div className="bg-surface-variant/30 rounded-lg p-3 border border-border/80">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="material-symbols-outlined text-[18px] text-emerald-500">
                     check_circle
                   </span>
-                  <span className="text-xs font-bold text-on-surface">1. Consolidation</span>
+                  <span className="text-xs font-bold text-on-surface">1. Statement Generated</span>
                 </div>
                 <div className="text-[11px] text-on-surface-variant leading-tight">
                   Generated by {details.creator_name || details.creator?.name || 'Administrator'}
@@ -274,16 +352,22 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                 className={`rounded-lg p-3 border ${
                   creatorVerification
                     ? 'bg-surface-variant/30 border-border/80'
+                    : auditData?.is_rejected
+                    ? 'bg-red-500/5 border-red-500/20'
                     : 'bg-primary/5 border-primary/20'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1">
                   <span
                     className={`material-symbols-outlined text-[18px] ${
-                      creatorVerification ? 'text-emerald-500' : 'text-primary'
+                      creatorVerification
+                        ? 'text-emerald-500'
+                        : auditData?.is_rejected
+                        ? 'text-red-500'
+                        : 'text-primary'
                     }`}
                   >
-                    {creatorVerification ? 'check_circle' : 'assignment_ind'}
+                    {creatorVerification ? 'check_circle' : auditData?.is_rejected ? 'sync_problem' : 'assignment_ind'}
                   </span>
                   <span className="text-xs font-bold text-on-surface">2. Creator Sign-Off</span>
                 </div>
@@ -306,6 +390,10 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                       })}
                     </div>
                   </>
+                ) : auditData?.is_rejected ? (
+                  <div className="text-[11px] text-red-600 dark:text-red-400 font-medium leading-tight">
+                    Requires re-generation following peer review rejection.
+                  </div>
                 ) : (
                   <div className="text-[11px] text-on-surface-variant leading-tight">
                     Awaiting initial sign-off by statement creator.
@@ -318,6 +406,8 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                 className={`rounded-lg p-3 border ${
                   secondVerification
                     ? 'bg-surface-variant/30 border-border/80'
+                    : auditData?.is_rejected
+                    ? 'bg-red-500/10 border-red-500/30'
                     : creatorVerification
                     ? 'bg-primary/5 border-primary/20'
                     : 'bg-surface-variant/10 border-border/40 opacity-70'
@@ -328,12 +418,14 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                     className={`material-symbols-outlined text-[18px] ${
                       secondVerification
                         ? 'text-emerald-500'
+                        : auditData?.is_rejected
+                        ? 'text-red-500'
                         : creatorVerification
                         ? 'text-primary'
                         : 'text-on-surface-variant'
                     }`}
                   >
-                    {secondVerification ? 'check_circle' : 'verified_user'}
+                    {secondVerification ? 'check_circle' : auditData?.is_rejected ? 'cancel' : 'verified_user'}
                   </span>
                   <span className="text-xs font-bold text-on-surface">3. 2nd Admin Audit</span>
                 </div>
@@ -355,6 +447,17 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                         minute: '2-digit',
                       })}
                     </div>
+                  </>
+                ) : auditData?.is_rejected ? (
+                  <>
+                    <div className="text-[11px] font-bold text-red-600 dark:text-red-400">
+                      Rejected by {auditData.rejection_details?.verifier_name || 'Admin'}
+                    </div>
+                    {auditData.rejection_details?.comments && (
+                      <div className="text-[10px] text-red-500/80 italic truncate mt-0.5" title={auditData.rejection_details.comments}>
+                        "{auditData.rejection_details.comments}"
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="text-[11px] text-on-surface-variant leading-tight">
@@ -573,6 +676,44 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                   </p>
                 </div>
               </div>
+            ) : auditData?.is_rejected ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-red-600 dark:text-red-400 font-bold text-xs uppercase tracking-wider">
+                  <span className="material-symbols-outlined text-[18px]">build_circle</span>
+                  Statement Revision State (Post-Rejection)
+                </div>
+                {auditData.is_creator ? (
+                  <div className="p-3.5 bg-red-500/5 border border-red-500/20 rounded-xl space-y-3">
+                    <p className="text-xs text-on-surface-variant leading-relaxed">
+                      This statement was rejected by the peer reviewer ({auditData.rejection_details?.verifier_name || 'Admin'}). As the creator, you can re-generate this statement to pull in any dispatch updates, adjust fare calculations, and reset the verification cycle back to Step 1.
+                    </p>
+                    <div className="flex items-center justify-end">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={handleRegenerate}
+                        isLoading={regenerating}
+                        leftIcon={<span className="material-symbols-outlined text-[16px]">sync</span>}
+                      >
+                        Re-Generate Statement & Reset Workflow
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 p-2 text-on-surface-variant text-xs">
+                    <span className="material-symbols-outlined text-amber-500 text-xl">schedule</span>
+                    <div>
+                      <span className="font-semibold text-on-surface block">
+                        Awaiting Revision & Re-Generation by Creator
+                      </span>
+                      <span>
+                        This statement was rejected by peer review. The statement creator ({details.creator?.name || 'Admin 1'}) has been notified to re-generate the statement.
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : canVerify ? (
               <form onSubmit={handleSubmitVerification} className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -580,10 +721,11 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                     <span className="material-symbols-outlined text-[16px]">verified_user</span>
                     {currentStep === 'creator_signoff'
                       ? 'Step 1 of 2: Statement Creator Initial Sign-Off'
-                      : 'Step 2 of 2: Independent Second Administrator Verification'}
+                      : 'Step 2 of 2: Independent Second Administrator Peer Audit'}
                   </h4>
                   <span className="text-[11px] text-on-surface-variant font-medium">
                     Logged in as: <strong className="text-on-surface">{user?.name || 'Administrator'}</strong>
+                    {currentStep === 'creator_signoff' && ' (Statement Creator)'}
                   </span>
                 </div>
 
@@ -594,97 +736,184 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                   </div>
                 )}
 
-                {/* Decision Selector */}
-                <div className="grid grid-cols-2 gap-3">
-                  <label
-                    className={`cursor-pointer border rounded-xl p-3 flex items-center gap-2.5 transition-all ${
-                      decision === 'approved'
-                        ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
-                        : 'border-border bg-surface text-on-surface hover:bg-surface-variant/30'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="decision"
-                      value="approved"
-                      checked={decision === 'approved'}
-                      onChange={() => setDecision('approved')}
-                      className="text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div className="text-xs">
-                      <div className="font-bold flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[16px] text-emerald-500">check_circle</span>
-                        Approve Statement
+                {currentStep === 'creator_signoff' ? (
+                  /* Creator Step 1: No reject option, only approve or re-generate */
+                  <>
+                    <div className="p-3.5 bg-primary/5 border border-primary/20 rounded-xl text-xs space-y-1">
+                      <div className="font-bold text-on-surface flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[18px] text-primary">assignment_turned_in</span>
+                        Ready for Creator Authorization
                       </div>
-                      <div className="text-[10px] text-on-surface-variant font-normal mt-0.5">
-                        {currentStep === 'creator_signoff'
-                          ? 'Advance statement to 2nd admin audit'
-                          : 'Finalize and publish to company portal'}
-                      </div>
+                      <p className="text-on-surface-variant leading-relaxed">
+                        As the statement creator, please verify that all trip fares, driver shares, and platform margins above are accurate. Submitting your sign-off will advance this statement to a distinct second administrator for independent peer review.
+                      </p>
                     </div>
-                  </label>
 
-                  <label
-                    className={`cursor-pointer border rounded-xl p-3 flex items-center gap-2.5 transition-all ${
-                      decision === 'rejected'
-                        ? 'border-error bg-error/10 text-error font-semibold'
-                        : 'border-border bg-surface text-on-surface hover:bg-surface-variant/30'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="decision"
-                      value="rejected"
-                      checked={decision === 'rejected'}
-                      onChange={() => setDecision('rejected')}
-                      className="text-error focus:ring-error"
-                    />
-                    <div className="text-xs">
-                      <div className="font-bold flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[16px] text-error">cancel</span>
-                        Reject Statement
-                      </div>
-                      <div className="text-[10px] text-on-surface-variant font-normal mt-0.5">
-                        Return statement to draft for corrections
-                      </div>
+                    {/* Audit Comments Textarea */}
+                    <div>
+                      <label className="block text-xs font-semibold text-on-surface mb-1">
+                        Creator Audit Notes & Observations <span className="font-normal text-on-surface-variant">(Optional)</span>
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={comments}
+                        onChange={(e) => setComments(e.target.value)}
+                        placeholder="Enter optional notes on tariff verification, route toll expenses, or commercial remarks..."
+                        className="w-full text-xs p-2.5 bg-surface border border-border rounded-lg text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
                     </div>
-                  </label>
-                </div>
 
-                {/* Audit Comments Textarea */}
-                <div>
-                  <label className="block text-xs font-semibold text-on-surface mb-1">
-                    Audit Notes & Observations <span className="font-normal text-on-surface-variant">(Optional)</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={comments}
-                    onChange={(e) => setComments(e.target.value)}
-                    placeholder="Enter audit notes on route tariffs, verified toll expenses, or reason for sign-off..."
-                    className="w-full text-xs p-2.5 bg-surface border border-border rounded-lg text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
+                    {/* Actions: Re-Generate (left) and Submit Sign-off (right) */}
+                    <div className="flex items-center justify-between pt-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleRegenerate}
+                        isLoading={regenerating}
+                        leftIcon={<span className="material-symbols-outlined text-[16px]">sync</span>}
+                        title="Re-scan and pull latest completed dispatches"
+                      >
+                        Re-Generate Statement
+                      </Button>
 
-                {/* Submit Action */}
-                <div className="flex items-center justify-end pt-1">
-                  <Button
-                    type="submit"
-                    variant={decision === 'approved' ? 'primary' : 'destructive'}
-                    size="sm"
-                    isLoading={submitting}
-                    leftIcon={
-                      <span className="material-symbols-outlined text-[16px]">
-                        {decision === 'approved' ? 'verified_user' : 'cancel'}
-                      </span>
-                    }
-                  >
-                    {decision === 'approved'
-                      ? currentStep === 'creator_signoff'
-                        ? 'Submit Creator Sign-Off'
-                        : 'Submit Second Admin Approval'
-                      : 'Reject & Return to Draft'}
-                  </Button>
-                </div>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        isLoading={submitting}
+                        leftIcon={<span className="material-symbols-outlined text-[16px]">verified_user</span>}
+                      >
+                        Submit Creator Sign-Off & Advance to Peer Audit
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  /* Second Admin Step 2: Approve or Reject (mandatory comments on reject) */
+                  <>
+                    {/* Decision Selector */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <label
+                        className={`cursor-pointer border rounded-xl p-3 flex items-center gap-2.5 transition-all ${
+                          decision === 'approved'
+                            ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
+                            : 'border-border bg-surface text-on-surface hover:bg-surface-variant/30'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="decision"
+                          value="approved"
+                          checked={decision === 'approved'}
+                          onChange={() => setDecision('approved')}
+                          className="text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <div className="text-xs">
+                          <div className="font-bold flex items-center gap-1">
+                            <span className="material-symbols-outlined text-[16px] text-emerald-500">check_circle</span>
+                            Approve Statement
+                          </div>
+                          <div className="text-[10px] text-on-surface-variant font-normal mt-0.5">
+                            Finalize dual-verification & publish to client portal
+                          </div>
+                        </div>
+                      </label>
+
+                      <label
+                        className={`cursor-pointer border rounded-xl p-3 flex items-center gap-2.5 transition-all ${
+                          decision === 'rejected'
+                            ? 'border-error bg-error/10 text-error font-semibold'
+                            : 'border-border bg-surface text-on-surface hover:bg-surface-variant/30'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="decision"
+                          value="rejected"
+                          checked={decision === 'rejected'}
+                          onChange={() => setDecision('rejected')}
+                          className="text-error focus:ring-error"
+                        />
+                        <div className="text-xs">
+                          <div className="font-bold flex items-center gap-1">
+                            <span className="material-symbols-outlined text-[16px] text-error">cancel</span>
+                            Reject Statement
+                          </div>
+                          <div className="text-[10px] text-on-surface-variant font-normal mt-0.5">
+                            Return to draft & send email notification to creator
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Audit Comments Textarea */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-semibold text-on-surface">
+                          {decision === 'rejected' ? (
+                            <span className="text-error font-bold flex items-center gap-1">
+                              <span className="material-symbols-outlined text-[16px]">error</span>
+                              Reason for Rejection * (Mandatory — will be emailed to creator)
+                            </span>
+                          ) : (
+                            <span>
+                              Audit Notes & Observations <span className="font-normal text-on-surface-variant">(Optional)</span>
+                            </span>
+                          )}
+                        </label>
+                        {decision === 'rejected' && (
+                          <span
+                            className={`text-[10px] font-mono font-bold ${
+                              comments.trim().length >= 5 ? 'text-emerald-500' : 'text-error'
+                            }`}
+                          >
+                            {comments.trim().length}/5 chars min
+                          </span>
+                        )}
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={comments}
+                        onChange={(e) => setComments(e.target.value)}
+                        placeholder={
+                          decision === 'rejected'
+                            ? 'Please describe why this statement is being rejected (e.g. incorrect route tariff, unverified toll expense on TRP-102, dispatch omission)...'
+                            : 'Enter audit remarks on route tariffs, verified toll expenses, or reason for peer sign-off...'
+                        }
+                        className={`w-full text-xs p-2.5 bg-surface border rounded-lg text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 ${
+                          decision === 'rejected' && comments.trim().length < 5
+                            ? 'border-error/60 focus:ring-error'
+                            : 'border-border focus:ring-primary'
+                        }`}
+                      />
+                      {decision === 'rejected' && comments.trim().length > 0 && comments.trim().length < 5 && (
+                        <p className="text-[11px] text-error mt-1">
+                          Rejection reason must be at least 5 characters long.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Submit Action */}
+                    <div className="flex items-center justify-end pt-1">
+                      <Button
+                        type="submit"
+                        variant={decision === 'approved' ? 'primary' : 'destructive'}
+                        size="sm"
+                        isLoading={submitting}
+                        disabled={decision === 'rejected' && comments.trim().length < 5}
+                        leftIcon={
+                          <span className="material-symbols-outlined text-[16px]">
+                            {decision === 'approved' ? 'verified_user' : 'mail'}
+                          </span>
+                        }
+                      >
+                        {decision === 'approved'
+                          ? 'Submit Second Admin Approval & Publish'
+                          : 'Reject Statement & Email Creator'}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </form>
             ) : (
               <div className="flex items-center gap-3 p-2 text-on-surface-variant text-xs">

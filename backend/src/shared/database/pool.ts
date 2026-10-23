@@ -532,6 +532,7 @@ class InMemoryDatabase {
             records[idx].total_amount = params[1];
             records[idx].total_expenses = params[2];
             records[idx].net_amount = params[3];
+            records[idx].status = 'draft';
             records[idx].created_by = records[idx].created_by || params[4];
             records[idx].updated_at = new Date();
             return { rows: [records[idx] as T], rowCount: 1, command: 'UPDATE', oid: 0, fields: [] };

@@ -328,4 +328,119 @@ export class MailService {
         `===================================================\n`,
     );
   }
+
+  async sendStatementRejectionEmail(
+    toEmail: string,
+    details: {
+      statementId: number;
+      companyName: string;
+      creatorName?: string;
+      rejectedByName: string;
+      month: number;
+      year: number;
+      netAmount: number | string;
+      rejectionReason: string;
+    },
+  ): Promise<boolean> {
+    const fromName = process.env.SMTP_FROM || 'HireD Finance <noreply@hired.com>';
+    const nameStr = details.creatorName || 'Administrator';
+    const refCode = `#STM-${String(details.statementId).padStart(4, '0')}`;
+    const subject = `[Action Required] Monthly Statement ${refCode} Rejected by ${details.rejectedByName}`;
+    const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const periodStr = `${monthNames[details.month] || details.month} ${details.year}`;
+    const formattedAmount = `₹${Number(details.netAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+    const textContent =
+      `Hello ${nameStr},\n\n` +
+      `Your monthly statement ${refCode} for ${details.companyName} (${periodStr}) was rejected during second-admin peer review by ${details.rejectedByName}.\n\n` +
+      `Reason for Rejection:\n` +
+      `"${details.rejectionReason}"\n\n` +
+      `Statement Summary:\n` +
+      `- Reference: ${refCode}\n` +
+      `- Company: ${details.companyName}\n` +
+      `- Billing Period: ${periodStr}\n` +
+      `- Net Statement: ${formattedAmount}\n\n` +
+      `Please log into the HireD Operations Admin Portal to inspect the dispatches, update expenses or trip details, and re-generate the statement.\n\n` +
+      `Best regards,\nHireD Financial Accounting Team`;
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
+        <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
+          <h2 style="color: #e53e3e; margin: 0; font-size: 20px;">Monthly Statement Rejected</h2>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">Two-Admin Verification Audit • Action Required</p>
+        </div>
+
+        <p style="font-size: 15px; line-height: 1.5; color: #4a5568;">
+          Hello <strong>${nameStr}</strong>,
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #4a5568;">
+          Your monthly statement <strong>${refCode}</strong> for <strong>${details.companyName}</strong> (${periodStr}) was rejected during peer verification by <strong>${details.rejectedByName}</strong>.
+        </p>
+
+        <div style="background-color: #fff5f5; border-left: 4px solid #e53e3e; padding: 14px 16px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+          <div style="font-size: 12px; font-weight: bold; color: #c53030; text-transform: uppercase; margin-bottom: 4px;">Rejection Reason</div>
+          <div style="font-size: 14px; color: #2d3748; line-height: 1.5;">${details.rejectionReason}</div>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;">
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Company</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${details.companyName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Billing Period</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${periodStr}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Net Amount</td>
+            <td style="padding: 8px 0; font-weight: 700; color: #1a202c; text-align: right; border-bottom: 1px solid #edf2f7;">${formattedAmount}</td>
+          </tr>
+        </table>
+
+        <p style="font-size: 13px; color: #4a5568; line-height: 1.6;">
+          Please log into the HireD Operations Admin Portal to review the dispatches, update expenses or trip details if needed, and re-generate the statement.
+        </p>
+
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0 16px 0;" />
+        <p style="font-size: 11px; color: #a0aec0; text-align: center; margin: 0;">
+          HireD Financial Accounting Ledger • Two-Admin Authorization Guard
+        </p>
+      </div>
+    `;
+
+    if (this.transporter) {
+      try {
+        await this.transporter.sendMail({
+          from: fromName,
+          to: toEmail,
+          subject,
+          text: textContent,
+          html: htmlContent,
+        });
+        this.logger.log(`[MailService] Statement rejection email sent successfully to ${toEmail}`);
+        return true;
+      } catch (error: any) {
+        this.logger.error(`[MailService] Failed to send rejection email to ${toEmail}: ${error.message}`);
+        this.logConsoleStatementRejection(toEmail, details);
+        return false;
+      }
+    } else {
+      this.logConsoleStatementRejection(toEmail, details);
+      return true;
+    }
+  }
+
+  private logConsoleStatementRejection(toEmail: string, details: any) {
+    this.logger.log(
+      `\n===================================================\n` +
+        `[DEV EMAIL NOTIFICATION - STATEMENT REJECTED]\n` +
+        `To: ${toEmail}\n` +
+        `Subject: [Action Required] Monthly Statement #STM-${String(details.statementId).padStart(4, '0')} Rejected\n` +
+        `Company: ${details.companyName}\n` +
+        `Rejected By: ${details.rejectedByName}\n` +
+        `Reason: "${details.rejectionReason}"\n` +
+        `Net Amount: ₹${details.netAmount}\n` +
+        `===================================================\n`,
+    );
+  }
 }

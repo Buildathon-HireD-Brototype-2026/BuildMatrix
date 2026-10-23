@@ -186,12 +186,16 @@ export class InvoicesRepository {
         const updateRes = await client.query<MonthlyStatement>(
           `UPDATE monthly_statements
               SET total_trips = $1, total_amount = $2, total_expenses = $3, net_amount = $4,
+                  status = 'draft',
                   created_by = COALESCE(created_by, $5), updated_at = NOW()
             WHERE id = $6
             RETURNING *`,
           [totalTrips, totalAmount, totalExpenses, netAmount, createdBy || 1, existingRes.rows[0].id],
         );
         statement = updateRes.rows[0];
+
+        // Reset verifications so approval cycle starts fresh upon re-generating
+        await client.query('DELETE FROM statement_verifications WHERE statement_id = $1', [statement.id]);
       } else {
         const insertRes = await client.query<MonthlyStatement>(
           `INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, status, created_by)

@@ -273,5 +273,112 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       expect(creatorInStep2Audit.can_verify).toBe(false);
       expect(creatorInStep2Audit.restriction_reason).toContain('Creator');
     });
+
+    it('enforces mandatory rejection comments (minimum 5 characters)', async () => {
+      // Step 1 verified by Admin 1
+      repository.findVerifications.mockResolvedValueOnce([
+        {
+          id: 1,
+          statement_id: 101,
+          verified_by: 1,
+          status: 'approved',
+          verified_at: new Date(),
+        },
+      ]);
+
+      // Rejection with no comments
+      await expect(
+        service.verifyInvoice(101, 2, { status: 'rejected', comments: '' }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Rejection with comments < 5 characters
+      repository.findVerifications.mockResolvedValueOnce([
+        {
+          id: 1,
+          statement_id: 101,
+          verified_by: 1,
+          status: 'approved',
+          verified_at: new Date(),
+        },
+      ]);
+      await expect(
+        service.verifyInvoice(101, 2, { status: 'rejected', comments: 'bad' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('dispatches rejection email to creator and resets status to draft on valid rejection', async () => {
+      const mockMailService = {
+        sendStatementRejectionEmail: jest.fn().mockResolvedValue(true),
+      };
+      const serviceWithMail = new InvoicesService(repository, mockMailService as any);
+
+      // Step 1 approved by Admin 1
+      repository.findVerifications.mockResolvedValueOnce([
+        {
+          id: 1,
+          statement_id: 101,
+          verified_by: 1,
+          status: 'approved',
+          verified_at: new Date(),
+        },
+      ]);
+
+      const rejectionRecord: StatementVerification = {
+        id: 2,
+        statement_id: 101,
+        verified_by: 2,
+        status: 'rejected',
+        comments: 'Incorrect route tariff on TRP-1001',
+        verified_at: new Date(),
+      };
+      repository.addVerification.mockResolvedValueOnce(rejectionRecord);
+      repository.updateStatementStatus.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'draft',
+      });
+
+      const result = await serviceWithMail.verifyInvoice(101, 2, {
+        status: 'rejected',
+        comments: 'Incorrect route tariff on TRP-1001',
+      });
+
+      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'draft');
+      expect(mockMailService.sendStatementRejectionEmail).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          statementId: 101,
+          rejectionReason: 'Incorrect route tariff on TRP-1001',
+        }),
+      );
+      expect(result.statement.status).toBe('draft');
+    });
+
+    it('identifies rejected_revision step and returns rejection details', async () => {
+      repository.findVerifications.mockResolvedValueOnce([
+        {
+          id: 1,
+          statement_id: 101,
+          verified_by: 1,
+          status: 'approved',
+          verified_at: new Date('2026-10-01'),
+        },
+        {
+          id: 2,
+          statement_id: 101,
+          verified_by: 2,
+          status: 'rejected',
+          comments: 'Disputed freight charges on order #101',
+          verified_at: new Date('2026-10-02'),
+          verifier_name: 'Admin 2 Reviewer',
+        },
+      ]);
+
+      const audit = await service.getVerificationDetails(101, 1);
+      expect(audit.is_rejected).toBe(true);
+      expect(audit.current_step).toBe('rejected_revision');
+      expect(audit.rejection_details?.comments).toBe('Disputed freight charges on order #101');
+      expect(audit.can_verify).toBe(false); // cannot verify directly while in rejected state; must re-generate
+      expect(audit.restriction_reason).toContain('rejected');
+    });
   });
 });

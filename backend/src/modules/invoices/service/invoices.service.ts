@@ -3,12 +3,16 @@ import { InvoicesRepository } from '../repository/invoices.repository';
 import { MonthlyStatement, StatementVerification } from '../model/invoices.model';
 import { GenerateInvoiceDto, VerifyInvoiceDto } from '../validation/invoices.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { MailService } from '../../../shared/mail/mail.service';
 
 @Injectable()
 export class InvoicesService {
   private readonly logger = new Logger(InvoicesService.name);
 
-  constructor(private readonly invoicesRepository: InvoicesRepository) {}
+  constructor(
+    private readonly invoicesRepository: InvoicesRepository,
+    private readonly mailService?: MailService,
+  ) {}
 
   async getAllStatements(): Promise<MonthlyStatement[]> {
     return this.invoicesRepository.findAll();
@@ -70,14 +74,21 @@ export class InvoicesService {
     );
     const isAlreadyVerified = statement.status === 'verified' || statement.status === 'sent';
 
+    const latestVerification = verifications.length > 0 ? verifications[verifications.length - 1] : null;
+    const isRejected = statement.status === 'draft' && latestVerification?.status === 'rejected';
+
     let canVerify = false;
     let restrictionReason: string | undefined = undefined;
-    let currentStep: 'creator_signoff' | 'second_admin_verification' | 'completed' = 'creator_signoff';
+    let currentStep: 'creator_signoff' | 'second_admin_verification' | 'rejected_revision' | 'completed' = 'creator_signoff';
 
     if (isAlreadyVerified) {
       currentStep = 'completed';
       canVerify = false;
       restrictionReason = 'This statement has already received dual-admin approval and is fully verified.';
+    } else if (isRejected) {
+      currentStep = 'rejected_revision';
+      canVerify = false;
+      restrictionReason = `Statement was rejected during audit review by ${latestVerification?.verifier_name || 'Admin #' + latestVerification?.verified_by}: "${latestVerification?.comments}". Please make necessary adjustments and re-generate the statement.`;
     } else if (approvedVerifications.length === 0) {
       currentStep = 'creator_signoff';
       if (isCreator) {
@@ -112,6 +123,15 @@ export class InvoicesService {
         : null,
       current_status: statement.status,
       current_step: currentStep,
+      is_rejected: isRejected,
+      rejection_details: isRejected && latestVerification
+        ? {
+            rejected_by: Number(latestVerification.verified_by),
+            verifier_name: latestVerification.verifier_name || `Admin #${latestVerification.verified_by}`,
+            comments: latestVerification.comments,
+            verified_at: latestVerification.verified_at,
+          }
+        : null,
       verifications,
       can_verify: canVerify,
       restriction_reason: restrictionReason,
@@ -145,7 +165,17 @@ export class InvoicesService {
     const existingVerifications = await this.invoicesRepository.findVerifications(statementId);
     const approvedVerifications = existingVerifications.filter((v) => v.status === 'approved');
 
-    // Rule 1: Prevent duplicate verification by same user
+    // Rule 1: Mandatory rejection reason
+    if (dto.status === 'rejected') {
+      if (!dto.comments || dto.comments.trim().length < 5) {
+        throw new BadRequestException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'A detailed reason (at least 5 characters) is required when rejecting a statement.',
+        });
+      }
+    }
+
+    // Rule 2: Prevent duplicate verification by same user
     if (existingVerifications.some((v) => Number(v.verified_by) === Number(adminUserId))) {
       this.logger.warn(
         `[Invoice Verification Duplicate] Admin User ${adminUserId} already submitted a verification decision for Statement ${statementId}`,
@@ -156,7 +186,7 @@ export class InvoicesService {
       });
     }
 
-    // Rule 2: Prevent re-verification of already verified / sent statements
+    // Rule 3: Prevent re-verification of already verified / sent statements
     if (statement.status === 'verified' || statement.status === 'sent') {
       throw new BadRequestException({
         code: ERROR_CODES.VALIDATION_ERROR,
@@ -164,7 +194,7 @@ export class InvoicesService {
       });
     }
 
-    // Rule 3: Step 1 (Creator Approval) - Must be approved by statement creator
+    // Rule 4: Step 1 (Creator Approval) - Must be approved by statement creator
     if (approvedVerifications.length === 0) {
       if (statement.created_by && Number(statement.created_by) !== Number(adminUserId)) {
         this.logger.warn(
@@ -177,7 +207,7 @@ export class InvoicesService {
         });
       }
     } else if (approvedVerifications.length === 1) {
-      // Rule 4: Step 2 (Second Admin Verification) - Must be approved by a DIFFERENT administrator
+      // Rule 5: Step 2 (Second Admin Verification) - Must be approved by a DIFFERENT administrator
       if (statement.created_by && Number(statement.created_by) === Number(adminUserId)) {
         this.logger.warn(
           `[Invoice Verification Denied] Admin User ${adminUserId} is the creator of Statement ${statementId} and cannot perform second verification`,
@@ -200,6 +230,26 @@ export class InvoicesService {
     let nextStatus: MonthlyStatement['status'] = statement.status;
     if (dto.status === 'rejected') {
       nextStatus = 'draft';
+
+      // Send email notification to Admin 1 (Creator)
+      const creatorEmail = statement.creator_email || 'partner@apexlogistics.com';
+      if (creatorEmail && this.mailService) {
+        const verifierName = verification.verifier_name || `Admin #${adminUserId}`;
+        this.mailService
+          .sendStatementRejectionEmail(creatorEmail, {
+            statementId,
+            companyName: statement.company_name || `Company #${statement.company_id}`,
+            creatorName: statement.creator_name || 'Administrator',
+            rejectedByName: verifierName,
+            month: statement.month,
+            year: statement.year,
+            netAmount: statement.net_amount,
+            rejectionReason: dto.comments.trim(),
+          })
+          .catch((err) => {
+            this.logger.error(`Failed to send statement rejection email: ${err.message}`);
+          });
+      }
     } else if (approvedVerifications.length === 0 && dto.status === 'approved') {
       nextStatus = 'pending_second_verification';
     } else if (approvedVerifications.length >= 1 && dto.status === 'approved') {

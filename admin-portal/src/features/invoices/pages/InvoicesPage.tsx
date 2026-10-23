@@ -155,7 +155,7 @@ export const InvoicesPage: React.FC = () => {
             onClick={() => setIsConsolidateOpen(true)}
             leftIcon={<span className="material-symbols-outlined text-[18px]">receipt_long</span>}
           >
-            Consolidate Statement
+            Generate Statement
           </Button>
         </div>
       </div>
@@ -259,7 +259,7 @@ export const InvoicesPage: React.FC = () => {
           description={
             searchQuery || selectedStatus !== 'all' || selectedYear !== 'all'
               ? 'No monthly statements match your selected filters. Try resetting the search or filter criteria.'
-              : 'No month-end billing statements have been consolidated yet. Consolidate completed client dispatches to generate financial statements.'
+              : 'No month-end billing statements have been generated yet. Generate completed client dispatches to create financial statements.'
           }
           action={
             <Button
@@ -268,7 +268,7 @@ export const InvoicesPage: React.FC = () => {
               onClick={() => setIsConsolidateOpen(true)}
               leftIcon={<span className="material-symbols-outlined text-[18px]">play_arrow</span>}
             >
-              Consolidate Current Period
+              Generate Statement
             </Button>
           }
         />

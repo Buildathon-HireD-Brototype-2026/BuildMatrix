@@ -244,5 +244,90 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
         globalThis.fetch = originalFetch;
       }
     });
+
+    it('submits statement rejection with mandatory reason and receives draft status', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const payload = JSON.parse(String(init?.body || '{}'));
+        assert.equal(payload.status, 'rejected');
+        assert.equal(payload.comments, 'Toll expenses not matching physical receipts');
+        return new Response(
+          JSON.stringify({
+            data: {
+              verification: {
+                id: 2,
+                statement_id: 1,
+                verified_by: 3,
+                status: 'rejected',
+                comments: payload.comments,
+                verified_at: new Date().toISOString(),
+              },
+              statement: {
+                id: 1,
+                company_id: 1,
+                status: 'draft',
+                net_amount: 52000,
+              },
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new StatementsApi();
+        const res = await api.verifyStatement(1, {
+          status: 'rejected',
+          comments: 'Toll expenses not matching physical receipts',
+        });
+        assert.equal(res.statement.status, 'draft');
+        assert.equal(res.verification.status, 'rejected');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('triggers statement re-generation via consolidateStatement api', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const payload = JSON.parse(String(init?.body || '{}'));
+        assert.equal(payload.company_id, 1);
+        assert.equal(payload.month, 10);
+        assert.equal(payload.year, 2026);
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 1,
+              company_id: 1,
+              month: 10,
+              year: 2026,
+              status: 'draft',
+              total_trips: 6,
+              net_amount: 60000,
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new StatementsApi();
+        const res = await api.consolidateStatement({
+          company_id: 1,
+          month: 10,
+          year: 2026,
+        });
+        assert.equal(res.status, 'draft');
+        assert.equal(res.total_trips, 6);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });

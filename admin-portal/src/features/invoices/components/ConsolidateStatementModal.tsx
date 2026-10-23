@@ -78,7 +78,7 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Consolidate Month-End Statement"
+      title="Generate Monthly Statement"
       subtitle="Aggregate completed dispatches & calculate billing ledger"
       titleIcon={
         <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
@@ -156,7 +156,7 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
             info
           </span>
           <div>
-            Consolidation automatically scans all completed trips for the selected company and period, calculates freight fares, driver commissions, and platform share margins into a new <strong>Draft</strong> statement ready for administrative review.
+            Generating a statement scans all completed trips for the selected company and period, calculates freight fares, driver commissions, and platform share margins into a new <strong>Draft</strong> statement ready for administrative review.
           </div>
         </div>
 
@@ -171,7 +171,7 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
             isLoading={submitting}
             leftIcon={<span className="material-symbols-outlined text-[18px]">play_arrow</span>}
           >
-            Consolidate Period
+            Generate Statement
           </Button>
         </div>
       </form>
