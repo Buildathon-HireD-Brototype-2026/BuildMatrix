@@ -57,9 +57,10 @@ jobs:
           cache: 'npm'
           cache-dependency-path: driver-app/package.json
 
-      - name: 🤖 Accept Android SDK Licenses
+      - name: 🤖 Accept Android SDK Licenses & Pre-install NDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses 2>/dev/null || yes | sdkmanager --licenses 2>/dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;27.1.12297006" || true
 
       - name: 📦 Install Driver App Dependencies
         working-directory: driver-app
@@ -73,7 +74,9 @@ jobs:
 
       - name: 🔨 Generate Android Native Project (Expo Prebuild)
         working-directory: driver-app
-        run: npx expo prebuild --platform android --clean --no-install
+        run: |
+          npx expo prebuild --platform android --clean --no-install
+          echo "android.ndkVersion=27.1.12297006" >> android/gradle.properties
 
       - name: 🚀 Build Android APK (Standalone Release APK with Offline Bundle)
         working-directory: driver-app/android
@@ -81,9 +84,29 @@ jobs:
           NDK_CCACHE: ccache
         run: |
           chmod +x gradlew
-          echo 'allprojects { tasks.configureEach { if (name.toLowerCase().contains("lint")) { enabled = false } } }' > disable-lint.gradle
+          if [ -d "$ANDROID_HOME/ndk/27.1.12297006" ] && [ ! -d "$ANDROID_HOME/ndk/27.0.12077973" ]; then
+            mkdir -p "$ANDROID_HOME/ndk"
+            ln -s "$ANDROID_HOME/ndk/27.1.12297006" "$ANDROID_HOME/ndk/27.0.12077973" || true
+          fi
+          cat << 'EOF' > build-init.gradle
+          allprojects {
+            tasks.configureEach {
+              if (name.toLowerCase().contains("lint")) {
+                enabled = false
+              }
+            }
+            afterEvaluate { p ->
+              if (p.hasProperty("android")) {
+                try {
+                  p.android.ndkVersion = "27.1.12297006"
+                } catch (Exception ignored) {}
+              }
+            }
+          }
+          EOF
           ./gradlew assembleRelease \
-            --init-script disable-lint.gradle \
+            --init-script build-init.gradle \
+            -Pandroid.ndkVersion=27.1.12297006 \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -x test \
             -x testReleaseUnitTest \
