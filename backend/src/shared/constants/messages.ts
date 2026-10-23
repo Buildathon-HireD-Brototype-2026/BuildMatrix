@@ -123,6 +123,7 @@ export abstract class ErrorCodes {
   public static readonly OTP_EXPIRED = 'OTP_EXPIRED';
   public static readonly MAX_ATTEMPTS_EXCEEDED = 'MAX_ATTEMPTS_EXCEEDED';
   public static readonly OTP_MAX_ATTEMPTS_EXCEEDED = 'OTP_MAX_ATTEMPTS_EXCEEDED';
+  public static readonly RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED';
   public static readonly BAD_REQUEST = 'BAD_REQUEST';
   public static readonly CONFLICT = 'CONFLICT';
   public static readonly DRIVER_PHONE_EXISTS = 'DRIVER_PHONE_EXISTS';

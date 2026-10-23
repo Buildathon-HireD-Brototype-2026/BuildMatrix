@@ -295,6 +295,7 @@ export const pool = {
     } catch (err: any) {
       if (
         err.code === 'ECONNREFUSED' ||
+        err.code === 'ECONNRESET' ||
         err.code === 'ETIMEDOUT' ||
         err.code === '28P01' ||
         err.message?.includes('ECONNREFUSED') ||

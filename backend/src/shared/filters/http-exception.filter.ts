@@ -38,6 +38,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
         }
       }
 
+      // Sanitize rate-limiting / ThrottlerException errors
+      if (
+        status === HttpStatus.TOO_MANY_REQUESTS ||
+        (exception as any)?.name === 'ThrottlerException' ||
+        (typeof message === 'string' && message.includes('ThrottlerException'))
+      ) {
+        status = HttpStatus.TOO_MANY_REQUESTS;
+        code = ERROR_CODES.RATE_LIMIT_EXCEEDED;
+        message = 'Too many requests. Please wait a moment before trying again.';
+      }
+
       if (status >= 400 && status < 500) {
         this.logger.warn(`[API Error ${status}] Code: ${code} | Message: ${message}`);
       }
@@ -51,6 +62,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
         code = ERROR_CODES.BAD_REQUEST;
         message = multerErr.message;
       }
+      this.logger.warn(`[API Error ${status}] Code: ${code} | Message: ${message}`);
+    } else if (exception && (exception as any).name === 'ThrottlerException') {
+      status = HttpStatus.TOO_MANY_REQUESTS;
+      code = ERROR_CODES.RATE_LIMIT_EXCEEDED;
+      message = 'Too many requests. Please wait a moment before trying again.';
       this.logger.warn(`[API Error ${status}] Code: ${code} | Message: ${message}`);
     } else if (exception instanceof Error) {
       message = exception.message;

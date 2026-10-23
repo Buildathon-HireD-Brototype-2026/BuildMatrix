@@ -408,4 +408,81 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(report.timings?.actual_duration_minutes).toBe(150);
     });
   });
+
+  describe('Driver Financial Confidentiality & Sanitization', () => {
+    const fullFinancialTrip: Trip = {
+      ...mockTrip,
+      id: 202,
+      driver_id: 7,
+      status: 'ongoing',
+      trip_amount: 10000,
+      driver_share_percent: 80,
+      driver_share_amount: 8000,
+      platform_share_percent: 20,
+      platform_share_amount: 2000,
+      company_share_percent: 20,
+      company_share_amount: 2000,
+      closing_otp: '654321',
+    };
+
+    it('should sanitize active/ongoing trip for driver (hide trip_amount, driver_share_percent, driver_share_amount, platform_shares)', () => {
+      const sanitized = service.sanitizeTripForUser(fullFinancialTrip, { id: 7, role: 'driver' });
+      expect(sanitized).toBeDefined();
+      expect(sanitized!.closing_otp).toBeUndefined();
+      expect(sanitized!.trip_amount).toBeUndefined();
+      expect(sanitized!.driver_share_percent).toBeUndefined();
+      expect(sanitized!.driver_share_amount).toBeUndefined();
+      expect(sanitized!.platform_share_percent).toBeUndefined();
+      expect(sanitized!.platform_share_amount).toBeUndefined();
+      expect(sanitized!.company_share_percent).toBeUndefined();
+      expect(sanitized!.company_share_amount).toBeUndefined();
+    });
+
+    it('should reveal only driver_share_amount for completed trip while keeping trip_amount and percentages unreadable', () => {
+      const completedTrip: Trip = {
+        ...fullFinancialTrip,
+        status: 'completed',
+      };
+
+      const sanitized = service.sanitizeTripForUser(completedTrip, { id: 7, role: 'driver' });
+      expect(sanitized).toBeDefined();
+      expect(sanitized!.driver_share_amount).toBe(8000); // Payout is visible
+      expect(sanitized!.trip_amount).toBeUndefined(); // Customer fare remains strictly hidden
+      expect(sanitized!.driver_share_percent).toBeUndefined(); // Commission rate remains strictly hidden
+      expect(sanitized!.platform_share_percent).toBeUndefined();
+      expect(sanitized!.platform_share_amount).toBeUndefined();
+      expect(sanitized!.closing_otp).toBeUndefined();
+    });
+
+    it('should preserve all financial details for admin and partner users', () => {
+      const adminView = service.sanitizeTripForUser(fullFinancialTrip, { id: 1, role: 'admin' });
+      expect(adminView!.trip_amount).toBe(10000);
+      expect(adminView!.driver_share_percent).toBe(80);
+      expect(adminView!.driver_share_amount).toBe(8000);
+      expect(adminView!.platform_share_amount).toBe(2000);
+
+      const partnerView = service.sanitizeTripForUser(fullFinancialTrip, { id: 2, role: 'partner' });
+      expect(partnerView!.trip_amount).toBe(10000);
+      expect(partnerView!.driver_share_percent).toBe(80);
+      expect(partnerView!.platform_share_amount).toBe(2000);
+    });
+
+    it('should sanitize getTripReport for driver role to exclude agreed_fare and split percentages', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...fullFinancialTrip,
+        status: 'completed',
+        driver_name: 'Driver 7',
+        start_time: new Date('2026-10-15T10:00:00Z'),
+        end_time: new Date('2026-10-15T12:00:00Z'),
+      });
+
+      const report = await service.getTripReport(202, { id: 7, role: 'driver' });
+      expect(report.is_closed).toBe(true);
+      expect((report.financials as any).driver_share_amount).toBe(8000);
+      expect((report.financials as any).agreed_fare).toBeUndefined();
+      expect((report.financials as any).driver_share_percent).toBeUndefined();
+      expect((report.financials as any).platform_share_percent).toBeUndefined();
+      expect((report.financials as any).platform_share_amount).toBeUndefined();
+    });
+  });
 });
