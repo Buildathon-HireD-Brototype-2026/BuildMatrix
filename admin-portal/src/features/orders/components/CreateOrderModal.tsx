@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -6,7 +6,12 @@ import { PlacesAutocomplete, PlaceCoords } from '../../../components/common/Plac
 import { ordersApi } from '../services/ordersApi';
 import { companiesApi } from '../../companies/services/companiesApi';
 import { Company } from '../../companies/types';
-import { AdminOrder } from '../types';
+import { AdminOrder, CreateManualOrderPayload } from '../types';
+import {
+  fetchRouteEstimate,
+  formatDuration,
+  RouteEstimate,
+} from '../services/routeEstimate.service';
 import {
   ManualOrderFormValues,
   initialManualOrderValues,
@@ -19,6 +24,12 @@ export interface CreateOrderModalProps {
   onClose: () => void;
   onSuccess: (order: AdminOrder) => void;
 }
+
+type EtaState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; estimate: RouteEstimate }
+  | { status: 'error' };
 
 export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
   isOpen,
@@ -34,9 +45,15 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
   const [pickupCoords, setPickupCoords] = useState<PlaceCoords | null>(null);
   const [dropCoords, setDropCoords] = useState<PlaceCoords | null>(null);
 
+  const [eta, setEta] = useState<EtaState>({ status: 'idle' });
+  const etaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const etaAbort = useRef<AbortController | null>(null);
+
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const currentEstimate = eta.status === 'ready' ? eta.estimate : null;
 
   // Fetch verified/active companies whenever modal opens
   useEffect(() => {
@@ -60,12 +77,52 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
     }
   }, [isOpen]);
 
+  // Auto-fetch route estimate (distance & duration) when pickup & drop locations change
+  useEffect(() => {
+    const pickup = values.pickup_location.trim();
+    const drop = values.drop_location.trim();
+
+    if (etaTimer.current) clearTimeout(etaTimer.current);
+    etaAbort.current?.abort();
+
+    if (pickup.length < 5 || drop.length < 5) {
+      setEta({ status: 'idle' });
+      return;
+    }
+
+    setEta({ status: 'loading' });
+    etaTimer.current = setTimeout(async () => {
+      const controller = new AbortController();
+      etaAbort.current = controller;
+      const result = await fetchRouteEstimate(
+        pickup,
+        drop,
+        { pickupCoords, dropCoords },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (result) {
+        setEta({ status: 'ready', estimate: result });
+      } else {
+        setEta({ status: 'error' });
+      }
+    }, 1000);
+
+    return () => {
+      if (etaTimer.current) clearTimeout(etaTimer.current);
+      etaAbort.current?.abort();
+    };
+  }, [values.pickup_location, values.drop_location, pickupCoords, dropCoords]);
+
   const resetForm = () => {
     setValues(initialManualOrderValues);
     setSelectedCompany(null);
     setCompanySearch('');
     setPickupCoords(null);
     setDropCoords(null);
+    setEta({ status: 'idle' });
+    if (etaTimer.current) clearTimeout(etaTimer.current);
+    etaAbort.current?.abort();
     setFieldErrors({});
     setGeneralError(null);
   };
@@ -134,7 +191,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const payload = {
+      const payload: CreateManualOrderPayload = {
         company_id: validData.company_id,
         pickup_location: validData.pickup_location,
         drop_location: validData.drop_location,
@@ -147,6 +204,8 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
         contact_phone: validData.contact_phone || undefined,
         notes: validData.notes || undefined,
         estimated_amount: validData.estimated_amount,
+        estimated_distance_km: currentEstimate?.distance_km,
+        estimated_duration_minutes: currentEstimate?.duration_minutes,
       };
 
       const createdOrder = await ordersApi.create(payload);
@@ -383,6 +442,67 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 />
               </div>
             </div>
+
+            {/* Route Estimation Card */}
+            {eta.status === 'loading' && (
+              <div
+                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-surface-container border border-border text-xs text-on-surface-variant animate-pulse"
+                aria-live="polite"
+              >
+                <span className="material-symbols-outlined text-[18px] animate-spin text-primary">
+                  progress_activity
+                </span>
+                <span className="font-medium">Calculating route distance &amp; duration…</span>
+              </div>
+            )}
+
+            {eta.status === 'ready' && currentEstimate && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-primary/5 border border-primary/20 text-xs transition-all"
+                role="status"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-primary text-[18px]">
+                      distance
+                    </span>
+                    <span className="text-sm font-bold text-on-surface">
+                      {currentEstimate.distance_km} km
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant">distance</span>
+                  </div>
+
+                  <div className="h-4 w-px bg-border hidden sm:block" />
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-primary text-[18px]">
+                      schedule
+                    </span>
+                    <span className="text-sm font-bold text-on-surface">
+                      {formatDuration(currentEstimate.duration_minutes)}
+                    </span>
+                    <span className="text-[11px] text-on-surface-variant">est. duration</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 text-[11px] text-on-surface-variant font-medium">
+                  <span className="material-symbols-outlined text-[15px] text-outline">
+                    navigation
+                  </span>
+                  <span>
+                    {currentEstimate.source === 'straight_line'
+                      ? 'Approximate route'
+                      : 'Estimated via road network'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {eta.status === 'error' && (
+              <p className="text-xs text-on-surface-variant italic px-1">
+                Route estimate unavailable — you can still submit the order.
+              </p>
+            )}
 
             {/* Date and Time Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
