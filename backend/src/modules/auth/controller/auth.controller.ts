@@ -35,6 +35,8 @@ import {
   DriverRegisterDto,
   DriverSendOtpDto,
   DriverVerifyOtpDto,
+  DriverForgotPasswordDto,
+  DriverResetPasswordDto,
   RefreshTokenDto,
   CompanyForgotPasswordDto,
   CompanyResetPasswordDto,
@@ -336,10 +338,10 @@ export class DriverAuthController {
   async verifyOtp(@Body() dto: DriverVerifyOtpDto) {
     const settings = await this.settingsService.getDriverAuthSettings();
 
-    // If admin disabled OTP verification, accept the admin configured demo OTP (or '123456') directly
+    // If admin disabled OTP verification, accept the admin configured demo OTP directly
     if (!settings.otpVerificationEnabled) {
       const allowedCode = (settings.demoOtp || '123456').trim();
-      if (dto.otp_code === allowedCode || dto.otp_code === '123456') {
+      if (dto.otp_code === allowedCode) {
         return ResponseUtil.success({ verified: true, bypass: true }, 'OTP verified successfully (Admin bypass mode)');
       }
       throw new BadRequestException({
@@ -415,5 +417,46 @@ export class DriverAuthController {
   async updateProfile(@Req() req: any, @Body() dto: UpdateDriverProfileDto) {
     const profile = await this.driversService.updateMyProfile(req.user.id, dto);
     return ResponseUtil.success(profile, MESSAGES.DRIVERS.PROFILE_UPDATED);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // DRIVER FORGOT PASSWORD (public — no JWT required)
+  // ─────────────────────────────────────────────────────────────
+
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @Post(AUTH_ROUTES.FORGOT_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request driver password reset OTP (POST /api/v1/driver/forgot-password)' })
+  async forgotPassword(@Body() dto: DriverForgotPasswordDto) {
+    // Check admin OTP bypass setting (same pattern as sendOtp)
+    const settings = await this.settingsService.getDriverAuthSettings();
+
+    if (!settings.otpVerificationEnabled) {
+      return ResponseUtil.success(
+        {
+          message: 'OTP verification is bypassed by admin.',
+          bypass: true,
+          demoOtp: settings.demoOtp,
+          otpVerificationEnabled: false,
+        },
+        'If an account exists for this phone, you will receive an OTP to reset your password.',
+      );
+    }
+
+    // Strict mode: service generates and stores the phone OTP
+    const data = await this.authService.driverForgotPassword(dto, settings);
+    return ResponseUtil.success(data, data.message);
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @Post(AUTH_ROUTES.RESET_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset driver password with OTP (POST /api/v1/driver/reset-password)' })
+  async resetPassword(@Body() dto: DriverResetPasswordDto) {
+    // Check admin OTP bypass setting (same pattern as verifyOtp)
+    const settings = await this.settingsService.getDriverAuthSettings();
+
+    const data = await this.authService.driverResetPassword(dto, settings);
+    return ResponseUtil.success(data, data.message);
   }
 }
