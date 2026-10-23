@@ -443,7 +443,7 @@ Authorization: Bearer <your_jwt_access_token>
 Each application maintains its own dedicated test and build validation scripts:
 
 ```bash
-# 1. Backend Automated Unit & Integration Tests (13 test suites / 162 tests)
+# 1. Backend Automated Unit & Integration Tests (14 test suites / 197 tests)
 cd backend && npm test
 
 # 2. Admin Portal Production Build & Typecheck

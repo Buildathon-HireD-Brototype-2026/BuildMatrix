@@ -1138,104 +1138,81 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
             )}
           </View>
 
-          {/* Trip Earnings / Driver Payout (Driver split share removed as requested) */}
-          {(() => {
-            const driverPayout =
-              trip.driver_share_amount != null
-                ? Number(trip.driver_share_amount)
-                : Math.round(
-                    ((Number(trip.trip_amount || 0) *
-                      (Number(trip.driver_share_percent) || 30)) /
-                      100) *
-                      100
-                  ) / 100;
-
-            return (
-              <View
-                style={[
-                  styles.earningsCard,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: isDark
-                      ? "rgba(16, 185, 129, 0.3)"
-                      : "rgba(16, 185, 129, 0.25)",
-                  },
-                ]}
-              >
-                <View style={styles.earningsContent}>
-                  <View style={styles.earningsMainRow}>
-                    <View style={styles.earningsTitleCol}>
-                      <View style={styles.earningsIconAndTitle}>
-                        <View
-                          style={[
-                            styles.earningsIconBadge,
-                            {
-                              backgroundColor: isDark
-                                ? "rgba(16, 185, 129, 0.16)"
-                                : "#ECFDF5",
-                            },
-                          ]}
-                        >
-                          <WalletPayoutIcon color="#10B981" size={20} />
-                        </View>
-                        <View>
-                          <Text
-                            style={[
-                              styles.earningsTitle,
-                              { color: theme.textPrimary },
-                            ]}
-                          >
-                            Driver Payout
-                          </Text>
-                          <Text
-                            style={[
-                              styles.earningsSubtitle,
-                              { color: theme.textSecondary },
-                            ]}
-                          >
-                            Trip Fare
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    <View style={styles.earningsAmountCol}>
-                      <Text
+          {/* Active Trip Payout Notice (shown only when trip is not completed) */}
+          {String(trip.status || "").toLowerCase() !== "completed" && (
+            <View
+              style={[
+                styles.earningsCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: isDark
+                    ? "rgba(59, 130, 246, 0.3)"
+                    : "rgba(59, 130, 246, 0.25)",
+                },
+              ]}
+            >
+              <View style={styles.earningsContent}>
+                <View style={styles.earningsMainRow}>
+                  <View style={styles.earningsTitleCol}>
+                    <View style={styles.earningsIconAndTitle}>
+                      <View
                         style={[
-                          styles.earningsAmount,
-                          { color: isDark ? "#34D399" : "#059669" },
+                          styles.earningsIconBadge,
+                          {
+                            backgroundColor: isDark
+                              ? "rgba(59, 130, 246, 0.16)"
+                              : "#EFF6FF",
+                          },
                         ]}
                       >
-                        ₹{Number(driverPayout || 0).toLocaleString("en-IN")}
-                      </Text>
+                        <WalletPayoutIcon color={theme.primary} size={20} />
+                      </View>
+                      <View>
+                        <Text
+                          style={[
+                            styles.earningsTitle,
+                            { color: theme.textPrimary },
+                          ]}
+                        >
+                          Driver Payout
+                        </Text>
+                        <Text
+                          style={[
+                            styles.earningsSubtitle,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          Credited at closure
+                        </Text>
+                      </View>
                     </View>
                   </View>
+                </View>
 
-                  <View
+                <View
+                  style={[
+                    styles.earningsDivider,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(255, 255, 255, 0.06)"
+                        : theme.borderLight,
+                    },
+                  ]}
+                />
+
+                <View style={styles.earningsNoteRow}>
+                  <Text
                     style={[
-                      styles.earningsDivider,
-                      {
-                        backgroundColor: isDark
-                          ? "rgba(255, 255, 255, 0.06)"
-                          : theme.borderLight,
-                      },
+                      styles.earningsNoteText,
+                      { color: theme.textSecondary },
                     ]}
-                  />
-
-                  <View style={styles.earningsNoteRow}>
-                    <Text
-                      style={[
-                        styles.earningsNoteText,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      Net amount credited directly to your driver wallet upon trip completion.
-                    </Text>
-                  </View>
+                  >
+                    Your earnings will be calculated and credited directly to your driver wallet upon OTP verification at destination.
+                  </Text>
                 </View>
               </View>
-            );
-          })()}
+            </View>
+          )}
 
           {/* Expenses Section */}
           <View
@@ -1570,18 +1547,14 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                       }}
                     >
                       <Text style={{ fontSize: 11, fontWeight: "700", color: theme.tertiary }}>
-                        {trip.driver_share_percent || 30}% Share
+                        ✓ Finalized Payout
                       </Text>
                     </View>
                   </View>
 
                   <View style={{ marginBottom: 12 }}>
                     <Text style={{ fontSize: 26, fontWeight: "800", color: theme.tertiary, letterSpacing: -0.5 }}>
-                      ₹{Number(
-                        trip.driver_share_amount != null
-                          ? trip.driver_share_amount
-                          : Math.round(((Number(trip.trip_amount) || 0) * (Number(trip.driver_share_percent) || 30)) / 100 * 100) / 100
-                      ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      ₹{Number(trip.driver_share_amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                     </Text>
                     <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
                       ✓ Automatically credited to your driver wallet upon closure
@@ -1621,13 +1594,6 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                   </View>
 
                   <View style={{ gap: 8 }}>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                      <Text style={{ fontSize: 13, color: theme.textSecondary }}>Agreed Freight Fare:</Text>
-                      <Text style={{ fontSize: 13, fontWeight: "700", color: theme.textPrimary }}>
-                        ₹{Number(trip.trip_amount || 0).toLocaleString("en-IN")}
-                      </Text>
-                    </View>
-
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                       <Text style={{ fontSize: 13, color: theme.textSecondary }}>Logged Route Expenses:</Text>
                       <Text style={{ fontSize: 13, fontWeight: "700", color: theme.textPrimary }}>

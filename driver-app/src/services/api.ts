@@ -98,6 +98,26 @@ api.interceptors.response.use(
           await onAuthFailed();
         }
       }
+
+      if (error.response?.status === 429) {
+        const resData = error.response.data as any;
+        const serverMessage = resData?.error?.message || resData?.message;
+        const cleanMessage =
+          serverMessage && typeof serverMessage === 'string' && !serverMessage.includes('ThrottlerException')
+            ? serverMessage
+            : 'Too many requests. Please wait a moment before trying again.';
+
+        error.message = cleanMessage;
+        (error as any).isRateLimited = true;
+        if (resData && typeof resData === 'object') {
+          if (resData.error && typeof resData.error === 'object') {
+            resData.error.message = cleanMessage;
+          } else {
+            resData.message = cleanMessage;
+          }
+        }
+      }
+
       return Promise.reject(error);
     }
 

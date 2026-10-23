@@ -8,6 +8,7 @@ import { driverKycService } from '../services/driverKyc.service';
 import type { KycQueueItem, AdminKycDossier, Driver } from '../types';
 import { KycInspectionModal } from '../components/KycInspectionModal';
 import { BlockDriverModal, DriverBlockAction } from '../components/BlockDriverModal';
+import { DriverWalletModal } from '../../wallet/components/DriverWalletModal';
 
 export const DriversPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'queue' | 'active' | 'blocked'>('queue');
@@ -33,6 +34,10 @@ export const DriversPage: React.FC = () => {
   const [selectedDriverForBlock, setSelectedDriverForBlock] = useState<Driver | null>(null);
   const [blockAction, setBlockAction] = useState<DriverBlockAction | null>(null);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState<boolean>(false);
+
+  // Driver Wallet modal state (ADM-304)
+  const [selectedDriverForWallet, setSelectedDriverForWallet] = useState<Driver | null>(null);
+  const [isWalletModalOpen, setIsWalletModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (toastMessage) {
@@ -338,6 +343,18 @@ export const DriversPage: React.FC = () => {
             variant="outline"
             size="sm"
             onClick={() => {
+              setSelectedDriverForWallet(item);
+              setIsWalletModalOpen(true);
+            }}
+            className="text-xs py-1 text-emerald-800 border-emerald-500/30 hover:bg-emerald-500/10"
+            leftIcon={<span className="material-symbols-outlined text-[15px]">account_balance_wallet</span>}
+          >
+            Wallet
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
               setSelectedDriverForBlock(item);
               setBlockAction('block');
               setIsBlockModalOpen(true);
@@ -410,6 +427,18 @@ export const DriversPage: React.FC = () => {
             className="text-xs py-1"
           >
             Records
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSelectedDriverForWallet(item);
+              setIsWalletModalOpen(true);
+            }}
+            className="text-xs py-1 text-emerald-800 border-emerald-500/30 hover:bg-emerald-500/10"
+            leftIcon={<span className="material-symbols-outlined text-[15px]">account_balance_wallet</span>}
+          >
+            Wallet
           </Button>
           <Button
             variant="outline"
@@ -702,6 +731,21 @@ export const DriversPage: React.FC = () => {
             });
             loadData();
           }}
+        />
+      )}
+
+      {/* Driver Wallet & Payout History Modal (ADM-304) */}
+      {isWalletModalOpen && selectedDriverForWallet && (
+        <DriverWalletModal
+          isOpen={isWalletModalOpen}
+          onClose={() => {
+            setIsWalletModalOpen(false);
+            setSelectedDriverForWallet(null);
+          }}
+          driverId={selectedDriverForWallet.id}
+          driverName={selectedDriverForWallet.name}
+          driverPhone={selectedDriverForWallet.phone}
+          licenseNumber={selectedDriverForWallet.license_number}
         />
       )}
     </PageContainer>
