@@ -71,7 +71,18 @@ export function OrderDetailsPage() {
     );
   }
 
-  const isValidId = Boolean(orderId && /^\d+$/.test(orderId.trim()) && Number.isSafeInteger(Number(orderId.trim())) && Number(orderId.trim()) > 0);
+  const trimmedId = orderId?.trim() || '';
+  const isValidId = Boolean(
+    trimmedId &&
+    trimmedId !== 'not-a-number' &&
+    trimmedId !== 'null' &&
+    trimmedId !== 'undefined' &&
+    (
+      (/^\d+$/.test(trimmedId) && Number.isSafeInteger(Number(trimmedId)) && Number(trimmedId) > 0) ||
+      /^ORD-[A-Za-z0-9_-]+$/i.test(trimmedId) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trimmedId)
+    )
+  );
 
   if (!isValidId) {
     return (

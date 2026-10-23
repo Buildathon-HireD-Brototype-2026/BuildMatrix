@@ -117,8 +117,46 @@ export const companyOrdersService = {
 
     throw new UncertainOrderCreationError('We could not confirm the order response. Check My Orders before submitting again.');
   },
-  async list(page = 1, limit = 5, signal?: AbortSignal): Promise<CompanyOrderList> {
-    const { data } = await api.get<unknown>('/company/orders', { params: { page, limit }, signal });
+  async list(
+    pageOrParams: number | { page?: number; limit?: number; status?: string; from_date?: string; to_date?: string } = 1,
+    limitOrSignal: number | AbortSignal = 20,
+    signal?: AbortSignal
+  ): Promise<CompanyOrderList> {
+    let page = 1;
+    let limit = 20;
+    let status: string | undefined;
+    let from_date: string | undefined;
+    let to_date: string | undefined;
+    let actualSignal: AbortSignal | undefined;
+
+    if (typeof pageOrParams === 'object' && pageOrParams !== null) {
+      page = pageOrParams.page ?? 1;
+      limit = pageOrParams.limit ?? 20;
+      status = pageOrParams.status;
+      from_date = pageOrParams.from_date;
+      to_date = pageOrParams.to_date;
+      if (limitOrSignal instanceof AbortSignal) {
+        actualSignal = limitOrSignal;
+      } else if (signal instanceof AbortSignal) {
+        actualSignal = signal;
+      }
+    } else {
+      page = typeof pageOrParams === 'number' ? pageOrParams : 1;
+      if (limitOrSignal instanceof AbortSignal) {
+        actualSignal = limitOrSignal;
+        limit = 20;
+      } else if (typeof limitOrSignal === 'number') {
+        limit = limitOrSignal;
+        actualSignal = signal;
+      }
+    }
+
+    const params: Record<string, any> = { page, limit };
+    if (status) params.status = status;
+    if (from_date) params.from_date = from_date;
+    if (to_date) params.to_date = to_date;
+
+    const { data } = await api.get<unknown>('/company/orders', { params, signal: actualSignal });
     const result = listResponseSchema.safeParse(data);
     if (!result.success) throw new Error('The order list response was invalid. Please try again.');
     return result.data.data;
