@@ -50,10 +50,10 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: 🟢 Setup Node.js 20
+      - name: 🟢 Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
           cache-dependency-path: driver-app/package.json
 
@@ -82,12 +82,17 @@ jobs:
         working-directory: driver-app/android
         env:
           NDK_CCACHE: ccache
+          NODE_ENV: production
         run: |
           chmod +x gradlew
+          mkdir -p "$ANDROID_HOME/ndk"
           if [ -d "$ANDROID_HOME/ndk/27.1.12297006" ] && [ ! -d "$ANDROID_HOME/ndk/27.0.12077973" ]; then
-            mkdir -p "$ANDROID_HOME/ndk"
             ln -s "$ANDROID_HOME/ndk/27.1.12297006" "$ANDROID_HOME/ndk/27.0.12077973" || true
           fi
+          # Ensure node_modules and NODE_PATH are resolvable by any Node scripts invoked by Gradle
+          ln -sf ../node_modules node_modules || true
+          export NODE_PATH="$GITHUB_WORKSPACE/driver-app/node_modules:$NODE_PATH"
+
           cat << 'EOF' > build-init.gradle
           allprojects {
             tasks.configureEach {
@@ -104,12 +109,14 @@ jobs:
             }
           }
           EOF
+
           ./gradlew assembleRelease \
             --init-script build-init.gradle \
             -Pandroid.ndkVersion=27.1.12297006 \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -x test \
             -x testReleaseUnitTest \
+            --stacktrace \
             --build-cache \
             --max-workers=2 \
             -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC" \
