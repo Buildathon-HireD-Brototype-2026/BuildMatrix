@@ -1,13 +1,19 @@
 export interface MonthlyStatement {
   id: number;
   company_id: number;
+  company_name?: string;
+  company_email?: string;
   month: number;
   year: number;
   total_trips: number;
   total_amount: number;
   total_expenses: number;
   net_amount: number;
-  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent';
+  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected';
+  created_by?: number | null;
+  creator_name?: string;
+  creator_email?: string;
+  verification_count?: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -16,9 +22,51 @@ export interface StatementVerification {
   id: number;
   statement_id: number;
   verified_by: number;
+  verifier_name?: string;
+  verifier_email?: string;
   status: 'approved' | 'rejected';
   comments?: string;
   verified_at: Date;
+}
+
+export interface StatementTrip {
+  id: number;
+  statement_trip_amount: number;
+  trip_number: string;
+  status: string;
+  trip_amount: number;
+  expenses?: any;
+  start_time?: Date | string;
+  end_time?: Date | string;
+  created_at?: Date | string;
+  driver_id?: number;
+  driver_name?: string;
+  driver_share_percent?: number;
+  company_share_percent?: number;
+  platform_share_percent?: number;
+  driver_share_amount?: number;
+  company_share_amount?: number;
+  platform_share_amount?: number;
+  order_number?: string;
+  pickup_location?: string;
+  drop_location?: string;
+  vehicle_type?: string;
+}
+
+export interface StatementDetails extends MonthlyStatement {
+  company_phone?: string;
+  company_address?: string;
+  company_driver_share_percent?: number;
+  company_platform_share_percent?: number;
+  total_driver_share?: number;
+  total_platform_share?: number;
+  creator?: {
+    id: number;
+    name: string;
+    email: string;
+  };
+  verifications: StatementVerification[];
+  trips: StatementTrip[];
 }
 
 export interface Statement {

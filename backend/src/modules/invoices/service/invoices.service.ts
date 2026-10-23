@@ -25,11 +25,11 @@ export class InvoicesService {
     return statement;
   }
 
-  async getCompanyStatements(companyId: number): Promise<MonthlyStatement[]> {
-    return this.invoicesRepository.findByCompanyId(companyId);
+  async getCompanyStatements(companyId: number, onlyVerified = false): Promise<MonthlyStatement[]> {
+    return this.invoicesRepository.findByCompanyId(companyId, onlyVerified);
   }
 
-  async getStatementDetails(id: number): Promise<any> {
+  async getStatementDetails(id: number, requestingUser?: any): Promise<any> {
     const details = await this.invoicesRepository.findStatementDetails(id);
     if (!details) {
       throw new NotFoundException({
@@ -37,11 +37,74 @@ export class InvoicesService {
         message: MESSAGES.INVOICES.NOT_FOUND,
       });
     }
+
+    // Company Access Guard: Company partners can only view their own verified/sent statements
+    if (requestingUser?.role === 'partner') {
+      if (Number(details.company_id) !== Number(requestingUser.company_id)) {
+        throw new NotFoundException({
+          code: ERROR_CODES.NOT_FOUND,
+          message: MESSAGES.INVOICES.NOT_FOUND,
+        });
+      }
+      if (details.status !== 'verified' && details.status !== 'sent') {
+        throw new BadRequestException({
+          code: ERROR_CODES.FORBIDDEN,
+          message: 'Unverified statements cannot be accessed by company partners until dual-admin verification is complete.',
+        });
+      }
+    }
+
     return details;
   }
 
-  async consolidateStatement(companyId: number, month: number, year: number): Promise<MonthlyStatement> {
-    const statement = await this.invoicesRepository.consolidateStatement(companyId, month, year);
+  async getVerificationDetails(statementId: number, currentAdminId?: number): Promise<any> {
+    const statement = await this.getStatementById(statementId);
+    const verifications = await this.invoicesRepository.findVerifications(statementId);
+
+    const isCreator = Boolean(
+      currentAdminId && statement.created_by && Number(statement.created_by) === Number(currentAdminId)
+    );
+    const hasVerified = Boolean(
+      currentAdminId && verifications.some((v) => Number(v.verified_by) === Number(currentAdminId))
+    );
+    const isAlreadyVerified = statement.status === 'verified' || statement.status === 'sent';
+
+    let canVerify = true;
+    let restrictionReason: string | undefined = undefined;
+
+    if (isCreator) {
+      canVerify = false;
+      restrictionReason =
+        'The statement creator cannot verify their own statement. Dual-admin verification requires a different administrator.';
+    } else if (hasVerified) {
+      canVerify = false;
+      restrictionReason =
+        'You have already verified this statement. Dual-admin policy requires the second verification to be performed by a different administrator.';
+    } else if (isAlreadyVerified) {
+      canVerify = false;
+      restrictionReason = 'This statement has already received dual-admin approval and is fully verified.';
+    }
+
+    return {
+      statement,
+      creator: statement.created_by
+        ? {
+            id: Number(statement.created_by),
+            name: statement.creator_name || `Admin #${statement.created_by}`,
+            email: statement.creator_email || 'admin@hired.com',
+          }
+        : null,
+      current_status: statement.status,
+      verifications,
+      can_verify: canVerify,
+      restriction_reason: restrictionReason,
+      is_creator: isCreator,
+      has_verified: hasVerified,
+    };
+  }
+
+  async consolidateStatement(companyId: number, month: number, year: number, createdBy?: number): Promise<MonthlyStatement> {
+    const statement = await this.invoicesRepository.consolidateStatement(companyId, month, year, createdBy);
     this.logger.log(
       `[Statement Consolidation] Consolidated statement ID ${statement.id} for Company ${companyId} (${month}/${year}) - Trips: ${statement.total_trips}, Net: ₹${statement.net_amount}`,
     );
@@ -64,13 +127,33 @@ export class InvoicesService {
     const statement = await this.getStatementById(statementId);
     const existingVerifications = await this.invoicesRepository.findVerifications(statementId);
 
-    if (existingVerifications.some((v) => v.verified_by === adminUserId)) {
+    // Rule 1: Creator restriction - The admin who created the statement must not verify their own statement
+    if (statement.created_by && Number(statement.created_by) === Number(adminUserId)) {
+      this.logger.warn(
+        `[Invoice Verification Denied] Admin User ${adminUserId} is the creator of Statement ${statementId} and cannot verify it`,
+      );
+      throw new BadRequestException({
+        code: ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED,
+        message: 'The statement creator cannot verify their own statement. Dual-admin verification requires a different administrator.',
+      });
+    }
+
+    // Rule 2: Verifier restriction - Second verification must be performed by a different admin
+    if (existingVerifications.some((v) => Number(v.verified_by) === Number(adminUserId))) {
       this.logger.warn(
         `[Invoice Verification Failure] Admin User ${adminUserId} denied dual verification on Statement ${statementId}`,
       );
       throw new BadRequestException({
         code: ERROR_CODES.SAME_ADMIN_VERIFICATION_DENIED,
         message: MESSAGES.INVOICES.SAME_ADMIN_VERIFICATION_DENIED,
+      });
+    }
+
+    // Rule 3: Do not re-verify already finalized statements
+    if (statement.status === 'verified' || statement.status === 'sent') {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Statement has already been dual-verified and approved.',
       });
     }
 
@@ -81,10 +164,12 @@ export class InvoicesService {
       dto.comments,
     );
 
-    let nextStatus = statement.status;
-    if (existingVerifications.length === 0) {
+    let nextStatus: MonthlyStatement['status'] = statement.status;
+    if (dto.status === 'rejected') {
+      nextStatus = 'draft';
+    } else if (existingVerifications.length === 0) {
       nextStatus = 'pending_second_verification';
-    } else if (existingVerifications.length === 1 && dto.status === 'approved') {
+    } else if (existingVerifications.length >= 1 && dto.status === 'approved') {
       nextStatus = 'verified';
     }
 
