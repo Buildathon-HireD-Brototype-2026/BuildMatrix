@@ -10,14 +10,15 @@ export interface AdminLayoutProps {
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showLoginToast, setShowLoginToast] = useState(false);
-  const [isToastVisible, setIsToastVisible] = useState(false);
+  const [isToastExiting, setIsToastExiting] = useState(false);
   const location = useLocation();
 
   const dismissToast = React.useCallback(() => {
-    setIsToastVisible(false);
+    setIsToastExiting(true);
     setTimeout(() => {
       setShowLoginToast(false);
-    }, 400);
+      setIsToastExiting(false);
+    }, 380);
   }, []);
 
   useEffect(() => {
@@ -26,36 +27,33 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
     if (hasLoginFlag) {
       sessionStorage.removeItem('show_login_toast');
+      setIsToastExiting(false);
       setShowLoginToast(true);
-      const enterTimer = requestAnimationFrame(() => {
-        setIsToastVisible(true);
-      });
       if (location.state?.loginSuccess) {
         window.history.replaceState({}, document.title);
       }
-      return () => cancelAnimationFrame(enterTimer);
     }
   }, [location.state]);
 
-  // Auto-dismiss the success popup after 2.5 seconds
+  // Auto-dismiss the success popup after 2.8 seconds
   useEffect(() => {
-    if (showLoginToast && isToastVisible) {
+    if (showLoginToast && !isToastExiting) {
       const timer = setTimeout(() => {
         dismissToast();
-      }, 2500);
+      }, 2800);
       return () => clearTimeout(timer);
     }
-  }, [showLoginToast, isToastVisible, dismissToast]);
+  }, [showLoginToast, isToastExiting, dismissToast]);
 
   return (
     <div className="min-h-screen bg-background text-on-surface flex overflow-x-hidden relative">
       {/* Top Center Success Toast Notification */}
       {showLoginToast && (
         <div
-          className={`fixed top-5 left-1/2 -translate-x-1/2 z-[100] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto px-4 sm:px-5 py-3 rounded-2xl bg-surface-container/95 dark:bg-surface-container-high/95 backdrop-blur-md border border-emerald-500/40 text-on-surface shadow-2xl flex items-center gap-3.5 transition-all duration-400 ease-out transform ${
-            isToastVisible
-              ? 'opacity-100 translate-y-0 scale-100'
-              : 'opacity-0 -translate-y-5 scale-95 pointer-events-none'
+          role="status"
+          aria-live="polite"
+          className={`fixed top-5 left-1/2 z-[100] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto px-4 sm:px-5 py-3 rounded-2xl bg-surface-container/95 dark:bg-surface-container-high/95 backdrop-blur-md border border-emerald-500/40 text-on-surface shadow-2xl flex items-center gap-3.5 will-change-transform ${
+            isToastExiting ? 'animate-toast-exit' : 'animate-toast-enter'
           }`}
         >
           <div className="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0 shadow-sm">
