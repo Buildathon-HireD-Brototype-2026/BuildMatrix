@@ -145,7 +145,6 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
         passenger_count: validData.passenger_count,
         contact_person: validData.contact_person || undefined,
         contact_phone: validData.contact_phone || undefined,
-        receiver_phone: validData.receiver_phone || undefined,
         notes: validData.notes || undefined,
         estimated_amount: validData.estimated_amount,
       };
@@ -466,14 +465,14 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
           </div>
         </div>
 
-        {/* ─── 4. Contact & Notes (Receiver phone unvalidated per requirement) ─── */}
+        {/* ─── 4. Contact & Dispatch Details ─── */}
         <div className="p-4 rounded-xl bg-surface-container-low border border-border flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-[20px]">contacts</span>
             <span className="text-sm font-semibold text-on-surface">Contact Person &amp; Dispatch Details</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Caller / Contact Person"
               type="text"
@@ -492,17 +491,6 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               onChange={(e) => setField('contact_phone', e.target.value)}
               error={fieldErrors.contact_phone}
               leftIcon={<span className="material-symbols-outlined text-[18px]">phone</span>}
-            />
-
-            <Input
-              label="Receiver Contact (Optional)"
-              type="tel"
-              placeholder="e.g. 9876543211 (optional)"
-              value={values.receiver_phone}
-              onChange={(e) => setField('receiver_phone', e.target.value)}
-              error={fieldErrors.receiver_phone}
-              helperText="Optional · No validation enforced"
-              leftIcon={<span className="material-symbols-outlined text-[18px]">call_received</span>}
             />
           </div>
 

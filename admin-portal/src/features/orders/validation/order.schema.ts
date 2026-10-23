@@ -10,7 +10,6 @@ export interface ManualOrderFormValues {
   passenger_count: number | string;
   contact_person: string;
   contact_phone: string;
-  receiver_phone: string;
   notes: string;
   estimated_amount: number | string;
 }
@@ -25,7 +24,6 @@ export const initialManualOrderValues: ManualOrderFormValues = {
   passenger_count: 1,
   contact_person: '',
   contact_phone: '',
-  receiver_phone: '',
   notes: '',
   estimated_amount: '',
 };
@@ -118,8 +116,6 @@ export const manualOrderSchema = z
       .default(1),
     contact_person: z.string().trim().max(255, 'Use 255 characters or fewer.').optional().default(''),
     contact_phone: z.string().trim().max(20, 'Use 20 characters or fewer.').optional().default(''),
-    // Receiver phone field is optional and has no strict validation per requirement:
-    receiver_phone: z.string().trim().max(50, 'Use 50 characters or fewer.').optional().default(''),
     notes: z.string().trim().max(1000, 'Use 1000 characters or fewer for notes.').optional().default(''),
     estimated_amount: z
       .union([
