@@ -51,7 +51,13 @@ export function CompanyLoginForm() {
         spellCheck={false}
         placeholder="name@company.com"
         value={values.email}
-        onChange={(e) => setField('email', e.target.value)}
+        onChange={(e) => {
+          setField('email', e.target.value);
+          if (error) setError('');
+        }}
+        onFocus={() => {
+          if (error) setError('');
+        }}
         error={errors.email}
         required
         disabled={busy}
@@ -62,7 +68,13 @@ export function CompanyLoginForm() {
         autoComplete="current-password"
         placeholder="Enter your password"
         value={values.password}
-        onChange={(e) => setField('password', e.target.value)}
+        onChange={(e) => {
+          setField('password', e.target.value);
+          if (error) setError('');
+        }}
+        onFocus={() => {
+          if (error) setError('');
+        }}
         error={errors.password}
         required
         disabled={busy}
