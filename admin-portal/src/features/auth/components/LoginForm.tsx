@@ -20,6 +20,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [isRateLimited, setIsRateLimited] = useState(false);
   const [retryCountdown, setRetryCountdown] = useState<number | null>(null);
 
+  // Clear general error when user interacts with inputs
+  const clearAuthError = () => {
+    if (generalError) {
+      setGeneralError(null);
+    }
+  };
+
   // Handle countdown timer when rate-limited
   useEffect(() => {
     if (retryCountdown === null || retryCountdown <= 0) {
@@ -104,19 +111,21 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 sm:gap-5 w-full" noValidate>
       {generalError && (
         <div
-          className={`p-3.5 rounded-xl border text-sm font-medium flex items-start gap-2.5 shadow-sm transition-all duration-200 ${
+          role="alert"
+          aria-live="polite"
+          className={`p-3.5 rounded-xl border text-sm font-medium flex items-center gap-2.5 shadow-sm transition-all duration-200 ${
             isRateLimited
               ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200'
               : 'bg-red-500/15 border-red-500/40 text-red-600 dark:text-red-400'
           }`}
         >
           {isRateLimited ? (
-            <span className="material-symbols-outlined text-[20px] text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
+            <span className="material-symbols-outlined text-[20px] text-amber-600 dark:text-amber-400 shrink-0">
               schedule
             </span>
           ) : (
             <svg
-              className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5"
+              className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -129,16 +138,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
               />
             </svg>
           )}
-          <div className="flex flex-col gap-0.5">
-            <span className="leading-snug font-bold">
-              {isRateLimited ? 'Too Many Login Attempts' : 'Authentication Error'}
-            </span>
-            <span className="text-xs font-normal opacity-95">
-              {isRateLimited && retryCountdown !== null && retryCountdown > 0
-                ? `Rate limit active. Please wait ${retryCountdown}s before attempting again.`
-                : generalError}
-            </span>
-          </div>
+          <span className="leading-snug text-sm font-medium">
+            {isRateLimited && retryCountdown !== null && retryCountdown > 0
+              ? `Rate limit active. Please wait ${retryCountdown}s before attempting again.`
+              : generalError}
+          </span>
         </div>
       )}
 
@@ -149,7 +153,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         onChange={(e) => {
           setEmail(e.target.value);
           if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+          clearAuthError();
         }}
+        onFocus={clearAuthError}
         error={fieldErrors.email}
         placeholder="admin@hired.internal"
         leftIcon={<span className="material-symbols-outlined text-[18px]">mail</span>}
@@ -163,7 +169,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         onChange={(e) => {
           setPassword(e.target.value);
           if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+          clearAuthError();
         }}
+        onFocus={clearAuthError}
         error={fieldErrors.password}
         placeholder="••••••••••••"
         leftIcon={<span className="material-symbols-outlined text-[18px]">lock</span>}
