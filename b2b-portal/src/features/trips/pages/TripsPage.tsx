@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
 import { companyTripsService } from '../services/companyTrips.service';
@@ -105,6 +105,7 @@ export function TripsPage() {
 }
 
 function TripsContent({ companyId }: { companyId: number }) {
+  const [searchParams] = useSearchParams();
   const [state, setState] = useState<TripsState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -115,6 +116,10 @@ function TripsContent({ companyId }: { companyId: number }) {
   const PAGE_SIZE = 6;
 
   useEffect(() => {
+    if (searchParams.get('status') === 'completed') setStatusFilter('completed');
+  }, [searchParams]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setState({ status: 'loading' });
 
@@ -123,7 +128,7 @@ function TripsContent({ companyId }: { companyId: number }) {
       .then((trips) => {
         if (controller.signal.aborted) return;
         // Verify company isolation
-        const foreignTrip = trips.find((t) => t.company_id && t.company_id !== companyId);
+        const foreignTrip = trips.find((t) => t.company_id != null && Number(t.company_id) !== companyId);
         if (foreignTrip) {
           throw new Error('Received trips belonging to another company. Please re-authenticate.');
         }
@@ -511,7 +516,7 @@ function TripCard({ trip }: { trip: CompanyTrip }) {
             className="company-orders-button company-order-view-btn"
             aria-label={`View details for Trip #${tripRef}`}
           >
-            <span>Track &amp; Details</span>
+            <span>{statusNorm === 'completed' ? 'View Trip Report' : 'Track & Details'}</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>

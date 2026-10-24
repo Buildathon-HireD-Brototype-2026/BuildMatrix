@@ -6,6 +6,10 @@ import { PayrollRepository } from '../../payroll/repository/payroll.repository';
 import { WalletService } from '../../wallet/service/wallet.service';
 import { Trip } from '../model/trips.model';
 
+jest.mock('../../../shared/database/pool', () => ({
+  pool: { query: jest.fn().mockResolvedValue({ rows: [] }) },
+}));
+
 describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () => {
   let service: TripsService;
   let mockTripsRepo: Partial<TripsRepository>;
@@ -353,7 +357,26 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
     });
   });
 
-  describe('Company Trip Details & Report (COM-206)', () => {
+  describe('Company Trip Details & Report (COM-301)', () => {
+    it.each([undefined, null, 0, -1, '', 'invalid', 1.5, true])('rejects invalid company scope %s before reading trips', async (companyId) => {
+      const user = { id: 2, role: 'partner', company_id: companyId };
+      await expect(service.getCompanyTrips(companyId as any)).rejects.toThrow(ForbiddenException);
+      await expect(service.getTripById(101, user)).rejects.toThrow(ForbiddenException);
+      await expect(service.getTripReport(101, user)).rejects.toThrow(ForbiddenException);
+      expect(mockTripsRepo.findById).not.toHaveBeenCalled();
+      expect(mockTripsRepo.findAll).not.toHaveBeenCalled();
+    });
+
+    it('rejects a trip without a company even when its historical snapshot matches', async () => {
+      jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
+        ...mockTrip,
+        company_id: null,
+        company_snapshot: { company_id: 5 },
+      });
+      await expect(service.getTripById(101, { role: 'partner', company_id: 5 }))
+        .rejects.toThrow(NotFoundException);
+    });
+
     it('should deny company access to trip belonging to another company', async () => {
       jest.spyOn(mockTripsRepo, 'findById').mockResolvedValueOnce({
         ...mockTrip,

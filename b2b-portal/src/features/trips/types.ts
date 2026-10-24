@@ -104,6 +104,7 @@ export interface TripReportData {
 }
 
 export interface TripReportResponse {
+  company_id?: number | null;
   trip_id: number | string;
   trip_number: string;
   status: string;

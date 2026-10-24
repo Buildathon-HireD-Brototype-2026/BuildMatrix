@@ -46,3 +46,43 @@ export interface StatementDetails extends MonthlyStatement {
   }>;
   trips: StatementTrip[];
 }
+
+export interface InvoiceItem {
+  id: number;
+  invoice_id: number;
+  description: string;
+  quantity: number | string;
+  unit_price: number | string;
+  amount: number | string;
+  created_at?: string;
+}
+
+export interface CompanyInvoice {
+  id: number;
+  company_id: number;
+  statement_id?: number | null;
+  invoice_number: string;
+  customer_id?: number | null;
+  issue_date: string;
+  due_date: string;
+  subtotal: number | string;
+  tax_amount: number | string;
+  discount: number | string;
+  total_amount: number | string;
+  payment_status: 'unpaid' | 'partial' | 'paid' | 'overdue';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyInvoiceDetails extends CompanyInvoice {
+  items: InvoiceItem[];
+  statement?: {
+    id: number;
+    month: number;
+    year: number;
+    status: string;
+    net_amount: number | string;
+    total_trips: number;
+  } | null;
+}
+

@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { InvoicesRepository } from '../repository/invoices.repository';
-import { MonthlyStatement, StatementVerification } from '../model/invoices.model';
+import { MonthlyStatement, StatementVerification, Invoice } from '../model/invoices.model';
 import { GenerateInvoiceDto, VerifyInvoiceDto } from '../validation/invoices.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { MailService } from '../../../shared/mail/mail.service';
@@ -11,8 +11,19 @@ export class InvoicesService {
 
   constructor(
     private readonly invoicesRepository: InvoicesRepository,
-    private readonly mailService?: MailService,
+    @Optional() private readonly mailService?: MailService,
   ) {}
+
+  requireCompanyId(companyId: unknown): number {
+    const id = Number(companyId);
+    if ((typeof companyId !== 'number' && typeof companyId !== 'string') || !Number.isSafeInteger(id) || id <= 0) {
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'A company account is required to access company financial records.',
+      });
+    }
+    return id;
+  }
 
   async getAllStatements(): Promise<MonthlyStatement[]> {
     return this.invoicesRepository.findAll();
@@ -29,8 +40,111 @@ export class InvoicesService {
     return statement;
   }
 
-  async getCompanyStatements(companyId: number, onlyVerified = false): Promise<MonthlyStatement[]> {
+  async getCompanyStatements(rawCompanyId: unknown, onlyVerified = true): Promise<MonthlyStatement[]> {
+    const companyId = this.requireCompanyId(rawCompanyId);
     return this.invoicesRepository.findByCompanyId(companyId, onlyVerified);
+  }
+
+  async getCompanyStatement(statementId: number | string, rawCompanyId: unknown): Promise<any> {
+    const companyId = this.requireCompanyId(rawCompanyId);
+    const id = Number(statementId);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.INVOICES.NOT_FOUND,
+      });
+    }
+
+    const details = await this.invoicesRepository.findStatementDetails(id);
+    if (!details) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.INVOICES.NOT_FOUND,
+      });
+    }
+
+    if (Number(details.company_id) !== Number(companyId)) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.INVOICES.NOT_FOUND,
+      });
+    }
+
+    if (details.status !== 'verified' && details.status !== 'sent') {
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Unverified statements cannot be accessed by company partners until dual-admin verification is complete.',
+      });
+    }
+
+    if (details.trips && Array.isArray(details.trips)) {
+      details.trips = details.trips.map((t: any) => this.sanitizeTripForCompany(t));
+    }
+
+    return details;
+  }
+
+  async getCompanyStatementTrips(statementId: number | string, rawCompanyId: unknown): Promise<any[]> {
+    const statement = await this.getCompanyStatement(statementId, rawCompanyId);
+    return statement.trips || [];
+  }
+
+  async getCompanyInvoices(rawCompanyId: unknown): Promise<Invoice[]> {
+    const companyId = this.requireCompanyId(rawCompanyId);
+    return this.invoicesRepository.findInvoicesByCompanyId(companyId);
+  }
+
+  async getCompanyInvoice(invoiceId: number | string, rawCompanyId: unknown): Promise<any> {
+    const companyId = this.requireCompanyId(rawCompanyId);
+    const invoice = await this.invoicesRepository.findInvoiceById(invoiceId);
+    if (!invoice) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    if (Number(invoice.company_id) !== Number(companyId)) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    let statement = null;
+    if ((invoice as any).statement_id) {
+      try {
+        const stmt = await this.invoicesRepository.findById(Number((invoice as any).statement_id));
+        if (stmt) {
+          statement = {
+            id: stmt.id,
+            month: stmt.month,
+            year: stmt.year,
+            status: stmt.status,
+            total_amount: stmt.total_amount,
+            net_amount: stmt.net_amount,
+            total_trips: stmt.total_trips,
+          };
+        }
+      } catch {
+        // Fallback gracefully
+      }
+    }
+
+    return {
+      ...invoice,
+      statement,
+    };
+  }
+
+  private sanitizeTripForCompany(trip: any): any {
+    const clone = { ...trip };
+    delete clone.driver_phone;
+    delete clone.driver_license_number;
+    delete clone.driver_license_expiry;
+    delete clone.driver_address;
+    delete clone.driver_snapshot;
+    return clone;
   }
 
   async getStatementDetails(id: number, requestingUser?: any): Promise<any> {

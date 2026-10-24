@@ -495,3 +495,80 @@
 .company-order-card.is-trip-completed {
   border-color: color-mix(in srgb, #10b981 20%, var(--border));
 }
+
+.trip-report { scroll-margin-top: 100px; }
+.trip-report-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.trip-report-facts dt { font-size: 12px; color: var(--on-surface-variant); margin-bottom: 4px; }
+.trip-report-facts dd { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
+.trip-report-confirmation { color: var(--primary); font-weight: 600; }
+.trip-report-expenses { padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
+.trip-report-expenses li { margin-bottom: 10px; }
+.trip-report-expenses span { display: block; overflow-wrap: anywhere; word-break: break-word; }
+
+/* ─────────────────────────────────────────────────────────────
+   Responsive Enhancements for Mobile (< 640px and < 420px)
+   ───────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .trips-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .trips-kpi-card {
+    padding: 14px 16px;
+    min-height: 84px;
+  }
+
+  .trips-kpi-value {
+    font-size: clamp(18px, 4.5vw, 22px);
+  }
+
+  .trips-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .trips-search-bar {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .trips-filter-tabs {
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .trip-report-facts {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .trips-summary-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .company-order-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+    margin-top: 6px;
+  }
+
+  .company-order-heading-actions .company-order-view-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 400px) {
+  .trips-kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+

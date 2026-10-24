@@ -14,7 +14,7 @@ export const companyTripsService = {
     if (Array.isArray(res.data)) {
       return res.data;
     }
-    return [];
+    throw new Error('The trips response could not be read. Please try again.');
   },
 
   /**
@@ -22,7 +22,7 @@ export const companyTripsService = {
    * Endpoint: GET /api/v1/company/trips/:id
    */
   async getById(id: string | number, signal?: AbortSignal): Promise<CompanyTrip> {
-    const res = await api.get(`/company/trips/${id}`, { signal });
+    const res = await api.get(`/company/trips/${encodeURIComponent(id)}`, { signal });
     if (res.data && res.data.data) {
       return res.data.data;
     }
@@ -34,7 +34,7 @@ export const companyTripsService = {
    * Endpoint: GET /api/v1/company/trips/:id/report
    */
   async getReport(id: string | number, signal?: AbortSignal): Promise<TripReportResponse> {
-    const res = await api.get(`/company/trips/${id}/report`, { signal });
+    const res = await api.get(`/company/trips/${encodeURIComponent(id)}/report`, { signal });
     if (res.data && res.data.data) {
       return res.data.data;
     }

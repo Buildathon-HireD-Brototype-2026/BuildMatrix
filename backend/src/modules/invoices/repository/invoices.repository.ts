@@ -385,13 +385,17 @@ export class InvoicesRepository {
     return res.rows;
   }
 
-  async findInvoiceById(id: number): Promise<Invoice | null> {
-    const res = await pool.query<Invoice>('SELECT * FROM invoices WHERE id = $1', [id]);
+  async findInvoiceById(id: number | string): Promise<Invoice | null> {
+    const isNum = typeof id === 'number' || (!isNaN(Number(id)) && /^\d+$/.test(String(id)));
+    const query = isNum
+      ? 'SELECT * FROM invoices WHERE id = $1'
+      : 'SELECT * FROM invoices WHERE invoice_number = $1';
+    const res = await pool.query<Invoice>(query, [id]);
     if (!res.rows[0]) return null;
 
     const itemsRes = await pool.query<InvoiceItem>(
       'SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id ASC',
-      [id],
+      [res.rows[0].id],
     );
     return { ...res.rows[0], items: itemsRes.rows };
   }
