@@ -306,8 +306,76 @@ class InMemoryDatabase {
         verified_at: new Date('2026-09-03T15:45:00Z'),
       },
     ],
-    invoices: [],
-    invoice_items: [],
+    invoices: [
+      {
+        id: 1,
+        company_id: 1,
+        statement_id: 2,
+        invoice_number: 'INV-2026-0901',
+        issue_date: '2026-09-04',
+        due_date: '2026-09-18',
+        subtotal: 19800.00,
+        tax_amount: 850.00,
+        discount: 0.00,
+        total_amount: 20650.00,
+        payment_status: 'paid',
+        created_at: new Date('2026-09-04T10:00:00Z'),
+        updated_at: new Date('2026-09-04T10:00:00Z'),
+      },
+      {
+        id: 2,
+        company_id: 1,
+        statement_id: 1,
+        invoice_number: 'INV-2026-1001',
+        issue_date: '2026-10-05',
+        due_date: '2026-10-25',
+        subtotal: 14500.00,
+        tax_amount: 1200.00,
+        discount: 0.00,
+        total_amount: 15700.00,
+        payment_status: 'unpaid',
+        created_at: new Date('2026-10-05T09:00:00Z'),
+        updated_at: new Date('2026-10-05T09:00:00Z'),
+      },
+    ],
+    invoice_items: [
+      {
+        id: 1,
+        invoice_id: 1,
+        description: 'September 2026 Freight Trips (4 Completed Dispatches)',
+        quantity: 1,
+        unit_price: 19800.00,
+        amount: 19800.00,
+        created_at: new Date('2026-09-04T10:00:00Z'),
+      },
+      {
+        id: 2,
+        invoice_id: 1,
+        description: 'Toll & Operational Reimbursable Expenses',
+        quantity: 1,
+        unit_price: 850.00,
+        amount: 850.00,
+        created_at: new Date('2026-09-04T10:00:00Z'),
+      },
+      {
+        id: 3,
+        invoice_id: 2,
+        description: 'October 2026 Freight Trips (3 Completed Dispatches)',
+        quantity: 1,
+        unit_price: 14500.00,
+        amount: 14500.00,
+        created_at: new Date('2026-10-05T09:00:00Z'),
+      },
+      {
+        id: 4,
+        invoice_id: 2,
+        description: 'FASTag Toll & Emergency Expenses',
+        quantity: 1,
+        unit_price: 1200.00,
+        amount: 1200.00,
+        created_at: new Date('2026-10-05T09:00:00Z'),
+      },
+    ],
     refresh_tokens: [],
     system_settings: [
       { key: 'driver_signup_otp_verification_enabled', value: 'true', description: 'Require OTP verification for driver mobile signup', updated_at: new Date() },
@@ -427,6 +495,62 @@ class InMemoryDatabase {
       }
       let records = tableName && this.tables[tableName] ? [...this.tables[tableName]] : [];
 
+      // Match the joined trip reads used by TripsRepository, including tenant scope.
+      // Keep this before the generic ID filter, which cannot distinguish company_id
+      // from a trip's primary ID or resolve reference-number lookups.
+      if (tableName === 'trips' && upperText.includes('C.ID AS COMPANY_ID')) {
+        let trips = records.map((trip: any) => {
+          const order = this.tables.orders.find((item) => Number(item.id) === Number(trip.order_id));
+          const company = this.tables.companies.find((item) => Number(item.id) === Number(order?.company_id));
+          const driver = this.tables.drivers.find((item) => Number(item.id) === Number(trip.driver_id));
+          const driverUser = this.tables.users.find((item) => Number(item.id) === Number(driver?.user_id));
+          return {
+            ...trip,
+            ...(upperText.includes('COALESCE(T.DRIVER_NAME, U.NAME)')
+              ? { driver_name: trip.driver_name ?? driverUser?.name ?? null }
+              : {}),
+            order_number: order?.order_number ?? null,
+            pickup_location: order?.pickup_location ?? null,
+            drop_location: order?.drop_location ?? null,
+            scheduled_at: order?.scheduled_at ?? null,
+            requested_date: order?.requested_date ?? null,
+            requested_time: order?.requested_time ?? null,
+            vehicle_type: order?.vehicle_type ?? null,
+            passenger_count: order?.passenger_count ?? null,
+            contact_person: order?.contact_person ?? null,
+            contact_phone: order?.contact_phone ?? null,
+            receiver_phone: order?.receiver_phone ?? null,
+            order_notes: order?.notes ?? null,
+            company_id: company?.id ?? null,
+            company_name: trip.company_name ?? company?.name ?? null,
+            company_phone: trip.company_phone ?? company?.phone ?? null,
+            company_email: trip.company_email ?? company?.email ?? null,
+            company_address: trip.company_address ?? company?.address ?? null,
+          };
+        });
+        if (/WHERE\s+O\.COMPANY_ID\s*=\s*\$1/.test(upperText)) {
+          trips = trips.filter((trip) => trip.company_id != null && Number(trip.company_id) === Number(params[0]));
+        } else if (/WHERE\s+T\.DRIVER_ID\s*=\s*\$1/.test(upperText)) {
+          trips = trips.filter((trip) => Number(trip.driver_id) === Number(params[0]));
+        } else if (upperText.includes('T.ID::TEXT = $1')) {
+          trips = trips.filter((trip) => String(trip.id) === String(params[0]) || trip.trip_number === String(params[0]));
+        } else if (/WHERE\s+T\.TRIP_NUMBER\s*=\s*\$1/.test(upperText)) {
+          trips = trips.filter((trip) => trip.trip_number === String(params[0]));
+        } else if (/\bWHERE\b/.test(upperText)) {
+          throw new Error('Unsupported scoped trip lookup in the in-memory database.');
+        }
+        if (upperText.includes('ORDER BY T.ID DESC')) {
+          trips.sort((left, right) => Number(right.id) - Number(left.id));
+        }
+        return { rows: trips as T[], rowCount: trips.length, command: 'SELECT', oid: 0, fields: [] };
+      }
+
+      if (tableName === 'trip_expenses' && /WHERE\s+TRIP_ID\s*=\s*\$1/.test(upperText)) {
+        const expenses = records.filter((expense) => Number(expense.trip_id) === Number(params[0]));
+        expenses.sort((left, right) => Number(left.id) - Number(right.id));
+        return { rows: expenses as T[], rowCount: expenses.length, command: 'SELECT', oid: 0, fields: [] };
+      }
+
       // Check for COUNT(*)
       if (upperText.startsWith('SELECT COUNT(*)') || upperText.startsWith('SELECT COUNT(1)') || upperText.startsWith('SELECT COUNT (')) {
         return { rows: [{ count: records.length.toString() } as any], rowCount: 1, command: 'SELECT', oid: 0, fields: [] };
@@ -508,6 +632,10 @@ class InMemoryDatabase {
           filtered = records.filter((r) => Number(r.statement_id) === Number(params[0]));
         } else if (upperText.includes('PINCODE = $1')) {
           filtered = records.filter((r) => r.pincode === params[0]);
+        } else if (upperText.includes('INVOICE_NUMBER = $1')) {
+          filtered = records.filter((r) => r.invoice_number === params[0]);
+        } else if (upperText.includes('INVOICE_ID = $1')) {
+          filtered = records.filter((r) => Number(r.invoice_id) === Number(params[0]));
         }
       }
 

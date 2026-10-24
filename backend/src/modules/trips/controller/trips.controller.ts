@@ -1,13 +1,15 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, BadRequestException } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
 import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { TRIPS_ROUTES } from '../routes/trips.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT, 'company/trips'])
+@Roles('admin', 'manager', 'driver', 'partner')
+@Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT])
 export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
@@ -21,7 +23,7 @@ export class TripsController {
       };
     }
 
-    if (req?.user?.role === 'partner' && req?.user?.company_id) {
+    if (req?.user?.role === 'partner') {
       const data = await this.tripsService.getCompanyTrips(req.user.company_id);
       return {
         message: MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -55,6 +57,7 @@ export class TripsController {
   }
 
   @Post()
+  @Roles('admin', 'manager')
   async createTrip(@Body() dto: CreateTripDto) {
     const data = await this.tripsService.createTrip(dto);
     return {
@@ -64,6 +67,7 @@ export class TripsController {
   }
 
   @Patch(TRIPS_ROUTES.ASSIGN)
+  @Roles('admin', 'manager')
   async assignDriver(
     @Param('id') id: string,
     @Body() dto: AssignDriverDto,
@@ -76,6 +80,7 @@ export class TripsController {
   }
 
   @Post(TRIPS_ROUTES.START)
+  @Roles('admin', 'manager', 'driver')
   async startTrip(
     @Param('id') id: string,
     @Body() dto: StartTripDto,
@@ -89,6 +94,7 @@ export class TripsController {
   }
 
   @Post(TRIPS_ROUTES.SELFIE)
+  @Roles('admin', 'manager', 'driver')
   async uploadTripSelfie(
     @Param('id') id: string,
     @Body() dto: { selfie_url?: string; start_selfie_url?: string },
@@ -109,6 +115,7 @@ export class TripsController {
   }
 
   @Post(TRIPS_ROUTES.CLOSE)
+  @Roles('admin', 'manager', 'driver')
   async closeTrip(
     @Param('id') id: string,
     @Body() dto: CloseTripDto,
@@ -122,6 +129,7 @@ export class TripsController {
   }
 
   @Post(':id/expenses')
+  @Roles('admin', 'manager', 'driver')
   async addTripExpense(
     @Param('id') id: string,
     @Body() dto: { expense_type: 'toll' | 'parking' | 'fuel' | 'other'; amount: number; description?: string; receipt_url?: string },
@@ -144,6 +152,7 @@ export class TripsController {
   }
 
   @Patch(':id/cancel')
+  @Roles('admin', 'manager')
   async cancelTrip(
     @Param('id') id: string,
     @Body() body: { reason?: string },

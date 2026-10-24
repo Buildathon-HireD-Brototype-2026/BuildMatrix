@@ -4,9 +4,11 @@ export const INVOICES_ROUTES = {
   ADMIN_STATEMENTS: 'admin/statements',
   STATEMENTS: 'statements',
   COMPANY_STATEMENTS: 'company/statements',
+  COMPANY_INVOICES: 'company/invoices',
   BY_ID: ':id',
   GENERATE: 'generate',
   VERIFY: ':statementId/verify',
   VERIFICATION: ':statementId/verification',
+  TRIPS: ':statementId/trips',
 } as const;
 
