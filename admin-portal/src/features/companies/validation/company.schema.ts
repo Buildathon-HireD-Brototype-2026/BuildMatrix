@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const indianPhoneRegex = /^(?:\+91|91)?[6-9]\d{9}$/;
+const indianPhoneRegex = /^(?:\+91|91)?\s*[6-9]\d{9}$/;
 
 export const createCompanySchema = z
   .object({
@@ -24,7 +24,7 @@ export const createCompanySchema = z
       .trim()
       .min(1, 'Phone number is required.')
       .refine(
-        (val) => indianPhoneRegex.test(val.replace(/\s+/g, ' ')),
+        (val) => indianPhoneRegex.test(val.replace(/\s+/g, '')),
         'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
       ),
     address: z
@@ -86,7 +86,7 @@ export const updateCompanySchema = z
       .trim()
       .min(1, 'Phone number is required.')
       .refine(
-        (val) => indianPhoneRegex.test(val.replace(/\s+/g, ' ')),
+        (val) => indianPhoneRegex.test(val.replace(/\s+/g, '')),
         'Please enter a valid 10-digit Indian phone number starting with 6, 7, 8, or 9.'
       ),
     address: z
