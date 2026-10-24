@@ -152,17 +152,19 @@ export class OrdersApi {
    * Re-assign (or first-assign) a driver to an existing trip.
    * Endpoint: PATCH /api/v1/admin/trips/:tripId/assign
    */
-  async reassignDriver(tripId: number | string, driverId: number): Promise<TripInfo | null> {
-    try {
-      const res = await apiClient.patch<ApiResponse<TripInfo> | TripInfo>(
-        `/admin/trips/${tripId}/assign`,
-        { driver_id: driverId },
-      );
-      if (res && typeof res === 'object' && 'data' in res) return (res as ApiResponse<TripInfo>).data;
-      return res as TripInfo;
-    } catch {
-      return null;
+  async reassignDriver(
+    tripId: number | string,
+    driverId: number,
+    opts?: { notes?: string; allow_ongoing_reassignment?: boolean; reassignment_reason?: string },
+  ): Promise<TripInfo> {
+    const res = await apiClient.patch<ApiResponse<TripInfo> | TripInfo>(
+      `/admin/trips/${tripId}/assign`,
+      { driver_id: driverId, ...opts },
+    );
+    if (res && typeof res === 'object' && 'data' in res && (res as any).data) {
+      return (res as ApiResponse<TripInfo>).data;
     }
+    return res as TripInfo;
   }
 
   /**

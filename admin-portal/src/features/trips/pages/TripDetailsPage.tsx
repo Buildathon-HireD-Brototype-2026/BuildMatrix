@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { TripStatusBadge } from '../components/TripStatusBadge';
+import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
+import { EditTripAmountModal } from '../components/EditTripAmountModal';
 import { tripsApi } from '../services/tripsApi';
 import { AdminTrip } from '../types';
 import { ROUTES } from '../../../app/config';
@@ -48,6 +50,8 @@ export const TripDetailsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [isEditAmountModalOpen, setIsEditAmountModalOpen] = useState(false);
 
   const loadTrip = useCallback(async () => {
     if (!id || !id.trim()) {
@@ -272,17 +276,50 @@ export const TripDetailsPage: React.FC = () => {
 
           {/* Assigned Driver Card */}
           <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-border">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-border gap-2">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-[20px]">badge</span>
                 <h3 className="font-title-md font-bold text-on-surface">Driver Profile & Verification</h3>
               </div>
-              {trip.driver_id && (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 border border-emerald-500/20">
-                  <span className="material-symbols-outlined text-[14px]">verified</span>
-                  Verified Driver
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {trip.driver_id && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 border border-emerald-500/20">
+                    <span className="material-symbols-outlined text-[14px]">verified</span>
+                    Verified Driver
+                  </span>
+                )}
+                {['unassigned', 'assigned'].includes(statusLower) && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setIsAssignModalOpen(true)}
+                    leftIcon={<span className="material-symbols-outlined text-[16px]">swap_horiz</span>}
+                    className="h-7 px-2.5 text-xs font-semibold"
+                  >
+                    {trip.driver_id ? 'Reassign Driver' : 'Assign Driver'}
+                  </Button>
+                )}
+                {statusLower === 'ongoing' && (
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-medium border border-amber-500/20"
+                      title="Trip is in progress. Driver reassignment is locked unless authorized under business rules exception."
+                    >
+                      <span className="material-symbols-outlined text-[13px]">lock</span>
+                      <span>Reassignment Locked</span>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setIsAssignModalOpen(true)}
+                      className="h-7 px-2 text-[11px] text-on-surface-variant hover:text-error"
+                      title="Emergency exception: Reassign mid-transit under business rules exception"
+                    >
+                      Emergency Exception
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {trip.driver_id || trip.driver_name ? (
@@ -333,6 +370,17 @@ export const TripDetailsPage: React.FC = () => {
                 <p className="text-xs text-on-surface-variant max-w-sm mx-auto">
                   This trip is currently pending driver assignment.
                 </p>
+                {['unassigned', 'assigned'].includes(statusLower) && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setIsAssignModalOpen(true)}
+                    leftIcon={<span className="material-symbols-outlined text-[16px]">person_add</span>}
+                    className="text-xs mt-2"
+                  >
+                    Assign Driver Now
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -479,9 +527,31 @@ export const TripDetailsPage: React.FC = () => {
         <div className="space-y-6">
           {/* Fare & Financials */}
           <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-border">
-              <span className="material-symbols-outlined text-primary text-[20px]">payments</span>
-              <h3 className="font-title-md font-bold text-on-surface">Trip Fare & Billing</h3>
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[20px]">payments</span>
+                <h3 className="font-title-md font-bold text-on-surface">Trip Fare & Billing</h3>
+              </div>
+              {!['completed', 'cancelled'].includes(statusLower) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsEditAmountModalOpen(true)}
+                  leftIcon={<span className="material-symbols-outlined text-[14px]">edit</span>}
+                  className="h-7 px-2.5 text-xs font-semibold"
+                >
+                  Edit Fare
+                </Button>
+              )}
+              {statusLower === 'completed' && (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium border border-border"
+                  title="Trip is closed. The finalized trip amount remains unchanged."
+                >
+                  <span className="material-symbols-outlined text-[13px]">lock</span>
+                  <span>Finalized Fare</span>
+                </span>
+              )}
             </div>
 
             <div className="p-4 rounded-xl bg-surface-container/60 dark:bg-surface-container/30 border border-border space-y-3">
@@ -624,6 +694,20 @@ export const TripDetailsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <AssignTripDriverModal
+        isOpen={isAssignModalOpen}
+        trip={trip}
+        onClose={() => setIsAssignModalOpen(false)}
+        onSuccess={() => loadTrip()}
+      />
+
+      <EditTripAmountModal
+        isOpen={isEditAmountModalOpen}
+        trip={trip}
+        onClose={() => setIsEditAmountModalOpen(false)}
+        onSuccess={() => loadTrip()}
+      />
     </PageContainer>
   );
 };

@@ -5,6 +5,7 @@ export const TRIPS_ROUTES = {
   COMPANY_ROOT: 'company/trips',
   BY_ID: ':id',
   ASSIGN: ':id/assign',
+  AMOUNT: ':id/amount',
   START: ':id/start',
   CLOSE: ':id/close',
   REPORT: ':id/report',

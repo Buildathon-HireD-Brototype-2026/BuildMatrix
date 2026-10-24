@@ -265,7 +265,8 @@ Mounted under: `/api/v1/trips`, `/api/v1/admin/trips`, `/api/v1/driver/trips`, a
 | `GET` | `/driver/trips` | Driver | **Assigned Trips**: Lists dispatches assigned to requesting driver. Gross fare & split rates sanitized. |
 | `GET` | `/company/trips` | Partner | **Company Trips**: Lists active and completed trips for the authenticated partner with closing OTP display. |
 | `GET` | `/trips/:id` | Authenticated | **Trip Details**: Role-isolated retrieval. Drivers see operational details & payout; partners see client OTP & full fare. |
-| `PATCH` | `/trips/:id/assign` | Admin | **Assign / Reassign Driver**: Assigns available driver to unassigned trip or reassigns before transit completes. Captures immutable driver snapshot. |
+| `PATCH` | `/trips/:id/assign` | Admin | **Assign / Reassign Driver**: Assigns available driver to unassigned trip or reassigns driver before trip starts. Once the trip has started (`ongoing`), reassignment is prohibited unless explicitly authorized by emergency business rules (`allow_ongoing_reassignment: true` with documented reason). Captures immutable driver snapshot. |
+| `PATCH` | `/trips/:id/amount` | Admin | **Edit Trip Amount**: Updates agreed corporate fare and recalculates driver/platform splits before the trip is completed/closed. Once closed (`completed`), the finalized fare is immutable. |
 | `POST` | `/trips/:id/selfie` | Driver | **Upload Pre-Trip Selfie**: Driver captures live biometric selfie verification photo before starting trip. |
 | `POST` | `/trips/:id/start` | Driver | **Start Trip**: Sets `start_time`, marks status `ongoing`, and verifies pre-trip selfie is present. |
 | `POST` | `/trips/:id/close` | Driver | **Complete Trip (OTP Verification)**: Driver enters client's 6-digit closing OTP and closure selfie. Validates code, transitions status to `completed`, and executes atomic wallet credit transaction. |

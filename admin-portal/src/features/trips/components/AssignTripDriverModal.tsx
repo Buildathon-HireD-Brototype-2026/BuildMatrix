@@ -110,6 +110,10 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [allowEmergency, setAllowEmergency] = useState(false);
+  const [emergencyReason, setEmergencyReason] = useState('');
+
+  const isTripOngoing = trip?.status === 'ongoing';
 
   const pickup = useMemo<ParsedAddress>(
     () => (trip ? parseAddress(trip.pickup_location || trip.origin) : { pincode: '', district: '', state: '', city: '' }),
@@ -123,6 +127,8 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
     setProximityFilter('all');
     setAvailabilityFilter('all');
     setNotes(trip?.notes || '');
+    setAllowEmergency(false);
+    setEmergencyReason('');
     setError(null);
 
     setIsLoadingDrivers(true);
@@ -230,13 +236,24 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
       setError('Selected driver is already assigned to this trip.');
       return;
     }
+    if (isTripOngoing && !allowEmergency) {
+      setError('Driver reassignment is not allowed once the trip has started unless explicitly supported by business rules.');
+      return;
+    }
+    if (isTripOngoing && allowEmergency && !emergencyReason.trim() && !notes.trim()) {
+      setError('A documented reason or notes is required for emergency mid-trip driver reassignment.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
 
     try {
       const targetTripIdentifier = trip.trip_number || trip.id;
-      const updated = await tripsApi.assignDriver(targetTripIdentifier, Number(selectedDriverId), notes);
+      const updated = await tripsApi.assignDriver(targetTripIdentifier, Number(selectedDriverId), notes, {
+        allow_ongoing_reassignment: isTripOngoing ? allowEmergency : undefined,
+        reassignment_reason: isTripOngoing ? emergencyReason.trim() : undefined,
+      });
       onSuccess(updated);
       onClose();
     } catch (err: any) {
@@ -256,7 +273,13 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isReassignment ? `Reassign Driver · ${tripRef}` : `Assign Driver · ${tripRef}`}
+      title={
+        isTripOngoing
+          ? `Emergency Reassign Driver · ${tripRef}`
+          : isReassignment
+          ? `Reassign Driver · ${tripRef}`
+          : `Assign Driver · ${tripRef}`
+      }
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -264,6 +287,42 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
           <div className="p-3 bg-error/10 border border-error/30 rounded-lg flex items-start gap-2 text-error text-xs sm:text-sm">
             <span className="material-symbols-outlined text-base mt-0.5 shrink-0">error</span>
             <span>{error}</span>
+          </div>
+        )}
+
+        {/* Ongoing Trip Warning Banner */}
+        {isTripOngoing && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2.5">
+            <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300 font-bold">
+              <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">lock</span>
+              <span>Trip In Transit (Driver Reassignment Restricted)</span>
+            </div>
+            <p className="text-on-surface-variant">
+              This trip is already in transit. Standard driver reassignment is prohibited once a trip begins. Mid-transit reassignment is only allowed under explicit business rule exceptions (e.g. vehicle breakdown or medical relief).
+            </p>
+            <label className="flex items-center gap-2 pt-1 font-semibold text-on-surface cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={allowEmergency}
+                onChange={(e) => setAllowEmergency(e.target.checked)}
+                className="rounded border-border text-primary focus:ring-primary w-4 h-4"
+              />
+              <span>Authorize Emergency Exception under Business Rules</span>
+            </label>
+            {allowEmergency && (
+              <div className="pt-2">
+                <label className="block text-[11px] font-bold text-on-surface uppercase tracking-wider mb-1">
+                  Documented Emergency Reason *
+                </label>
+                <textarea
+                  value={emergencyReason}
+                  onChange={(e) => setEmergencyReason(e.target.value)}
+                  placeholder="State the justification for mid-transit driver reassignment..."
+                  rows={2}
+                  className="w-full text-xs p-2 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -592,10 +651,16 @@ export const AssignTripDriverModal: React.FC<AssignTripDriverModalProps> = ({
             type="submit"
             variant="primary"
             isLoading={isSubmitting}
-            disabled={!selectedDriverId || isCurrentDriver || isSubmitting}
+            disabled={!selectedDriverId || isCurrentDriver || isSubmitting || (isTripOngoing && !allowEmergency)}
             leftIcon={<span className="material-symbols-outlined text-[18px]">local_shipping</span>}
           >
-            {isReassignment ? 'Confirm Reassignment' : 'Assign Driver'}
+            {isTripOngoing
+              ? allowEmergency
+                ? 'Confirm Emergency Reassignment'
+                : 'Locked (Trip in Transit)'
+              : isReassignment
+              ? 'Confirm Reassignment'
+              : 'Assign Driver'}
           </Button>
         </div>
       </form>

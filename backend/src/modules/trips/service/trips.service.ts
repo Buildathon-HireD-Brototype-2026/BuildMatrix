@@ -5,7 +5,7 @@ import { PayrollRepository } from '../../payroll/repository/payroll.repository';
 import { WalletService } from '../../wallet/service/wallet.service';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 import { Trip } from '../model/trips.model';
-import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
+import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { pool } from '../../../shared/database/pool';
 import { OtpUtil } from '../../../shared/utils/otp.util';
@@ -193,11 +193,75 @@ export class TripsService {
       });
     }
 
-    const updated = await this.tripsRepository.assignDriver(trip.id, dto.driver_id, dto.notes);
+    if (trip.status === 'ongoing') {
+      if (!dto.allow_ongoing_reassignment) {
+        throw new BadRequestException({
+          code: ERROR_CODES.TRIP_ALREADY_STARTED,
+          message: MESSAGES.TRIPS.CANNOT_REASSIGN_ONGOING,
+        });
+      }
+      if (!dto.reassignment_reason && !dto.notes) {
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: 'A documented reason or notes is required for emergency mid-trip driver reassignment.',
+        });
+      }
+      this.logger.warn(
+        `[Emergency Driver Reassignment] Trip ${trip.id} driver reassigned to Driver ${dto.driver_id} while in 'ongoing' status. Reason: ${dto.reassignment_reason || dto.notes}`,
+      );
+    }
+
+    if (trip.driver_id && Number(trip.driver_id) === Number(dto.driver_id)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Driver is already assigned to this trip.',
+      });
+    }
+
+    const updated = await this.tripsRepository.assignDriver(
+      trip.id,
+      dto.driver_id,
+      dto.notes || dto.reassignment_reason,
+    );
     this.logger.log(
       `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${trip.id}`,
     );
     return updated!;
+  }
+
+  async updateTripAmount(id: number | string, dto: UpdateTripAmountDto, user?: any): Promise<Trip> {
+    const trip = await this.getTripById(id, user);
+
+    // Once the trip is closed / completed, finalized trip amount must remain unchanged
+    if (trip.status === 'completed') {
+      throw new BadRequestException({
+        code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
+        message: 'Cannot update trip amount. The trip has already been completed and finalized.',
+      });
+    }
+
+    if (trip.status === 'cancelled') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Cannot update trip amount for a cancelled trip.',
+      });
+    }
+
+    const rawAmount = dto.trip_amount != null ? dto.trip_amount : (dto as any).amount;
+    const newAmount = Number(rawAmount);
+    if (rawAmount == null || isNaN(newAmount) || newAmount < 0) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Trip amount must be a valid positive number.',
+      });
+    }
+
+    const updated = await this.tripsRepository.updateTripAmount(trip.id, newAmount, dto.notes);
+    this.logger.log(
+      `[Trip Amount Update] Trip ${trip.id} fare updated from ₹${trip.trip_amount} to ₹${newAmount}`,
+    );
+    const enriched = await this.enrichTripUrls(updated);
+    return this.sanitizeTripForUser(enriched, user)!;
   }
 
   async startTrip(id: number | string, dto?: StartTripDto, user?: any): Promise<Trip> {

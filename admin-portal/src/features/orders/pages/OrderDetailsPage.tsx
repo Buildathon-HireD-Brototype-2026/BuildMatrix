@@ -8,6 +8,7 @@ import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { AcceptOrderModal } from '../components/AcceptOrderModal';
 import { RejectOrderModal } from '../components/RejectOrderModal';
 import { ReassignDriverModal } from '../components/ReassignDriverModal';
+import { EditTripAmountModal } from '../../trips/components/EditTripAmountModal';
 import { ROUTES } from '../../../app/config';
 
 function formatExpiryDate(dateStr?: string | null): string {
@@ -91,12 +92,18 @@ export const OrderDetailsPage: React.FC = () => {
   const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
+  const [isEditAmountModalOpen, setIsEditAmountModalOpen] = useState(false);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
+  };
+
+  const handleAmountUpdated = (updatedTrip: any) => {
+    setTrip((prev) => (prev ? { ...prev, trip_amount: Number(updatedTrip.trip_amount) } : prev));
+    showToast('Trip amount updated successfully');
   };
 
   useEffect(() => {
@@ -376,7 +383,7 @@ export const OrderDetailsPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              {trip && !['completed', 'cancelled'].includes(trip.status) && (
+              {trip && ['unassigned', 'assigned'].includes(trip.status) && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -386,6 +393,23 @@ export const OrderDetailsPage: React.FC = () => {
                 >
                   {trip.driver_id ? 'Re-assign Driver' : 'Assign Driver'}
                 </Button>
+              )}
+              {trip && trip.status === 'ongoing' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20" title="Trip has already started. Driver reassignment is locked unless an explicit business rule exception applies.">
+                    <span className="material-symbols-outlined text-[15px]">lock</span>
+                    <span>Trip in Progress (Reassignment Locked)</span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setIsReassignModalOpen(true)}
+                    className="h-8 px-2 text-[11px] text-on-surface-variant hover:text-error"
+                    title="Emergency exception: Reassign mid-transit under business rules exception"
+                  >
+                    Emergency Exception
+                  </Button>
+                </div>
               )}
             </div>
 
@@ -414,7 +438,25 @@ export const OrderDetailsPage: React.FC = () => {
                     <span className="font-bold text-on-surface text-sm">Trip #{trip.trip_number || trip.id}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-on-surface-variant font-medium block">Trip Amount</span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-on-surface-variant font-medium block">Trip Amount</span>
+                      {!['completed', 'cancelled'].includes(trip.status) && (
+                        <button
+                          type="button"
+                          onClick={() => setIsEditAmountModalOpen(true)}
+                          className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-0.5"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">edit</span>
+                          <span>Edit</span>
+                        </button>
+                      )}
+                      {trip.status === 'completed' && (
+                        <span className="text-[10px] text-on-surface-variant flex items-center gap-0.5" title="Finalized fare">
+                          <span className="material-symbols-outlined text-[12px]">lock</span>
+                          <span>Finalized</span>
+                        </span>
+                      )}
+                    </div>
                     <span className="font-bold text-primary text-base">
                       ₹{Number(trip.trip_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
@@ -749,6 +791,13 @@ export const OrderDetailsPage: React.FC = () => {
         trip={trip}
         onClose={() => setIsReassignModalOpen(false)}
         onSuccess={handleReassignSuccess}
+      />
+
+      <EditTripAmountModal
+        isOpen={isEditAmountModalOpen}
+        trip={trip as any}
+        onClose={() => setIsEditAmountModalOpen(false)}
+        onSuccess={handleAmountUpdated}
       />
     </PageContainer>
   );
