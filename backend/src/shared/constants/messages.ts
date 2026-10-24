@@ -74,6 +74,10 @@ export abstract class Messages {
     ALREADY_COMPLETED: 'Trip has already been completed',
     EXPENSE_LOGGED: 'Trip expense recorded successfully',
     DRIVER_ASSIGNED: 'Driver assigned successfully',
+    DRIVER_REASSIGNED: 'Driver reassigned successfully',
+    AMOUNT_UPDATED: 'Trip amount updated successfully',
+    CANNOT_REASSIGN_ONGOING: 'Driver reassignment is not allowed once the trip has started unless explicitly supported by business rules.',
+    CANNOT_UPDATE_COMPLETED_AMOUNT: 'Cannot update trip amount. The trip has already been closed and finalized.',
   });
 
   public static readonly ORDERS = Object.freeze({
@@ -130,6 +134,7 @@ export abstract class ErrorCodes {
   public static readonly COMPANY_EMAIL_EXISTS = 'COMPANY_EMAIL_EXISTS';
   public static readonly SAME_ADMIN_VERIFICATION_DENIED = 'SAME_ADMIN_VERIFICATION_DENIED';
   public static readonly TRIP_ALREADY_COMPLETED = 'TRIP_ALREADY_COMPLETED';
+  public static readonly TRIP_ALREADY_STARTED = 'TRIP_ALREADY_STARTED';
   public static readonly INSUFFICIENT_WALLETS = 'INSUFFICIENT_WALLETS';
   public static readonly VALIDATION_ERROR = 'VALIDATION_ERROR';
   public static readonly INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR';

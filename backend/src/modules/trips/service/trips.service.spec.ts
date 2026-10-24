@@ -77,6 +77,16 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         });
       }),
       addExpense: jest.fn().mockResolvedValue(undefined),
+      updateTripAmount: jest.fn().mockImplementation((id: number, amount: number, notes?: string) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          trip_amount: amount,
+          driver_share_amount: Math.round(amount * 0.3 * 100) / 100,
+          company_share_amount: Math.round(amount * 0.7 * 100) / 100,
+          notes: notes || mockTrip.notes,
+        });
+      }),
     };
 
     mockOtpsService = {
@@ -94,7 +104,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
     );
   });
 
-  describe('Dynamic Driver Assignment (Admin assigns / reassigns any time)', () => {
+  describe('Dynamic Driver Assignment (Admin assigns / reassigns before trip starts)', () => {
     it('should assign a driver to an unassigned trip', async () => {
       const result = await service.assignDriver(101, { driver_id: 7, notes: 'Assigned to senior driver' });
       expect(result.driver_id).toBe(7);
@@ -102,7 +112,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(mockTripsRepo.assignDriver).toHaveBeenCalledWith(101, 7, 'Assigned to senior driver');
     });
 
-    it('should allow reassigning a driver to another driver at any time', async () => {
+    it('should allow reassigning a driver to another driver before trip starts', async () => {
       jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
         ...mockTrip,
         driver_id: 7,
@@ -114,6 +124,61 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(mockTripsRepo.assignDriver).toHaveBeenCalledWith(101, 12, 'Reassigned due to delay');
     });
 
+    it('should reject reassigning to the currently assigned driver', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'assigned',
+      });
+
+      await expect(service.assignDriver(101, { driver_id: 7 })).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject reassigning driver if trip has already started (status: ongoing) without explicit business rule support', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+      });
+
+      await expect(
+        service.assignDriver(101, { driver_id: 12, notes: 'Attempted mid-trip switch' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject ongoing driver reassignment if explicit business rule flag is passed but notes/reason is missing', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+      });
+
+      await expect(
+        service.assignDriver(101, { driver_id: 12, allow_ongoing_reassignment: true }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow emergency ongoing driver reassignment when explicitly supported by business rules with a documented reason', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+      });
+
+      const result = await service.assignDriver(101, {
+        driver_id: 12,
+        allow_ongoing_reassignment: true,
+        reassignment_reason: 'Vehicle breakdown en-route - emergency replacement driver dispatched',
+      });
+
+      expect(result.driver_id).toBe(12);
+      expect(mockTripsRepo.assignDriver).toHaveBeenCalledWith(
+        101,
+        12,
+        'Vehicle breakdown en-route - emergency replacement driver dispatched',
+      );
+    });
+
     it('should reject assigning driver if trip is already completed', async () => {
       jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
         ...mockTrip,
@@ -121,6 +186,91 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       });
 
       await expect(service.assignDriver(101, { driver_id: 7 })).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject assigning driver if trip is cancelled', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'cancelled',
+      });
+
+      await expect(service.assignDriver(101, { driver_id: 7 })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Edit Trip Amount (Admin updates before trip is closed/completed)', () => {
+    it('should allow admin to update trip amount on unassigned trip', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'unassigned',
+        trip_amount: 3500,
+      });
+
+      const result = await service.updateTripAmount(101, {
+        trip_amount: 4200,
+        notes: 'Fare increased for heavy cargo',
+      });
+      expect(result.trip_amount).toBe(4200);
+      expect(mockTripsRepo.updateTripAmount).toHaveBeenCalledWith(101, 4200, 'Fare increased for heavy cargo');
+    });
+
+    it('should allow admin to update trip amount on assigned trip before start', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'assigned',
+        driver_id: 7,
+        trip_amount: 3500,
+      });
+
+      const result = await service.updateTripAmount(101, { trip_amount: 4000 });
+      expect(result.trip_amount).toBe(4000);
+      expect(mockTripsRepo.updateTripAmount).toHaveBeenCalledWith(101, 4000, undefined);
+    });
+
+    it('should allow admin to update trip amount while trip is ongoing (in-transit before completion)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'ongoing',
+        driver_id: 7,
+        trip_amount: 3500,
+      });
+
+      const result = await service.updateTripAmount(101, {
+        trip_amount: 4800,
+        notes: 'Route detour agreed with client',
+      });
+      expect(result.trip_amount).toBe(4800);
+      expect(mockTripsRepo.updateTripAmount).toHaveBeenCalledWith(101, 4800, 'Route detour agreed with client');
+    });
+
+    it('should reject updating trip amount once the trip is completed (closed)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'completed',
+        trip_amount: 3500,
+      });
+
+      await expect(service.updateTripAmount(101, { trip_amount: 5000 })).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject updating trip amount if trip is cancelled', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'cancelled',
+        trip_amount: 3500,
+      });
+
+      await expect(service.updateTripAmount(101, { trip_amount: 5000 })).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject negative trip amount', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'assigned',
+        trip_amount: 3500,
+      });
+
+      await expect(service.updateTripAmount(101, { trip_amount: -100 })).rejects.toThrow(BadRequestException);
     });
   });
 

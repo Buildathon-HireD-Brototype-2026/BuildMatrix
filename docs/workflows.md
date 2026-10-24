@@ -128,7 +128,7 @@ stateDiagram-v2
 3. **Dynamic Driver Assignment & Reassignment**:
    - Reviews the live Driver Roster and Driver Calendar to identify available drivers with matching vehicle qualifications (`bike`, `car`, `truck`).
    - Assigns a driver to an unassigned trip, freezing the driver's credential snapshot in JSONB.
-   - Retains flexibility to reassign the dispatch to a different driver at any point prior to transit completion.
+   - Retains flexibility to reassign the dispatch to a different driver before the trip starts. Once the trip starts (`ongoing`), driver reassignment is locked unless explicitly supported by business rules (e.g. documented emergency vehicle breakdown or medical relief).
 4. **Driver KYC Compliance Queue**:
    - Opens the paginated KYC review queue (`/drivers`).
    - Inspects driver personal data, Driving License front/back images, Aadhaar card, PAN card, and emergency nominee details.

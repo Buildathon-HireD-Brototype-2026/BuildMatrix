@@ -609,6 +609,58 @@ export class TripsRepository {
     return updatedTrip || null;
   }
 
+  async updateTripAmount(id: number | string, amount: number, notes?: string): Promise<Trip | null> {
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
+
+    const existing = await this.findById(id);
+    if (!existing) return null;
+
+    const totalFare = Number(amount) || 0;
+    const driverPercent = Number(existing.driver_share_percent) || 30.00;
+    const companyPercent = Number(existing.company_share_percent ?? existing.platform_share_percent) || (100 - driverPercent);
+
+    const driverShareAmount = Math.round((totalFare * driverPercent) / 100 * 100) / 100;
+    const companyShareAmount = Math.round((totalFare - driverShareAmount) * 100) / 100;
+
+    let updatedSnapshot = existing.company_snapshot;
+    if (updatedSnapshot && typeof updatedSnapshot === 'object') {
+      updatedSnapshot = {
+        ...updatedSnapshot,
+        total_trip_amount: totalFare,
+        driver_share_amount: driverShareAmount,
+        company_share_amount: companyShareAmount,
+        platform_share_amount: companyShareAmount,
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    const query = `
+      UPDATE trips
+      SET trip_amount = $2,
+          driver_share_amount = $3,
+          company_share_amount = $4,
+          platform_share_amount = $4,
+          company_snapshot = COALESCE($5::jsonb, company_snapshot),
+          notes = COALESCE($6, notes),
+          updated_at = NOW()
+      WHERE ${whereId}
+      RETURNING *
+    `;
+
+    const res = await pool.query<Trip>(query, [
+      String(id),
+      totalFare,
+      driverShareAmount,
+      companyShareAmount,
+      updatedSnapshot ? JSON.stringify(updatedSnapshot) : null,
+      notes || null,
+    ]);
+
+    const updatedTrip = res.rows[0];
+    return updatedTrip || null;
+  }
+
   async startTrip(id: number | string, startSelfieUrl?: string): Promise<Trip | null> {
     const isNum = !isNaN(Number(id));
     const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';

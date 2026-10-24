@@ -1,4 +1,4 @@
-import { IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Length, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Length, Min } from 'class-validator';
 
 export class CreateTripDto {
   @IsInt()
@@ -32,6 +32,24 @@ export class CreateTripDto {
 export class AssignDriverDto {
   @IsInt()
   driver_id: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  allow_ongoing_reassignment?: boolean;
+
+  @IsOptional()
+  @IsString()
+  reassignment_reason?: string;
+}
+
+export class UpdateTripAmountDto {
+  @IsNumber()
+  @Min(0)
+  trip_amount: number;
 
   @IsOptional()
   @IsString()
