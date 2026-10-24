@@ -22,7 +22,9 @@ describe('COM-303 company invoice HTTP access', () => {
   const mockInvoice: Invoice = {
     id: 301,
     company_id: 5,
+    statement_id: 201,
     invoice_number: 'INV-2026-001',
+    company_name: 'FastFreight Logistics Pvt Ltd',
     customer_id: null,
     issue_date: '2026-09-04',
     due_date: '2026-09-18',
@@ -161,10 +163,12 @@ describe('COM-303 company invoice HTTP access', () => {
     expect(response.body.data).toHaveLength(1);
     expect(response.body.data[0].id).toBe(301);
     expect(response.body.data[0].invoice_number).toBe('INV-2026-001');
+    expect(response.body.data[0].statement_id).toBe(201);
     expect(response.body.data[0].total_amount).toBe(20650);
     expect(response.body.data[0].issue_date).toBe('2026-09-04');
     expect(response.body.data[0].due_date).toBe('2026-09-18');
     expect(response.body.data[0].payment_status).toBe('paid');
+    expect(response.body.data[0].company.name).toBe('FastFreight Logistics Pvt Ltd');
     expect(repository.findInvoicesByCompanyId).toHaveBeenCalledWith(5);
   });
 
@@ -187,6 +191,13 @@ describe('COM-303 company invoice HTTP access', () => {
     expect(response.body.success).toBe(true);
     expect(response.body.data.id).toBe(301);
     expect(response.body.data.invoice_number).toBe('INV-2026-001');
+    expect(response.body.data.statement_id).toBe(201);
+    expect(response.body.data.statement).toBeDefined();
+    expect(response.body.data.statement.id).toBe(201);
+    expect(response.body.data.statement.month).toBe(9);
+    expect(response.body.data.statement.year).toBe(2026);
+    expect(response.body.data.company).toBeDefined();
+    expect(response.body.data.company.name).toBe('FastFreight Logistics Pvt Ltd');
     expect(response.body.data.payment_status).toBe('paid');
     expect(response.body.data.items).toHaveLength(2);
     expect(response.body.data.items[0].description).toBe('September 2026 Freight Services');

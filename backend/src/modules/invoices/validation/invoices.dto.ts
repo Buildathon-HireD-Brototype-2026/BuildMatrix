@@ -51,6 +51,10 @@ export class CreateInvoiceDto {
   @IsInt()
   company_id: number;
 
+  @IsOptional()
+  @IsInt()
+  statement_id?: number;
+
   @IsString()
   @IsNotEmpty()
   invoice_number: string;

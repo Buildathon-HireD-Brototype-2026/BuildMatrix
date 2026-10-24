@@ -88,6 +88,30 @@ describe('InvoicesController - ADM-305 & ADM-306 Endpoints', () => {
     expect(res.message).toBe(MESSAGES.INVOICES.FIRST_VERIFICATION_COMPLETE);
   });
 
+  it('POST /admin/statements/:statementId/verify - completes dual verification and returns generated invoice', async () => {
+    service.verifyInvoice.mockResolvedValueOnce({
+      verification: { id: 2, statement_id: 101, verified_by: 2, status: 'approved', verified_at: new Date() },
+      statement: { ...mockStatement, status: 'verified' },
+      invoice: {
+        id: 501,
+        company_id: 1,
+        statement_id: 101,
+        invoice_number: 'INV-2026-0101',
+        total_amount: 52500,
+        payment_status: 'unpaid',
+      } as any,
+    });
+
+    const res = await controller.verifyInvoice('101', '', { user: { role: 'admin', id: 2 } }, {
+      status: 'approved',
+      comments: 'Second audit complete',
+    });
+    expect(res.message).toBe(MESSAGES.INVOICES.SECOND_VERIFICATION_COMPLETE);
+    expect(res.data.statement.status).toBe('verified');
+    expect(res.data.invoice).toBeDefined();
+    expect(res.data.invoice.invoice_number).toBe('INV-2026-0101');
+  });
+
   it('GET /admin/statements/:id/details - returns trip-wise statement breakdown', async () => {
     const res = await controller.getStatementDetails(101, { user: { role: 'admin', id: 1 } });
     expect(service.getStatementDetails).toHaveBeenCalledWith(101, { role: 'admin', id: 1 });
