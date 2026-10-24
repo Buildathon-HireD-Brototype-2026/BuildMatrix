@@ -172,7 +172,7 @@ Prior to promoting any release to production:
   ```
 - [ ] **Secret Injection Verified**: Production database URLs, JWT signing secrets, Cloudflare R2 tokens, and SMTP credentials injected through Infisical (`--env=prod`).
 - [ ] **CORS Origin Whitelist**: Verify that `backend` CORS configuration permits only approved production portal domains.
-- [ ] **Health Endpoint OK**: Confirm `GET https://api.hired.com/api/v1/health` returns status `ok`.
+- [ ] **Health Endpoint OK**: Confirm `GET https://hired-be.sidhartht.online/api/v1/health` returns status `ok`.
 - [ ] **Interactive Swagger Disabled or Protected**: In production, Swagger docs (`/api/docs`) are disabled or restricted behind administrative authentication.
 
 ---
