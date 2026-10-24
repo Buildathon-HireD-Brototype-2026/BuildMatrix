@@ -126,6 +126,22 @@ export class InvoicesRepository {
     const totalDriverShare = Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.driver_share_amount || 0), 0) * 100) / 100;
     const totalPlatformShare = Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.platform_share_amount || 0), 0) * 100) / 100;
 
+    let invoice: any = null;
+    try {
+      const invRes = await pool.query(
+        `SELECT id, statement_id, invoice_number, issue_date, due_date, subtotal, tax_amount, discount, total_amount, payment_status, created_at
+           FROM invoices
+          WHERE statement_id = $1
+          LIMIT 1`,
+        [id],
+      );
+      if (invRes.rows[0]) {
+        invoice = invRes.rows[0];
+      }
+    } catch {
+      // Fallback gracefully if statement_id column is not yet queried
+    }
+
     return {
       ...rawStmt,
       driver_share_percent: rawStmt.company_driver_share_percent || 30.00,
@@ -141,6 +157,7 @@ export class InvoicesRepository {
         : null,
       verifications,
       trips,
+      invoice,
     };
   }
 
@@ -332,12 +349,13 @@ export class InvoicesRepository {
       await client.query('BEGIN');
 
       const invQuery = `
-        INSERT INTO invoices (company_id, invoice_number, customer_id, issue_date, due_date, subtotal, tax_amount, discount, total_amount, payment_status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        INSERT INTO invoices (company_id, statement_id, invoice_number, customer_id, issue_date, due_date, subtotal, tax_amount, discount, total_amount, payment_status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING *
       `;
       const invRes = await client.query<Invoice>(invQuery, [
         data.company_id,
+        data.statement_id || null,
         data.invoice_number,
         data.customer_id || null,
         data.issue_date,
@@ -379,7 +397,12 @@ export class InvoicesRepository {
 
   async findInvoicesByCompanyId(companyId: number): Promise<Invoice[]> {
     const res = await pool.query<Invoice>(
-      'SELECT * FROM invoices WHERE company_id = $1 ORDER BY issue_date DESC, id DESC',
+      `SELECT i.*, 
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+         FROM invoices i
+         LEFT JOIN companies c ON i.company_id = c.id
+        WHERE i.company_id = $1
+        ORDER BY i.issue_date DESC, i.id DESC`,
       [companyId],
     );
     return res.rows;
@@ -388,8 +411,16 @@ export class InvoicesRepository {
   async findInvoiceById(id: number | string): Promise<Invoice | null> {
     const isNum = typeof id === 'number' || (!isNaN(Number(id)) && /^\d+$/.test(String(id)));
     const query = isNum
-      ? 'SELECT * FROM invoices WHERE id = $1'
-      : 'SELECT * FROM invoices WHERE invoice_number = $1';
+      ? `SELECT i.*, 
+                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+           FROM invoices i
+           LEFT JOIN companies c ON i.company_id = c.id
+          WHERE i.id = $1`
+      : `SELECT i.*, 
+                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+           FROM invoices i
+           LEFT JOIN companies c ON i.company_id = c.id
+          WHERE i.invoice_number = $1`;
     const res = await pool.query<Invoice>(query, [id]);
     if (!res.rows[0]) return null;
 
@@ -398,5 +429,36 @@ export class InvoicesRepository {
       [res.rows[0].id],
     );
     return { ...res.rows[0], items: itemsRes.rows };
+  }
+
+  async findInvoiceByStatementId(statementId: number): Promise<Invoice | null> {
+    const res = await pool.query<Invoice>(
+      `SELECT i.*, 
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+         FROM invoices i
+         LEFT JOIN companies c ON i.company_id = c.id
+        WHERE i.statement_id = $1
+        LIMIT 1`,
+      [statementId],
+    );
+    if (!res.rows[0]) return null;
+
+    const itemsRes = await pool.query<InvoiceItem>(
+      'SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id ASC',
+      [res.rows[0].id],
+    );
+    return { ...res.rows[0], items: itemsRes.rows };
+  }
+
+  async getSystemSetting(key: string): Promise<string | null> {
+    try {
+      const res = await pool.query<{ value: string }>(
+        'SELECT value FROM system_settings WHERE key = $1 LIMIT 1',
+        [key],
+      );
+      return res.rows[0]?.value || null;
+    } catch {
+      return null;
+    }
   }
 }

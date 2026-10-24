@@ -67,6 +67,7 @@ export interface StatementDetails extends MonthlyStatement {
   };
   verifications: StatementVerification[];
   trips: StatementTrip[];
+  invoice?: Invoice | null;
 }
 
 export interface Statement {
@@ -85,6 +86,7 @@ export interface Statement {
 export interface Invoice {
   id: number;
   company_id: number;
+  statement_id?: number | null;
   invoice_number: string;
   customer_id?: number | null;
   issue_date: Date | string;
@@ -94,6 +96,17 @@ export interface Invoice {
   discount: number;
   total_amount: number;
   payment_status: 'unpaid' | 'partial' | 'paid' | 'overdue';
+  company_name?: string;
+  company_email?: string;
+  company_phone?: string;
+  company_address?: string;
+  company?: {
+    id: number;
+    name: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+  };
   created_at: Date;
   updated_at: Date;
   items?: InvoiceItem[];

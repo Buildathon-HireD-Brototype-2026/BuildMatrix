@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { InvoicesRepository } from '../repository/invoices.repository';
-import { MonthlyStatement, StatementVerification, Invoice } from '../model/invoices.model';
+import { MonthlyStatement, StatementVerification, Invoice, InvoiceItem } from '../model/invoices.model';
 import { GenerateInvoiceDto, VerifyInvoiceDto } from '../validation/invoices.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { MailService } from '../../../shared/mail/mail.service';
@@ -91,7 +91,17 @@ export class InvoicesService {
 
   async getCompanyInvoices(rawCompanyId: unknown): Promise<Invoice[]> {
     const companyId = this.requireCompanyId(rawCompanyId);
-    return this.invoicesRepository.findInvoicesByCompanyId(companyId);
+    const invoices = await this.invoicesRepository.findInvoicesByCompanyId(companyId);
+    return invoices.map((inv) => ({
+      ...inv,
+      company: {
+        id: Number(inv.company_id),
+        name: inv.company_name || `Company #${inv.company_id}`,
+        email: inv.company_email,
+        phone: inv.company_phone,
+        address: inv.company_address,
+      },
+    }));
   }
 
   async getCompanyInvoice(invoiceId: number | string, rawCompanyId: unknown): Promise<any> {
@@ -134,6 +144,13 @@ export class InvoicesService {
     return {
       ...invoice,
       statement,
+      company: {
+        id: Number(invoice.company_id),
+        name: invoice.company_name || `Company #${invoice.company_id}`,
+        email: invoice.company_email,
+        phone: invoice.company_phone,
+        address: invoice.company_address,
+      },
     };
   }
 
@@ -274,7 +291,7 @@ export class InvoicesService {
     statementId: number,
     adminUserId: number,
     dto: VerifyInvoiceDto,
-  ): Promise<{ verification: StatementVerification; statement: MonthlyStatement }> {
+  ): Promise<{ verification: StatementVerification; statement: MonthlyStatement; invoice?: Invoice | null }> {
     const statement = await this.getStatementById(statementId);
     const existingVerifications = await this.invoicesRepository.findVerifications(statementId);
     const approvedVerifications = existingVerifications.filter((v) => v.status === 'approved');
@@ -376,9 +393,146 @@ export class InvoicesService {
       `[Invoice Verification] Statement ${statementId} status updated to '${nextStatus}' by Admin User ${adminUserId} (Decision: ${dto.status})`,
     );
 
+    let invoice: Invoice | null = null;
+    if (nextStatus === 'verified') {
+      try {
+        invoice = await this.autoGenerateInvoiceForStatement(statementId);
+      } catch (err: any) {
+        this.logger.error(
+          `[Auto-Invoice] Error generating invoice for verified statement ${statementId}: ${err.message}`,
+          err.stack,
+        );
+      }
+    }
+
     return {
       verification,
       statement: updatedStatement || statement,
+      ...(invoice ? { invoice } : {}),
     };
+  }
+
+  async getConfiguredBillingDueDays(): Promise<number> {
+    const val = await this.invoicesRepository.getSystemSetting('billing_invoice_due_days');
+    if (val) {
+      const parsed = parseInt(val, 10);
+      if (Number.isSafeInteger(parsed) && parsed >= 0) {
+        return parsed;
+      }
+    }
+    return 14;
+  }
+
+  formatDateYMD(d: Date): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  async generateUniqueInvoiceNumber(statement: MonthlyStatement): Promise<string> {
+    const baseNumber = `INV-${statement.year}-${String(statement.id).padStart(4, '0')}`;
+    const existing = await this.invoicesRepository.findInvoiceById(baseNumber);
+    if (!existing) {
+      return baseNumber;
+    }
+    const withMonth = `INV-${statement.year}${String(statement.month).padStart(2, '0')}-${String(statement.id).padStart(4, '0')}`;
+    const existingWithMonth = await this.invoicesRepository.findInvoiceById(withMonth);
+    if (!existingWithMonth) {
+      return withMonth;
+    }
+    const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    return `${baseNumber}-${randomSuffix}`;
+  }
+
+  async autoGenerateInvoiceForStatement(statementId: number): Promise<Invoice | null> {
+    // 1. Check if invoice already exists for this statement (Duplicate prevention)
+    const existing = await this.invoicesRepository.findInvoiceByStatementId(statementId);
+    if (existing) {
+      this.logger.log(
+        `[Auto-Invoice] Statement ${statementId} already has associated Invoice ${existing.invoice_number} (ID ${existing.id}). Skipping duplicate generation.`,
+      );
+      return existing;
+    }
+
+    const statement = await this.invoicesRepository.findById(statementId);
+    if (!statement) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.INVOICES.NOT_FOUND,
+      });
+    }
+
+    // Rule: An invoice is generated automatically only after the statement has completed all required verification steps.
+    // No invoice is generated for pending, rejected, or incompletely verified statements.
+    if (statement.status !== 'verified' && statement.status !== 'sent') {
+      this.logger.warn(
+        `[Auto-Invoice] Statement ${statementId} has status '${statement.status}'. Invoices can only be generated for fully verified statements.`,
+      );
+      return null;
+    }
+
+    const invoiceNumber = await this.generateUniqueInvoiceNumber(statement);
+    const now = new Date();
+    const issueDate = this.formatDateYMD(now);
+    const dueDays = await this.getConfiguredBillingDueDays();
+    const dueDate = this.formatDateYMD(new Date(now.getTime() + dueDays * 24 * 60 * 60 * 1000));
+
+    const monthNames = [
+      '', 'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    const monthLabel = monthNames[statement.month] || `Month ${statement.month}`;
+    const subtotal = Number(statement.total_amount || 0);
+    const expensesAmount = Number(statement.total_expenses || 0);
+    const totalAmount = Number(statement.net_amount || (subtotal + expensesAmount));
+
+    const items: Partial<InvoiceItem>[] = [
+      {
+        description: `${monthLabel} ${statement.year} Freight Dispatch Services (${statement.total_trips || 0} trips)`,
+        quantity: 1,
+        unit_price: subtotal,
+        amount: subtotal,
+      },
+    ];
+
+    if (expensesAmount > 0) {
+      items.push({
+        description: `${monthLabel} ${statement.year} Reimbursed Route Expenses & Surcharges`,
+        quantity: 1,
+        unit_price: expensesAmount,
+        amount: expensesAmount,
+      });
+    }
+
+    const invoiceData: Partial<Invoice> = {
+      company_id: statement.company_id,
+      statement_id: statement.id,
+      invoice_number: invoiceNumber,
+      issue_date: issueDate,
+      due_date: dueDate,
+      subtotal,
+      tax_amount: expensesAmount,
+      discount: 0,
+      total_amount: totalAmount,
+      payment_status: 'unpaid',
+    };
+
+    try {
+      const created = await this.invoicesRepository.createInvoice(invoiceData, items);
+      this.logger.log(
+        `[Auto-Invoice] Successfully generated Invoice ${created.invoice_number} (ID ${created.id}) for verified Statement ${statementId} (Company ${statement.company_id})`,
+      );
+      return created;
+    } catch (err: any) {
+      // Handle unique constraint conflict under race conditions
+      if (err.code === '23505') {
+        const alreadyCreated = await this.invoicesRepository.findInvoiceByStatementId(statementId);
+        if (alreadyCreated) {
+          return alreadyCreated;
+        }
+      }
+      throw err;
+    }
   }
 }

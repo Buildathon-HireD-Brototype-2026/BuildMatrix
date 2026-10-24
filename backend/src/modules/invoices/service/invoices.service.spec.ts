@@ -66,9 +66,11 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       updateStatementStatus: jest.fn(),
       createCompanyStatement: jest.fn(),
       findStatementsByCompanyId: jest.fn(),
-      createInvoice: jest.fn(),
-      findInvoicesByCompanyId: jest.fn(),
-      findInvoiceById: jest.fn(),
+      createInvoice: jest.fn().mockImplementation(async (data, items) => ({ id: 501, ...data, items })),
+      findInvoicesByCompanyId: jest.fn().mockResolvedValue([]),
+      findInvoiceById: jest.fn().mockResolvedValue(null),
+      findInvoiceByStatementId: jest.fn().mockResolvedValue(null),
+      getSystemSetting: jest.fn().mockResolvedValue('14'),
     } as any;
 
     service = new InvoicesService(repository);
@@ -379,6 +381,225 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       expect(audit.rejection_details?.comments).toBe('Disputed freight charges on order #101');
       expect(audit.can_verify).toBe(false); // cannot verify directly while in rejected state; must re-generate
       expect(audit.restriction_reason).toContain('rejected');
+    });
+  });
+
+  describe('Feature #50: Automatic Invoice Generation after Statement Verification', () => {
+    it('automatically generates an invoice when statement completes dual-admin verification (step 2 approved)', async () => {
+      // Step 1 was approved by Admin 1
+      repository.findVerifications.mockResolvedValueOnce([
+        {
+          id: 1,
+          statement_id: 101,
+          verified_by: 1,
+          status: 'approved',
+          verified_at: new Date(),
+        },
+      ]);
+      repository.addVerification.mockResolvedValueOnce({
+        id: 2,
+        statement_id: 101,
+        verified_by: 2,
+        status: 'approved',
+        comments: 'Second admin verified',
+        verified_at: new Date(),
+      });
+      repository.updateStatementStatus.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+      });
+      repository.findById
+        .mockResolvedValueOnce({
+          ...mockStatement,
+          status: 'pending_second_verification',
+        })
+        .mockResolvedValueOnce({
+          ...mockStatement,
+          status: 'verified',
+        });
+
+      const result = await service.verifyInvoice(101, 2, {
+        status: 'approved',
+        comments: 'Second admin verified',
+      });
+
+      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'verified');
+      expect(repository.createInvoice).toHaveBeenCalledTimes(1);
+
+      const [invoicePayload, lineItems] = (repository.createInvoice as jest.Mock).mock.calls[0];
+      expect(invoicePayload.company_id).toBe(1);
+      expect(invoicePayload.statement_id).toBe(101);
+      expect(invoicePayload.invoice_number).toMatch(/^INV-2026-\d{4}/);
+      expect(invoicePayload.subtotal).toBe(50000.0);
+      expect(invoicePayload.tax_amount).toBe(2500.0);
+      expect(invoicePayload.total_amount).toBe(52500.0);
+      expect(invoicePayload.payment_status).toBe('unpaid');
+      expect(invoicePayload.issue_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(invoicePayload.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(invoicePayload.due_date).getTime()).toBeGreaterThanOrEqual(
+        new Date(invoicePayload.issue_date).getTime(),
+      );
+
+      // Verify itemized line items
+      expect(lineItems).toHaveLength(2);
+      expect(lineItems[0].description).toContain('Freight Dispatch Services');
+      expect(lineItems[0].amount).toBe(50000.0);
+      expect(lineItems[1].description).toContain('Route Expenses');
+      expect(lineItems[1].amount).toBe(2500.0);
+
+      // Check returned result contains generated invoice
+      expect(result.invoice).toBeDefined();
+      expect(result.invoice?.invoice_number).toBe(invoicePayload.invoice_number);
+    });
+
+    it('does not generate an invoice during step 1 (creator sign-off only)', async () => {
+      repository.findVerifications.mockResolvedValueOnce([]);
+      repository.addVerification.mockResolvedValueOnce({
+        id: 1,
+        statement_id: 101,
+        verified_by: 1,
+        status: 'approved',
+        comments: 'Creator approval',
+        verified_at: new Date(),
+      });
+      repository.updateStatementStatus.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'pending_second_verification',
+      });
+
+      const result = await service.verifyInvoice(101, 1, {
+        status: 'approved',
+        comments: 'Creator approval',
+      });
+
+      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'pending_second_verification');
+      expect(repository.createInvoice).not.toHaveBeenCalled();
+      expect(result.invoice).toBeUndefined();
+    });
+
+    it('does not generate an invoice when statement is rejected', async () => {
+      repository.findVerifications.mockResolvedValueOnce([
+        {
+          id: 1,
+          statement_id: 101,
+          verified_by: 1,
+          status: 'approved',
+          verified_at: new Date(),
+        },
+      ]);
+      repository.addVerification.mockResolvedValueOnce({
+        id: 2,
+        statement_id: 101,
+        verified_by: 2,
+        status: 'rejected',
+        comments: 'Disputed fare calculation',
+        verified_at: new Date(),
+      });
+      repository.updateStatementStatus.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'draft',
+      });
+
+      const result = await service.verifyInvoice(101, 2, {
+        status: 'rejected',
+        comments: 'Disputed fare calculation',
+      });
+
+      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'draft');
+      expect(repository.createInvoice).not.toHaveBeenCalled();
+      expect(result.invoice).toBeUndefined();
+    });
+
+    it('prevents duplicate invoice generation if an invoice already exists for statement (idempotent)', async () => {
+      const existingInvoice = {
+        id: 999,
+        company_id: 1,
+        statement_id: 101,
+        invoice_number: 'INV-2026-0101',
+        total_amount: 52500.0,
+        payment_status: 'unpaid' as const,
+        issue_date: '2026-10-01',
+        due_date: '2026-10-15',
+        subtotal: 50000.0,
+        tax_amount: 2500.0,
+        discount: 0,
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+      repository.findInvoiceByStatementId.mockResolvedValue(existingInvoice);
+
+      const generated = await service.autoGenerateInvoiceForStatement(101);
+
+      expect(repository.findInvoiceByStatementId).toHaveBeenCalledWith(101);
+      expect(repository.createInvoice).not.toHaveBeenCalled();
+      expect(generated?.id).toBe(999);
+      expect(generated?.invoice_number).toBe('INV-2026-0101');
+    });
+
+    it('handles database unique constraint violation code 23505 gracefully', async () => {
+      repository.findInvoiceByStatementId
+        .mockResolvedValueOnce(null) // first check: not found yet
+        .mockResolvedValueOnce({ id: 888, invoice_number: 'INV-2026-0101' } as any); // after conflict: found!
+
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+      });
+
+      const conflictErr = Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+      });
+      repository.createInvoice.mockRejectedValueOnce(conflictErr);
+
+      const invoice = await service.autoGenerateInvoiceForStatement(101);
+      expect(invoice?.id).toBe(888);
+    });
+
+    it('follows configured billing due days from system_settings', async () => {
+      repository.getSystemSetting.mockResolvedValueOnce('30'); // Net 30 days
+      const days = await service.getConfiguredBillingDueDays();
+      expect(days).toBe(30);
+
+      // Falls back to 14 days when setting is absent
+      repository.getSystemSetting.mockResolvedValueOnce(null);
+      const fallbackDays = await service.getConfiguredBillingDueDays();
+      expect(fallbackDays).toBe(14);
+    });
+
+    it('getCompanyInvoice and getCompanyInvoices attach associated company and statement details', async () => {
+      const mockInv = {
+        id: 701,
+        company_id: 1,
+        statement_id: 101,
+        invoice_number: 'INV-2026-0101',
+        company_name: 'Apex Logistics Ltd',
+        company_email: 'finance@apex.com',
+        company_phone: '+91 9876543210',
+        company_address: '123 Tech Park',
+        total_amount: 52500.0,
+        issue_date: '2026-10-01',
+        due_date: '2026-10-15',
+        subtotal: 50000.0,
+        tax_amount: 2500.0,
+        discount: 0,
+        payment_status: 'unpaid' as const,
+        created_at: new Date(),
+        updated_at: new Date(),
+      };
+
+      repository.findInvoicesByCompanyId.mockResolvedValueOnce([mockInv]);
+      const list = await service.getCompanyInvoices(1);
+      expect(list).toHaveLength(1);
+      expect(list[0].company?.name).toBe('Apex Logistics Ltd');
+      expect(list[0].company?.email).toBe('finance@apex.com');
+
+      repository.findInvoiceById.mockResolvedValueOnce(mockInv);
+      repository.findById.mockResolvedValueOnce(mockStatement);
+      const detail = await service.getCompanyInvoice(701, 1);
+      expect(detail.id).toBe(701);
+      expect(detail.statement?.id).toBe(101);
+      expect(detail.statement?.month).toBe(10);
+      expect(detail.company?.name).toBe('Apex Logistics Ltd');
     });
   });
 });
