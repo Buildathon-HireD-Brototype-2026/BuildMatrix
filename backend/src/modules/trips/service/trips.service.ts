@@ -63,7 +63,7 @@ export class TripsService {
       return clone as Trip;
     }
 
-    if (user?.role === 'partner' || user?.company_id) {
+    if (user?.role === 'partner') {
       const clone: any = { ...trip };
       // Company partner must NEVER see driver personal contact details or license details
       delete clone.driver_phone;
@@ -105,6 +105,9 @@ export class TripsService {
   }
 
   async getTripById(id: number | string, user?: any): Promise<Trip> {
+    if (user?.role === 'partner') {
+      this.requireCompanyId(user.company_id);
+    }
     const trip = await this.tripsRepository.findById(id);
     if (!trip) {
       throw new NotFoundException({
@@ -125,8 +128,8 @@ export class TripsService {
     }
 
     // Company/Partner ownership check
-    if (user?.role === 'partner' && user?.company_id) {
-      if (trip.company_id && Number(trip.company_id) !== Number(user.company_id)) {
+    if (user?.role === 'partner') {
+      if (!trip.company_id || Number(trip.company_id) !== Number(user.company_id)) {
         throw new NotFoundException({
           code: ERROR_CODES.NOT_FOUND,
           message: MESSAGES.TRIPS.NOT_FOUND,
@@ -150,10 +153,21 @@ export class TripsService {
   }
 
   async getCompanyTrips(companyId: number): Promise<Trip[]> {
-    const list = await this.tripsRepository.findByCompanyId(companyId);
+    const list = await this.tripsRepository.findByCompanyId(this.requireCompanyId(companyId));
     await Promise.all(list.map((t) => this.ensureClosingOtp(t)));
     const enrichedList = await Promise.all(list.map((t) => this.enrichTripUrls(t) as Promise<Trip>));
     return enrichedList.map((t) => this.sanitizeTripForUser(t, { role: 'partner', company_id: companyId })!);
+  }
+
+  private requireCompanyId(companyId: unknown): number {
+    const id = Number(companyId);
+    if ((typeof companyId !== 'number' && typeof companyId !== 'string') || !Number.isSafeInteger(id) || id <= 0) {
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'A company account is required to access trips.',
+      });
+    }
+    return id;
   }
 
   async createTrip(dto: CreateTripDto): Promise<Trip> {

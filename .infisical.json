@@ -1,4 +1,5 @@
 {
-  "workspaceId": "b289696d-a97c-4a5a-8a52-f9f41ab4929c",
-  "defaultEnvironment": "front" 
+    "workspaceId": "b289696d-a97c-4a5a-8a52-f9f41ab4929c",
+    "defaultEnvironment": "",
+    "gitBranchToEnvironmentMapping": null
 }

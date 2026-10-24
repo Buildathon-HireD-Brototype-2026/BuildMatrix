@@ -12,7 +12,6 @@ import { INVOICES_ROUTES } from '../routes/invoices.routes';
   INVOICES_ROUTES.ADMIN_ROOT,
   INVOICES_ROUTES.ADMIN_STATEMENTS,
   INVOICES_ROUTES.STATEMENTS,
-  INVOICES_ROUTES.COMPANY_STATEMENTS,
 ])
 export class InvoicesController {
   constructor(private readonly invoicesService: InvoicesService) {}

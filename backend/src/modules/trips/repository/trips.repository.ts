@@ -37,6 +37,7 @@ export class TripsRepository {
   async findByCompanyId(companyId: number): Promise<Trip[]> {
     const res = await pool.query<Trip>(
       `SELECT t.*,
+              COALESCE(t.driver_name, u.name) AS driver_name,
               o.order_number,
               o.pickup_location,
               o.drop_location,
@@ -57,6 +58,8 @@ export class TripsRepository {
          FROM trips t
          JOIN orders o ON t.order_id = o.id
          JOIN companies c ON o.company_id = c.id
+         LEFT JOIN drivers d ON t.driver_id = d.id
+         LEFT JOIN users u ON d.user_id = u.id
         WHERE o.company_id = $1
         ORDER BY t.id DESC`,
       [companyId]
@@ -69,6 +72,7 @@ export class TripsRepository {
     const where = isNum ? '(t.id::text = $1 OR t.trip_number = $1)' : 't.trip_number = $1';
     const res = await pool.query<Trip>(
       `SELECT t.*,
+              COALESCE(t.driver_name, u.name) AS driver_name,
               o.order_number,
               o.pickup_location,
               o.drop_location,
@@ -89,6 +93,8 @@ export class TripsRepository {
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
          LEFT JOIN companies c ON o.company_id = c.id
+         LEFT JOIN drivers d ON t.driver_id = d.id
+         LEFT JOIN users u ON d.user_id = u.id
         WHERE ${where}`,
       [String(idOrNumber)]
     );
