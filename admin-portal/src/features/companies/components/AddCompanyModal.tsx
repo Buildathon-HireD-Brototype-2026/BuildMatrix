@@ -30,6 +30,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const resetForm = () => {
     setName('');
@@ -37,6 +38,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
     setEmail('');
     setPassword('');
     setShowPassword(false);
+    setCopied(false);
     setPhoneDigits('');
     setAddress('');
     setDriverShare(30);
@@ -51,21 +53,44 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   };
 
   const handleGeneratePassword = () => {
-    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*';
-    let result = '';
-    result += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)];
-    result += 'abcdefghjkmnpqrstuvwxyz'[Math.floor(Math.random() * 23)];
-    result += '23456789'[Math.floor(Math.random() * 8)];
-    result += '!@#$%&*'[Math.floor(Math.random() * 7)];
-    for (let i = 0; i < 6; i++) {
-      result += chars[Math.floor(Math.random() * chars.length)];
+    // Generate a readable, company-related password that admins can easily share with the client
+    const rawBase = name.trim() || contactName.trim() || 'Partner';
+    const words = rawBase
+      .replace(/[^a-zA-Z0-9\s]/g, '')
+      .split(/\s+/)
+      .filter(Boolean);
+
+    let prefix = '';
+    if (words.length > 0) {
+      prefix = words
+        .slice(0, 2)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join('');
     }
-    const shuffled = result.split('').sort(() => 0.5 - Math.random()).join('');
-    setPassword(shuffled);
+
+    if (prefix.length < 3) {
+      prefix = `${prefix}Partner`;
+    } else if (prefix.length > 12) {
+      prefix = prefix.slice(0, 12);
+    }
+
+    // 4-digit number (e.g. 2026 or clean random 4-digit number)
+    const randomDigits = Math.floor(1000 + Math.random() * 9000);
+    const readablePassword = `${prefix}@${randomDigits}`;
+
+    setPassword(readablePassword);
     setShowPassword(true);
+    setCopied(false);
     if (fieldErrors.password) {
       setFieldErrors((prev) => ({ ...prev, password: '' }));
     }
+  };
+
+  const handleCopyPassword = () => {
+    if (!password) return;
+    navigator.clipboard.writeText(password);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -327,15 +352,30 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
                 <span className="material-symbols-outlined text-[18px] text-primary">key</span>
                 Company Portal Login Password *
               </label>
-              <button
-                type="button"
-                onClick={handleGeneratePassword}
-                className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:bg-primary/10"
-                title="Generate a secure random password"
-              >
-                <span className="material-symbols-outlined text-[14px]">autorenew</span>
-                Generate Password
-              </button>
+              <div className="flex items-center gap-1.5">
+                {password && (
+                  <button
+                    type="button"
+                    onClick={handleCopyPassword}
+                    className="text-xs font-semibold text-on-surface-variant hover:text-primary flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:bg-surface-container-high"
+                    title="Copy password to clipboard"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">
+                      {copied ? 'check' : 'content_copy'}
+                    </span>
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleGeneratePassword}
+                  className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:bg-primary/10"
+                  title="Generate a readable company password"
+                >
+                  <span className="material-symbols-outlined text-[14px]">autorenew</span>
+                  Generate Password
+                </button>
+              </div>
             </div>
 
             <div className="relative flex items-center w-full">
