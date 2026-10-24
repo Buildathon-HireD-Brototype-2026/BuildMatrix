@@ -83,6 +83,10 @@ export const ReassignDriverModal: React.FC<ReassignDriverModalProps> = ({
   const [isLoadingDrivers, setIsLoadingDrivers] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [allowEmergency, setAllowEmergency] = useState(false);
+  const [emergencyReason, setEmergencyReason] = useState('');
+
+  const isTripOngoing = trip?.status === 'ongoing';
 
   const pickup = useMemo<ParsedAddress>(
     () => (order ? parseAddress(order.pickup_location) : { pincode: '', district: '', state: '', city: '' }),
@@ -96,6 +100,8 @@ export const ReassignDriverModal: React.FC<ReassignDriverModalProps> = ({
     setDriverSearch('');
     setProximityFilter('all');
     setAvailabilityFilter('all');
+    setAllowEmergency(false);
+    setEmergencyReason('');
     setError(null);
 
     const orderDate = order?.requested_date || (order?.scheduled_at ? order.scheduled_at.split('T')[0] : undefined);
@@ -188,16 +194,28 @@ export const ReassignDriverModal: React.FC<ReassignDriverModalProps> = ({
       setError('Please select a driver to assign.');
       return;
     }
+    if (isTripOngoing && !allowEmergency) {
+      setError('Driver reassignment is not allowed once the trip has started unless explicitly supported by business rules.');
+      return;
+    }
+    if (isTripOngoing && allowEmergency && !emergencyReason.trim()) {
+      setError('A documented reason is required for emergency mid-trip driver reassignment.');
+      return;
+    }
     if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
     try {
-      const updated = await ordersApi.reassignDriver(trip.id, Number(selectedDriverId));
+      const updated = await ordersApi.reassignDriver(trip.id, Number(selectedDriverId), {
+        allow_ongoing_reassignment: isTripOngoing ? allowEmergency : undefined,
+        reassignment_reason: isTripOngoing ? emergencyReason.trim() : undefined,
+      });
       if (!updated) throw new Error('Re-assignment failed. Please try again.');
       onSuccess(updated);
       onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to re-assign driver. Please try again.');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || (err instanceof Error ? err.message : 'Failed to re-assign driver. Please try again.');
+      setError(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -207,6 +225,7 @@ export const ReassignDriverModal: React.FC<ReassignDriverModalProps> = ({
 
   const currentDriverName = trip.driver_name || (trip.driver_id ? `Driver #${trip.driver_id}` : null);
   const isChanging = selectedDriverId !== '' && selectedDriverId !== String(trip.driver_id ?? '');
+  const isSubmitDisabled = isSubmitting || !selectedDriverId || (isTripOngoing && !allowEmergency);
 
   return (
     <>
@@ -214,7 +233,7 @@ export const ReassignDriverModal: React.FC<ReassignDriverModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       maxWidth="2xl"
-      title={`Re-assign Driver — Trip #${trip.trip_number || trip.id}`}
+      title={isTripOngoing ? `Emergency Re-assign Driver — Trip #${trip.trip_number || trip.id}` : `Re-assign Driver — Trip #${trip.trip_number || trip.id}`}
       subtitle={`Order #${order.order_number || order.id} · ${order.pickup_location}`}
       bodyClassName="p-4 sm:p-5 text-on-surface font-sans"
       footer={
@@ -224,19 +243,63 @@ export const ReassignDriverModal: React.FC<ReassignDriverModalProps> = ({
           </Button>
           <Button
             type="button"
-            variant="primary"
+            variant={isTripOngoing ? 'primary' : 'primary'}
             onClick={handleSubmit}
             isLoading={isSubmitting}
-            disabled={isSubmitting || !selectedDriverId}
+            disabled={isSubmitDisabled}
             leftIcon={<span className="material-symbols-outlined text-[18px]">swap_horiz</span>}
             className="bg-primary hover:bg-primary/90 text-white"
           >
-            {isSubmitting ? 'Assigning…' : isChanging ? 'Re-assign Driver' : 'Confirm Assignment'}
+            {isSubmitting
+              ? 'Assigning…'
+              : isTripOngoing
+              ? allowEmergency
+                ? 'Confirm Emergency Reassignment'
+                : 'Locked (Trip in Transit)'
+              : isChanging
+              ? 'Re-assign Driver'
+              : 'Confirm Assignment'}
           </Button>
         </div>
       }
     >
       <div className="space-y-4">
+        {/* Ongoing Trip Warning Banner */}
+        {isTripOngoing && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2.5">
+            <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300 font-bold">
+              <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">lock</span>
+              <span>Trip in Transit (Driver Reassignment Restricted)</span>
+            </div>
+            <p className="text-on-surface-variant">
+              Once a trip has started, driver reassignment is prohibited by default. Reassignment is only allowed when explicitly supported by business rules (such as vehicle breakdown, accident, or driver medical emergency).
+            </p>
+            <label className="flex items-center gap-2 pt-1 font-semibold text-on-surface cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={allowEmergency}
+                onChange={(e) => setAllowEmergency(e.target.checked)}
+                className="rounded border-border text-primary focus:ring-primary w-4 h-4"
+              />
+              <span>Authorize Emergency Exception under Business Rules</span>
+            </label>
+            {allowEmergency && (
+              <div className="pt-2">
+                <label className="block text-[11px] font-bold text-on-surface uppercase tracking-wider mb-1">
+                  Documented Reason & Justification *
+                </label>
+                <textarea
+                  value={emergencyReason}
+                  onChange={(e) => setEmergencyReason(e.target.value)}
+                  placeholder="State the emergency reason (e.g. breakdown at highway km 42, relief driver required)..."
+                  rows={2}
+                  className="w-full text-xs p-2 rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Current driver callout */}
         {currentDriverName && (
           <div className="flex items-center gap-3 p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl">

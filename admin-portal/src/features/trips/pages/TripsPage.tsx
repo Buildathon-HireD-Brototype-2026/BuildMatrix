@@ -6,6 +6,7 @@ import { DataTable, Column } from '../../../components/common/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { TripStatusBadge } from '../components/TripStatusBadge';
+import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
 import { tripsApi } from '../services/tripsApi';
 import { AdminTrip } from '../types';
 
@@ -43,6 +44,7 @@ export const TripsPage: React.FC = () => {
   const [trips, setTrips] = useState<AdminTrip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [assignModalTrip, setAssignModalTrip] = useState<AdminTrip | null>(null);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -333,12 +335,25 @@ export const TripsPage: React.FC = () => {
       align: 'right',
       render: (trip) => {
         const tripRef = trip.trip_number || `TRP-${trip.id}`;
+        const s = (trip.status || '').toLowerCase();
+        const canReassign = ['unassigned', 'assigned'].includes(s);
         return (
-          <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {canReassign && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAssignModalTrip(trip)}
+                className="h-7 px-2.5 text-xs font-semibold"
+              >
+                {trip.driver_id ? 'Reassign' : 'Assign'}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(`/admin/trips/${tripRef}`)}
+              className="h-7 px-2.5 text-xs font-semibold"
             >
               Details
             </Button>
@@ -552,6 +567,13 @@ export const TripsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <AssignTripDriverModal
+        isOpen={Boolean(assignModalTrip)}
+        trip={assignModalTrip}
+        onClose={() => setAssignModalTrip(null)}
+        onSuccess={() => loadTrips()}
+      />
     </PageContainer>
   );
 };

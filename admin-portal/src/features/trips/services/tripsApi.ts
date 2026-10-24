@@ -51,9 +51,30 @@ export class TripsApi {
    * Assign or Re-assign a driver to a trip.
    * Endpoint: PATCH /api/v1/admin/trips/:id/assign
    */
-  async assignDriver(id: number | string, driverId: number, notes?: string): Promise<AdminTrip> {
+  async assignDriver(
+    id: number | string,
+    driverId: number,
+    notes?: string,
+    opts?: { allow_ongoing_reassignment?: boolean; reassignment_reason?: string },
+  ): Promise<AdminTrip> {
     const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}/assign`, {
       driver_id: driverId,
+      notes,
+      ...opts,
+    });
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as AdminTrip;
+  }
+
+  /**
+   * Update the agreed fare / trip amount for an unclosed trip.
+   * Endpoint: PATCH /api/v1/admin/trips/:id/amount
+   */
+  async updateTripAmount(id: number | string, tripAmount: number, notes?: string): Promise<AdminTrip> {
+    const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}/amount`, {
+      trip_amount: tripAmount,
       notes,
     });
     if (res && typeof res === 'object' && 'data' in res && res.data) {

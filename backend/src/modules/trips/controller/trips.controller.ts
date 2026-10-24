@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, BadRequestException } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
-import { CreateTripDto, AssignDriverDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
+import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
@@ -75,6 +75,34 @@ export class TripsController {
     const data = await this.tripsService.assignDriver(id, dto);
     return {
       message: 'Driver assigned successfully',
+      data,
+    };
+  }
+
+  @Patch(TRIPS_ROUTES.AMOUNT)
+  @Roles('admin', 'manager')
+  async updateTripAmount(
+    @Param('id') id: string,
+    @Body() dto: UpdateTripAmountDto,
+    @Req() req: any,
+  ) {
+    const data = await this.tripsService.updateTripAmount(id, dto, req?.user);
+    return {
+      message: MESSAGES.TRIPS.AMOUNT_UPDATED,
+      data,
+    };
+  }
+
+  @Patch(TRIPS_ROUTES.BY_ID)
+  @Roles('admin', 'manager')
+  async updateTrip(
+    @Param('id') id: string,
+    @Body() dto: UpdateTripAmountDto,
+    @Req() req: any,
+  ) {
+    const data = await this.tripsService.updateTripAmount(id, dto, req?.user);
+    return {
+      message: MESSAGES.TRIPS.AMOUNT_UPDATED,
       data,
     };
   }
