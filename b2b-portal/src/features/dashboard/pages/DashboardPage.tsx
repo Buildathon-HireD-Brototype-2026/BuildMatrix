@@ -266,12 +266,12 @@ export function DashboardPage() {
     },
     {
       id: 'completed-trips',
-      label: 'Closed Trips',
+      label: 'Completed Trips',
       value: dashboardData.completedTripsCount,
       icon: CheckCircle2,
       accent: 'kpi-emerald',
-      description: 'Delivered & closed',
-      path: '/trips?status=closed',
+      description: 'Delivered & completed',
+      path: '/trips?status=completed',
     },
     {
       id: 'pending-statements',
