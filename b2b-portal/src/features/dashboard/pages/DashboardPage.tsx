@@ -5,10 +5,7 @@ import {
   Clock,
   CheckCircle2,
   Package,
-  Route,
   Receipt,
-  Building2,
-  FileText,
   Truck,
   KeyRound,
   RotateCw,
@@ -179,7 +176,7 @@ export function DashboardPage() {
       value: dashboardData.totalOrdersCount,
       icon: Package,
       accent: 'kpi-indigo',
-      description: 'Lifetime corporate bookings',
+      description: 'Lifetime bookings',
       path: '/orders',
     },
     {
@@ -188,7 +185,7 @@ export function DashboardPage() {
       value: dashboardData.pendingOrdersCount,
       icon: Clock,
       accent: 'kpi-amber',
-      description: 'Awaiting dispatch & allocation',
+      description: 'Awaiting dispatch',
       path: '/orders',
     },
     {
@@ -197,7 +194,7 @@ export function DashboardPage() {
       value: dashboardData.activeTripsCount,
       icon: Truck,
       accent: 'kpi-blue',
-      description: 'In-transit on the road',
+      description: 'In-transit dispatches',
       path: '/trips',
     },
     {
@@ -206,7 +203,7 @@ export function DashboardPage() {
       value: dashboardData.completedTripsCount,
       icon: CheckCircle2,
       accent: 'kpi-emerald',
-      description: 'Delivered & closed trips',
+      description: 'Delivered & closed',
       path: '/trips',
     },
     {
@@ -215,7 +212,7 @@ export function DashboardPage() {
       value: dashboardData.pendingStatementsCount,
       icon: FileSpreadsheet,
       accent: 'kpi-purple',
-      description: 'Statements under verification',
+      description: 'Under verification',
       path: '/billing/statements',
     },
     {
@@ -224,7 +221,7 @@ export function DashboardPage() {
       value: dashboardData.pendingInvoicesCount,
       icon: Receipt,
       accent: 'kpi-rose',
-      description: 'Invoices due for settlement',
+      description: 'Awaiting settlement',
       path: '/billing/invoices',
     },
   ];
@@ -510,9 +507,6 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="dash-table-header-actions">
-            <Link to="/orders/create" className="dash-sm-action-cta">
-              + New Order
-            </Link>
             <Link to="/orders" className="dash-card-header-link">
               <span>View All Orders</span>
               <ArrowRight size={14} aria-hidden="true" />
@@ -721,16 +715,6 @@ export function DashboardPage() {
               Verified monthly freight dossiers and corporate invoices per PRD Section 5.4.
             </p>
           </div>
-          <div className="dash-table-header-actions">
-            <Link to="/billing/statements" className="dash-card-header-link">
-              <span>My Statements</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-            <Link to="/billing/invoices" className="dash-card-header-link">
-              <span>My Invoices</span>
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
         </div>
 
         <div className="dash-billing-split-grid">
@@ -852,41 +836,6 @@ export function DashboardPage() {
               </Link>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* ── 3.F: Compact Quick Actions Shortcut Bar ── */}
-      <section className="dash-shortcuts-bar" aria-label="Portal shortcuts">
-        <span className="dash-shortcuts-title">Quick Navigation</span>
-        <div className="dash-shortcuts-row">
-          <Link to="/orders/create" className="dash-shortcut-item primary">
-            <Package size={15} aria-hidden="true" />
-            <span>+ Create Order</span>
-          </Link>
-          <Link to="/orders" className="dash-shortcut-item">
-            <Package size={15} aria-hidden="true" />
-            <span>My Orders</span>
-          </Link>
-          <Link to="/trips" className="dash-shortcut-item">
-            <Route size={15} aria-hidden="true" />
-            <span>My Trips</span>
-          </Link>
-          <Link to="/billing/statements" className="dash-shortcut-item">
-            <FileSpreadsheet size={15} aria-hidden="true" />
-            <span>My Statements</span>
-          </Link>
-          <Link to="/billing/invoices" className="dash-shortcut-item">
-            <Receipt size={15} aria-hidden="true" />
-            <span>My Invoices</span>
-          </Link>
-          <Link to="/profile" className="dash-shortcut-item">
-            <Building2 size={15} aria-hidden="true" />
-            <span>Company Profile</span>
-          </Link>
-          <Link to="/documents" className="dash-shortcut-item">
-            <FileText size={15} aria-hidden="true" />
-            <span>Company Documents</span>
-          </Link>
         </div>
       </section>
 
