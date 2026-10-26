@@ -9,6 +9,7 @@ import { StatementsMetrics } from '../components/StatementsMetrics';
 import { StatementStatusBadge } from '../components/StatementStatusBadge';
 import { StatementDossierModal } from '../components/StatementDossierModal';
 import { ConsolidateStatementModal } from '../components/ConsolidateStatementModal';
+import { StatementPublishModal } from '../components/StatementPublishModal';
 
 const MONTH_NAMES = [
   '',
@@ -39,6 +40,7 @@ export const InvoicesPage: React.FC = () => {
   // Unified Dossier Modal
   const [selectedStatementId, setSelectedStatementId] = useState<number | null>(null);
   const [isConsolidateOpen, setIsConsolidateOpen] = useState<boolean>(false);
+  const [statementToPublish, setStatementToPublish] = useState<MonthlyStatement | null>(null);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -71,7 +73,7 @@ export const InvoicesPage: React.FC = () => {
   const handleVerificationSuccess = (updatedStatement: MonthlyStatement) => {
     showToast(
       updatedStatement.status === 'verified'
-        ? 'Statement verified & approved! Now published to corporate client portal.'
+        ? 'Statement verified & approved! Ready for publication to corporate client portal.'
         : 'First verification recorded! Statement now awaiting second administrator audit.'
     );
     fetchStatements();
@@ -79,6 +81,12 @@ export const InvoicesPage: React.FC = () => {
     if (selectedStatementId === updatedStatement.id) {
       setSelectedStatementId(updatedStatement.id);
     }
+  };
+
+  const handlePublishSuccess = (updatedStatement: MonthlyStatement) => {
+    showToast(`Statement #${updatedStatement.id} published successfully to partner portal!`);
+    setStatementToPublish(null);
+    fetchStatements();
   };
 
   const handleConsolidateSuccess = (newStatement: MonthlyStatement) => {
@@ -187,7 +195,8 @@ export const InvoicesPage: React.FC = () => {
               <option value="all">All Verification Statuses</option>
               <option value="draft">Draft (Pending Review)</option>
               <option value="pending_second_verification">Pending 2nd Verification</option>
-              <option value="verified">Dual-Verified & Approved</option>
+              <option value="verified">Verified (Pending Publication)</option>
+              <option value="published">Published</option>
               <option value="sent">Settled & Published</option>
             </select>
           </div>
@@ -368,7 +377,22 @@ export const InvoicesPage: React.FC = () => {
 
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center justify-end gap-2">
+                          {stmt.status === 'verified' && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => setStatementToPublish(stmt)}
+                              className="bg-teal-600 hover:bg-teal-700 text-white"
+                              leftIcon={
+                                <span className="material-symbols-outlined text-[16px]">
+                                  publish
+                                </span>
+                              }
+                            >
+                              Publish
+                            </Button>
+                          )}
                           <Button
                             variant={isPendingVerification ? 'primary' : 'secondary'}
                             size="sm"
@@ -408,6 +432,16 @@ export const InvoicesPage: React.FC = () => {
           isOpen={isConsolidateOpen}
           onClose={() => setIsConsolidateOpen(false)}
           onSuccess={handleConsolidateSuccess}
+        />
+      )}
+
+      {/* Statement Publish Confirmation Modal */}
+      {statementToPublish && (
+        <StatementPublishModal
+          isOpen={Boolean(statementToPublish)}
+          onClose={() => setStatementToPublish(null)}
+          statement={statementToPublish}
+          onSuccess={handlePublishSuccess}
         />
       )}
     </PageContainer>

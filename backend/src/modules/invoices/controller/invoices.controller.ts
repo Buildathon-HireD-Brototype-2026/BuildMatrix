@@ -3,6 +3,8 @@ import { InvoicesService } from '../service/invoices.service';
 import { GenerateInvoiceDto, VerifyInvoiceDto } from '../validation/invoices.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
+import { ResponseUtil } from '../../../shared/utils/response.util';
 import { MESSAGES } from '../../../shared/constants/messages';
 import { INVOICES_ROUTES } from '../routes/invoices.routes';
 
@@ -109,7 +111,14 @@ export class InvoicesController {
   }
 
   @Get(INVOICES_ROUTES.BY_ID)
-  async getStatementById(@Param('id', ParseIntPipe) id: number) {
+  async getStatementById(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    if (req.user?.role === 'partner') {
+      const data = await this.invoicesService.getCompanyStatement(id, req.user?.company_id);
+      return {
+        message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+        data,
+      };
+    }
     const data = await this.invoicesService.getStatementById(id);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -150,5 +159,18 @@ export class InvoicesController {
       message: msg,
       data,
     };
+  }
+
+  @Post([':statementId/publish', ':id/publish'])
+  @Roles('admin')
+  async publishStatement(
+    @Param('statementId') paramStatementId: string,
+    @Param('id') paramId: string,
+    @Req() req: any,
+  ) {
+    const targetId = Number(paramStatementId || paramId);
+    const adminUserId = req.user?.sub || req.user?.id || 1;
+    const data = await this.invoicesService.publishStatement(targetId, adminUserId);
+    return ResponseUtil.success(data, 'Statement published successfully to partner portal.');
   }
 }

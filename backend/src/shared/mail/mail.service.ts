@@ -431,6 +431,118 @@ export class MailService {
     }
   }
 
+  async sendStatementPublishedEmail(
+    toEmail: string,
+    details: {
+      statementId: number;
+      companyName: string;
+      month: number;
+      year: number;
+      netAmount: number;
+      totalTrips: number;
+      invoiceNumber?: string;
+    },
+  ): Promise<boolean> {
+    const fromName = process.env.SMTP_FROM || 'HireD Billing <billing@hired.com>';
+    const refCode = `#STM-${String(details.statementId).padStart(4, '0')}`;
+    const subject = `Month-End Billing Statement ${refCode} Published — HireD Logistics`;
+    const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const periodStr = `${monthNames[details.month] || details.month} ${details.year}`;
+    const formattedAmount = `₹${Number(details.netAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+    const textContent =
+      `Hello ${details.companyName},\n\n` +
+      `Your monthly billing statement ${refCode} for ${periodStr} has been finalized, dual-verified, and published to your HireD corporate portal.\n\n` +
+      `Statement Summary:\n` +
+      `- Reference: ${refCode}\n` +
+      `- Billing Period: ${periodStr}\n` +
+      `- Total Dispatches: ${details.totalTrips}\n` +
+      `- Net Statement Amount: ${formattedAmount}\n\n` +
+      `You can now view itemized route dispatches and reconcile account balances via your corporate portal:\n` +
+      `${process.env.B2B_PORTAL_URL || 'https://partner.hired.com'}/billing/statements/${details.statementId}\n\n` +
+      `Best regards,\nHireD Financial Accounting Team`;
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
+        <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
+          <h2 style="color: #0d9488; margin: 0; font-size: 20px;">Monthly Statement Published</h2>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">Verified & Released to Corporate Portal</p>
+        </div>
+
+        <p style="font-size: 15px; line-height: 1.5; color: #4a5568;">
+          Hello <strong>${details.companyName}</strong>,
+        </p>
+        <p style="font-size: 14px; line-height: 1.6; color: #4a5568;">
+          Your monthly billing statement <strong>${refCode}</strong> for <strong>${periodStr}</strong> has been audited, dual-verified by HireD finance, and officially released to your partner portal.
+        </p>
+
+        <div style="background-color: #f0fdf4; border-left: 4px solid #10b981; padding: 14px 16px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+          <div style="font-size: 12px; font-weight: bold; color: #047857; text-transform: uppercase; margin-bottom: 4px;">Statement Ready for Review</div>
+          <div style="font-size: 14px; color: #065f46; line-height: 1.5;">Total Net Amount: <strong>${formattedAmount}</strong> across ${details.totalTrips} completed dispatches.</div>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;">
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Statement Reference</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${refCode}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Billing Period</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${periodStr}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Completed Dispatches</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${details.totalTrips} Trips</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Net Amount</td>
+            <td style="padding: 8px 0; font-weight: 700; color: #0d9488; text-align: right; border-bottom: 1px solid #edf2f7; font-size: 15px;">${formattedAmount}</td>
+          </tr>
+        </table>
+
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0 16px 0;" />
+        <p style="font-size: 11px; color: #a0aec0; text-align: center; margin: 0;">
+          HireD Financial Accounting & Enterprise Billing • Automated Notification
+        </p>
+      </div>
+    `;
+
+    if (this.transporter) {
+      try {
+        await this.transporter.sendMail({
+          from: fromName,
+          to: toEmail,
+          subject,
+          text: textContent,
+          html: htmlContent,
+        });
+        this.logger.log(`[MailService] Statement published email sent successfully to ${toEmail}`);
+        return true;
+      } catch (error: any) {
+        this.logger.error(`[MailService] Failed to send published email to ${toEmail}: ${error.message}`);
+        this.logConsoleStatementPublished(toEmail, details);
+        return false;
+      }
+    } else {
+      this.logConsoleStatementPublished(toEmail, details);
+      return true;
+    }
+  }
+
+  private logConsoleStatementPublished(toEmail: string, details: any) {
+    this.logger.log(
+      `\n===================================================\n` +
+        `[DEV EMAIL NOTIFICATION - STATEMENT PUBLISHED]\n` +
+        `To: ${toEmail}\n` +
+        `Subject: Month-End Statement #STM-${String(details.statementId).padStart(4, '0')} Published\n` +
+        `Company: ${details.companyName}\n` +
+        `Billing Period: ${details.month}/${details.year}\n` +
+        `Net Amount: ₹${details.netAmount}\n` +
+        `Trips: ${details.totalTrips}\n` +
+        `===================================================\n`,
+    );
+  }
+
   private logConsoleStatementRejection(toEmail: string, details: any) {
     this.logger.log(
       `\n===================================================\n` +

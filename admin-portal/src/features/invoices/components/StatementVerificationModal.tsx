@@ -85,7 +85,7 @@ export const StatementVerificationModal: React.FC<StatementVerificationModalProp
 
       setSuccessMsg(
         res.statement?.status === 'verified'
-          ? 'Dual-verification completed successfully! The statement is now published to the company.'
+          ? 'Dual-verification completed successfully! Statement is now verified and ready for publication.'
           : decision === 'rejected'
           ? 'Statement has been rejected and returned to draft for revisions.'
           : 'First administrator verification recorded! Statement is now pending second admin verification.'
