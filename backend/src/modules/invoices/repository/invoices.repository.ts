@@ -593,17 +593,20 @@ async findAllInvoices(filters?: { status?: string; search?: string }): Promise<I
     if (filters?.status && filters.status !== 'all') {
       if (filters.status === 'in_progress' || filters.status === 'payment_submitted') {
         params.push('in_progress', 'payment_submitted');
-        query += ` AND i.payment_status IN (${params.length - 1}, ${params.length})`;
+        const p2 = params.length;
+        const p1 = p2 - 1;
+        query += ' AND i.payment_status IN ($' + p1 + ', $' + p2 + ')';
       } else {
         params.push(filters.status);
-        query += ` AND i.payment_status = ${params.length}`;
+        query += ' AND i.payment_status = $' + params.length;
       }
     }
 
     if (filters?.search && filters.search.trim()) {
-      const term = `%${filters.search.trim().toLowerCase()}%`;
+      const term = '%' + filters.search.trim().toLowerCase() + '%';
       params.push(term);
-      query += ` AND (LOWER(i.invoice_number) LIKE ${params.length} OR LOWER(COALESCE(c.name, '')) LIKE ${params.length} OR LOWER(COALESCE(i.payment_reference, '')) LIKE ${params.length})`;
+      const pIdx = params.length;
+      query += ' AND (LOWER(i.invoice_number) LIKE $' + pIdx + ' OR LOWER(COALESCE(c.name, \'\')) LIKE $' + pIdx + ' OR LOWER(COALESCE(i.payment_reference, \'\')) LIKE $' + pIdx + ')';
     }
 
     query += ` ORDER BY i.id DESC`;
@@ -644,25 +647,37 @@ async findAllInvoices(filters?: { status?: string; search?: string }): Promise<I
     action: 'approve' | 'reject',
     notes?: string,
   ): Promise<Invoice | null> {
-    const nextStatus = action === 'approve' ? 'paid' : 'pending';
-    const query = `
-      UPDATE invoices
-         SET payment_status = $1,
-             payment_verified_by = $2,
-             payment_verified_at = CURRENT_TIMESTAMP,
-             payment_notes = COALESCE($3, payment_notes),
-             paid_amount = CASE WHEN $1 = 'paid' THEN COALESCE(paid_amount, total_amount) ELSE paid_amount END,
-             updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4
-       RETURNING *
-    `;
-    const res = await pool.query<Invoice>(query, [
-      nextStatus,
-      adminId,
-      notes || null,
-      invoiceId,
-    ]);
+    let query: string;
+    let params: any[];
 
+    if (action === 'approve') {
+      query = `
+        UPDATE invoices
+           SET payment_status = 'paid',
+               payment_verified_by = $1,
+               payment_verified_at = CURRENT_TIMESTAMP,
+               payment_notes = COALESCE($2, payment_notes),
+               paid_amount = COALESCE(paid_amount, total_amount),
+               updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING *
+      `;
+      params = [adminId, notes || null, invoiceId];
+    } else {
+      query = `
+        UPDATE invoices
+           SET payment_status = 'pending',
+               payment_verified_by = $1,
+               payment_verified_at = CURRENT_TIMESTAMP,
+               payment_notes = $2,
+               updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING *
+      `;
+      params = [adminId, notes || null, invoiceId];
+    }
+
+    const res = await pool.query<Invoice>(query, params);
     if (!res.rows[0]) return null;
     return this.findInvoiceById(invoiceId);
   }
