@@ -5,6 +5,7 @@ export interface MonthlyStatement {
   company_id: number;
   company_name?: string;
   company_email?: string;
+  company_contact_name?: string;
   month: number;
   year: number;
   total_trips: number;

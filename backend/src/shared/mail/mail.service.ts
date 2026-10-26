@@ -1,6 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 
+export interface StatementPublishedEmailPayload {
+  statementId: number;
+  statementNumber?: string;
+  companyName: string;
+  contactName?: string;
+  month: number | string;
+  year: number;
+  totalTrips: number;
+  totalFreightAmount?: number;
+  totalExpenses?: number;
+  netPayableAmount?: number;
+  netAmount?: number;
+  portalUrl?: string;
+  invoiceNumber?: string;
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -433,76 +449,116 @@ export class MailService {
 
   async sendStatementPublishedEmail(
     toEmail: string,
-    details: {
-      statementId: number;
-      companyName: string;
-      month: number;
-      year: number;
-      netAmount: number;
-      totalTrips: number;
-      invoiceNumber?: string;
-    },
+    payload: StatementPublishedEmailPayload,
   ): Promise<boolean> {
     const fromName = process.env.SMTP_FROM || 'HireD Billing <billing@hired.com>';
-    const refCode = `#STM-${String(details.statementId).padStart(4, '0')}`;
-    const subject = `Month-End Billing Statement ${refCode} Published — HireD Logistics`;
-    const monthNames = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const periodStr = `${monthNames[details.month] || details.month} ${details.year}`;
-    const formattedAmount = `₹${Number(details.netAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const refCode = payload.statementNumber || `#STM-${String(payload.statementId).padStart(4, '0')}`;
+    const monthNames = [
+      '',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    const monthName =
+      typeof payload.month === 'number'
+        ? monthNames[payload.month] || String(payload.month)
+        : payload.month;
+    const periodStr = `${monthName} ${payload.year}`;
+    const subject = `[HireD] Monthly Statement Published - ${periodStr} (${payload.companyName})`;
+    const nameStr = payload.contactName || payload.companyName || 'Valued Partner';
+
+    const freightAmount = Number(payload.totalFreightAmount ?? 0);
+    const expensesAmount = Number(payload.totalExpenses ?? 0);
+    const netPayable = Number(
+      payload.netPayableAmount ?? payload.netAmount ?? freightAmount + expensesAmount,
+    );
+    const portalUrl =
+      payload.portalUrl || process.env.B2B_PORTAL_URL || 'http://localhost:5174/billing';
+
+    const formattedFreight = `₹${freightAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const formattedExpenses = `₹${expensesAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    const formattedNetPayable = `₹${netPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
     const textContent =
-      `Hello ${details.companyName},\n\n` +
-      `Your monthly billing statement ${refCode} for ${periodStr} has been finalized, dual-verified, and published to your HireD corporate portal.\n\n` +
+      `Dear ${nameStr},\n\n` +
+      `Your verified monthly billing statement for ${periodStr} has been finalized and published.\n\n` +
       `Statement Summary:\n` +
-      `- Reference: ${refCode}\n` +
+      `- Statement Reference: ${refCode}\n` +
       `- Billing Period: ${periodStr}\n` +
-      `- Total Dispatches: ${details.totalTrips}\n` +
-      `- Net Statement Amount: ${formattedAmount}\n\n` +
-      `You can now view itemized route dispatches and reconcile account balances via your corporate portal:\n` +
-      `${process.env.B2B_PORTAL_URL || 'https://partner.hired.com'}/billing/statements/${details.statementId}\n\n` +
+      `- Total Fulfilled Trips: ${payload.totalTrips}\n` +
+      `- Freight Gross: ${formattedFreight}\n` +
+      `- Itemized Route Expenses: ${formattedExpenses}\n` +
+      `- Total Amount Payable: ${formattedNetPayable}\n\n` +
+      `You can download your itemized trip statements and tax invoices directly from the B2B Partner Portal:\n` +
+      `${portalUrl}\n\n` +
+      `Payments are settled directly via NEFT/RTGS bank transfer per corporate enterprise agreements.\n\n` +
       `Best regards,\nHireD Financial Accounting Team`;
 
     const htmlContent = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1e293b;">
         <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
-          <h2 style="color: #0d9488; margin: 0; font-size: 20px;">Monthly Statement Published</h2>
-          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">Verified & Released to Corporate Portal</p>
+          <h2 style="color: #4f46e5; margin: 0; font-size: 20px;">HireD Transportation Management</h2>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">Monthly Billing Statement • Partner Notification</p>
         </div>
 
-        <p style="font-size: 15px; line-height: 1.5; color: #4a5568;">
-          Hello <strong>${details.companyName}</strong>,
+        <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+          Dear <strong>${nameStr}</strong>,
         </p>
-        <p style="font-size: 14px; line-height: 1.6; color: #4a5568;">
-          Your monthly billing statement <strong>${refCode}</strong> for <strong>${periodStr}</strong> has been audited, dual-verified by HireD finance, and officially released to your partner portal.
+        <p style="font-size: 14px; line-height: 1.6; color: #334155;">
+          Your verified monthly billing statement for <strong>${periodStr}</strong> has been finalized and published.
         </p>
 
-        <div style="background-color: #f0fdf4; border-left: 4px solid #10b981; padding: 14px 16px; margin: 20px 0; border-radius: 0 8px 8px 0;">
-          <div style="font-size: 12px; font-weight: bold; color: #047857; text-transform: uppercase; margin-bottom: 4px;">Statement Ready for Review</div>
-          <div style="font-size: 14px; color: #065f46; line-height: 1.5;">Total Net Amount: <strong>${formattedAmount}</strong> across ${details.totalTrips} completed dispatches.</div>
+        <div style="background-color: #f8fafc; border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid #e2e8f0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Statement Reference:</td>
+              <td style="font-weight: bold; text-align: right; color: #1e293b;">${refCode}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Billing Period:</td>
+              <td style="font-weight: 500; text-align: right; color: #1e293b;">${periodStr}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Total Fulfilled Trips:</td>
+              <td style="font-weight: bold; text-align: right; color: #1e293b;">${payload.totalTrips}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Freight Gross:</td>
+              <td style="font-weight: bold; text-align: right; color: #1e293b;">${formattedFreight}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Itemized Route Expenses:</td>
+              <td style="font-weight: bold; text-align: right; color: #1e293b;">${formattedExpenses}</td>
+            </tr>
+            <tr style="border-top: 1px solid #cbd5e1;">
+              <td style="padding: 10px 0 4px 0; font-weight: bold; font-size: 14px; color: #1e293b;">Total Amount Payable:</td>
+              <td style="padding: 10px 0 4px 0; font-weight: bold; font-size: 16px; color: #4f46e5; text-align: right;">${formattedNetPayable}</td>
+            </tr>
+          </table>
         </div>
 
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;">
-          <tr>
-            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Statement Reference</td>
-            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${refCode}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Billing Period</td>
-            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${periodStr}</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Completed Dispatches</td>
-            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${details.totalTrips} Trips</td>
-          </tr>
-          <tr>
-            <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Net Amount</td>
-            <td style="padding: 8px 0; font-weight: 700; color: #0d9488; text-align: right; border-bottom: 1px solid #edf2f7; font-size: 15px;">${formattedAmount}</td>
-          </tr>
-        </table>
+        <p style="font-size: 13px; color: #334155; line-height: 1.6;">
+          You can download your itemized trip statements and tax invoices directly from the <a href="${portalUrl}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">B2B Partner Portal</a>.
+        </p>
+
+        <div style="background-color: #f1f5f9; border-left: 3px solid #64748b; padding: 10px 14px; border-radius: 4px; margin: 18px 0;">
+          <p style="font-size: 12px; color: #475569; margin: 0; line-height: 1.5;">
+            <strong>Settlement Instructions:</strong> Payments are settled directly via NEFT/RTGS bank transfer per corporate enterprise agreements.
+          </p>
+        </div>
 
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0 16px 0;" />
-        <p style="font-size: 11px; color: #a0aec0; text-align: center; margin: 0;">
-          HireD Financial Accounting & Enterprise Billing • Automated Notification
+        <p style="font-size: 11px; color: #94a3b8; text-align: center; margin: 0;">
+          HireD Transportation Management & Enterprise Billing • Automated Notification
         </p>
       </div>
     `;
@@ -520,25 +576,49 @@ export class MailService {
         return true;
       } catch (error: any) {
         this.logger.error(`[MailService] Failed to send published email to ${toEmail}: ${error.message}`);
-        this.logConsoleStatementPublished(toEmail, details);
+        this.logConsoleStatementPublished(toEmail, {
+          ...payload,
+          statementNumber: refCode,
+          periodStr,
+          freightAmount,
+          expensesAmount,
+          netPayable,
+          portalUrl,
+        });
         return false;
       }
     } else {
-      this.logConsoleStatementPublished(toEmail, details);
+      this.logConsoleStatementPublished(toEmail, {
+        ...payload,
+        statementNumber: refCode,
+        periodStr,
+        freightAmount,
+        expensesAmount,
+        netPayable,
+        portalUrl,
+      });
       return true;
     }
   }
 
-  private logConsoleStatementPublished(toEmail: string, details: any) {
+  private logConsoleStatementPublished(toEmail: string, payload: any) {
+    const refCode = payload.statementNumber || `#STM-${String(payload.statementId).padStart(4, '0')}`;
+    const period = payload.periodStr || `${payload.month}/${payload.year}`;
     this.logger.log(
       `\n===================================================\n` +
         `[DEV EMAIL NOTIFICATION - STATEMENT PUBLISHED]\n` +
         `To: ${toEmail}\n` +
-        `Subject: Month-End Statement #STM-${String(details.statementId).padStart(4, '0')} Published\n` +
-        `Company: ${details.companyName}\n` +
-        `Billing Period: ${details.month}/${details.year}\n` +
-        `Net Amount: ₹${details.netAmount}\n` +
-        `Trips: ${details.totalTrips}\n` +
+        `Subject: [HireD] Monthly Statement Published - ${period} (${payload.companyName})\n` +
+        `Statement Reference: ${refCode}\n` +
+        `Company: ${payload.companyName}\n` +
+        `Contact: ${payload.contactName || 'Valued Partner'}\n` +
+        `Billing Period: ${period}\n` +
+        `Fulfilled Trips: ${payload.totalTrips}\n` +
+        `Gross Freight: ₹${Number(payload.totalFreightAmount ?? payload.freightAmount ?? 0).toLocaleString('en-IN')}\n` +
+        `Route Expenses: ₹${Number(payload.totalExpenses ?? payload.expensesAmount ?? 0).toLocaleString('en-IN')}\n` +
+        `Total Amount Payable: ₹${Number(payload.netPayableAmount ?? payload.netAmount ?? payload.netPayable ?? 0).toLocaleString('en-IN')}\n` +
+        `Portal URL: ${payload.portalUrl || 'http://localhost:5174/billing'}\n` +
+        `Settlement: NEFT/RTGS direct bank transfer per agreement\n` +
         `===================================================\n`,
     );
   }
