@@ -22,14 +22,14 @@ const flatNav: FlatNavItem[] = [
   { label: 'Dashboard',         path: '/',                    icon: LayoutDashboard, accentIcon: 'nav-icon-dashboard', end: true },
   { label: 'Orders',            path: '/orders',              icon: Package,         accentIcon: 'nav-icon-orders' },
   { label: 'Trips',             path: '/trips',               icon: Route,           accentIcon: 'nav-icon-trips' },
-  { label: 'Settlements',       path: '/billing/statements',  icon: Receipt,         accentIcon: 'nav-icon-billing' },
+  { label: 'My Statements',     path: '/billing/statements',  icon: Receipt,         accentIcon: 'nav-icon-billing' },
   { label: 'My Invoices',       path: '/billing/invoices',    icon: ListChecks,      accentIcon: 'nav-icon-invoices' },
   { label: 'Company Profile',   path: '/profile',             icon: Building2,       accentIcon: 'nav-icon-profile' },
   { label: 'Company Documents', path: '/documents',           icon: Files,           accentIcon: 'nav-icon-docs' },
 ];
 
 // Visual dividers — drawn before these items
-const DIVIDERS_BEFORE = new Set(['Settlements', 'Company Profile']);
+const DIVIDERS_BEFORE = new Set(['My Statements', 'Company Profile']);
 
 export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarProps) {
   const { theme, toggleTheme } = useTheme();

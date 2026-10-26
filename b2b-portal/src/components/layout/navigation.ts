@@ -15,7 +15,7 @@ export const companyNavigation: NavigationGroup[] = [
     { label: 'Trip Reports', path: '/trips/report', icon: ScrollText },
   ] },
   { label: 'Billing', icon: Receipt, description: 'View your company statements and invoices.', items: [
-    { label: 'Settlements', path: '/billing/statements', icon: Receipt },
+    { label: 'My Statements', path: '/billing/statements', icon: Receipt },
     { label: 'My Invoices', path: '/billing/invoices', icon: ListChecks },
   ] },
   { label: 'Account', icon: Building2, description: 'Your company profile and compliance documents.', items: [
@@ -78,7 +78,7 @@ export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
 
   // Billing
   if (path === '/billing/statements') {
-    return [{ label: 'Settlements' }];
+    return [{ label: 'My Statements' }];
   }
   if (path === '/billing/invoices') {
     return [{ label: 'My Invoices' }];
