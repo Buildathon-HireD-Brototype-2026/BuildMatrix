@@ -1,4 +1,4 @@
--- Migration 025: Align Statement Status Enum with PRD Lifecycle State Machine (Issue #68)
+-- Migration 026: Align Statement Status Enum with PRD Lifecycle State Machine (Issue #68)
 -- PRD Section 4.1 & Technical Guidelines Section 25:
 -- Draft -> Pending Verification -> Verified -> Published
 

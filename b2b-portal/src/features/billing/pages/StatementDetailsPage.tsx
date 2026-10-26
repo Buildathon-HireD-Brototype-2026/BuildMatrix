@@ -291,6 +291,26 @@ export function StatementDetailsPage() {
         </div>
 
         <div className="billing-summary-box">
+          <span className="billing-summary-label">Driver Payout Share</span>
+          <span className="billing-summary-amount" style={{ color: 'var(--secondary, #0284c7)' }}>
+            {formatCurrency(statement.total_driver_share)}
+          </span>
+          <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
+            {statement.driver_share_percent ? `${statement.driver_share_percent}% Tariff Rate` : 'Allocated driver earnings'}
+          </span>
+        </div>
+
+        <div className="billing-summary-box">
+          <span className="billing-summary-label">Platform Share</span>
+          <span className="billing-summary-amount" style={{ color: 'var(--primary, #2563eb)' }}>
+            {formatCurrency(statement.total_platform_share)}
+          </span>
+          <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
+            {statement.platform_share_percent ? `${statement.platform_share_percent}% Margin Rate` : 'Platform operational margin'}
+          </span>
+        </div>
+
+        <div className="billing-summary-box">
           <span className="billing-summary-label">Operational Reimbursables</span>
           <span className="billing-summary-amount">{formatCurrency(statement.total_expenses)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
@@ -332,8 +352,10 @@ export function StatementDetailsPage() {
                   <th>Order #</th>
                   <th>Route (Pickup & Drop)</th>
                   <th>Vehicle</th>
-                  <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th style={{ textAlign: 'right' }}>Driver Share</th>
+                  <th style={{ textAlign: 'right' }}>Platform Share</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -357,13 +379,29 @@ export function StatementDetailsPage() {
                       </div>
                     </td>
                     <td>{trip.vehicle_type || 'Commercial Vehicle'}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700 }}>
+                      {formatCurrency(trip.statement_trip_amount || trip.trip_amount)}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--secondary, #0284c7)' }}>
+                        {formatCurrency(trip.driver_share_amount)}
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
+                        {(trip.applied_rate ?? trip.driver_share_percent) || 30}%
+                      </div>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--primary, #2563eb)' }}>
+                        {formatCurrency(trip.platform_share_amount)}
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
+                        {trip.platform_share_percent || (100 - Number((trip.applied_rate ?? trip.driver_share_percent) || 30))}%
+                      </div>
+                    </td>
                     <td>
                       <span className="billing-badge billing-badge-verified">
                         {trip.status || 'completed'}
                       </span>
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>
-                      {formatCurrency(trip.statement_trip_amount || trip.trip_amount)}
                     </td>
                   </tr>
                 ))}
