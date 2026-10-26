@@ -3,6 +3,13 @@ import { InvoicesRepository } from '../repository/invoices.repository';
 import { MonthlyStatement, StatementVerification, Invoice, InvoiceItem } from '../model/invoices.model';
 import { GenerateInvoiceDto, VerifyInvoiceDto } from '../validation/invoices.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as crypto from 'crypto';
+import { StorageService } from '../../../shared/storage/storage.service';
+import { MAX_FILE_SIZE } from '../../../config/upload.config';
+import { isAllowedExtension, isDangerousExtension, sanitizeOriginalFilename } from '../../../shared/utils/file-validation.util';
+import { SubmitPaymentProofDto } from '../validation/invoices.dto';
 import { MailService } from '../../../shared/mail/mail.service';
 
 @Injectable()
@@ -12,6 +19,7 @@ export class InvoicesService {
   constructor(
     private readonly invoicesRepository: InvoicesRepository,
     @Optional() private readonly mailService?: MailService,
+    @Optional() private readonly storageService?: StorageService,
   ) {}
 
   requireCompanyId(companyId: unknown): number {
@@ -152,6 +160,188 @@ export class InvoicesService {
         address: invoice.company_address,
       },
     };
+  }
+
+
+  async recordPaymentSubmission(
+    invoiceId: number | string,
+    rawCompanyId: unknown,
+    dto: SubmitPaymentProofDto,
+    file?: Express.Multer.File,
+  ): Promise<any> {
+    const companyId = this.requireCompanyId(rawCompanyId);
+    const invoice = await this.invoicesRepository.findInvoiceById(invoiceId);
+
+    if (!invoice) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    if (Number(invoice.company_id) !== Number(companyId)) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    if (invoice.payment_status === 'paid') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Payment has already been marked as paid for this invoice.',
+      });
+    }
+
+    let receiptUrl: string | null = (invoice as any).payment_receipt_url || null;
+    let receiptName: string | null = (invoice as any).payment_receipt_name || null;
+    let receiptPath: string | null = (invoice as any).payment_receipt_path || null;
+
+    if (file) {
+      const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
+      if (isDangerousExtension(file.originalname) || !isAllowedExtension(file.originalname)) {
+        await this.cleanupTempFile(file.path);
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: 'Invalid file format. Only PDF, JPG, and PNG files are allowed.',
+        });
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        await this.cleanupTempFile(file.path);
+        throw new BadRequestException({
+          code: ERROR_CODES.FILE_TOO_LARGE,
+          message: 'Receipt file exceeds the 5MB maximum file size limit.',
+        });
+      }
+
+      let diskStoredName = `${crypto.randomUUID()}.${ext}`;
+      if (this.storageService) {
+        diskStoredName = await this.storageService.storeFile(file.path, file.originalname);
+      } else {
+        const uploadDir = path.resolve(process.cwd(), 'uploads', 'invoices');
+        if (!fs.existsSync(uploadDir)) {
+          fs.mkdirSync(uploadDir, { recursive: true });
+        }
+        const destPath = path.join(uploadDir, diskStoredName);
+        await fs.promises.copyFile(file.path, destPath);
+        await this.cleanupTempFile(file.path);
+      }
+
+      receiptUrl = `/api/v1/company/invoices/${invoice.id}/receipt`;
+      receiptName = file.originalname;
+      receiptPath = diskStoredName;
+    }
+
+    const updated = await this.invoicesRepository.recordPaymentSubmission(Number(invoice.id), {
+      payment_reference: dto.utr_number,
+      payment_method: dto.payment_method || 'Bank Transfer (NEFT/RTGS)',
+      bank_name: dto.bank_name || null,
+      payment_date: dto.payment_date,
+      paid_amount: dto.paid_amount ? Number(dto.paid_amount) : Number(invoice.total_amount),
+      payment_receipt_url: receiptUrl,
+      payment_receipt_name: receiptName,
+      payment_receipt_path: receiptPath,
+      payment_notes: dto.payment_notes,
+    });
+
+    this.logger.log(`Payment proof submitted for Invoice ${invoice.invoice_number} (Company ${companyId}) - Ref: ${dto.utr_number}`);
+
+    return {
+      ...(updated || invoice),
+      payment_status: 'in_progress',
+      payment_reference: dto.utr_number,
+      payment_method: dto.payment_method || 'Bank Transfer (NEFT/RTGS)',
+      bank_name: dto.bank_name || null,
+      payment_date: dto.payment_date,
+      paid_amount: dto.paid_amount ? Number(dto.paid_amount) : Number(invoice.total_amount),
+      payment_receipt_url: receiptUrl,
+      payment_receipt_name: receiptName,
+      payment_receipt_path: receiptPath,
+      payment_notes: dto.payment_notes,
+      company: {
+        id: Number(invoice.company_id),
+        name: invoice.company_name || `Company #${invoice.company_id}`,
+        email: invoice.company_email,
+        phone: invoice.company_phone,
+        address: invoice.company_address,
+      },
+    };
+  }
+
+  async getPaymentReceiptFile(
+    invoiceId: number | string,
+    rawCompanyId: unknown,
+  ): Promise<{ filePath: string; mimeType: string; originalFilename: string }> {
+    const companyId = this.requireCompanyId(rawCompanyId);
+    const invoice = await this.invoicesRepository.findInvoiceById(invoiceId);
+
+    if (!invoice || Number(invoice.company_id) !== Number(companyId)) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    const receiptPath = (invoice as any).payment_receipt_path || (invoice as any).payment_receipt_name;
+    const originalFilename = (invoice as any).payment_receipt_name || receiptPath || 'receipt';
+    if (!receiptPath) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'No payment receipt on file for this invoice',
+      });
+    }
+
+    let filePath: string | null = null;
+    if (this.storageService) {
+      filePath = this.storageService.getFilePath(receiptPath);
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
+      const fallbackPath = path.resolve(process.cwd(), 'uploads', 'invoices', receiptPath);
+      if (fs.existsSync(fallbackPath)) {
+        filePath = fallbackPath;
+      }
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
+      const altName = (invoice as any).payment_receipt_name;
+      if (altName && altName !== receiptPath) {
+        const altPath = path.resolve(process.cwd(), 'uploads', 'invoices', altName);
+        if (fs.existsSync(altPath)) {
+          filePath = altPath;
+        }
+      }
+    }
+
+    if (!filePath || !fs.existsSync(filePath)) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Receipt file not found on disk',
+      });
+    }
+
+    const ext = path.extname(originalFilename || receiptPath).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+    };
+
+    return {
+      filePath,
+      mimeType: mimeMap[ext] || 'application/octet-stream',
+      originalFilename,
+    };
+  }
+
+  private async cleanupTempFile(filePath?: string): Promise<void> {
+    if (!filePath) return;
+    try {
+      await fs.promises.unlink(filePath).catch(() => {});
+    } catch {
+      // ignore
+    }
   }
 
   private sanitizeTripForCompany(trip: any): any {

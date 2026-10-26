@@ -57,6 +57,14 @@ describe('COM-303 company invoice HTTP access', () => {
     ],
   };
 
+  const unpaidInvoice: Invoice = {
+    ...mockInvoice,
+    id: 303,
+    company_id: 6,
+    invoice_number: 'INV-2026-003',
+    payment_status: 'unpaid',
+  };
+
   const otherInvoice: Invoice = {
     ...mockInvoice,
     id: 302,
@@ -70,6 +78,7 @@ describe('COM-303 company invoice HTTP access', () => {
     findByCompanyId: jest.fn(),
     findInvoicesByCompanyId: jest.fn(),
     findInvoiceById: jest.fn(),
+    recordPaymentSubmission: jest.fn(),
   };
 
   const token = (role = 'partner', companyId: unknown = 5) =>
@@ -98,14 +107,24 @@ describe('COM-303 company invoice HTTP access', () => {
     jest.clearAllMocks();
 
     repository.findInvoicesByCompanyId.mockImplementation(async (companyId: number) => {
-      const all = [mockInvoice, otherInvoice];
+      const all = [mockInvoice, otherInvoice, unpaidInvoice];
       return structuredClone(all.filter((inv) => inv.company_id === companyId));
     });
 
     repository.findInvoiceById.mockImplementation(async (id: string | number) => {
-      const all = [mockInvoice, otherInvoice];
+      const all = [mockInvoice, otherInvoice, unpaidInvoice];
       const match = all.find((inv) => String(inv.id) === String(id) || inv.invoice_number === String(id));
       return match ? structuredClone(match) : null;
+    });
+
+    repository.recordPaymentSubmission.mockImplementation(async (invId: number, data: any) => {
+      const match = [mockInvoice, unpaidInvoice, otherInvoice].find((i) => i.id === invId);
+      return {
+        ...(match || mockInvoice),
+        id: invId,
+        payment_status: 'in_progress',
+        ...data,
+      };
     });
 
     repository.findById.mockImplementation(async (stmtId: number) => {
@@ -215,5 +234,57 @@ describe('COM-303 company invoice HTTP access', () => {
       .get(`${route}/9999`)
       .set('Authorization', `Bearer ${token()}`)
       .expect(404);
+  });
+  describe('POST /api/v1/company/invoices/:id/payment (COM-304 Submit Payment Proof)', () => {
+    it('submits payment proof successfully with UTR, bank details, and receipt upload', async () => {
+      const response = await request(app.getHttpServer())
+        .post(`${route}/303/payment`)
+        .set('Authorization', `Bearer ${token('partner', 6)}`)
+        .field('utr_number', 'HDFC20261026009876')
+        .field('bank_name', 'HDFC Bank')
+        .field('payment_date', '2026-10-26')
+        .field('payment_method', 'NEFT')
+        .field('paid_amount', '20650')
+        .field('payment_notes', 'Transfer done via corporate net banking')
+        .attach('receipt', Buffer.from('%PDF-1.4 mock pdf receipt content'), 'transaction_receipt.pdf')
+        .expect(201);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.message).toContain('Payment proof submitted');
+      expect(response.body.data.payment_status).toBe('in_progress');
+      expect(response.body.data.payment_reference).toBe('HDFC20261026009876');
+      expect(response.body.data.bank_name).toBe('HDFC Bank');
+      expect(response.body.data.payment_method).toBe('NEFT');
+      expect(repository.recordPaymentSubmission).toHaveBeenCalledWith(
+        303,
+        expect.objectContaining({
+          payment_reference: 'HDFC20261026009876',
+          bank_name: 'HDFC Bank',
+          payment_method: 'NEFT',
+        }),
+      );
+    });
+
+    it('rejects payment submission when invoice is already paid', async () => {
+      await request(app.getHttpServer())
+        .post(`${route}/301/payment`)
+        .set('Authorization', `Bearer ${token()}`)
+        .field('utr_number', 'HDFC20261026009876')
+        .field('bank_name', 'HDFC Bank')
+        .field('payment_date', '2026-10-26')
+        .field('payment_method', 'NEFT')
+        .expect(400);
+    });
+
+    it('denies payment submission for another company invoice', async () => {
+      await request(app.getHttpServer())
+        .post(`${route}/302/payment`)
+        .set('Authorization', `Bearer ${token()}`)
+        .field('utr_number', 'HDFC20261026009876')
+        .field('bank_name', 'HDFC Bank')
+        .field('payment_date', '2026-10-26')
+        .field('payment_method', 'NEFT')
+        .expect(404);
+    });
   });
 });

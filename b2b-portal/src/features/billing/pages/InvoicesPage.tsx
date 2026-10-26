@@ -26,6 +26,20 @@ type InvoicesState =
   | { status: 'ready'; invoices: CompanyInvoice[] }
   | { status: 'error'; message: string };
 
+export function formatPaymentStatus(status?: string | null): string {
+  if (!status) return '—';
+  const s = status.toLowerCase();
+  if (s === 'payment_submitted' || s === 'in_progress' || s === 'in-progress') {
+    return 'In Progress';
+  }
+  if (s === 'paid') return 'Paid';
+  if (s === 'pending') return 'Pending';
+  if (s === 'unpaid') return 'Unpaid';
+  if (s === 'overdue') return 'Overdue';
+  if (s === 'partial') return 'Partial';
+  return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function formatDate(dateStr?: string | Date | null): string {
   if (!dateStr) return '—';
   try {
@@ -49,7 +63,7 @@ export function InvoicesPage() {
   const { session } = useAuth();
   const [state, setState] = useState<InvoicesState>({ status: 'loading' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'unpaid' | 'overdue'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'unpaid' | 'in_progress' | 'overdue'>('all');
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
@@ -87,8 +101,11 @@ export function InvoicesPage() {
         inv.invoice_number.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
         String(inv.id).includes(searchTerm.trim());
 
+      const invStatus = (inv.payment_status || '').toLowerCase();
       const matchesStatus =
-        statusFilter === 'all' || inv.payment_status.toLowerCase() === statusFilter;
+        statusFilter === 'all' ||
+        (statusFilter === 'in_progress' && (invStatus === 'in_progress' || invStatus === 'payment_submitted')) ||
+        invStatus === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
@@ -187,7 +204,7 @@ export function InvoicesPage() {
           </div>
 
           <div className="billing-filter-group" role="tablist" aria-label="Filter invoices by status">
-            {(['all', 'paid', 'unpaid', 'overdue'] as const).map((tab) => (
+            {(['all', 'paid', 'unpaid', 'in_progress', 'overdue'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -195,7 +212,7 @@ export function InvoicesPage() {
                 className={`billing-filter-btn${statusFilter === tab ? ' is-active' : ''}`}
                 aria-selected={statusFilter === tab}
               >
-                {tab}
+                {tab === 'in_progress' ? 'In Progress' : tab}
               </button>
             ))}
           </div>
@@ -250,32 +267,45 @@ export function InvoicesPage() {
         <section
           className="company-orders-state"
           role="region"
-          aria-labelledby="invoices-empty-title"
+          aria-label="No invoices found"
           style={{ minHeight: '300px' }}
         >
-          <Receipt size={40} aria-hidden="true" style={{ opacity: 0.6 }} />
-          <h2 id="invoices-empty-title">No invoices found</h2>
+          <Receipt size={36} aria-hidden="true" />
+          <h2>No invoices found</h2>
           <p>
             {searchTerm || statusFilter !== 'all'
-              ? 'No invoices match your search or filter criteria.'
-              : 'Corporate invoices will appear here once generated for verified billing statements.'}
+              ? 'No invoices match your current search or status filter criteria.'
+              : 'There are no corporate invoices issued to your account yet.'}
           </p>
+          {(searchTerm || statusFilter !== 'all') && (
+            <button
+              onClick={() => {
+                setSearchTerm('');
+                setStatusFilter('all');
+              }}
+              className="company-orders-button"
+              style={{ marginTop: '14px' }}
+            >
+              Clear filters
+            </button>
+          )}
         </section>
       )}
 
+      {/* Invoices List */}
       {state.status === 'ready' && filteredInvoices.length > 0 && (
-        <ul className="billing-list" role="list" aria-label="Company invoices list">
+        <ul className="billing-cards-list" aria-label="Corporate Invoices">
           {filteredInvoices.map((inv) => (
             <li key={inv.id}>
               <article className="billing-card" aria-labelledby={`inv-title-${inv.id}`}>
                 <div className="billing-card-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div
                       style={{
                         width: '36px',
                         height: '36px',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                        background: 'color-mix(in srgb, var(--primary) 12%, var(--surface))',
                         color: 'var(--primary)',
                         display: 'flex',
                         alignItems: 'center',
@@ -296,7 +326,10 @@ export function InvoicesPage() {
 
                   <span className={`billing-badge billing-badge-${inv.payment_status}`}>
                     {inv.payment_status === 'paid' && <CheckCircle2 size={13} />}
-                    {inv.payment_status}
+                    {(inv.payment_status === 'in_progress' || inv.payment_status === 'payment_submitted') && (
+                      <Clock size={13} />
+                    )}
+                    {formatPaymentStatus(inv.payment_status)}
                   </span>
                 </div>
 
@@ -310,8 +343,8 @@ export function InvoicesPage() {
 
                   <div className="billing-meta-item">
                     <span className="billing-meta-label">Payment Status</span>
-                    <span className="billing-meta-value" style={{ textTransform: 'capitalize' }}>
-                      {inv.payment_status}
+                    <span className="billing-meta-value">
+                      {formatPaymentStatus(inv.payment_status)}
                     </span>
                   </div>
 

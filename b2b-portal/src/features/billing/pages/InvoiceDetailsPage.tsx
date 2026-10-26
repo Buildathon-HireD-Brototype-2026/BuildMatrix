@@ -1,19 +1,28 @@
 import {
   ArrowLeft,
+  Building2,
   CheckCircle2,
   CircleAlert,
+  Clock,
+  CreditCard,
+  Download,
   ExternalLink,
+  Eye,
+  FileCheck,
+  FileEdit,
   FileSpreadsheet,
   FileText,
   LoaderCircle,
   Receipt,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
 import { companyInvoicesService } from '../services/companyInvoices.service';
+import { PaymentProofModal } from '../components/PaymentProofModal';
 import type { CompanyInvoiceDetails, InvoiceItem } from '../types';
 import { errorMessage } from '../../../utils/errors';
 import '../../../assets/order-details.css';
@@ -46,11 +55,37 @@ function formatCurrency(amount: number | string | undefined): string {
   return `₹${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+export function formatPaymentStatus(status?: string | null): string {
+  if (!status) return '—';
+  const s = status.toLowerCase();
+  if (s === 'payment_submitted' || s === 'in_progress' || s === 'in-progress') {
+    return 'In Progress';
+  }
+  if (s === 'paid') return 'Paid';
+  if (s === 'pending') return 'Pending';
+  if (s === 'unpaid') return 'Unpaid';
+  if (s === 'overdue') return 'Overdue';
+  if (s === 'partial') return 'Partial';
+  return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function InvoiceDetailsPage() {
   const { session } = useAuth();
   const { invoiceId } = useParams<{ invoiceId: string }>();
   const [state, setState] = useState<InvoiceDetailsState>({ status: 'loading' });
   const [retryCount, setRetryCount] = useState(0);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
+  const [isReceiptLightboxOpen, setIsReceiptLightboxOpen] = useState(false);
+  const [isDownloadingReceipt, setIsDownloadingReceipt] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (receiptBlobUrl) {
+        URL.revokeObjectURL(receiptBlobUrl);
+      }
+    };
+  }, [receiptBlobUrl]);
 
   useEffect(() => {
     if (!invoiceId) return;
@@ -212,6 +247,36 @@ export function InvoiceDetailsPage() {
 
   const { invoice } = state;
   const items = invoice.items || [];
+  const isPaid = invoice.payment_status === 'paid';
+  const isPaymentSubmitted = invoice.payment_status === 'payment_submitted' || invoice.payment_status === 'in_progress';
+
+  const isReceiptImage = Boolean(
+    invoice.payment_receipt_name && /\.(png|jpe?g|webp|gif)$/i.test(invoice.payment_receipt_name),
+  );
+
+  const handleViewReceipt = async () => {
+    try {
+      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id);
+      setReceiptBlobUrl(blobUrl);
+      setIsReceiptLightboxOpen(true);
+    } catch {
+      window.open(companyInvoicesService.getReceiptUrl(invoice.id), '_blank');
+    }
+  };
+
+  const handleDownloadReceipt = async () => {
+    try {
+      setIsDownloadingReceipt(true);
+      await companyInvoicesService.downloadReceipt(
+        invoice.id,
+        invoice.payment_receipt_name || `receipt-${invoice.invoice_number}.pdf`,
+      );
+    } catch {
+      window.open(companyInvoicesService.getReceiptUrl(invoice.id), '_blank');
+    } finally {
+      setIsDownloadingReceipt(false);
+    }
+  };
 
   return (
     <div className="order-details-container billing-page-container">
@@ -230,8 +295,9 @@ export function InvoiceDetailsPage() {
               {invoice.invoice_number}
             </h1>
             <span className={`billing-badge billing-badge-${invoice.payment_status}`}>
-              {invoice.payment_status === 'paid' && <CheckCircle2 size={13} />}
-              {invoice.payment_status}
+              {isPaid && <CheckCircle2 size={13} />}
+              {isPaymentSubmitted && <Clock size={13} />}
+              {formatPaymentStatus(invoice.payment_status)}
             </span>
           </div>
           <p style={{ fontSize: '14px', color: 'var(--on-surface-variant)', marginTop: '4px', margin: 0 }}>
@@ -239,14 +305,35 @@ export function InvoiceDetailsPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setRetryCount((c) => c + 1)}
-          className="company-orders-button"
-          type="button"
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          Refresh Details
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {/* Primary Action Button: Submit / Update Payment Proof */}
+          {!isPaid && (
+            <button
+              onClick={() => setIsPaymentModalOpen(true)}
+              className="company-orders-button"
+              style={{
+                background: 'var(--primary, #6366f1)',
+                color: '#ffffff',
+                border: 'none',
+                fontWeight: 600,
+                boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)',
+              }}
+              type="button"
+            >
+              <CreditCard size={15} aria-hidden="true" />
+              {isPaymentSubmitted ? 'Update Payment Proof' : 'Submit Payment Proof'}
+            </button>
+          )}
+
+          <button
+            onClick={() => setRetryCount((c) => c + 1)}
+            className="company-orders-button"
+            type="button"
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh Details
+          </button>
+        </div>
       </div>
 
       {/* Linked Statement Card if available */}
@@ -274,13 +361,184 @@ export function InvoiceDetailsPage() {
         </div>
       )}
 
+      {/* Offline Payment Confirmation & Reconciliation Card */}
+      {(isPaymentSubmitted || invoice.payment_reference) && (
+        <section
+          className="billing-card billing-payment-card"
+          role="region"
+          aria-label="Payment Submission Details"
+          style={{ marginTop: '20px' }}
+        >
+          <div className="billing-card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Building2
+                size={22}
+                style={{
+                  color: isPaid ? 'var(--success, #10b981)' : 'var(--warning, #f59e0b)',
+                  flexShrink: 0,
+                }}
+              />
+              <div>
+                <h2 style={{ fontSize: '17px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
+                  {isPaid
+                    ? 'Payment Settled & Reconciled'
+                    : 'Payment Proof Submitted (In Progress)'}
+                </h2>
+                <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+                  {isPaid
+                    ? 'Payment verified and settled by platform finance administrators.'
+                    : 'Transaction details submitted via corporate banking. Platform administrators are reviewing the bank receipt.'}
+                </span>
+              </div>
+            </div>
+
+            {!isPaid && (
+              <button
+                type="button"
+                onClick={() => setIsPaymentModalOpen(true)}
+                className="company-orders-button"
+                style={{ fontSize: '12px', padding: '6px 12px' }}
+              >
+                <FileEdit size={13} />
+                Edit Details
+              </button>
+            )}
+          </div>
+
+          <div className="billing-payment-grid">
+            <div className="billing-payment-item">
+              <span className="billing-payment-label">UTR / Reference No</span>
+              <span className="billing-payment-value font-mono" style={{ fontWeight: 700, color: 'var(--on-surface)' }}>
+                {invoice.payment_reference || '—'}
+              </span>
+            </div>
+
+            <div className="billing-payment-item">
+              <span className="billing-payment-label">Payment Date</span>
+              <span className="billing-payment-value">
+                {formatDate(invoice.payment_date)}
+              </span>
+            </div>
+
+            <div className="billing-payment-item">
+              <span className="billing-payment-label">Transferred Amount</span>
+              <span className="billing-payment-value" style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                {formatCurrency(invoice.paid_amount || invoice.total_amount)}
+              </span>
+            </div>
+
+            <div className="billing-payment-item">
+              <span className="billing-payment-label">Submission Date</span>
+              <span className="billing-payment-value">
+                {formatDate(invoice.payment_submitted_at)}
+              </span>
+            </div>
+
+            {invoice.payment_method && (
+              <div className="billing-payment-item">
+                <span className="billing-payment-label">Payment Mode</span>
+                <span className="billing-payment-value">
+                  {invoice.payment_method}
+                </span>
+              </div>
+            )}
+
+            {invoice.bank_name && (
+              <div className="billing-payment-item">
+                <span className="billing-payment-label">Bank Name</span>
+                <span className="billing-payment-value">
+                  {invoice.bank_name}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Attached Receipt Link & Document Preview Card */}
+          {Boolean(invoice.payment_receipt_url || invoice.payment_receipt_name) && (
+            <div className="billing-receipt-preview-card">
+              <div className="billing-receipt-preview-left">
+                {isReceiptImage ? (
+                  <div
+                    className="billing-receipt-thumb-box"
+                    onClick={handleViewReceipt}
+                    title="Click to view full receipt"
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => (e.key === 'Enter' ? handleViewReceipt() : null)}
+                  >
+                    <img
+                      src={companyInvoicesService.getReceiptUrl(invoice.id)}
+                      alt="Bank Transaction Receipt"
+                      className="billing-receipt-thumb-img"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                    <div className="billing-receipt-thumb-hover" aria-hidden="true">
+                      <Eye size={16} />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="billing-receipt-pdf-box">
+                    <FileText size={28} style={{ color: '#ef4444' }} />
+                    <span className="pdf-tag">PDF</span>
+                  </div>
+                )}
+
+                <div className="billing-receipt-meta">
+                  <div className="billing-receipt-title" title={invoice.payment_receipt_name || 'Bank Transaction Receipt'}>
+                    {invoice.payment_receipt_name || 'Bank Transaction Receipt'}
+                  </div>
+                  <div className="billing-receipt-sub">
+                    Uploaded bank counterfoil / transfer confirmation slip
+                  </div>
+                  <span className="billing-receipt-pill">
+                    {isReceiptImage ? 'Image Receipt' : 'PDF Document'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="billing-receipt-actions">
+                <button
+                  type="button"
+                  onClick={handleViewReceipt}
+                  className="company-orders-button"
+                  style={{ padding: '6px 14px', fontSize: '12px' }}
+                >
+                  <Eye size={13} />
+                  View Receipt
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadReceipt}
+                  disabled={isDownloadingReceipt}
+                  className="company-orders-button"
+                  style={{ padding: '6px 14px', fontSize: '12px' }}
+                >
+                  <Download size={13} />
+                  {isDownloadingReceipt ? 'Downloading...' : 'Download Slip'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {invoice.payment_notes && (
+            <div className="billing-payment-notes">
+              <strong>Notes:</strong> {invoice.payment_notes}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Financial Breakdown Cards */}
       <div className="billing-summary-grid">
         <div className="billing-summary-box highlight">
           <span className="billing-summary-label">Total Payable</span>
           <span className="billing-summary-amount">{formatCurrency(invoice.total_amount)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-            Payment Status: <strong style={{ textTransform: 'capitalize' }}>{invoice.payment_status}</strong>
+            Payment Status: <strong style={{ textTransform: 'capitalize' }}>
+              {formatPaymentStatus(invoice.payment_status)}
+            </strong>
           </span>
         </div>
 
@@ -288,53 +546,119 @@ export function InvoiceDetailsPage() {
           <span className="billing-summary-label">Subtotal</span>
           <span className="billing-summary-amount">{formatCurrency(invoice.subtotal)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-            Base amount before taxes
+            {items.length} billable item{items.length === 1 ? '' : 's'}
           </span>
         </div>
 
         <div className="billing-summary-box">
-          <span className="billing-summary-label">Taxes & Levies</span>
+          <span className="billing-summary-label">Expenses & Surcharges</span>
           <span className="billing-summary-amount">{formatCurrency(invoice.tax_amount)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-            GST & Toll surcharges
+            Tolls, permits & accessorials
           </span>
         </div>
       </div>
 
-      {/* Line Items Table */}
+      {/* Corporate Multi-Tenant Details */}
+      <div className="billing-grid-cards">
+        <div className="billing-card">
+          <div className="billing-card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Building2 size={18} style={{ color: 'var(--primary)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
+                Billed Corporate Account
+              </h3>
+            </div>
+          </div>
+          <div className="billing-meta-row">
+            <span className="billing-meta-label">Company Name</span>
+            <span className="billing-meta-value">{invoice.company?.name || `Company #${invoice.company_id}`}</span>
+          </div>
+          {invoice.company?.email && (
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Billing Email</span>
+              <span className="billing-meta-value">{invoice.company.email}</span>
+            </div>
+          )}
+          {invoice.company?.phone && (
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Phone</span>
+              <span className="billing-meta-value">{invoice.company.phone}</span>
+            </div>
+          )}
+          {invoice.company?.address && (
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Billing Address</span>
+              <span className="billing-meta-value">{invoice.company.address}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="billing-card">
+          <div className="billing-card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Receipt size={18} style={{ color: 'var(--primary)' }} />
+              <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
+                Settlement & Invoice Details
+              </h3>
+            </div>
+          </div>
+          <div className="billing-meta-row">
+            <span className="billing-meta-label">Invoice Number</span>
+            <span className="billing-meta-value font-mono">{invoice.invoice_number}</span>
+          </div>
+          <div className="billing-meta-row">
+            <span className="billing-meta-label">Issue Date</span>
+            <span className="billing-meta-value">{formatDate(invoice.issue_date)}</span>
+          </div>
+          <div className="billing-meta-row">
+            <span className="billing-meta-label">Payment Due Date</span>
+            <span className="billing-meta-value">{formatDate(invoice.due_date)}</span>
+          </div>
+          {invoice.statement && (
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Settlement Period</span>
+              <span className="billing-meta-value">
+                {invoice.statement.month}/{invoice.statement.year} ({invoice.statement.total_trips || 0} Trips)
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Itemized Freight Services Breakdown */}
       <section
         className="billing-card"
         role="region"
-        aria-label="Invoice Line Items"
+        aria-label="Itemized Services"
         style={{ marginTop: '24px' }}
       >
-        <div className="billing-card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <FileSpreadsheet size={20} style={{ color: 'var(--primary)' }} />
-            <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
-              Invoice Items ({items.length})
-            </h2>
+        <div className="billing-card-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <FileSpreadsheet size={18} style={{ color: 'var(--primary)' }} />
+            <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
+              Itemized Freight Dispatches & Charges
+            </h3>
           </div>
           <span style={{ fontSize: '13px', color: 'var(--on-surface-variant)' }}>
-            Itemized breakdown of charges
+            {items.length} line item{items.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {items.length === 0 ? (
-          <div style={{ padding: '32px', textAlign: 'center', color: 'var(--on-surface-variant)' }}>
-            <FileText size={32} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
-            <p>No line items available for this invoice.</p>
+          <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--on-surface-variant)' }}>
+            No itemized charges found for this invoice.
           </div>
         ) : (
-          <div className="billing-table-wrapper">
-            <table className="billing-table">
+          <div className="table-responsive" style={{ overflowX: 'auto', marginTop: '12px' }}>
+            <table className="billing-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Description</th>
-                  <th style={{ textAlign: 'center' }}>Qty</th>
-                  <th style={{ textAlign: 'right' }}>Unit Price</th>
-                  <th style={{ textAlign: 'right' }}>Total</th>
+                  <th style={{ textAlign: 'left', width: '40px' }}>#</th>
+                  <th style={{ textAlign: 'left' }}>Description</th>
+                  <th style={{ textAlign: 'center', width: '90px' }}>Quantity</th>
+                  <th style={{ textAlign: 'right', width: '130px' }}>Rate</th>
+                  <th style={{ textAlign: 'right', width: '140px' }}>Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -354,6 +678,73 @@ export function InvoiceDetailsPage() {
           </div>
         )}
       </section>
+
+      {/* Payment Proof Submission Modal */}
+      <PaymentProofModal
+        invoice={invoice}
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        onSuccess={(updated) => {
+          setState({
+            status: 'ready',
+            invoice: {
+              ...invoice,
+              ...updated,
+            },
+          });
+        }}
+      />
+
+      {/* High-Resolution Document Preview Lightbox Modal */}
+      {isReceiptLightboxOpen && receiptBlobUrl && (
+        <div
+          className="billing-lightbox-overlay"
+          onClick={() => setIsReceiptLightboxOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Payment Receipt Full Preview"
+        >
+          <div
+            className="billing-lightbox-dialog"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="billing-lightbox-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <FileCheck size={18} style={{ color: 'var(--success, #10b981)' }} />
+                <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--on-surface)' }}>
+                  {invoice.payment_receipt_name || 'Bank Transaction Receipt'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <a
+                  href={receiptBlobUrl}
+                  download={invoice.payment_receipt_name || `receipt-${invoice.invoice_number}.png`}
+                  className="company-orders-button"
+                  style={{ padding: '4px 10px', fontSize: '12px', textDecoration: 'none' }}
+                >
+                  <Download size={13} />
+                  Download
+                </a>
+                <button
+                  type="button"
+                  className="payment-modal-close"
+                  onClick={() => setIsReceiptLightboxOpen(false)}
+                  aria-label="Close Preview"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="billing-lightbox-body">
+              <img
+                src={receiptBlobUrl}
+                alt="Payment Receipt Preview"
+                className="billing-lightbox-img"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

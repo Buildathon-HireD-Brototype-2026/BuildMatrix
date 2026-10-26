@@ -92,8 +92,8 @@ export class CreateInvoiceDto {
   total_amount?: number;
 
   @IsOptional()
-  @IsEnum(['unpaid', 'partial', 'paid', 'overdue'])
-  payment_status?: 'unpaid' | 'partial' | 'paid' | 'overdue';
+  @IsEnum(['unpaid', 'pending', 'payment_submitted', 'in_progress', 'partial', 'paid', 'overdue'])
+  payment_status?: 'unpaid' | 'pending' | 'payment_submitted' | 'in_progress' | 'partial' | 'paid' | 'overdue';
 
   @IsOptional()
   @IsArray()
@@ -132,4 +132,32 @@ export class CreateStatementDto {
   @IsNumber()
   @Min(0)
   closing_balance: number;
+}
+
+export class SubmitPaymentProofDto {
+  @IsString()
+  @IsNotEmpty()
+  utr_number: string;
+
+  @IsString()
+  @IsNotEmpty()
+  payment_date: string;
+
+  @IsOptional()
+  @IsString()
+  bank_name?: string;
+
+  @IsOptional()
+  @IsString()
+  payment_method?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  paid_amount?: number;
+
+  @IsOptional()
+  @IsString()
+  payment_notes?: string;
 }

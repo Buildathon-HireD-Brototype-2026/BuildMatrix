@@ -741,4 +741,74 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       expect(repository.findByCompanyId).toHaveBeenCalledWith(1, true);
     });
   });
+  describe('InvoicesService - COM-304 Payment Proof Submission', () => {
+    const mockInvoice: any = {
+      id: 501,
+      company_id: 1,
+      invoice_number: 'INV-2026-0501',
+      total_amount: 52500,
+      payment_status: 'unpaid',
+      company_name: 'Apex Logistics Ltd',
+    };
+
+    it('records payment submission and sets status to in_progress', async () => {
+      repository.findInvoiceById = jest.fn().mockResolvedValue(mockInvoice);
+      repository.recordPaymentSubmission = jest.fn().mockResolvedValue({
+        ...mockInvoice,
+        payment_status: 'in_progress',
+        payment_reference: 'UTR12345678',
+        payment_method: 'NEFT',
+        bank_name: 'State Bank of India',
+        payment_date: '2026-10-26',
+        paid_amount: 52500,
+      });
+
+      const res = await service.recordPaymentSubmission(501, 1, {
+        utr_number: 'UTR12345678',
+        payment_method: 'NEFT',
+        bank_name: 'State Bank of India',
+        payment_date: '2026-10-26',
+        paid_amount: 52500,
+      });
+
+      expect(res.payment_status).toBe('in_progress');
+      expect(res.payment_reference).toBe('UTR12345678');
+      expect(repository.recordPaymentSubmission).toHaveBeenCalledWith(501, expect.objectContaining({
+        payment_reference: 'UTR12345678',
+        payment_method: 'NEFT',
+      }));
+    });
+
+    it('throws BadRequestException if invoice is already paid', async () => {
+      repository.findInvoiceById = jest.fn().mockResolvedValue({
+        ...mockInvoice,
+        payment_status: 'paid',
+      });
+
+      await expect(
+        service.recordPaymentSubmission(501, 1, {
+          utr_number: 'UTR12345678',
+          payment_method: 'NEFT',
+          bank_name: 'State Bank of India',
+          payment_date: '2026-10-26',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws NotFoundException if invoice belongs to another company', async () => {
+      repository.findInvoiceById = jest.fn().mockResolvedValue({
+        ...mockInvoice,
+        company_id: 2,
+      });
+
+      await expect(
+        service.recordPaymentSubmission(501, 1, {
+          utr_number: 'UTR12345678',
+          payment_method: 'NEFT',
+          bank_name: 'State Bank of India',
+          payment_date: '2026-10-26',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
 });
