@@ -233,29 +233,48 @@ export function DashboardPage() {
 
   return (
     <div className="dash-container">
-      {/* ── 3.A: Compact Modern Page Header ── */}
-      <header className="dash-header">
-        <div className="dash-header-left">
-          <div className="dash-badge-row">
-            <span className="dash-live-badge">
-              <span className="dash-live-dot" aria-hidden="true" />
-              Live Operations
-            </span>
-            <span className="dash-period-badge">
-              <Calendar size={13} aria-hidden="true" />
-              {new Date().toLocaleDateString('en-IN', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}
-            </span>
+      {/* ── 3.A: Modern Executive Header & Company Status ── */}
+      <section className="dash-hero-card" aria-label="Company Overview Header">
+        <div className="dash-hero-main">
+          {/* Top Line: Company Name + Verification Badge + Live Telemetry */}
+          <div className="dash-hero-meta-row">
+            <div className="dash-hero-company-group">
+              <span className="dash-hero-company-name">{companyName}</span>
+              {isVerified && (
+                <span className="dash-verified-pill" title="Verified enterprise partner">
+                  <CheckCircle2 size={13} aria-hidden="true" />
+                  <span>Verified Enterprise</span>
+                </span>
+              )}
+            </div>
+
+            <div className="dash-hero-telemetry-group">
+              <span className="dash-live-badge">
+                <span className="dash-live-dot" aria-hidden="true" />
+                Live Operations
+              </span>
+              <span className="dash-period-badge">
+                <Calendar size={13} aria-hidden="true" />
+                {new Date().toLocaleDateString('en-IN', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+              </span>
+            </div>
           </div>
-          <h1 className="dash-title">Company Dashboard</h1>
-          <p className="dash-welcome">
-            Welcome back, <strong>{companyName}</strong>. Live fleet telemetry, delivery closing codes, settlements, and transport orders.
-          </p>
+
+          {/* Title & Welcoming Subtext */}
+          <div className="dash-hero-title-group">
+            <h1 className="dash-title">Company Dashboard</h1>
+            <p className="dash-hero-subtitle">
+              Live fleet telemetry, delivery closing codes, settlements, and transport orders.
+            </p>
+          </div>
         </div>
 
+        {/* Action Controls: Refresh & Primary Create Order */}
         <div className="dash-header-actions">
           <button
             type="button"
@@ -265,16 +284,16 @@ export function DashboardPage() {
             aria-label="Refresh dashboard data"
             title="Refresh dashboard metrics"
           >
-            <RotateCw size={16} className={isRefreshing ? 'spin-icon' : ''} aria-hidden="true" />
+            <RotateCw size={15} className={isRefreshing ? 'spin-icon' : ''} aria-hidden="true" />
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
           <Link to="/orders/create" className="dash-primary-cta" aria-label="Create New Order">
-            <Package size={17} aria-hidden="true" />
+            <Package size={16} aria-hidden="true" />
             <span>+ Create Order</span>
           </Link>
         </div>
-      </header>
+      </section>
 
       {/* ── Error Banner & Retry State ── */}
       {error && (
@@ -309,15 +328,6 @@ export function DashboardPage() {
             <span>Corporate documentation submitted and currently being verified by platform administrators.</span>
           </div>
           <Link to="/documents" className="dash-banner__cta dash-banner__cta--ghost">View Documents</Link>
-        </div>
-      )}
-      {isVerified && (
-        <div className="dash-banner dash-banner--success">
-          <span className="dash-banner__icon"><CheckCircle2 size={18} /></span>
-          <div className="dash-banner__body">
-            <strong>Verified enterprise account</strong>
-            <span>Account verified. Priority fleet allocation, live delivery tracking, and monthly settlement enabled.</span>
-          </div>
         </div>
       )}
 

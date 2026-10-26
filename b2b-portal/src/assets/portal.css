@@ -767,27 +767,72 @@
   color: var(--on-surface);
 }
 
-/* ─── 3.A: Modern Page Header ──────────────────────────────────────────── */
-.dash-header {
+/* ─── 3.A: Modern Executive Header & Company Status ────────────────────── */
+.dash-hero-card {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: clamp(16px, 1.8vw, 28px);
+  gap: clamp(16px, 2vw, 32px);
+  padding: clamp(20px, 2.2vw, 26px) clamp(22px, 2.5vw, 32px);
+  background: linear-gradient(135deg, rgba(22, 30, 52, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(8px);
   flex-wrap: wrap;
-  padding-bottom: 4px;
 }
-.dash-header-left {
+
+.dash-hero-main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 760px;
+  gap: 10px;
+  flex: 1;
+  min-width: 280px;
 }
-.dash-badge-row {
+
+.dash-hero-meta-row {
   display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.dash-hero-company-group {
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
+
+.dash-hero-company-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+
+.dash-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+  letter-spacing: 0.02em;
+}
+
+.dash-hero-telemetry-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .dash-live-badge {
   display: inline-flex;
   align-items: center;
@@ -826,23 +871,28 @@
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+.dash-hero-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .dash-title {
-  font-size: clamp(24px, 2.4vw, 30px);
+  font-size: clamp(24px, 2.2vw, 29px);
   font-weight: 800;
   color: #ffffff;
   margin: 0;
   letter-spacing: -0.03em;
   line-height: 1.2;
 }
-.dash-welcome {
+.dash-hero-subtitle {
   font-size: 13.5px;
   color: #94a3b8;
   margin: 0;
   line-height: 1.5;
 }
-.dash-welcome strong {
-  color: #f1f5f9;
-}
+
 .dash-header-actions {
   display: flex;
   align-items: center;
@@ -1933,10 +1983,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 680px) {
-  .dash-header {
+@media (max-width: 768px) {
+  .dash-hero-card {
     flex-direction: column;
     align-items: flex-start;
+    gap: 16px;
   }
   .dash-header-actions {
     width: 100%;
