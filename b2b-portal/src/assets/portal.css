@@ -2124,3 +2124,682 @@
     gap: 8px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   B2B COMPANY DASHBOARD — LIGHT MODE THEME ADAPTATION
+   Supports :root[data-theme="light"] and .light
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Text utility fallbacks */
+.text-blue { color: #3b82f6; }
+.text-indigo { color: #6366f1; }
+.text-purple { color: #a855f7; }
+.text-emerald { color: #10b981; }
+
+:root[data-theme="light"] .text-blue,
+.light .text-blue { color: #2563eb; }
+:root[data-theme="light"] .text-indigo,
+.light .text-indigo { color: #4f46e5; }
+:root[data-theme="light"] .text-purple,
+.light .text-purple { color: #7c3aed; }
+:root[data-theme="light"] .text-emerald,
+.light .text-emerald { color: #059669; }
+
+/* ── 1. Executive Header (Hero) ── */
+:root[data-theme="light"] .dash-hero-card,
+.light .dash-hero-card {
+  background: #ffffff;
+  border-color: var(--border);
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .dash-hero-company-name,
+.light .dash-hero-company-name {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-title,
+.light .dash-title {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-hero-subtitle,
+.light .dash-hero-subtitle {
+  color: var(--on-surface-variant);
+}
+
+:root[data-theme="light"] .dash-period-badge,
+.light .dash-period-badge {
+  background: #f1f5f9;
+  border-color: var(--border);
+  color: var(--on-surface-variant);
+}
+
+:root[data-theme="light"] .dash-refresh-btn,
+.light .dash-refresh-btn {
+  background: #ffffff;
+  border-color: var(--border);
+  color: var(--on-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+:root[data-theme="light"] .dash-refresh-btn:hover:not(:disabled),
+.light .dash-refresh-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: var(--on-surface);
+}
+
+/* ── 2. KPI Cards ── */
+:root[data-theme="light"] .dash-kpi-card,
+.light .dash-kpi-card {
+  background: #ffffff;
+  border-color: var(--border);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme="light"] .dash-kpi-card:hover,
+.light .dash-kpi-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.1);
+  transform: translateY(-2px);
+}
+
+:root[data-theme="light"] .dash-kpi-label,
+.light .dash-kpi-label {
+  color: var(--on-surface-variant);
+}
+
+:root[data-theme="light"] .dash-kpi-number,
+.light .dash-kpi-number {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-kpi-desc,
+.light .dash-kpi-desc {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-kpi-arrow,
+.light .dash-kpi-arrow {
+  color: #94a3b8;
+}
+
+:root[data-theme="light"] .dash-kpi-card:hover .dash-kpi-arrow,
+.light .dash-kpi-card:hover .dash-kpi-arrow {
+  color: var(--primary);
+}
+
+:root[data-theme="light"] .kpi-indigo .dash-kpi-icon-wrap,
+.light .kpi-indigo .dash-kpi-icon-wrap {
+  background: #eef2ff;
+  color: #4f46e5;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .kpi-amber .dash-kpi-icon-wrap,
+.light .kpi-amber .dash-kpi-icon-wrap {
+  background: #fffbeb;
+  color: #d97706;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .kpi-blue .dash-kpi-icon-wrap,
+.light .kpi-blue .dash-kpi-icon-wrap {
+  background: #eff6ff;
+  color: #2563eb;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .kpi-emerald .dash-kpi-icon-wrap,
+.light .kpi-emerald .dash-kpi-icon-wrap {
+  background: #ecfdf5;
+  color: #059669;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .kpi-purple .dash-kpi-icon-wrap,
+.light .kpi-purple .dash-kpi-icon-wrap {
+  background: #faf5ff;
+  color: #7c3aed;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .kpi-rose .dash-kpi-icon-wrap,
+.light .kpi-rose .dash-kpi-icon-wrap {
+  background: #fff1f2;
+  color: #e11d48;
+  box-shadow: none;
+}
+
+/* ── 3. Section Containers ── */
+:root[data-theme="light"] .dash-card-section,
+.light .dash-card-section {
+  background: #ffffff;
+  border-color: var(--border);
+  box-shadow: 0 2px 12px -2px rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme="light"] .dash-card-title,
+.light .dash-card-title {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-card-subtitle,
+.light .dash-card-subtitle {
+  color: var(--on-surface-variant);
+}
+
+:root[data-theme="light"] .dash-card-header-link,
+.light .dash-card-header-link {
+  color: var(--primary);
+}
+
+:root[data-theme="light"] .dash-card-header-link:hover,
+.light .dash-card-header-link:hover {
+  color: #4338ca;
+}
+
+/* ── 4. Active Trips & Delivery Closing OTPs ── */
+:root[data-theme="light"] .dash-delivery-card,
+.light .dash-delivery-card {
+  background: #f8fafc;
+  border-color: var(--border);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .dash-delivery-ref,
+.light .dash-delivery-ref {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .badge-pulse-transit,
+.light .badge-pulse-transit {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+:root[data-theme="light"] .dash-delivery-view-link,
+.light .dash-delivery-view-link {
+  color: var(--primary);
+}
+
+:root[data-theme="light"] .dash-delivery-view-link:hover,
+.light .dash-delivery-view-link:hover {
+  color: #4338ca;
+}
+
+:root[data-theme="light"] .dash-route-box,
+.light .dash-route-box {
+  background: #ffffff;
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-route-details small,
+.light .dash-route-details small {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-route-details p,
+.light .dash-route-details p {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-route-connector,
+.light .dash-route-connector {
+  background: #cbd5e1;
+}
+
+:root[data-theme="light"] .dash-delivery-specs,
+.light .dash-delivery-specs {
+  background: #ffffff;
+  border-top-color: var(--border);
+  border-bottom-color: var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+:root[data-theme="light"] .dash-spec-label,
+.light .dash-spec-label {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-spec-value,
+.light .dash-spec-value {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-otp-box,
+.light .dash-otp-box {
+  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border: 1px dashed #93c5fd;
+}
+
+:root[data-theme="light"] .dash-otp-title,
+.light .dash-otp-title {
+  color: #1e40af;
+}
+
+:root[data-theme="light"] .dash-otp-icon,
+.light .dash-otp-icon {
+  color: #2563eb;
+}
+
+:root[data-theme="light"] .dash-otp-help,
+.light .dash-otp-help {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-otp-display-row,
+.light .dash-otp-display-row {
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08);
+}
+
+:root[data-theme="light"] .dash-otp-code,
+.light .dash-otp-code {
+  color: #1e3a8a;
+  text-shadow: none;
+}
+
+:root[data-theme="light"] .dash-otp-instruction,
+.light .dash-otp-instruction {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-otp-copy-btn.copied,
+.light .dash-otp-copy-btn.copied {
+  background: #ecfdf5;
+  color: #059669;
+  border-color: #a7f3d0;
+}
+
+/* ── 5. Recent Orders Filters & Table ── */
+:root[data-theme="light"] .dash-search-input,
+.light .dash-search-input {
+  background: #f8fafc;
+  border-color: var(--border);
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-search-input:focus,
+.light .dash-search-input:focus {
+  border-color: var(--primary);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+:root[data-theme="light"] .dash-search-icon,
+.light .dash-search-icon {
+  color: #94a3b8;
+}
+
+:root[data-theme="light"] .dash-clear-search-btn,
+.light .dash-clear-search-btn {
+  color: #94a3b8;
+}
+
+:root[data-theme="light"] .dash-clear-search-btn:hover,
+.light .dash-clear-search-btn:hover {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-filter-pill,
+.light .dash-filter-pill {
+  background: #f1f5f9;
+  border-color: var(--border);
+  color: #475569;
+}
+
+:root[data-theme="light"] .dash-filter-pill:hover,
+.light .dash-filter-pill:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-filter-pill.active,
+.light .dash-filter-pill.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff;
+  border-color: #4f46e5;
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.25);
+}
+
+:root[data-theme="light"] .dash-orders-table-wrapper,
+.light .dash-orders-table-wrapper {
+  background: #ffffff;
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-orders-table th,
+.light .dash-orders-table th {
+  background: #f8fafc;
+  color: #475569;
+  border-bottom-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-orders-table td,
+.light .dash-orders-table td {
+  color: var(--on-surface);
+  border-bottom-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-orders-table tr:hover td,
+.light .dash-orders-table tr:hover td {
+  background: #f8fafc;
+}
+
+:root[data-theme="light"] .dash-order-ref-link,
+.light .dash-order-ref-link {
+  color: var(--primary);
+}
+
+:root[data-theme="light"] .dash-order-ref-link:hover,
+.light .dash-order-ref-link:hover {
+  color: #4338ca;
+}
+
+:root[data-theme="light"] .dash-route-text-btn,
+.light .dash-route-text-btn {
+  color: #334155;
+}
+
+:root[data-theme="light"] .dash-route-text-btn:hover,
+.light .dash-route-text-btn:hover {
+  color: var(--primary);
+}
+
+:root[data-theme="light"] .route-sep,
+.light .route-sep {
+  color: #94a3b8;
+}
+
+:root[data-theme="light"] .dash-date-cell small,
+.light .dash-date-cell small {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-vehicle-badge,
+.light .dash-vehicle-badge {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+
+:root[data-theme="light"] .badge-status-ongoing,
+.light .badge-status-ongoing {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+:root[data-theme="light"] .badge-status-completed,
+.light .badge-status-completed {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+:root[data-theme="light"] .badge-status-accepted,
+.light .badge-status-accepted {
+  background: #eef2ff;
+  color: #4338ca;
+  border-color: #c7d2fe;
+}
+
+:root[data-theme="light"] .badge-status-received,
+.light .badge-status-received {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+:root[data-theme="light"] .badge-status-rejected,
+.light .badge-status-rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+:root[data-theme="light"] .dash-link-action,
+.light .dash-link-action {
+  background: #f8fafc;
+  border-color: var(--border);
+  color: #334155;
+}
+
+:root[data-theme="light"] .dash-link-action:hover,
+.light .dash-link-action:hover {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+}
+
+:root[data-theme="light"] .dash-link-action--report,
+.light .dash-link-action--report {
+  color: #7c3aed;
+  border-color: #ddd6fe;
+}
+
+:root[data-theme="light"] .dash-link-action--report:hover,
+.light .dash-link-action--report:hover {
+  background: #faf5ff;
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+:root[data-theme="light"] .dash-table-footer,
+.light .dash-table-footer {
+  background: #f8fafc;
+  border-top-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-table-footer-text,
+.light .dash-table-footer-text {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-table-footer-link,
+.light .dash-table-footer-link {
+  color: var(--primary);
+}
+
+/* ── 6. Month-End Statements & Invoices ── */
+:root[data-theme="light"] .dash-billing-card,
+.light .dash-billing-card {
+  background: #f8fafc;
+  border-color: var(--border);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .dash-billing-icon-wrap.statement,
+.light .dash-billing-icon-wrap.statement {
+  background: #faf5ff;
+  color: #7c3aed;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .dash-billing-icon-wrap.invoice,
+.light .dash-billing-icon-wrap.invoice {
+  background: #fff1f2;
+  color: #e11d48;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .dash-stmt-badge.verified,
+:root[data-theme="light"] .dash-inv-badge.paid,
+.light .dash-stmt-badge.verified,
+.light .dash-inv-badge.paid {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+:root[data-theme="light"] .dash-stmt-badge.pending,
+:root[data-theme="light"] .dash-inv-badge.due,
+.light .dash-stmt-badge.pending,
+.light .dash-inv-badge.due {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+:root[data-theme="light"] .dash-billing-tag,
+.light .dash-billing-tag {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-billing-body h4,
+.light .dash-billing-body h4 {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-billing-numbers,
+.light .dash-billing-numbers {
+  background: #ffffff;
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-billing-stat .label,
+.light .dash-billing-stat .label {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-billing-stat .value,
+.light .dash-billing-stat .value {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-billing-stat .value.text-emerald,
+.light .dash-billing-stat .value.text-emerald {
+  color: #059669;
+}
+
+:root[data-theme="light"] .dash-billing-link,
+.light .dash-billing-link {
+  color: var(--primary);
+}
+
+:root[data-theme="light"] .dash-billing-link:hover,
+.light .dash-billing-link:hover {
+  color: #4338ca;
+}
+
+/* ── 7. Empty States ── */
+:root[data-theme="light"] .dash-empty-block,
+.light .dash-empty-block {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="light"] .dash-empty-icon-wrap,
+.light .dash-empty-icon-wrap {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-empty-block h3,
+.light .dash-empty-block h3 {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-empty-block p,
+.light .dash-empty-block p {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-reset-filters-btn,
+.light .dash-reset-filters-btn {
+  background: #ffffff;
+  border-color: var(--border);
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-reset-filters-btn:hover,
+.light .dash-reset-filters-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+/* ── 8. Address Inspection Modal ── */
+:root[data-theme="light"] .dash-modal-overlay,
+.light .dash-modal-overlay {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+:root[data-theme="light"] .dash-modal-box,
+.light .dash-modal-box {
+  background: #ffffff;
+  border-color: var(--border);
+  box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme="light"] .dash-modal-header,
+.light .dash-modal-header {
+  border-bottom-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-modal-title-group h3,
+.light .dash-modal-title-group h3 {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-modal-close-btn,
+.light .dash-modal-close-btn {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .dash-modal-close-btn:hover,
+.light .dash-modal-close-btn:hover {
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-modal-address,
+.light .dash-modal-address {
+  color: #334155;
+}
+
+:root[data-theme="light"] .dash-modal-footer,
+.light .dash-modal-footer {
+  background: #f8fafc;
+  border-top-color: var(--border);
+}
+
+:root[data-theme="light"] .dash-modal-btn,
+.light .dash-modal-btn {
+  background: #ffffff;
+  border-color: var(--border);
+  color: var(--on-surface);
+}
+
+:root[data-theme="light"] .dash-modal-btn:hover,
+.light .dash-modal-btn:hover {
+  background: #f1f5f9;
+}
+
+/* ── 9. Shimmering Skeletons in Light Mode ── */
+:root[data-theme="light"] .dash-skeleton-val,
+:root[data-theme="light"] .dash-skeleton-line,
+:root[data-theme="light"] .dash-skeleton-box,
+:root[data-theme="light"] .dash-skeleton-cell,
+.light .dash-skeleton-val,
+.light .dash-skeleton-line,
+.light .dash-skeleton-box,
+.light .dash-skeleton-cell {
+  background: #e2e8f0;
+}
+
+:root[data-theme="light"] .dash-skeleton-shimmer,
+.light .dash-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.04) 25%,
+    rgba(15, 23, 42, 0.1) 37%,
+    rgba(15, 23, 42, 0.04) 63%
+  ) !important;
+  background-size: 400% 100% !important;
+}
