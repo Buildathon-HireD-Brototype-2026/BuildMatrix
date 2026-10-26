@@ -9,6 +9,7 @@ import { Pagination } from '../../../components/common/Pagination';
 import { ordersApi } from '../services/ordersApi';
 import { AdminOrder, OrderStatus } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
+import { OrderSourceBadge } from '../components/OrderSourceBadge';
 import { AcceptOrderModal } from '../components/AcceptOrderModal';
 import { RejectOrderModal } from '../components/RejectOrderModal';
 import { CreateOrderModal } from '../components/CreateOrderModal';
@@ -183,7 +184,10 @@ export const OrdersPage: React.FC = () => {
           (o.company_name && o.company_name.toLowerCase().includes(q)) ||
           o.pickup_location.toLowerCase().includes(q) ||
           o.drop_location.toLowerCase().includes(q) ||
-          (o.vehicle_type && o.vehicle_type.toLowerCase().includes(q))
+          (o.vehicle_type && o.vehicle_type.toLowerCase().includes(q)) ||
+          (o.source && o.source.toLowerCase().includes(q)) ||
+          (o.source === 'admin' && (q.includes('phone') || q.includes('whatsapp') || q.includes('admin'))) ||
+          (o.source === 'portal' && q.includes('portal'))
       );
     }
 
@@ -354,6 +358,13 @@ export const OrdersPage: React.FC = () => {
           </span>
         </div>
       ),
+    },
+    {
+      key: 'source',
+      header: 'Origin',
+      headerClassName: 'w-[125px]',
+      className: 'w-[125px] whitespace-nowrap',
+      render: (order) => <OrderSourceBadge source={order.source} />,
     },
     {
       key: 'status',

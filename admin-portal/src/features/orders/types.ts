@@ -1,3 +1,5 @@
+export type OrderSource = 'portal' | 'admin';
+
 export type OrderStatus =
   | 'received'
   | 'accepted'
@@ -31,6 +33,7 @@ export interface AdminOrder {
   contact_phone?: string | null;
   receiver_phone?: string | null;
   notes?: string | null;
+  source?: OrderSource;
   status: OrderStatus;
   rejection_reason?: string | null;
   rejected_by?: number | null;
@@ -57,6 +60,7 @@ export interface RejectOrderPayload {
 
 export interface OrderQueryParams {
   status?: 'all' | OrderStatus;
+  source?: 'all' | OrderSource;
   search?: string;
   /** 'pickup_time' (default) | 'recently_created' */
   sort?: 'pickup_time' | 'recently_created';
@@ -78,5 +82,6 @@ export interface CreateManualOrderPayload {
   contact_phone?: string;
   receiver_phone?: string;
   notes?: string;
+  source?: OrderSource;
 }
 

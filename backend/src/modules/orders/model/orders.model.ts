@@ -1,3 +1,5 @@
+import { OrderSource } from '../types/orders.types';
+
 export interface Order {
   id: number;
   order_number?: string;
@@ -17,6 +19,7 @@ export interface Order {
   receiver_phone?: string;
   notes?: string | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
+  source?: OrderSource;
   rejection_reason?: string;
   rejected_by?: number;
   rejected_at?: Date | string;

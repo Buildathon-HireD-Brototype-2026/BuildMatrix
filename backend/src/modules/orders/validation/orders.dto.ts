@@ -1,3 +1,4 @@
+import { OrderSource } from "../types/orders.types";
 import {
   IsInt,
   IsNotEmpty,
@@ -5,6 +6,7 @@ import {
   IsOptional,
   IsNumber,
   IsIn,
+  IsEnum,
   Min,
   Matches,
   MaxLength,
@@ -101,6 +103,15 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: "Order booking source ('portal' | 'admin')",
+    example: "admin",
+    enum: ["portal", "admin"],
+  })
+  @IsOptional()
+  @IsEnum(['portal', 'admin'], { message: "source must be either 'portal' or 'admin'" })
+  source?: OrderSource;
 }
 
 export class AcceptOrderDto {

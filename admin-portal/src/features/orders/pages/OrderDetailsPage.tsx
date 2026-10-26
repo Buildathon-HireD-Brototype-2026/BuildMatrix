@@ -5,6 +5,7 @@ import { Button } from '../../../components/common/Button';
 import { ordersApi, TripInfo } from '../services/ordersApi';
 import { AdminOrder } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
+import { OrderSourceBadge } from '../components/OrderSourceBadge';
 import { AcceptOrderModal } from '../components/AcceptOrderModal';
 import { RejectOrderModal } from '../components/RejectOrderModal';
 import { ReassignDriverModal } from '../components/ReassignDriverModal';
@@ -282,6 +283,7 @@ export const OrderDetailsPage: React.FC = () => {
                 Order #{order.order_number || order.id}
               </h1>
               <OrderStatusBadge status={order.status} />
+              <OrderSourceBadge source={order.source} />
             </div>
             <p className="font-body-md text-on-surface-variant text-xs mt-0.5">
               Submitted by <span className="font-semibold text-on-surface">{order.company_name || `Company #${order.company_id}`}</span> on{' '}
@@ -633,6 +635,13 @@ export const OrderDetailsPage: React.FC = () => {
             </h2>
           </div>
           <div className="space-y-3 text-xs">
+            <div>
+              <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider block mb-1">
+                Booking Channel Origin
+              </span>
+              <OrderSourceBadge source={order.source} />
+            </div>
+
             <div>
               <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider block">
                 Company Name

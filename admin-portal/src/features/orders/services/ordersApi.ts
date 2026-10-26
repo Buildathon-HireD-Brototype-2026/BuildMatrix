@@ -63,6 +63,9 @@ export class OrdersApi {
     if (params?.status && params.status !== 'all') {
       queryParams.status = params.status;
     }
+    if (params?.source && params.source !== 'all') {
+      queryParams.source = params.source;
+    }
     if (params?.search && params.search.trim() !== '') {
       queryParams.search = params.search.trim();
     }

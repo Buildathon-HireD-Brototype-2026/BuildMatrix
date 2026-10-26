@@ -219,4 +219,97 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
       }
     });
   });
+  describe('PRD 1.4 & A-02/A-03: Order Origin Channel (source: portal vs admin)', () => {
+    it('queries and parses orders with origin source field (portal and admin)', async () => {
+      let capturedUrl = '';
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input) => {
+        capturedUrl = String(input);
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 201,
+                company_id: 1,
+                company_name: 'Metro Logistics',
+                pickup_location: 'Warehouse A',
+                drop_location: 'Store B',
+                requested_date: '2026-10-15',
+                requested_time: '09:00',
+                passenger_count: 2,
+                status: 'received',
+                source: 'portal',
+                created_at: '2026-10-12T10:00:00Z',
+                updated_at: '2026-10-12T10:00:00Z',
+              },
+              {
+                id: 202,
+                company_id: 2,
+                company_name: 'Acme Corp',
+                pickup_location: 'Office A',
+                drop_location: 'Airport',
+                requested_date: '2026-10-15',
+                requested_time: '11:00',
+                passenger_count: 1,
+                status: 'received',
+                source: 'admin',
+                created_at: '2026-10-12T10:30:00Z',
+                updated_at: '2026-10-12T10:30:00Z',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      };
+
+      try {
+        const api = new OrdersApi();
+        const orders = await api.getAll({ source: 'portal' });
+        assert.equal(orders.length, 2);
+        assert.equal(orders[0].source, 'portal');
+        assert.equal(orders[1].source, 'admin');
+        assert.match(capturedUrl, /source=portal/);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('creates manual order with admin origin source', async () => {
+      let capturedPayload = null;
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        assert.match(String(input), /\/admin\/orders/);
+        assert.equal(init?.method, 'POST');
+        capturedPayload = JSON.parse(String(init?.body));
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 301,
+              ...capturedPayload,
+              status: 'received',
+              source: 'admin',
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
+        );
+      };
+
+      try {
+        const api = new OrdersApi();
+        const created = await api.create({
+          company_id: 5,
+          pickup_location: 'Phone Booking Pickup',
+          drop_location: 'Phone Booking Drop',
+          requested_date: '2026-10-16',
+          requested_time: '14:00',
+          source: 'admin',
+        });
+        assert.equal(created.id, 301);
+        assert.equal(created.source, 'admin');
+        assert.equal(capturedPayload?.source, 'admin');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
 });
