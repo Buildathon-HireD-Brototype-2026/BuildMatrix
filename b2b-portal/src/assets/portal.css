@@ -1624,12 +1624,14 @@
 /* Orders Table */
 .dash-orders-table-wrapper {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   background: #0d1424;
 }
 .dash-orders-table {
   width: 100%;
+  min-width: 680px;
   border-collapse: collapse;
   font-size: 13px;
   text-align: left;
@@ -2103,6 +2105,28 @@
   }
 }
 @media (max-width: 480px) {
+  .dash-hero-card {
+    padding: 16px;
+  }
+  .dash-header-actions {
+    flex-direction: column;
+    width: 100%;
+    gap: 10px;
+  }
+  .dash-header-actions .dash-primary-cta,
+  .dash-header-actions .dash-refresh-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .dash-card-section {
+    padding: 16px 14px;
+    gap: 14px;
+  }
+  .dash-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
   .dash-deliveries-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2120,8 +2144,32 @@
   }
   .dash-otp-display-row {
     flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .dash-otp-copy-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .dash-billing-numbers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .dash-table-footer {
+    flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .dash-title {
+    font-size: 20px;
+  }
+  .dash-kpi-card {
+    padding: 12px 14px;
+  }
+  .dash-kpi-number {
+    font-size: 24px;
   }
 }
 
