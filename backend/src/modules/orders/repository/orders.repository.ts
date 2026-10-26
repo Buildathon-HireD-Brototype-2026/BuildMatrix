@@ -13,6 +13,7 @@ export interface OrderListResult {
 
 export interface AdminOrderFilters {
   status?: string;
+  source?: string;
   search?: string;
   /** 'pickup_time' (default) | 'recently_created' */
   sort?: string;
@@ -30,6 +31,7 @@ function mapOrderRow(row: any): Order {
   if (!row) return row;
   return {
     ...row,
+    source: row.source || 'portal',
     estimated_amount: row.estimated_amount != null ? Number(row.estimated_amount) : row.estimated_amount,
     estimated_distance_km: row.estimated_distance_km != null ? Number(row.estimated_distance_km) : row.estimated_distance_km,
     estimated_duration_minutes: row.estimated_duration_minutes != null ? Number(row.estimated_duration_minutes) : row.estimated_duration_minutes,
@@ -48,8 +50,13 @@ export class OrdersRepository {
     let idx = 1;
 
     if (filters.status && filters.status !== 'all') {
-      conditions.push(`o.status = $${idx++}`);
+      conditions.push(`o.status = ${idx++}`);
       values.push(filters.status);
+    }
+
+    if (filters.source && filters.source !== 'all') {
+      conditions.push(`o.source = ${idx++}`);
+      values.push(filters.source);
     }
 
     if (filters.search && filters.search.trim()) {
@@ -105,14 +112,15 @@ export class OrdersRepository {
 
   async create(data: Partial<Order>): Promise<Order> {
     const orderNumber = data.order_number || generateReferenceCode('ORD');
+    const source = data.source || 'portal';
     const query = `
       INSERT INTO orders (
         order_number, company_id, pickup_location, drop_location, requested_date, requested_time,
         vehicle_type, passenger_count, estimated_amount, estimated_duration_minutes,
         estimated_distance_km, contact_person, contact_phone, receiver_phone,
-        notes, scheduled_at, status
+        notes, scheduled_at, status, source
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'received')
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'received', $17)
       RETURNING *
     `;
     const values = [
@@ -132,6 +140,7 @@ export class OrdersRepository {
       data.receiver_phone || null,
       data.notes || null,
       data.scheduled_at || null,
+      source,
     ];
     const res = await pool.query<Order>(query, values);
     return mapOrderRow(res.rows[0]);

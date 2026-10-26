@@ -273,6 +273,42 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
           contact_phone: '+91 9876543210',
           receiver_phone: '+91 9876543211',
           notes: 'VIP client from WhatsApp booking',
+          source: 'admin',
+        }),
+      );
+    });
+
+    it('should default source to admin for manual admin order creation (PRD 1.4 & 5.2)', async () => {
+      await service.createOrder({
+        company_id: 10,
+        pickup_location: 'Location A',
+        drop_location: 'Location B',
+        requested_date: '2026-10-15',
+        requested_time: '10:00',
+      });
+      expect(mockOrdersRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          company_id: 10,
+          source: 'admin',
+        }),
+      );
+    });
+
+    it('should enforce source portal when company creates an order via createCompanyOrder', async () => {
+      const order = await service.createCompanyOrder(
+        { id: 99, company_id: 10 },
+        {
+          pickup_location: 'Company HQ, Kochi',
+          drop_location: 'Port Terminal, Kochi',
+          requested_date: '2026-10-15',
+          requested_time: '14:00',
+        },
+      );
+      expect(order).toBeDefined();
+      expect(mockOrdersRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          company_id: 10,
+          source: 'portal',
         }),
       );
     });

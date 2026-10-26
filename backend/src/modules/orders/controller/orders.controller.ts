@@ -57,10 +57,11 @@ export class OrdersController {
   @ApiResponse({ status: 403, description: 'Forbidden — insufficient role' })
   async getAllOrders(
     @Query('status') status?: string,
+    @Query('source') source?: string,
     @Query('search') search?: string,
     @Query('sort') sort?: string,
   ) {
-    const data = await this.ordersService.getAllOrders({ status, search, sort });
+    const data = await this.ordersService.getAllOrders({ status, source, search, sort });
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
 

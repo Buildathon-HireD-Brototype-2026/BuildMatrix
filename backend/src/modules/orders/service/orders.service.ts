@@ -119,6 +119,7 @@ export class OrdersService {
       contact_phone: dto.contact_phone,
       receiver_phone: dto.receiver_phone,
       notes: dto.notes,
+      source: dto.source || 'admin',
     });
 
     this.logger.log(
@@ -337,6 +338,7 @@ export class OrdersService {
       notes: dto.notes,
       estimated_distance_km: dto.estimated_distance_km,
       estimated_duration_minutes: dto.estimated_duration_minutes,
+      source: 'portal',
     });
 
     this.logger.log(

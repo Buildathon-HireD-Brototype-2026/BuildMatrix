@@ -44,6 +44,7 @@ export interface CompanyOrder {
   contact_phone?: string | null;
   receiver_phone?: string | null;
   notes?: string | null;
+  source?: 'portal' | 'admin' | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
   rejection_reason?: string | null;
   estimated_amount?: number | null;

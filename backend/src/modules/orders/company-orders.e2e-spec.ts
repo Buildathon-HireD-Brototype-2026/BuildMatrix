@@ -163,7 +163,7 @@ describe('Company portal order creation (COM-201 / COM-202)', () => {
     const created = await createOrder().expect(201);
     expect(created.body).toMatchObject({
       success: true,
-      data: { ...payload, id: 1, company_id: 42, status: 'received' },
+      data: { ...payload, id: 1, company_id: 42, status: 'received', source: 'portal' },
     });
     const list = await request(app.getHttpServer())
       .get('/api/v1/company/orders')

@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS orders (
   passenger_count INTEGER DEFAULT 1,
   estimated_amount DECIMAL(10,2),
   status VARCHAR(50) NOT NULL DEFAULT 'received',
+  source VARCHAR(20) NOT NULL DEFAULT 'portal' CHECK (source IN ('portal', 'admin')),
   rejection_reason TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

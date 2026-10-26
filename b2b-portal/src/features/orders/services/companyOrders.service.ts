@@ -47,6 +47,7 @@ const orderResponseSchema = z.object({
   trip_number: z.string().nullish(),
   trip_status: z.string().nullish(),
   closing_otp: z.string().nullish(),
+  source: z.enum(['portal', 'admin']).nullish(),
   created_at: z.string().optional(),
   updated_at: z.string().optional(),
 });
@@ -114,6 +115,7 @@ export const companyOrdersService = {
         estimated_amount: rawData.estimated_amount != null ? Number(rawData.estimated_amount) : null,
         estimated_duration_minutes: rawData.estimated_duration_minutes != null ? Number(rawData.estimated_duration_minutes) : null,
         estimated_distance_km: rawData.estimated_distance_km != null ? Number(rawData.estimated_distance_km) : null,
+        source: rawData.source || 'portal',
         created_at: rawData.created_at,
         updated_at: rawData.updated_at,
       };
