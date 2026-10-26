@@ -115,7 +115,7 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
                 <th scope="col" className="py-3.5 px-4 font-semibold">
                   Vehicle / Est.
                 </th>
-                <th scope="col" className="py-3.5 px-6 font-semibold text-right">
+                <th scope="col" className="py-3.5 px-6 font-semibold text-center w-[220px]">
                   Quick Actions
                 </th>
               </tr>
@@ -124,7 +124,7 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
               {orders.map((order) => {
                 const orderNum = order.order_number || `#ORD-${order.id}`;
                 const companyName = order.company_name || 'B2B Client';
-                const estAmount = order.estimated_amount ? formatCurrency(Number(order.estimated_amount)) : 'TBD';
+                const estAmount = order.estimated_amount ? formatCurrency(Number(order.estimated_amount)) : 'Fare TBD';
                 const formattedDate = formatScheduleDate(order.requested_date);
                 const formattedTime = formatScheduleTime(order.requested_time);
 
@@ -176,37 +176,47 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
                         <span className="text-xs text-on-surface capitalize">
                           {order.vehicle_type || 'Standard'}
                         </span>
-                        <span className="text-xs font-telemetry-num font-semibold text-tertiary">
-                          {estAmount}
-                        </span>
+                        {order.estimated_amount ? (
+                          <span className="text-xs font-telemetry-num font-semibold text-tertiary">
+                            {estAmount}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-telemetry-num text-on-surface-variant font-medium">
+                            Fare TBD
+                          </span>
+                        )}
                       </div>
                     </td>
 
-                    <td className="py-4 px-6 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="py-4 px-6 text-center">
+                      <div className="inline-flex items-center justify-center gap-2">
                         <Button
                           variant="primary"
                           size="sm"
-                          className="h-8 px-3 text-xs bg-primary hover:bg-primary/90 text-on-primary font-semibold"
+                          className="h-8 px-3 text-xs bg-primary hover:bg-primary/90 text-on-primary font-semibold border border-transparent shadow-xs transition-colors"
+                          leftIcon={
+                            <span className="material-symbols-outlined text-[16px] text-on-primary">
+                              check_circle
+                            </span>
+                          }
                           onClick={() => setSelectedOrderForAccept(order)}
                           title="Review fare and assign driver to accept"
                         >
-                          <span className="material-symbols-outlined text-[16px] mr-1">
-                            check_circle
-                          </span>
                           Accept
                         </Button>
 
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 px-3 text-xs border-error/40 text-error hover:bg-error-container/40"
+                          className="h-8 px-3 text-xs border border-error/50 text-error hover:bg-error-container/40 font-semibold shadow-xs transition-colors"
+                          leftIcon={
+                            <span className="material-symbols-outlined text-[16px] text-error">
+                              cancel
+                            </span>
+                          }
                           onClick={() => setSelectedOrderForReject(order)}
                           title="Reject order and trigger client notification email"
                         >
-                          <span className="material-symbols-outlined text-[16px] mr-1">
-                            cancel
-                          </span>
                           Reject
                         </Button>
                       </div>

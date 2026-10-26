@@ -117,7 +117,7 @@ export const ActiveTripsTable: React.FC<ActiveTripsTableProps> = ({
                 <th scope="col" className="py-3.5 px-4 font-semibold">
                   Dynamic ETA
                 </th>
-                <th scope="col" className="py-3.5 px-6 font-semibold text-right">
+                <th scope="col" className="py-3.5 px-6 font-semibold text-center w-[220px]">
                   Actions
                 </th>
               </tr>
@@ -197,31 +197,35 @@ export const ActiveTripsTable: React.FC<ActiveTripsTableProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-4 px-6 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="py-4 px-6 text-center">
+                      <div className="inline-flex items-center justify-center gap-2">
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 px-2.5 text-xs text-primary hover:bg-primary-container/40"
+                          className="h-8 px-2.5 text-xs text-primary hover:bg-primary-container/40 font-semibold"
+                          leftIcon={
+                            <span className="material-symbols-outlined text-[16px] text-primary">
+                              near_me
+                            </span>
+                          }
                           onClick={() => navigate(`/admin/trips/${tripId}`)}
                           title="View live GPS and tracking details"
                         >
-                          <span className="material-symbols-outlined text-[15px] mr-1">
-                            near_me
-                          </span>
                           Track
                         </Button>
 
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 px-2.5 text-xs"
+                          className="h-8 px-2.5 text-xs font-semibold"
+                          leftIcon={
+                            <span className="material-symbols-outlined text-[16px]">
+                              edit_calendar
+                            </span>
+                          }
                           onClick={() => setSelectedTripForEta(trip)}
                           title="Manually override ETA or estimated duration"
                         >
-                          <span className="material-symbols-outlined text-[15px] mr-1">
-                            edit_calendar
-                          </span>
                           Override ETA
                         </Button>
                       </div>

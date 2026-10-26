@@ -64,7 +64,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="w-full sm:w-auto inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant text-xs sm:text-[13px] font-medium border border-border shadow-sm">
+          <div className="w-full sm:w-auto inline-flex items-center gap-2 px-3.5 h-10 rounded-xl bg-surface-container text-on-surface-variant text-xs sm:text-[13px] font-medium border border-border shadow-sm shrink-0">
             <span className="material-symbols-outlined text-[18px] text-primary">
               calendar_today
             </span>
@@ -73,7 +73,7 @@ export const DashboardPage: React.FC = () => {
               <strong className="text-on-surface font-semibold">{currentPeriod}</strong>
             </span>
             <span className="hidden sm:inline text-outline">•</span>
-            <span className="flex items-center gap-1 text-tertiary">
+            <span className="flex items-center gap-1.5 text-tertiary">
               <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
               Synced {lastSynced.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
@@ -81,19 +81,21 @@ export const DashboardPage: React.FC = () => {
 
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 px-3 rounded-xl gap-1 text-xs"
+            size="md"
+            className="h-10 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border-border hover:bg-surface-container-high shadow-sm shrink-0"
+            leftIcon={
+              <span
+                className={`material-symbols-outlined text-[18px] ${
+                  isRefreshing ? 'animate-spin text-primary' : 'text-on-surface-variant'
+                }`}
+              >
+                sync
+              </span>
+            }
             onClick={() => loadDashboard(true)}
             disabled={isRefreshing || isLoading}
             title="Refresh live telemetry"
           >
-            <span
-              className={`material-symbols-outlined text-[16px] ${
-                isRefreshing ? 'animate-spin text-primary' : 'text-on-surface-variant'
-              }`}
-            >
-              sync
-            </span>
             <span className="hidden sm:inline">{isRefreshing ? 'Syncing...' : 'Sync Radar'}</span>
           </Button>
         </div>

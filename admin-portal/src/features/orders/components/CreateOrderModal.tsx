@@ -197,7 +197,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
         drop_location: validData.drop_location,
         requested_date: validData.requested_date,
         requested_time: validData.requested_time,
-        scheduled_at: scheduledAtDate ? scheduledAtDate.toISOString() : undefined,
+        scheduled_at: scheduledAtDate ? `${validData.requested_date}T${validData.requested_time.slice(0, 5)}:00` : undefined,
         vehicle_type: validData.vehicle_type || undefined,
         passenger_count: validData.passenger_count,
         contact_person: validData.contact_person || undefined,
