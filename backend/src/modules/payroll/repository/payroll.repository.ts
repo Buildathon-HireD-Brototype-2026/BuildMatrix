@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PoolClient } from 'pg';
 import { pool } from '../../../shared/database/pool';
 import { PayrollRecord, Payroll } from '../model/payroll.model';
 
@@ -24,7 +25,7 @@ export class PayrollRepository {
     return res.rows;
   }
 
-  async createRecord(data: Partial<PayrollRecord>): Promise<PayrollRecord> {
+  async createRecord(data: Partial<PayrollRecord>, client?: PoolClient): Promise<PayrollRecord> {
     const platformAmount = data.platform_amount !== undefined ? data.platform_amount : (data.company_amount || 0);
     const query = `
       INSERT INTO payroll_records (
@@ -46,7 +47,8 @@ export class PayrollRepository {
           updated_at = NOW()
       RETURNING *
     `;
-    const res = await pool.query<PayrollRecord>(query, [
+    const runner = client || pool;
+    const res = await runner.query<PayrollRecord>(query, [
       data.trip_id,
       data.driver_id,
       data.company_id,
@@ -60,6 +62,10 @@ export class PayrollRepository {
       data.payout_status || 'credited',
     ]);
     return res.rows[0];
+  }
+
+  async createRecordWithClient(client: PoolClient, data: Partial<PayrollRecord>): Promise<PayrollRecord> {
+    return this.createRecord(data, client);
   }
 
   async findPayrollByCompanyId(companyId: number): Promise<Payroll[]> {

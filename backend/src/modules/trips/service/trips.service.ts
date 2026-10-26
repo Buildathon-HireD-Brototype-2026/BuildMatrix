@@ -7,6 +7,7 @@ import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 import { Trip } from '../model/trips.model';
 import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { PoolClient } from 'pg';
 import { pool } from '../../../shared/database/pool';
 import { OtpUtil } from '../../../shared/utils/otp.util';
 
@@ -488,30 +489,56 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
     const platformShareAmount = Math.round((tripFare - driverShareAmount + Number.EPSILON) * 100) / 100;
     const companyShareAmount = platformShareAmount;
 
-    const completed = await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url, {
+    const sharesPayload = {
       driver_share_percent: appliedDriverRate,
       platform_share_percent: appliedPlatformRate,
       company_share_percent: appliedCompanyRate,
       driver_share_amount: driverShareAmount,
       platform_share_amount: platformShareAmount,
       company_share_amount: companyShareAmount,
-    });
-    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
+    };
 
-    // Ensure completed has share properties even if mocked repo returned bare trip
-    if (completed) {
+    let completed: Trip;
+    const client: PoolClient | null = typeof pool.connect === 'function' ? await pool.connect() : null;
+
+    try {
+      if (client) {
+        await client.query('BEGIN');
+
+        // 1. Lock trip row to prevent concurrent closure race conditions
+        const tripRes = await client.query('SELECT * FROM trips WHERE id = $1 FOR UPDATE', [trip.id]);
+        const currentTrip = tripRes.rows?.[0];
+        if (currentTrip && (currentTrip.status === 'completed' || currentTrip.status === 'closed')) {
+          throw new BadRequestException({
+            code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
+            message: MESSAGES.TRIPS.ALREADY_COMPLETED,
+          });
+        }
+      }
+
+      // 2. Mark trip completed with shares
+      const updated = this.tripsRepository.completeTripWithClient && client
+        ? await this.tripsRepository.completeTripWithClient(client, trip.id, dto.closure_selfie_url, sharesPayload)
+        : await this.tripsRepository.completeTrip(trip.id, dto.closure_selfie_url, sharesPayload, client || undefined);
+
+      completed = { ...trip, ...(updated || {}) };
+      if (trip.driver_id && !completed.driver_id) {
+        completed.driver_id = trip.driver_id;
+      }
+      if (trip.company_id && !completed.company_id) {
+        completed.company_id = trip.company_id;
+      }
+      completed.status = 'completed';
       completed.driver_share_percent = appliedDriverRate;
       completed.platform_share_percent = appliedPlatformRate;
       completed.company_share_percent = appliedCompanyRate;
       completed.driver_share_amount = driverShareAmount;
       completed.platform_share_amount = platformShareAmount;
       completed.company_share_amount = companyShareAmount;
-    }
 
-    // Persist to payroll_records (historical snapshot for payroll & statements)
-    if (this.payrollRepository && completed?.driver_id && companyId) {
-      try {
-        await this.payrollRepository.createRecord({
+      // 3. Persist payroll record
+      if (this.payrollRepository && completed?.driver_id && companyId) {
+        const payrollData = {
           trip_id: Number(completed.id),
           driver_id: Number(completed.driver_id),
           company_id: Number(companyId),
@@ -521,36 +548,61 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
           platform_amount: platformShareAmount,
           company_amount: companyShareAmount,
           total_amount: tripFare,
-          payment_status: 'pending',
-          payout_status: 'credited',
-        });
-        this.logger.log(`[Trip Payroll] Saved payroll record for Trip ${completed.id} (Driver: ₹${driverShareAmount}, Rate: ${appliedDriverRate}%, Platform: ₹${platformShareAmount})`);
-      } catch (err: any) {
-        this.logger.error(`[Trip Payroll Error] Failed to create payroll record for Trip ${completed.id}: ${err.message}`, err.stack);
-      }
-    }
+          payment_status: 'pending' as const,
+          payout_status: 'credited' as const,
+        };
 
-    // Credit driver's wallet with their designated share
-    if (this.walletService && completed?.driver_id) {
-      try {
+        if (this.payrollRepository.createRecordWithClient && client) {
+          await this.payrollRepository.createRecordWithClient(client, payrollData);
+        } else {
+          await this.payrollRepository.createRecord(payrollData, client || undefined);
+        }
+        this.logger.log(`[Trip Payroll] Saved payroll record for Trip ${completed.id} (Driver: ₹${driverShareAmount}, Rate: ${appliedDriverRate}%, Platform: ₹${platformShareAmount})`);
+      }
+
+      // 4. Credit driver's wallet with their designated share
+      if (this.walletService && completed?.driver_id) {
         const driverIdNum = Number(completed.driver_id);
         const tripIdNum = Number(completed.id);
         const payoutAmount = Number(driverShareAmount);
 
         if (payoutAmount > 0 && !isNaN(driverIdNum) && !isNaN(tripIdNum)) {
-          await this.walletService.creditWallet({
+          const creditData = {
             driver_id: driverIdNum,
             amount: payoutAmount,
             trip_id: tripIdNum,
             description: `Trip payout for #${completed.trip_number || completed.id}`,
-          });
+          };
+
+          if (this.walletService.creditWalletWithClient && client) {
+            await this.walletService.creditWalletWithClient(client, creditData);
+          } else {
+            await this.walletService.creditWallet(creditData, client || undefined);
+          }
           this.logger.log(`[Trip Payout] Credited ₹${payoutAmount} to Driver ${driverIdNum} for Trip ${tripIdNum}`);
         }
-      } catch (err: any) {
-        this.logger.error(`[Trip Payout Error] Failed to credit wallet for Trip ${completed.id}: ${err.message}`, err.stack);
+      }
+
+      if (client) {
+        await client.query('COMMIT');
+      }
+    } catch (error: any) {
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackErr: any) {
+          this.logger.error(`[Trip Close] Failed to rollback transaction: ${rollbackErr.message}`);
+        }
+      }
+      this.logger.error(`[Trip Close Error] Transaction failed and rolled back for Trip ${trip.id}: ${error.message}`, error.stack);
+      throw error;
+    } finally {
+      if (client) {
+        client.release();
       }
     }
 
+    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
     const enriched = await this.enrichTripUrls(completed);
     return this.sanitizeTripForUser(enriched, user)!;
   }

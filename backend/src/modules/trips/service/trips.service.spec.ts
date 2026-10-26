@@ -6,8 +6,18 @@ import { PayrollRepository } from '../../payroll/repository/payroll.repository';
 import { WalletService } from '../../wallet/service/wallet.service';
 import { Trip } from '../model/trips.model';
 
+import { pool } from '../../../shared/database/pool';
+
+const mockClient = {
+  query: jest.fn(),
+  release: jest.fn(),
+};
+
 jest.mock('../../../shared/database/pool', () => ({
-  pool: { query: jest.fn().mockResolvedValue({ rows: [] }) },
+  pool: {
+    query: jest.fn().mockResolvedValue({ rows: [] }),
+    connect: jest.fn(),
+  },
 }));
 
 describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () => {
@@ -30,6 +40,16 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
   };
 
   beforeEach(() => {
+    mockClient.query.mockReset();
+    mockClient.release.mockReset();
+    mockClient.query.mockImplementation((text: string) => {
+      if (typeof text === 'string' && text.includes('FOR UPDATE')) {
+        return Promise.resolve({ rows: [{ id: 101, status: 'ongoing' }] });
+      }
+      return Promise.resolve({ rows: [] });
+    });
+    (pool.connect as jest.Mock).mockResolvedValue(mockClient);
+
     mockTripsRepo = {
       findAll: jest.fn().mockResolvedValue([mockTrip]),
       findById: jest.fn().mockImplementation((id: number) => {
@@ -76,6 +96,16 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           end_time: new Date(),
         });
       }),
+      completeTripWithClient: jest.fn().mockImplementation((client: any, id: number, selfieUrl?: string, shares?: any) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          status: 'completed',
+          closure_selfie_url: selfieUrl || null,
+          end_time: new Date(),
+          ...(shares || {}),
+        });
+      }),
       addExpense: jest.fn().mockResolvedValue(undefined),
       updateTripAmount: jest.fn().mockImplementation((id: number, amount: number, notes?: string) => {
         return Promise.resolve({
@@ -107,9 +137,22 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       } as any),
     };
 
+    mockPayrollRepo = {
+      createRecord: jest.fn().mockResolvedValue({ id: 1 } as any),
+      createRecordWithClient: jest.fn().mockResolvedValue({ id: 1 } as any),
+    };
+
+    mockWalletService = {
+      creditWallet: jest.fn().mockResolvedValue({ success: true } as any),
+      creditWalletWithClient: jest.fn().mockResolvedValue({ success: true } as any),
+    };
+
     service = new TripsService(
       mockTripsRepo as TripsRepository,
       mockOtpsService as OtpsService,
+      mockWalletService as WalletService,
+      undefined,
+      mockPayrollRepo as PayrollRepository,
     );
   });
 
@@ -570,6 +613,130 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       });
       expect(result.status).toBe('completed');
       expect(result.closure_selfie_url).toBe('https://storage.hired.com/selfies/close_101.jpg');
+      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
+      expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+      expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it('should execute completeTrip, payroll record creation, and wallet crediting atomically with client', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        company_id: 2,
+        status: 'ongoing',
+      });
+
+      await service.closeTrip(101, {
+        otp: '654321',
+        closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+      });
+
+      expect(pool.connect).toHaveBeenCalled();
+      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
+      expect(mockClient.query).toHaveBeenCalledWith('SELECT * FROM trips WHERE id = $1 FOR UPDATE', [101]);
+      expect(mockTripsRepo.completeTripWithClient).toHaveBeenCalledWith(
+        mockClient,
+        101,
+        'https://storage.hired.com/selfies/close_101.jpg',
+        expect.any(Object),
+      );
+      expect(mockPayrollRepo.createRecordWithClient).toHaveBeenCalledWith(
+        mockClient,
+        expect.objectContaining({
+          trip_id: 101,
+          driver_id: 7,
+          company_id: 2,
+        }),
+      );
+      expect(mockWalletService.creditWalletWithClient).toHaveBeenCalledWith(
+        mockClient,
+        expect.objectContaining({
+          driver_id: 7,
+          trip_id: 101,
+        }),
+      );
+      expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+      expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it('should rollback transaction, release client, and rethrow if wallet crediting fails', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        company_id: 2,
+        status: 'ongoing',
+      });
+
+      (mockWalletService.creditWalletWithClient as jest.Mock).mockRejectedValueOnce(
+        new Error('Wallet service down / insufficient funds'),
+      );
+
+      await expect(
+        service.closeTrip(101, {
+          otp: '654321',
+          closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+        }),
+      ).rejects.toThrow('Wallet service down / insufficient funds');
+
+      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
+      expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it('should rollback transaction, release client, and rethrow if payroll record creation fails', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        company_id: 2,
+        status: 'ongoing',
+      });
+
+      (mockPayrollRepo.createRecordWithClient as jest.Mock).mockRejectedValueOnce(
+        new Error('Payroll database constraint error'),
+      );
+
+      await expect(
+        service.closeTrip(101, {
+          otp: '654321',
+          closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+        }),
+      ).rejects.toThrow('Payroll database constraint error');
+
+      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.query).not.toHaveBeenCalledWith('COMMIT');
+      expect(mockClient.release).toHaveBeenCalled();
+    });
+
+    it('should reject trip closure and rollback if trip is already completed under FOR UPDATE row lock', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        company_id: 2,
+        status: 'ongoing',
+      });
+
+      mockClient.query.mockImplementation((text: string) => {
+        if (typeof text === 'string' && text.includes('FOR UPDATE')) {
+          return Promise.resolve({ rows: [{ id: 101, status: 'completed' }] });
+        }
+        return Promise.resolve({ rows: [] });
+      });
+
+      await expect(
+        service.closeTrip(101, {
+          otp: '654321',
+          closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(mockClient.release).toHaveBeenCalled();
+      expect(mockTripsRepo.completeTripWithClient).not.toHaveBeenCalled();
+      expect(mockPayrollRepo.createRecordWithClient).not.toHaveBeenCalled();
+      expect(mockWalletService.creditWalletWithClient).not.toHaveBeenCalled();
     });
   });
 

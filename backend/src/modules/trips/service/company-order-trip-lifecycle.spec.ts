@@ -259,6 +259,18 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       mockTripsRepo as TripsRepository,
       mockCompaniesRepo as CompaniesRepository,
     );
+    const mockClient = {
+      query: jest.fn().mockImplementation(async (text: string, params: any[] = []) => {
+        if (text.includes('FOR UPDATE')) {
+          const tripId = Number(params[0]);
+          return { rows: tripsStore[tripId] ? [{ ...tripsStore[tripId] }] : [] };
+        }
+        return { rows: [] };
+      }),
+      release: jest.fn(),
+    };
+    (jest.spyOn(pool, 'connect') as any).mockImplementation(async () => mockClient);
+
     jest.spyOn(pool, 'query').mockImplementation(async (text: string, params: any[] = []) => {
       if (text.includes('FROM companies WHERE id = $1') || text.includes('companies WHERE id = $1')) {
         const comp = companiesStore[Number(params[0])];
@@ -572,6 +584,7 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
           platform_amount: 2000,
           payout_status: 'credited',
         }),
+        expect.anything(),
       );
 
       // Verify Driver Wallet credited with exact driver earnings (₹8,000)
@@ -581,6 +594,7 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
           amount: 8000,
           trip_id: trip.id,
         }),
+        expect.anything(),
       );
 
       // 6. Admin modifies company split in the future to 70% Driver / 30% Platform
