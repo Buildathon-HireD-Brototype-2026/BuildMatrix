@@ -329,5 +329,39 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
         globalThis.fetch = originalFetch;
       }
     });
+
+    it('publishes verified statement via publishStatement api', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const url = String(input);
+        assert.ok(url.includes('/publish'));
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 1,
+              company_id: 1,
+              month: 10,
+              year: 2026,
+              status: 'published',
+              total_trips: 5,
+              net_amount: 52000,
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new StatementsApi();
+        const res = await api.publishStatement(1);
+        assert.equal(res.id, 1);
+        assert.equal(res.status, 'published');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });

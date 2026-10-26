@@ -9,10 +9,13 @@ export interface MonthlyStatement {
   total_amount: number;
   total_expenses: number;
   net_amount: number;
-  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected';
+  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected' | 'published';
   created_by?: number | null;
   creator_name?: string;
   creator_email?: string;
+  published_by?: number | null;
+  published_at?: Date | string | null;
+  publisher_name?: string;
   verification_count?: number;
   created_at: Date;
   updated_at: Date;

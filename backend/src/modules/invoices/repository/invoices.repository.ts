@@ -17,7 +17,7 @@ export class InvoicesRepository {
     return res.rows;
   }
 
-  async findByCompanyId(companyId: number, onlyVerified = false): Promise<MonthlyStatement[]> {
+  async findByCompanyId(companyId: number, onlyPublished = false): Promise<MonthlyStatement[]> {
     let query = `
       SELECT ms.*, c.name AS company_name, c.email AS company_email,
              u.name AS creator_name, u.email AS creator_email,
@@ -27,8 +27,8 @@ export class InvoicesRepository {
         LEFT JOIN users u ON ms.created_by = u.id
        WHERE ms.company_id = $1
     `;
-    if (onlyVerified) {
-      query += ` AND ms.status IN ('verified', 'sent')`;
+    if (onlyPublished) {
+      query += ` AND ms.status = 'published'`;
     }
     query += ` ORDER BY ms.year DESC, ms.month DESC, ms.id DESC`;
     const res = await pool.query<MonthlyStatement>(query, [companyId]);
@@ -312,6 +312,26 @@ export class InvoicesRepository {
       [status, id],
     );
     return res.rows[0] || null;
+  }
+
+  async publishStatement(id: number, publishedBy: number): Promise<MonthlyStatement | null> {
+    try {
+      const res = await pool.query<MonthlyStatement>(
+        `UPDATE monthly_statements
+            SET status = 'published',
+                published_by = $1,
+                published_at = NOW(),
+                updated_at = NOW()
+          WHERE id = $2
+          RETURNING *`,
+        [publishedBy, id],
+      );
+      if (res.rows[0]) return res.rows[0];
+    } catch (_err) {
+      // Fallback if published_by / published_at columns are not yet in table
+      return this.updateStatementStatus(id, 'published');
+    }
+    return this.updateStatementStatus(id, 'published');
   }
 
   // BE-004: Statements Schema

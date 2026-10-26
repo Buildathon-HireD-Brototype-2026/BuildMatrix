@@ -7,4 +7,5 @@ export * from './components/StatementsMetrics';
 export * from './components/StatementDetailsModal';
 export * from './components/StatementVerificationModal';
 export * from './components/StatementDossierModal';
+export * from './components/StatementPublishModal';
 export * from './components/ConsolidateStatementModal';

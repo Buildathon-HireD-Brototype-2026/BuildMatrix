@@ -19,7 +19,7 @@ describe('COM-302 company statement HTTP access', () => {
   let jwt: JwtService;
   const route = '/api/v1/company/statements';
 
-  const verifiedStatement: MonthlyStatement = {
+  const publishedStatement: MonthlyStatement = {
     id: 201,
     company_id: 5,
     company_name: 'Acme Logistics',
@@ -29,7 +29,7 @@ describe('COM-302 company statement HTTP access', () => {
     total_amount: 19800,
     total_expenses: 850,
     net_amount: 20650,
-    status: 'verified',
+    status: 'published',
     created_at: new Date('2026-09-01T09:30:00Z'),
     updated_at: new Date('2026-09-03T15:45:00Z'),
   };
@@ -49,6 +49,21 @@ describe('COM-302 company statement HTTP access', () => {
     updated_at: new Date('2026-10-02T12:00:00Z'),
   };
 
+  const verifiedUnpublishedStatement: MonthlyStatement = {
+    id: 204,
+    company_id: 5,
+    company_name: 'Acme Logistics',
+    month: 10,
+    year: 2026,
+    total_trips: 3,
+    total_amount: 14500,
+    total_expenses: 1200,
+    net_amount: 15700,
+    status: 'verified',
+    created_at: new Date('2026-10-01T10:00:00Z'),
+    updated_at: new Date('2026-10-02T12:00:00Z'),
+  };
+
   const otherCompanyStatement: MonthlyStatement = {
     id: 203,
     company_id: 8,
@@ -59,7 +74,7 @@ describe('COM-302 company statement HTTP access', () => {
     total_amount: 8000,
     total_expenses: 300,
     net_amount: 8300,
-    status: 'verified',
+    status: 'published',
     created_at: new Date('2026-09-01T09:30:00Z'),
     updated_at: new Date('2026-09-03T15:45:00Z'),
   };
@@ -115,17 +130,17 @@ describe('COM-302 company statement HTTP access', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    repository.findByCompanyId.mockImplementation(async (companyId: number, onlyVerified?: boolean) => {
-      const all = [verifiedStatement, pendingStatement, otherCompanyStatement];
+    repository.findByCompanyId.mockImplementation(async (companyId: number, onlyPublished?: boolean) => {
+      const all = [publishedStatement, pendingStatement, verifiedUnpublishedStatement, otherCompanyStatement];
       let filtered = all.filter((s) => s.company_id === companyId);
-      if (onlyVerified) {
-        filtered = filtered.filter((s) => s.status === 'verified' || s.status === 'sent');
+      if (onlyPublished) {
+        filtered = filtered.filter((s) => s.status === 'published');
       }
       return structuredClone(filtered);
     });
 
     repository.findStatementDetails.mockImplementation(async (id: number) => {
-      const all = [verifiedStatement, pendingStatement, otherCompanyStatement];
+      const all = [publishedStatement, pendingStatement, verifiedUnpublishedStatement, otherCompanyStatement];
       const match = all.find((s) => s.id === id);
       if (!match) return null;
       return {
@@ -168,7 +183,7 @@ describe('COM-302 company statement HTTP access', () => {
     }
   });
 
-  it('lists only verified statements for the authenticated company', async () => {
+  it('lists only published statements for the authenticated company', async () => {
     const response = await request(app.getHttpServer())
       .get(route)
       .set('Authorization', `Bearer ${token()}`)
@@ -177,14 +192,14 @@ describe('COM-302 company statement HTTP access', () => {
     expect(response.body.success).toBe(true);
     expect(response.body.data).toHaveLength(1);
     expect(response.body.data[0].id).toBe(201);
-    expect(response.body.data[0].status).toBe('verified');
+    expect(response.body.data[0].status).toBe('published');
     expect(response.body.data[0].month).toBe(9);
     expect(response.body.data[0].year).toBe(2026);
     expect(response.body.data[0].total_amount).toBe(19800);
     expect(repository.findByCompanyId).toHaveBeenCalledWith(5, true);
   });
 
-  it('returns empty list if company has no eligible verified statements', async () => {
+  it('returns empty list if company has no eligible published statements', async () => {
     const response = await request(app.getHttpServer())
       .get(route)
       .set('Authorization', `Bearer ${token('partner', 99)}`)
@@ -194,7 +209,7 @@ describe('COM-302 company statement HTTP access', () => {
     expect(response.body.data).toEqual([]);
   });
 
-  it('retrieves verified statement details by ID', async () => {
+  it('retrieves published statement details by ID', async () => {
     const response = await request(app.getHttpServer())
       .get(`${route}/201`)
       .set('Authorization', `Bearer ${token()}`)
@@ -202,7 +217,7 @@ describe('COM-302 company statement HTTP access', () => {
 
     expect(response.body.success).toBe(true);
     expect(response.body.data.id).toBe(201);
-    expect(response.body.data.status).toBe('verified');
+    expect(response.body.data.status).toBe('published');
     expect(response.body.data.net_amount).toBe(20650);
     expect(response.body.data.trips).toBeDefined();
     // Driver phone and license must be sanitized from included trips
@@ -216,7 +231,14 @@ describe('COM-302 company statement HTTP access', () => {
     await request(app.getHttpServer())
       .get(`${route}/202`)
       .set('Authorization', `Bearer ${token()}`)
-      .expect(403);
+      .expect(404);
+  });
+
+  it('denies access to a verified statement before explicit admin publication', async () => {
+    await request(app.getHttpServer())
+      .get(`${route}/204`)
+      .set('Authorization', `Bearer ${token()}`)
+      .expect(404);
   });
 
   it('hides statements belonging to other companies', async () => {
@@ -226,7 +248,7 @@ describe('COM-302 company statement HTTP access', () => {
       .expect(404);
   });
 
-  it('retrieves included trips for an eligible verified statement', async () => {
+  it('retrieves included trips for an eligible published statement', async () => {
     const response = await request(app.getHttpServer())
       .get(`${route}/201/trips`)
       .set('Authorization', `Bearer ${token()}`)
@@ -244,6 +266,13 @@ describe('COM-302 company statement HTTP access', () => {
     await request(app.getHttpServer())
       .get(`${route}/202/trips`)
       .set('Authorization', `Bearer ${token()}`)
-      .expect(403);
+      .expect(404);
+  });
+
+  it('denies trips access for a pre-published verified statement', async () => {
+    await request(app.getHttpServer())
+      .get(`${route}/204/trips`)
+      .set('Authorization', `Bearer ${token()}`)
+      .expect(404);
   });
 });

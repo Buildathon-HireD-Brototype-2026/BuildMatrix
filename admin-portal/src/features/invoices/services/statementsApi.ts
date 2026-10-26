@@ -164,6 +164,26 @@ export class StatementsApi {
     const data = raw && typeof raw === 'object' && 'data' in raw && raw.data ? raw.data : raw;
     return this.normalizeStatement(data);
   }
+
+  /**
+   * ADM-306 & Issue #69: Publishes dual-verified statement to corporate partner portal.
+   * Endpoint: POST /api/v1/admin/statements/:statementId/publish
+   */
+  async publishStatement(statementId: number): Promise<MonthlyStatement> {
+    let raw: any;
+    try {
+      raw = await apiClient.post<ApiResponse<MonthlyStatement> | { data: MonthlyStatement }>(
+        `/admin/statements/${statementId}/publish`
+      );
+    } catch (err) {
+      raw = await apiClient.post<ApiResponse<MonthlyStatement> | { data: MonthlyStatement }>(
+        `/invoices/${statementId}/publish`
+      );
+    }
+
+    const data = raw && typeof raw === 'object' && 'data' in raw && raw.data ? raw.data : raw;
+    return this.normalizeStatement(data);
+  }
 }
 
 export const statementsApi = new StatementsApi();

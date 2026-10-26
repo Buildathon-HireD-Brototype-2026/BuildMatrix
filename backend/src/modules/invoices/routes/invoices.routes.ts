@@ -8,6 +8,7 @@ export const INVOICES_ROUTES = {
   BY_ID: ':id',
   GENERATE: 'generate',
   VERIFY: ':statementId/verify',
+  PUBLISH: ':statementId/publish',
   VERIFICATION: ':statementId/verification',
   TRIPS: ':statementId/trips',
 } as const;

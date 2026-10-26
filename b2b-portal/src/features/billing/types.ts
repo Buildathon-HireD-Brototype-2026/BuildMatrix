@@ -8,7 +8,10 @@ export interface MonthlyStatement {
   total_amount: number | string;
   total_expenses: number | string;
   net_amount: number | string;
-  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent';
+  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'published';
+  published_by?: number;
+  published_at?: string;
+  publisher_name?: string;
   created_at: string;
   updated_at: string;
 }

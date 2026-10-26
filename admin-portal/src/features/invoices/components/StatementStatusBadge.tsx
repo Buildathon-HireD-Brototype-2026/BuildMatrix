@@ -24,9 +24,14 @@ export const StatementStatusBadge: React.FC<StatementStatusBadgeProps> = ({ stat
       pulse: true,
     },
     verified: {
-      label: 'Dual-Verified & Approved',
+      label: 'Verified (Ready to Publish)',
       variant: 'tertiary',
       dot: true,
+    },
+    published: {
+      label: 'Published',
+      variant: 'primary',
+      dot: false,
     },
     sent: {
       label: 'Settled & Published',

@@ -40,9 +40,9 @@ export class InvoicesService {
     return statement;
   }
 
-  async getCompanyStatements(rawCompanyId: unknown, onlyVerified = true): Promise<MonthlyStatement[]> {
+  async getCompanyStatements(rawCompanyId: unknown, onlyPublished = true): Promise<MonthlyStatement[]> {
     const companyId = this.requireCompanyId(rawCompanyId);
-    return this.invoicesRepository.findByCompanyId(companyId, onlyVerified);
+    return this.invoicesRepository.findByCompanyId(companyId, onlyPublished);
   }
 
   async getCompanyStatement(statementId: number | string, rawCompanyId: unknown): Promise<any> {
@@ -70,10 +70,10 @@ export class InvoicesService {
       });
     }
 
-    if (details.status !== 'verified' && details.status !== 'sent') {
-      throw new ForbiddenException({
-        code: ERROR_CODES.FORBIDDEN,
-        message: 'Unverified statements cannot be accessed by company partners until dual-admin verification is complete.',
+    if (details.status !== 'published') {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Published statement not found for your company.',
       });
     }
 
@@ -173,7 +173,7 @@ export class InvoicesService {
       });
     }
 
-    // Company Access Guard: Company partners can only view their own verified/sent statements
+    // Company Access Guard: Company partners can only view their own published statements
     if (requestingUser?.role === 'partner') {
       if (Number(details.company_id) !== Number(requestingUser.company_id)) {
         throw new NotFoundException({
@@ -181,10 +181,10 @@ export class InvoicesService {
           message: MESSAGES.INVOICES.NOT_FOUND,
         });
       }
-      if (details.status !== 'verified' && details.status !== 'sent') {
-        throw new BadRequestException({
-          code: ERROR_CODES.FORBIDDEN,
-          message: 'Unverified statements cannot be accessed by company partners until dual-admin verification is complete.',
+      if (details.status !== 'published') {
+        throw new NotFoundException({
+          code: ERROR_CODES.NOT_FOUND,
+          message: 'Published statement not found for your company.',
         });
       }
     }
@@ -203,7 +203,7 @@ export class InvoicesService {
     const hasVerified = Boolean(
       currentAdminId && verifications.some((v) => Number(v.verified_by) === Number(currentAdminId))
     );
-    const isAlreadyVerified = statement.status === 'verified' || statement.status === 'sent';
+    const isAlreadyVerified = statement.status === 'verified' || statement.status === 'published' || statement.status === 'sent';
 
     const latestVerification = verifications.length > 0 ? verifications[verifications.length - 1] : null;
     const isRejected = statement.status === 'draft' && latestVerification?.status === 'rejected';
@@ -317,8 +317,8 @@ export class InvoicesService {
       });
     }
 
-    // Rule 3: Prevent re-verification of already verified / sent statements
-    if (statement.status === 'verified' || statement.status === 'sent') {
+    // Rule 3: Prevent re-verification of already verified / published / sent statements
+    if (statement.status === 'verified' || statement.status === 'published' || statement.status === 'sent') {
       throw new BadRequestException({
         code: ERROR_CODES.VALIDATION_ERROR,
         message: 'Statement has already received dual-admin approval and is fully verified.',
@@ -465,7 +465,7 @@ export class InvoicesService {
 
     // Rule: An invoice is generated automatically only after the statement has completed all required verification steps.
     // No invoice is generated for pending, rejected, or incompletely verified statements.
-    if (statement.status !== 'verified' && statement.status !== 'sent') {
+    if (statement.status !== 'verified' && statement.status !== 'sent' && statement.status !== 'published') {
       this.logger.warn(
         `[Auto-Invoice] Statement ${statementId} has status '${statement.status}'. Invoices can only be generated for fully verified statements.`,
       );
@@ -534,5 +534,69 @@ export class InvoicesService {
       }
       throw err;
     }
+  }
+
+  async publishStatement(statementId: number | string, adminUserId?: number): Promise<MonthlyStatement> {
+    const id = Number(statementId);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.INVOICES.NOT_FOUND,
+      });
+    }
+
+    const statement = await this.getStatementById(id);
+
+    // Rejection rule: Already published
+    if (statement.status === 'published' || statement.status === 'sent') {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Statement has already been published to the partner portal.',
+      });
+    }
+
+    // Rejection rule: Must be verified before publishing
+    if (statement.status !== 'verified') {
+      this.logger.warn(
+        `[Statement Publish Denied] Statement ${id} has status '${statement.status}' and cannot be published without dual-admin verification.`,
+      );
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Only dual-verified statements can be published to the partner portal.',
+      });
+    }
+
+    const publisherId = Number(adminUserId || 1);
+    const updated = await this.invoicesRepository.publishStatement(id, publisherId);
+    const result = updated || {
+      ...statement,
+      status: 'published' as const,
+      published_by: publisherId,
+      published_at: new Date(),
+    };
+
+    // Emit audit log event (STATEMENT_PUBLISHED)
+    this.logger.log(
+      `[STATEMENT_PUBLISHED] Statement ${id} published by Admin User ${publisherId} for Company ${statement.company_id} (${statement.company_name || 'Company #' + statement.company_id})`,
+    );
+
+    // Trigger email notification to corporate partner
+    const partnerEmail = statement.company_email;
+    if (partnerEmail && this.mailService) {
+      this.mailService
+        .sendStatementPublishedEmail(partnerEmail, {
+          statementId: id,
+          companyName: statement.company_name || `Company #${statement.company_id}`,
+          month: statement.month,
+          year: statement.year,
+          netAmount: statement.net_amount,
+          totalTrips: statement.total_trips,
+        })
+        .catch((err) => {
+          this.logger.error(`Failed to send statement published email: ${err.message}`);
+        });
+    }
+
+    return result;
   }
 }

@@ -64,6 +64,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       createStatement: jest.fn().mockResolvedValue(mockStatement),
       addVerification: jest.fn(),
       updateStatementStatus: jest.fn(),
+      publishStatement: jest.fn().mockImplementation(async (id, pubBy) => ({ ...mockStatement, status: 'published', published_by: pubBy, published_at: new Date() })),
       createCompanyStatement: jest.fn(),
       findStatementsByCompanyId: jest.fn(),
       createInvoice: jest.fn().mockImplementation(async (data, items) => ({ id: 501, ...data, items })),
@@ -106,7 +107,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       // Statement has draft status
       await expect(
         service.getStatementDetails(101, { role: 'partner', company_id: 1 }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('blocks company partner from accessing statement of another company', async () => {
@@ -115,14 +116,25 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('allows company partner to access dual-verified statements of their own company', async () => {
+    it('blocks company partner from accessing verified statement before publication', async () => {
       repository.findStatementDetails.mockResolvedValueOnce({
         ...mockDetails,
         status: 'verified',
       });
 
+      await expect(
+        service.getStatementDetails(101, { role: 'partner', company_id: 1 }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('allows company partner to access published statements of their own company', async () => {
+      repository.findStatementDetails.mockResolvedValueOnce({
+        ...mockDetails,
+        status: 'published',
+      });
+
       const details = await service.getStatementDetails(101, { role: 'partner', company_id: 1 });
-      expect(details.status).toBe('verified');
+      expect(details.status).toBe('published');
       expect(details.company_id).toBe(1);
     });
   });
@@ -600,6 +612,103 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       expect(detail.statement?.id).toBe(101);
       expect(detail.statement?.month).toBe(10);
       expect(detail.company?.name).toBe('Apex Logistics Ltd');
+    });
+  });
+
+  describe('Issue #69: Explicit Statement Publication & Partner Isolation', () => {
+    it('successfully publishes a verified statement and transitions status to published', async () => {
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+      });
+
+      const published = await service.publishStatement(101, 2);
+      expect(repository.publishStatement).toHaveBeenCalledWith(101, 2);
+      expect(published.status).toBe('published');
+    });
+
+    it('rejects publishing a statement in draft status with 400 Bad Request', async () => {
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'draft',
+      });
+
+      await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects publishing a statement in pending_second_verification status with 400 Bad Request', async () => {
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'pending_second_verification',
+      });
+
+      await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects publishing an already published statement with 400 Bad Request', async () => {
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'published',
+      });
+
+      await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
+    });
+
+    it('dispatches partner publication notification email when mailService is provided', async () => {
+      const mockMailService = {
+        sendStatementPublishedEmail: jest.fn().mockResolvedValue(true),
+      };
+      const serviceWithMail = new InvoicesService(repository, mockMailService as any);
+
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+        company_email: 'finance@apexlogistics.com',
+      });
+
+      await serviceWithMail.publishStatement(101, 2);
+      expect(mockMailService.sendStatementPublishedEmail).toHaveBeenCalledWith(
+        'finance@apexlogistics.com',
+        expect.objectContaining({
+          statementId: 101,
+          month: 10,
+          year: 2026,
+        }),
+      );
+    });
+
+    it('blocks company partner from accessing verified (pre-published) statement via getCompanyStatement', async () => {
+      repository.findStatementDetails.mockResolvedValueOnce({
+        ...mockDetails,
+        status: 'verified',
+      });
+
+      await expect(service.getCompanyStatement(101, 1)).rejects.toThrow(NotFoundException);
+    });
+
+    it('blocks company partner from accessing draft statement via getCompanyStatement', async () => {
+      repository.findStatementDetails.mockResolvedValueOnce({
+        ...mockDetails,
+        status: 'draft',
+      });
+
+      await expect(service.getCompanyStatement(101, 1)).rejects.toThrow(NotFoundException);
+    });
+
+    it('allows company partner to access statement once published via getCompanyStatement', async () => {
+      repository.findStatementDetails.mockResolvedValueOnce({
+        ...mockDetails,
+        status: 'published',
+      });
+
+      const res = await service.getCompanyStatement(101, 1);
+      expect(res.id).toBe(101);
+      expect(res.status).toBe('published');
+    });
+
+    it('queries only published statements for company list', async () => {
+      await service.getCompanyStatements(1, true);
+      expect(repository.findByCompanyId).toHaveBeenCalledWith(1, true);
     });
   });
 });

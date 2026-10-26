@@ -9,7 +9,7 @@ export const StatementsMetrics: React.FC<StatementsMetricsProps> = ({ statements
   const totalBilled = statements.reduce((sum, s) => sum + Number(s.net_amount || 0), 0);
   const totalTrips = statements.reduce((sum, s) => sum + Number(s.total_trips || 0), 0);
   const verifiedCount = statements.filter(
-    (s) => s.status === 'verified' || s.status === 'sent'
+    (s) => s.status === 'verified' || s.status === 'published' || s.status === 'sent'
   ).length;
   const pendingCount = statements.filter(
     (s) => s.status === 'draft' || s.status === 'pending_second_verification'
