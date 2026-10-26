@@ -6,101 +6,149 @@ export interface OrderOverviewCardProps {
 }
 
 const DEFAULT_ORDER_DISTRIBUTION: OrderDistribution = {
-  pendingCount: 14,
-  pendingPercent: 10,
-  scheduledCount: 38,
-  scheduledPercent: 27,
-  inProgressCount: 48,
-  inProgressPercent: 34,
-  completedCount: 42,
-  completedPercent: 29,
+  receivedCount: 14,
+  receivedPercent: 10,
+  acceptedCount: 92,
+  acceptedPercent: 65,
+  rejectedCount: 24,
+  rejectedPercent: 17,
+  cancelledCount: 12,
+  cancelledPercent: 8,
   totalOrders: 142,
 };
 
 export const OrderOverviewCard: React.FC<OrderOverviewCardProps> = ({
   data = DEFAULT_ORDER_DISTRIBUTION,
 }) => {
+  const receivedCount = data.receivedCount ?? data.pendingCount ?? 0;
+  const receivedPercent = data.receivedPercent ?? data.pendingPercent ?? 0;
+  const acceptedCount = data.acceptedCount ?? data.scheduledCount ?? 0;
+  const acceptedPercent = data.acceptedPercent ?? data.scheduledPercent ?? 0;
+  const rejectedCount = data.rejectedCount ?? data.inProgressCount ?? 0;
+  const rejectedPercent = data.rejectedPercent ?? data.inProgressPercent ?? 0;
+  const cancelledCount = data.cancelledCount ?? data.completedCount ?? 0;
+  const cancelledPercent = data.cancelledPercent ?? data.completedPercent ?? 0;
+  const totalOrders = data.totalOrders ?? (receivedCount + acceptedCount + rejectedCount + cancelledCount);
+
   return (
     <div className="bg-surface-container rounded-2xl p-5 sm:p-6 shadow-sm border border-border flex flex-col justify-between gap-5 sm:gap-6 min-w-0">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
         <div className="flex flex-col min-w-0">
-          <h2 className="text-base sm:text-[18px] font-headline-sm font-semibold text-on-surface">
-            Order Overview
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base sm:text-[18px] font-headline-sm font-semibold text-on-surface">
+              Order Lifecycle Overview
+            </h2>
+          </div>
           <p className="text-xs sm:text-[13px] text-on-surface-variant mt-0.5">
-            Visual status distribution across {data.totalOrders} total orders this billing cycle
+            Status distribution across {totalOrders} total orders in the operational lifecycle
           </p>
         </div>
         <span className="font-telemetry-num font-semibold text-on-surface text-xs sm:text-[14px] bg-surface-container-high border border-border px-2.5 py-1 rounded-lg shrink-0">
-          {data.totalOrders} Total
+          {totalOrders} Total
         </span>
       </div>
 
       {/* Stacked Multi-Segment Progress Bar */}
       <div className="flex flex-col gap-2">
         <div className="w-full h-3 rounded-full bg-surface-container-high overflow-hidden flex">
-          <div className="bg-amber-400 h-full" style={{ width: `${data.pendingPercent}%` }} />
-          <div className="bg-secondary h-full" style={{ width: `${data.scheduledPercent}%` }} />
-          <div className="bg-primary h-full" style={{ width: `${data.inProgressPercent}%` }} />
-          <div className="bg-tertiary h-full" style={{ width: `${data.completedPercent}%` }} />
+          <div className="bg-amber-400 h-full transition-all" style={{ width: `${receivedPercent}%` }} />
+          <div className="bg-emerald-500 h-full transition-all" style={{ width: `${acceptedPercent}%` }} />
+          <div className="bg-rose-500 h-full transition-all" style={{ width: `${rejectedPercent}%` }} />
+          <div className="bg-slate-400 h-full transition-all" style={{ width: `${cancelledPercent}%` }} />
         </div>
         <div className="flex items-center justify-between text-[10px] sm:text-[11px] font-label-sm text-outline flex-wrap gap-1">
-          <span>Pending ({data.pendingPercent}%)</span>
-          <span>Scheduled ({data.scheduledPercent}%)</span>
-          <span>In Progress ({data.inProgressPercent}%)</span>
-          <span>Completed ({data.completedPercent}%)</span>
+          <span className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />
+            Received ({receivedPercent}%)
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+            Accepted ({acceptedPercent}%)
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block" />
+            Rejected ({rejectedPercent}%)
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block" />
+            Cancelled ({cancelledPercent}%)
+          </span>
         </div>
       </div>
 
-      {/* Breakdown Tiles */}
+      {/* Breakdown Tiles for Order Lifecycle */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
-        {/* Pending */}
-        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-            <span className="text-xs text-on-surface-variant font-medium truncate">Pending</span>
+        {/* Received (Pending Review) */}
+        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+              <span className="text-xs text-on-surface font-semibold truncate">Received</span>
+            </div>
+            <span className="text-lg sm:text-[22px] font-bold font-telemetry-num text-on-surface mt-1 block">
+              {receivedCount}
+            </span>
           </div>
-          <span className="text-lg sm:text-[20px] font-bold font-headline-md text-on-surface mt-1">
-            {data.pendingCount}
-          </span>
-          <span className="text-[10px] sm:text-[11px] text-outline">{data.pendingPercent}% volume</span>
+          <div className="mt-1 pt-1 border-t border-border/50">
+            <span className="text-[10px] sm:text-[11px] text-on-surface-variant font-medium">
+              {receivedPercent}% · Pending
+            </span>
+          </div>
         </div>
 
-        {/* Scheduled */}
-        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-secondary shrink-0" />
-            <span className="text-xs text-on-surface-variant font-medium truncate">Scheduled</span>
+        {/* Accepted (Dispatched / Linked Trips) */}
+        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="text-xs text-on-surface font-semibold truncate">Accepted</span>
+            </div>
+            <span className="text-lg sm:text-[22px] font-bold font-telemetry-num text-on-surface mt-1 block">
+              {acceptedCount}
+            </span>
           </div>
-          <span className="text-lg sm:text-[20px] font-bold font-headline-md text-on-surface mt-1">
-            {data.scheduledCount}
-          </span>
-          <span className="text-[10px] sm:text-[11px] text-outline">{data.scheduledPercent}% volume</span>
+          <div className="mt-1 pt-1 border-t border-border/50">
+            <span className="text-[10px] sm:text-[11px] text-on-surface-variant font-medium">
+              {acceptedPercent}% · Dispatched
+            </span>
+          </div>
         </div>
 
-        {/* In Progress */}
-        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-            <span className="text-xs text-on-surface-variant font-medium truncate">In Progress</span>
+        {/* Rejected */}
+        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+              <span className="text-xs text-on-surface font-semibold truncate">Rejected</span>
+            </div>
+            <span className="text-lg sm:text-[22px] font-bold font-telemetry-num text-on-surface mt-1 block">
+              {rejectedCount}
+            </span>
           </div>
-          <span className="text-lg sm:text-[20px] font-bold font-headline-md text-on-surface mt-1">
-            {data.inProgressCount}
-          </span>
-          <span className="text-[10px] sm:text-[11px] text-outline">{data.inProgressPercent}% volume</span>
+          <div className="mt-1 pt-1 border-t border-border/50">
+            <span className="text-[10px] sm:text-[11px] text-on-surface-variant font-medium">
+              {rejectedPercent}% · Declined
+            </span>
+          </div>
         </div>
 
-        {/* Completed */}
-        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-tertiary shrink-0" />
-            <span className="text-xs text-on-surface-variant font-medium truncate">Completed</span>
+        {/* Cancelled */}
+        <div className="p-3 rounded-xl bg-surface-container-low border border-border flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
+              <span className="text-xs text-on-surface font-semibold truncate">Cancelled</span>
+            </div>
+            <span className="text-lg sm:text-[22px] font-bold font-telemetry-num text-on-surface mt-1 block">
+              {cancelledCount}
+            </span>
           </div>
-          <span className="text-lg sm:text-[20px] font-bold font-headline-md text-on-surface mt-1">
-            {data.completedCount}
-          </span>
-          <span className="text-[10px] sm:text-[11px] text-outline">{data.completedPercent}% volume</span>
+          <div className="mt-1 pt-1 border-t border-border/50">
+            <span className="text-[10px] sm:text-[11px] text-on-surface-variant font-medium">
+              {cancelledPercent}% · Withdrawn
+            </span>
+          </div>
         </div>
       </div>
     </div>

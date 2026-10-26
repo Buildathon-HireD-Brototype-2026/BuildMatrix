@@ -96,8 +96,8 @@ export class TripsService {
     return trip;
   }
 
-  async getAllTrips(): Promise<Trip[]> {
-    const trips = await this.tripsRepository.findAll();
+  async getAllTrips(status?: string): Promise<Trip[]> {
+    const trips = await this.tripsRepository.findAll(status);
     return Promise.all(trips.map((t) => this.enrichTripUrls(t) as Promise<Trip>));
   }
 

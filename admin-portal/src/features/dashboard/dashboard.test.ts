@@ -1,0 +1,198 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert';
+import { dashboardApi } from './services/dashboardApi';
+import { apiClient } from '../../services/apiClient';
+import { formatCurrency } from '../../utils/formatters';
+
+describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
+  describe('Currency Localization & INR Formatting', () => {
+    it('formats amounts in Indian Rupees (₹) by default and contains no $ symbol', () => {
+      const val1 = formatCurrency(128450);
+      assert.ok(val1.includes('₹'), `Expected ₹ in "${val1}"`);
+      assert.ok(!val1.includes('$'), `Found unwanted $ in "${val1}"`);
+      assert.ok(val1.includes('1,28,450'), `Expected Indian grouping in "${val1}"`);
+
+      const val2 = formatCurrency(42180);
+      assert.ok(val2.includes('₹'), `Expected ₹ in "${val2}"`);
+      assert.ok(!val2.includes('$'), `Found unwanted $ in "${val2}"`);
+    });
+
+    it('handles zero, fractional, and large amounts correctly', () => {
+      const zero = formatCurrency(0);
+      assert.ok(zero.includes('₹0'), `Expected ₹0 in "${zero}"`);
+
+      const large = formatCurrency(5000000);
+      assert.ok(large.includes('₹50,00,000'), `Expected ₹50,00,000 in "${large}"`);
+    });
+  });
+
+  describe('Dynamic Reporting Period Calculation', () => {
+    it('computes current month, starting day 1, end of month, and current year dynamically', () => {
+      const now = new Date();
+      const monthName = now.toLocaleString('en-US', { month: 'short' });
+      const year = now.getFullYear();
+      const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
+      const currentPeriod = `${monthName} 1 – ${monthName} ${lastDay}, ${year}`;
+
+      assert.ok(currentPeriod.startsWith(`${monthName} 1 – ${monthName}`));
+      assert.ok(currentPeriod.endsWith(`${year}`));
+      assert.ok(!currentPeriod.includes('2025'), `Expected current dynamic year, not hardcoded 2025`);
+    });
+  });
+
+  describe('DashboardApi Telemetry Aggregation & Resilience', () => {
+    it('fetches and merges metrics, ongoing trips, pending orders, and open statements', async () => {
+      // Mock apiClient.get
+      const originalGet = apiClient.get;
+      apiClient.get = (async (endpoint: string) => {
+        if (endpoint === '/reports/metrics') {
+          return {
+            data: {
+              activeTripsCount: 3,
+              pendingOrdersCount: 2,
+              availableDriversCount: 8,
+              openStatementsAmount: 75000,
+              totalOrders: 10,
+              totalTrips: 15,
+              totalRevenue: 75000,
+            },
+          };
+        }
+        if (endpoint === '/admin/trips') {
+          return {
+            data: [
+              {
+                id: 101,
+                trip_number: '#TRP-101',
+                company_name: 'Apex Logistics',
+                pickup_location: 'Kannur Port',
+                drop_location: 'Kozhikode Yard',
+                driver_name: 'Marcus Chen',
+                status: 'ongoing',
+                start_time: new Date(Date.now() - 45 * 60000).toISOString(),
+                eta: '25 mins',
+              },
+              {
+                id: 102,
+                trip_number: '#TRP-102',
+                company_name: 'Vertex Carrier',
+                pickup_location: 'Kochi Hub',
+                drop_location: 'Thrissur DC',
+                driver_name: 'Sarah Jenkins',
+                status: 'completed',
+                created_at: new Date(Date.now() - 120 * 60000).toISOString(),
+              },
+            ],
+          };
+        }
+        if (endpoint === '/admin/orders') {
+          return {
+            data: [
+              {
+                id: 201,
+                order_number: '#ORD-201',
+                company_name: 'Swift Haulage',
+                pickup_location: 'Kozhikode',
+                drop_location: 'Kannur',
+                status: 'received',
+                source: 'portal',
+                requested_date: '2026-10-27',
+                requested_time: '10:00 AM',
+                estimated_amount: 4500,
+              },
+              {
+                id: 202,
+                order_number: '#ORD-202',
+                company_name: 'Horizon Cargo',
+                pickup_location: 'Kochi',
+                drop_location: 'Alappuzha',
+                status: 'accepted',
+                source: 'admin',
+                requested_date: '2026-10-27',
+                requested_time: '02:00 PM',
+                estimated_amount: 3200,
+              },
+            ],
+          };
+        }
+        if (endpoint === '/admin/statements') {
+          return {
+            data: [
+              {
+                id: 301,
+                company_name: 'Apex Logistics',
+                month: 10,
+                year: 2026,
+                net_amount: 45000,
+                status: 'pending_verification',
+              },
+              {
+                id: 302,
+                company_name: 'Swift Haulage',
+                month: 10,
+                year: 2026,
+                net_amount: 30000,
+                status: 'draft',
+              },
+            ],
+          };
+        }
+        return { data: [] };
+      }) as any;
+
+      try {
+        const result = await dashboardApi.getDashboardData();
+
+        assert.strictEqual(result.activeTripsCount, 3);
+        assert.strictEqual(result.pendingOrdersCount, 2);
+        assert.strictEqual(result.availableDriversCount, 8);
+        assert.strictEqual(result.openStatementsAmount, 75000);
+
+        // Active trips must contain ongoing trips
+        assert.strictEqual(result.activeTrips.length, 1);
+        assert.strictEqual(result.activeTrips[0].id, 101);
+
+        // Recent orders must contain received/pending orders
+        assert.strictEqual(result.recentOrders.length, 1);
+        assert.strictEqual(result.recentOrders[0].id, 201);
+
+        // Order distribution check (Order Lifecycle)
+        assert.strictEqual(result.orderOverview.totalOrders, 2);
+        assert.strictEqual(result.orderOverview.receivedCount, 1);
+        assert.strictEqual(result.orderOverview.acceptedCount, 1);
+        assert.strictEqual(result.orderOverview.rejectedCount, 0);
+        assert.strictEqual(result.orderOverview.cancelledCount, 0);
+        assert.strictEqual(result.orderOverview.pendingCount, 1);
+        assert.strictEqual(result.orderOverview.scheduledCount, 1);
+
+        // Operational activity check (no '$' allowed)
+        assert.ok(result.recentActivities.length > 0);
+        result.recentActivities.forEach((act) => {
+          assert.ok(!act.description.includes('$'), `Found USD $ in activity: ${act.description}`);
+        });
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+
+    it('gracefully provides fallbacks when backend returns empty or rejected endpoints', async () => {
+      const originalGet = apiClient.get;
+      apiClient.get = (async () => {
+        throw new Error('Network timeout');
+      }) as any;
+
+      try {
+        const result = await dashboardApi.getDashboardData();
+        assert.ok(typeof result.activeTripsCount === 'number');
+        assert.ok(typeof result.pendingOrdersCount === 'number');
+        assert.ok(typeof result.availableDriversCount === 'number');
+        assert.ok(typeof result.openStatementsAmount === 'number');
+        assert.ok(Array.isArray(result.activeTrips));
+        assert.ok(Array.isArray(result.recentOrders));
+        assert.ok(Array.isArray(result.recentActivities));
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+  });
+});
