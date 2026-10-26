@@ -49,7 +49,7 @@ cmd /c "infisical.cmd run --env=front -- npm run dev"
 cd backend
 npm test
 ```
-*Expected output: All 14 test suites pass, 197+ tests.*
+*Expected output: All 22 test suites pass, 350+ tests.*
 
 ### Single Suite Test Execution
 - Trips Service: `cd backend; npx jest src/modules/trips/service/trips.service.spec.ts`
