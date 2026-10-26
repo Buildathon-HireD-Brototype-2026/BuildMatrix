@@ -42,7 +42,7 @@ export interface TripInfo {
   driver_pincode?: string | null;
   driver_snapshot?: Record<string, any> | null;
   trip_amount: number;
-  status: 'unassigned' | 'assigned' | 'ongoing' | 'completed' | 'cancelled';
+  status: 'unassigned' | 'assigned' | 'ongoing' | 'closed' | 'completed' | 'cancelled';
   notes?: string | null;
   estimated_duration_minutes?: number | null;
   estimated_distance_km?: number | null;

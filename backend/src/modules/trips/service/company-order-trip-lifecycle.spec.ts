@@ -207,7 +207,7 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       completeTrip: jest.fn().mockImplementation(async (id: number, closureUrl?: string, shares?: any) => {
         const trip = tripsStore[id];
         if (!trip) return null;
-        trip.status = 'completed';
+        trip.status = 'closed';
         trip.closure_selfie_url = closureUrl || null;
         trip.end_time = new Date();
         if (shares) {
@@ -566,7 +566,7 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       });
 
       // Verify closed trip fields
-      expect(closedTrip.status).toBe('completed');
+      expect(closedTrip.status).toBe('closed');
       expect(closedTrip.driver_share_percent).toBe(80);
       expect(closedTrip.platform_share_percent).toBe(20);
       expect(closedTrip.driver_share_amount).toBe(8000);

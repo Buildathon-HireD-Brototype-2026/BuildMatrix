@@ -234,7 +234,7 @@ function TripDetailsContent({
   const fare = Number(trip.trip_amount || 0);
   const statusNorm = (trip.status || '').toLowerCase();
   const isOngoing = statusNorm === 'ongoing' || statusNorm === 'on_time' || statusNorm === 'at_risk';
-  const isCompleted = statusNorm === 'completed';
+  const isCompleted = statusNorm === 'completed' || statusNorm === 'closed';
   const isAssigned = statusNorm === 'assigned' || statusNorm === 'scheduled' || isOngoing || isCompleted;
 
   return (

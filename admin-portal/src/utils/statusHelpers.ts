@@ -34,10 +34,11 @@ export const getTripStatusBadgeConfig = (status: TripStatus): StatusBadgeConfig 
         textClass: 'text-amber-700 dark:text-amber-400',
         dotColorClass: 'bg-amber-500',
       };
+    case 'closed':
     case 'completed':
     case 'COMPLETED':
       return {
-        label: 'Completed',
+        label: 'Closed',
         bgClass: 'bg-surface-container-high border border-border',
         textClass: 'text-on-surface-variant',
         dotColorClass: 'bg-outline',

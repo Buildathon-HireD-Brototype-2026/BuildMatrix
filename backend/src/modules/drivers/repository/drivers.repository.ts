@@ -1399,7 +1399,7 @@ export class DriversRepository {
         FROM trips t
         LEFT JOIN orders o ON t.order_id = o.id
        WHERE t.driver_id = $1
-         AND t.status IN ('assigned', 'ongoing', 'completed')
+         AND t.status IN ('assigned', 'ongoing', 'closed', 'completed')
          AND (
            (o.scheduled_at IS NOT NULL AND o.scheduled_at::date >= $2::date AND o.scheduled_at::date <= $3::date)
            OR (o.scheduled_at IS NULL AND o.requested_date >= $2::date AND o.requested_date <= $3::date)
