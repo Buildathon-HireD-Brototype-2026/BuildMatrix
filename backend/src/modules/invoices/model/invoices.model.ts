@@ -1,8 +1,11 @@
+import { StatementStatus } from '../types/invoices.types';
+
 export interface MonthlyStatement {
   id: number;
   company_id: number;
   company_name?: string;
   company_email?: string;
+  company_contact_name?: string;
   month: number;
   year: number;
   total_trips: number;
@@ -11,7 +14,7 @@ export interface MonthlyStatement {
   net_amount: number;
   total_driver_share?: number;
   total_platform_share?: number;
-  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected' | 'published';
+  status: StatementStatus;
   created_by?: number | null;
   creator_name?: string;
   creator_email?: string;

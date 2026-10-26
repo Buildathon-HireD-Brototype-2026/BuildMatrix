@@ -70,7 +70,7 @@ This document chronicles the fundamental architectural and engineering decisions
 
 ### Status: Accepted
 - **Context**: Monthly corporate billing statements represent high-value enterprise financial claims. Single-person approvals risk unauthorized fraud or calculation mistakes.
-- **Decision**: Enforce a state machine transition requiring approval from two distinct platform administrators before an invoice is published (`draft` ➔ `pending_second_verification` ➔ `verified`/`published`).
+- **Decision**: Enforce a state machine transition requiring approval from two distinct platform administrators before an invoice is published (`draft` ➔ `pending_verification` ➔ `verified` ➔ `published`).
 - **Rationale**:
   - Eliminates single-operator risk through four-eyes principle governance.
   - Records both administrator user IDs, review comments, and timestamps in `statement_verifications`.

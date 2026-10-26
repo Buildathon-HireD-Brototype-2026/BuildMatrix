@@ -40,7 +40,7 @@ describe('InvoicesController - ADM-305 & ADM-306 Endpoints', () => {
       generateInvoice: jest.fn().mockResolvedValue(mockStatement),
       verifyInvoice: jest.fn().mockResolvedValue({
         verification: { id: 1, statement_id: 101, verified_by: 2, status: 'approved', verified_at: new Date() },
-        statement: { ...mockStatement, status: 'pending_second_verification' },
+        statement: { ...mockStatement, status: 'pending_verification' },
       }),
       publishStatement: jest.fn().mockResolvedValue({ ...mockStatement, status: 'published' }),
     } as any;

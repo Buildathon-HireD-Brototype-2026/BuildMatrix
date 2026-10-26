@@ -6,7 +6,7 @@ import { MonthlyStatement, StatementVerification, Statement, Invoice, InvoiceIte
 export class InvoicesRepository {
   async findAll(): Promise<MonthlyStatement[]> {
     const res = await pool.query<MonthlyStatement>(
-      `SELECT ms.*, c.name AS company_name, c.email AS company_email,
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
               u.name AS creator_name, u.email AS creator_email,
               (SELECT COUNT(*) FROM statement_verifications sv WHERE sv.statement_id = ms.id) AS verification_count
          FROM monthly_statements ms
@@ -19,7 +19,7 @@ export class InvoicesRepository {
 
   async findByCompanyId(companyId: number, onlyPublished = false): Promise<MonthlyStatement[]> {
     let query = `
-      SELECT ms.*, c.name AS company_name, c.email AS company_email,
+      SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
              u.name AS creator_name, u.email AS creator_email,
              (SELECT COUNT(*) FROM statement_verifications sv WHERE sv.statement_id = ms.id) AS verification_count
         FROM monthly_statements ms
@@ -28,7 +28,7 @@ export class InvoicesRepository {
        WHERE ms.company_id = $1
     `;
     if (onlyPublished) {
-      query += ` AND ms.status = 'published'`;
+      query += ` AND ms.status IN ('published', 'sent')`;
     }
     query += ` ORDER BY ms.year DESC, ms.month DESC, ms.id DESC`;
     const res = await pool.query<MonthlyStatement>(query, [companyId]);
@@ -37,7 +37,7 @@ export class InvoicesRepository {
 
   async findStatementDetails(id: number): Promise<any | null> {
     const stmtRes = await pool.query(
-      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name, c.phone AS company_phone, c.address AS company_address,
               c.driver_share_percent AS company_driver_share_percent,
               COALESCE(c.platform_share_percent, c.company_share_percent, 70.00) AS company_platform_share_percent,
               u.name AS creator_name, u.email AS creator_email
@@ -294,7 +294,7 @@ export class InvoicesRepository {
 
   async findById(id: number): Promise<MonthlyStatement | null> {
     const res = await pool.query<MonthlyStatement>(
-      `SELECT ms.*, c.name AS company_name, c.email AS company_email,
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
               u.name AS creator_name, u.email AS creator_email
          FROM monthly_statements ms
          JOIN companies c ON ms.company_id = c.id

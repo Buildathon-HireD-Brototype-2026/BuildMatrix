@@ -77,7 +77,7 @@ Every domain feature module follows consistent file naming suffixes:
    - Drivers: `active`, `pending`, `under_review`, `blocked`, `rejected`
    - Orders: `received`, `accepted`, `rejected`, `cancelled`
    - Trips: `unassigned`, `assigned`, `ongoing`, `completed`, `cancelled`
-   - Invoices: `draft`, `pending_second_verification`, `verified`, `published`, `sent`
+   - Invoices/Statements: `draft`, `pending_verification`, `verified`, `published` (with legacy compatibility for `pending_second_verification`, `sent`)
 
 ---
 

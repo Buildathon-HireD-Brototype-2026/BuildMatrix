@@ -378,13 +378,15 @@ export function BillingPage() {
               </thead>
               <tbody>
                 {statements.map((stmt) => {
-                  const statusStyles = {
+                  const statusStyles: Record<string, { bg: string; text: string; label: string }> = {
                     draft: { bg: 'rgba(2, 132, 199, 0.1)', text: 'var(--primary)', label: 'Draft Consolidated' },
+                    pending_verification: { bg: 'rgba(245, 158, 11, 0.1)', text: '#d97706', label: 'Pending Verification' },
                     pending_second_verification: { bg: 'rgba(245, 158, 11, 0.1)', text: '#d97706', label: 'Pending 2nd Admin' },
                     verified: { bg: 'rgba(16, 185, 129, 0.1)', text: 'var(--tertiary, #10b981)', label: '✓ Dual-Verified' },
                     published: { bg: 'rgba(13, 148, 136, 0.1)', text: '#0d9488', label: 'Published' },
                     sent: { bg: 'rgba(139, 92, 246, 0.1)', text: '#8b5cf6', label: 'Settled & Sent' },
-                  }[stmt.status] || { bg: 'rgba(100, 116, 139, 0.1)', text: '#64748b', label: stmt.status };
+                  };
+                  const statusItem = statusStyles[stmt.status] || { bg: 'rgba(100, 116, 139, 0.1)', text: '#64748b', label: stmt.status };
 
                   return (
                     <tr
@@ -445,12 +447,12 @@ export function BillingPage() {
                             fontWeight: 700,
                             padding: '3px 9px',
                             borderRadius: '12px',
-                            backgroundColor: statusStyles.bg,
-                            color: statusStyles.text,
+                            backgroundColor: statusItem.bg,
+                            color: statusItem.text,
                             display: 'inline-block',
                           }}
                         >
-                          {statusStyles.label}
+                          {statusItem.label}
                         </span>
                       </td>
 

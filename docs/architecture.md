@@ -180,9 +180,10 @@ When a driver submits the closing 6-digit OTP code (`POST /api/v1/trips/:id/clos
 ### 4.2 Two-Person Invoice Verification Workflow
 For month-end B2B company statements:
 1. **Creation**: Admin 1 consolidates closed trips for a billing month (`POST /api/v1/invoices/consolidate`). Status becomes `draft`.
-2. **First Verification**: Admin 1 approves the statement (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 1). Status transitions to `pending_second_verification`.
-3. **Second Verification**: Admin 2 (must have a distinct user ID from Admin 1) approves (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 2). Status transitions to `verified`/`published`.
-4. **Partner Access**: The B2B Partner can now view and download the statement in the B2B Portal.
+2. **First Verification**: Admin 1 approves the statement (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 1). Status transitions to `pending_verification`.
+3. **Second Verification**: Admin 2 (must have a distinct user ID from Admin 1) approves (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 2). Status transitions to `verified`.
+4. **Publishing**: Finance Admin publishes the verified statement (`POST /api/v1/invoices/:id/publish`). Status transitions to `published`.
+5. **Partner Access**: The B2B Partner can now view and download the statement in the B2B Portal.
 
 ---
 

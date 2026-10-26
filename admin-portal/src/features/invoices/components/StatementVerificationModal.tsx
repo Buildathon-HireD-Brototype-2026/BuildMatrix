@@ -117,7 +117,9 @@ export const StatementVerificationModal: React.FC<StatementVerificationModalProp
   ) || Boolean(auditData?.has_verified);
 
   const isFinalized =
-    auditData?.statement?.status === 'verified' || auditData?.statement?.status === 'sent';
+    auditData?.statement?.status === 'verified' ||
+    auditData?.statement?.status === 'published' ||
+    auditData?.statement?.status === 'sent';
 
   const canSubmit = !isCreator && !hasAlreadyVerified && !isFinalized && !submitting;
 
@@ -315,6 +317,7 @@ export const StatementVerificationModal: React.FC<StatementVerificationModalProp
               ) : (
                 <div
                   className={`p-3.5 rounded-xl border text-xs ${
+                    auditData.statement.status === 'pending_verification' ||
                     auditData.statement.status === 'pending_second_verification'
                       ? 'border-amber-500/30 bg-amber-500/10'
                       : 'border-border bg-surface-variant/20'
@@ -323,20 +326,23 @@ export const StatementVerificationModal: React.FC<StatementVerificationModalProp
                   <div className="flex items-center justify-between">
                     <span
                       className={`font-bold flex items-center gap-1 ${
+                        auditData.statement.status === 'pending_verification' ||
                         auditData.statement.status === 'pending_second_verification'
                           ? 'text-amber-600 dark:text-amber-400'
                           : 'text-on-surface-variant'
                       }`}
                     >
                       <span className="material-symbols-outlined text-[16px]">
-                        {auditData.statement.status === 'pending_second_verification'
+                        {auditData.statement.status === 'pending_verification' ||
+                        auditData.statement.status === 'pending_second_verification'
                           ? 'lock_open'
                           : 'lock'}
                       </span>
                       3. Second Verification
                     </span>
                     <span className="text-[10px] bg-surface-variant text-on-surface-variant font-semibold px-2 py-0.5 rounded-full">
-                      {auditData.statement.status === 'pending_second_verification'
+                      {auditData.statement.status === 'pending_verification' ||
+                      auditData.statement.status === 'pending_second_verification'
                         ? 'Next Step'
                         : 'Locked'}
                     </span>

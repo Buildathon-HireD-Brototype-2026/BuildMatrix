@@ -170,7 +170,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       repository.addVerification.mockResolvedValueOnce(mockVerification);
       repository.updateStatementStatus.mockResolvedValueOnce({
         ...mockStatement,
-        status: 'pending_second_verification',
+        status: 'pending_verification',
       });
 
       const result = await service.verifyInvoice(101, 1, {
@@ -186,9 +186,9 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       );
       expect(repository.updateStatementStatus).toHaveBeenCalledWith(
         101,
-        'pending_second_verification',
+        'pending_verification',
       );
-      expect(result.statement.status).toBe('pending_second_verification');
+      expect(result.statement.status).toBe('pending_verification');
     });
 
     it('strictly forbids the statement creator from performing second verification', async () => {
@@ -427,7 +427,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       repository.findById
         .mockResolvedValueOnce({
           ...mockStatement,
-          status: 'pending_second_verification',
+          status: 'pending_verification',
         })
         .mockResolvedValueOnce({
           ...mockStatement,
@@ -480,7 +480,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       });
       repository.updateStatementStatus.mockResolvedValueOnce({
         ...mockStatement,
-        status: 'pending_second_verification',
+        status: 'pending_verification',
       });
 
       const result = await service.verifyInvoice(101, 1, {
@@ -488,7 +488,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         comments: 'Creator approval',
       });
 
-      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'pending_second_verification');
+      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'pending_verification');
       expect(repository.createInvoice).not.toHaveBeenCalled();
       expect(result.invoice).toBeUndefined();
     });
@@ -640,10 +640,10 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
     });
 
-    it('rejects publishing a statement in pending_second_verification status with 400 Bad Request', async () => {
+    it('rejects publishing a statement in pending_verification status with 400 Bad Request', async () => {
       repository.findById.mockResolvedValueOnce({
         ...mockStatement,
-        status: 'pending_second_verification',
+        status: 'pending_verification',
       });
 
       await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
@@ -658,7 +658,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
     });
 
-    it('dispatches partner publication notification email when mailService is provided', async () => {
+    it('dispatches partner publication notification email with complete metrics when mailService is provided', async () => {
       const mockMailService = {
         sendStatementPublishedEmail: jest.fn().mockResolvedValue(true),
       };
@@ -668,6 +668,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         ...mockStatement,
         status: 'verified',
         company_email: 'finance@apexlogistics.com',
+        company_contact_name: 'John Doe',
       });
 
       await serviceWithMail.publishStatement(101, 2);
@@ -675,10 +676,35 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         'finance@apexlogistics.com',
         expect.objectContaining({
           statementId: 101,
+          statementNumber: '#STM-0101',
+          companyName: 'Apex Logistics Ltd',
+          contactName: 'John Doe',
           month: 10,
           year: 2026,
+          totalTrips: 5,
+          totalFreightAmount: 50000.0,
+          totalExpenses: 2500.0,
+          netPayableAmount: 52500.0,
+          portalUrl: expect.stringContaining('/billing/statements/101'),
         }),
       );
+    });
+
+    it('gracefully handles email failure without blocking database publication', async () => {
+      const mockMailService = {
+        sendStatementPublishedEmail: jest.fn().mockRejectedValue(new Error('SMTP service down')),
+      };
+      const serviceWithMail = new InvoicesService(repository, mockMailService as any);
+
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+        company_email: 'finance@apexlogistics.com',
+      });
+
+      const published = await serviceWithMail.publishStatement(101, 2);
+      expect(published.status).toBe('published');
+      expect(mockMailService.sendStatementPublishedEmail).toHaveBeenCalledTimes(1);
     });
 
     it('blocks company partner from accessing verified (pre-published) statement via getCompanyStatement', async () => {

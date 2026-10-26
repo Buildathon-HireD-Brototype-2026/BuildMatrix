@@ -133,7 +133,7 @@ Below is an exhaustive summary table followed by detailed purpose descriptions f
 - **Why it Exists**: Protects financial historical data against future changes to company split percentages, guaranteeing audit integrity for accounting and tax reporting.
 
 #### 2.12 `monthly_statements`
-- **Purpose**: Consolidated month-end billing invoice statements for B2B partner companies, aggregating total trips, base amounts, incurred expenses, net payable totals, and approval status (`draft`, `pending_second_verification`, `verified`, `sent`).
+- **Purpose**: Consolidated month-end billing invoice statements for B2B partner companies, aggregating total trips, base amounts, incurred expenses, net payable totals, and approval status (`draft`, `pending_verification`, `verified`, `published`).
 - **Why it Exists**: Replaces manual invoicing with automated month-end consolidation for corporate billing.
 
 #### 2.13 `statement_trips`
@@ -363,7 +363,7 @@ Consolidated month-end invoices for B2B partner companies.
 - `total_amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Sum of trip amounts.
 - `total_expenses` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Sum of trip expenses.
 - `net_amount` (DECIMAL(12,2) NOT NULL DEFAULT 0.00): Net payable amount.
-- `status` (VARCHAR NOT NULL DEFAULT 'draft'): Statement status (`draft`, `pending_second_verification`, `verified`, `sent`).
+- `status` (VARCHAR NOT NULL DEFAULT 'draft'): Statement status (`draft`, `pending_verification`, `verified`, `published`, with legacy compatibility for `pending_second_verification`, `sent`). Enforced via check constraint `chk_monthly_statement_status`.
 - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Creation timestamp.
 - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP): Update timestamp.
 

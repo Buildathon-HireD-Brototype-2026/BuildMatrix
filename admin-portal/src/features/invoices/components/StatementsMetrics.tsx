@@ -12,7 +12,7 @@ export const StatementsMetrics: React.FC<StatementsMetricsProps> = ({ statements
     (s) => s.status === 'verified' || s.status === 'published' || s.status === 'sent'
   ).length;
   const pendingCount = statements.filter(
-    (s) => s.status === 'draft' || s.status === 'pending_second_verification'
+    (s) => s.status === 'draft' || s.status === 'pending_verification' || s.status === 'pending_second_verification'
   ).length;
 
   const formatCurrency = (val: number) =>

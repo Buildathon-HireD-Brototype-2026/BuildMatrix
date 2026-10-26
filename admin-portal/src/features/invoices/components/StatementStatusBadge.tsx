@@ -17,6 +17,12 @@ export const StatementStatusBadge: React.FC<StatementStatusBadgeProps> = ({ stat
       variant: 'neutral',
       dot: true,
     },
+    pending_verification: {
+      label: 'Pending Verification',
+      variant: 'warning',
+      dot: true,
+      pulse: true,
+    },
     pending_second_verification: {
       label: 'Pending 2nd Verification',
       variant: 'warning',

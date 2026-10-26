@@ -70,7 +70,7 @@ export class InvoicesService {
       });
     }
 
-    if (details.status !== 'published') {
+    if (details.status !== 'published' && details.status !== 'sent') {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
         message: 'Published statement not found for your company.',
@@ -382,7 +382,7 @@ export class InvoicesService {
           });
       }
     } else if (approvedVerifications.length === 0 && dto.status === 'approved') {
-      nextStatus = 'pending_second_verification';
+      nextStatus = 'pending_verification';
     } else if (approvedVerifications.length >= 1 && dto.status === 'approved') {
       nextStatus = 'verified';
     }
@@ -583,14 +583,20 @@ export class InvoicesService {
     // Trigger email notification to corporate partner
     const partnerEmail = statement.company_email;
     if (partnerEmail && this.mailService) {
+      const portalUrl = `${process.env.B2B_PORTAL_URL || 'http://localhost:5174'}/billing/statements/${id}`;
       this.mailService
         .sendStatementPublishedEmail(partnerEmail, {
           statementId: id,
+          statementNumber: `#STM-${String(id).padStart(4, '0')}`,
           companyName: statement.company_name || `Company #${statement.company_id}`,
+          contactName: statement.company_contact_name || (statement as any).contact_name,
           month: statement.month,
           year: statement.year,
-          netAmount: statement.net_amount,
-          totalTrips: statement.total_trips,
+          totalTrips: Number(statement.total_trips || 0),
+          totalFreightAmount: Number(statement.total_amount || 0),
+          totalExpenses: Number(statement.total_expenses || 0),
+          netPayableAmount: Number(statement.net_amount || 0),
+          portalUrl,
         })
         .catch((err) => {
           this.logger.error(`Failed to send statement published email: ${err.message}`);

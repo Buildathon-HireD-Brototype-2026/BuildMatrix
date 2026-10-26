@@ -147,7 +147,7 @@ test('statements list recovers when retry button is clicked after error', async 
 
 test('statement details blocks unverified statement and displays access restricted', async ({ page }) => {
   await setupAuth(page);
-  await page.route(detailUrl, route => route.fulfill(success({ ...statementDetails, status: 'pending_second_verification' })));
+  await page.route(detailUrl, route => route.fulfill(success({ ...statementDetails, status: 'pending_verification' })));
 
   await page.goto('/billing/statements/201');
   await expect(page.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
