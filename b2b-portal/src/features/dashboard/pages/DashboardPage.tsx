@@ -168,6 +168,11 @@ export function DashboardPage() {
     });
   }, [dashboardData?.recentOrders, statusFilter, searchQuery]);
 
+  // Display top 5 recent orders for a compact, clean dashboard layout
+  const displayedOrders = useMemo(() => {
+    return filteredOrders.slice(0, 5);
+  }, [filteredOrders]);
+
   // 6 Required PRD KPIs
   const kpis = [
     {
@@ -564,7 +569,7 @@ export function DashboardPage() {
         </div>
 
         {/* Data Table (Desktop) & Stacked Cards (Mobile) */}
-        {filteredOrders.length > 0 ? (
+        {displayedOrders.length > 0 ? (
           <div className="dash-orders-table-wrapper">
             <table className="dash-orders-table" aria-label="Recent transport orders">
               <thead>
@@ -578,7 +583,7 @@ export function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredOrders.map((order) => {
+                {displayedOrders.map((order) => {
                   const isOngoing = order.trip_status === 'ongoing';
                   const isCompleted =
                     order.trip_status === 'completed' ||
@@ -674,6 +679,15 @@ export function DashboardPage() {
                 })}
               </tbody>
             </table>
+            <div className="dash-table-footer">
+              <span className="dash-table-footer-text">
+                Showing {displayedOrders.length} of {dashboardData.totalOrdersCount || displayedOrders.length} bookings
+              </span>
+              <Link to="/orders" className="dash-table-footer-link">
+                <span>View All Orders</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="dash-empty-block">

@@ -196,7 +196,7 @@ export const companyDashboardApi = {
       completedThisMonth,
       unbilledAmount,
       ongoingTrips,
-      recentOrders: ordersList.slice(0, 10),
+      recentOrders: ordersList.slice(0, 5),
       latestStatement: verifiedStatement,
       latestInvoice,
     };

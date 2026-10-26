@@ -1624,6 +1624,35 @@
   border-color: rgba(192, 132, 252, 0.3);
 }
 
+.dash-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.dash-table-footer-text {
+  color: #64748b;
+  font-weight: 500;
+}
+.dash-table-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #818cf8;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.dash-table-footer-link:hover {
+  color: #a5b4fc;
+  text-decoration: underline;
+}
+
 /* ─── 3.E: Statements & Invoices Billing Summary ───────────────────────── */
 .dash-billing-split-grid {
   display: grid;
