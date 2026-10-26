@@ -511,7 +511,7 @@ export function InvoiceDetailsPage() {
           </div>
           <span className="billing-summary-amount">{formatCurrency(invoice.tax_amount)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '6px' }}>
-            FASTag tolls, permits & GST surcharges
+            FASTag tolls, permits & route surcharges
           </span>
         </div>
       </div>
@@ -861,53 +861,54 @@ export function InvoiceDetailsPage() {
             <table className="billing-table">
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', width: '50px' }}>#</th>
+                  <th style={{ textAlign: 'center', width: '48px' }}>#</th>
                   <th style={{ textAlign: 'left' }}>Description</th>
-                  <th style={{ textAlign: 'center', width: '90px' }}>Quantity</th>
-                  <th style={{ textAlign: 'right', width: '130px' }}>Rate</th>
-                  <th style={{ textAlign: 'right', width: '140px' }}>Amount</th>
+                  <th style={{ textAlign: 'center', width: '100px' }}>Quantity</th>
+                  <th style={{ textAlign: 'right', width: '140px' }}>Rate</th>
+                  <th style={{ textAlign: 'right', width: '150px' }}>Amount</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((item: InvoiceItem, idx: number) => (
                   <tr key={item.id || idx}>
-                    <td style={{ color: 'var(--on-surface-variant)', width: '50px', fontWeight: 600 }}>{idx + 1}</td>
-                    <td style={{ fontWeight: 600 }}>{item.description}</td>
-                    <td style={{ textAlign: 'center' }}>{Number(item.quantity || 1).toFixed(2)}</td>
-                    <td style={{ textAlign: 'right' }}>{formatCurrency(item.unit_price)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td style={{ textAlign: 'center', color: 'var(--on-surface-variant)', fontWeight: 600 }}>{idx + 1}</td>
+                    <td style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{item.description}</td>
+                    <td style={{ textAlign: 'center', color: 'var(--on-surface-variant)' }}>
+                      {Number(item.quantity || 1).toFixed(2)}
+                    </td>
+                    <td style={{ textAlign: 'right', color: 'var(--on-surface-variant)' }} className="font-mono">
+                      {formatCurrency(item.unit_price)}
+                    </td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--on-surface)' }} className="font-mono">
                       {formatCurrency(item.amount || Number(item.quantity || 1) * Number(item.unit_price || 0))}
                     </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr>
-                  <td colSpan={3} style={{ borderBottom: 'none' }}></td>
-                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--on-surface-variant)' }}>
+                <tr className="billing-tfoot-row">
+                  <td colSpan={4} className="billing-tfoot-label">
                     Subtotal:
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--on-surface)' }}>
+                  <td className="billing-tfoot-val font-mono">
                     {formatCurrency(invoice.subtotal)}
                   </td>
                 </tr>
                 {Number(invoice.tax_amount || 0) > 0 && (
-                  <tr>
-                    <td colSpan={3} style={{ borderBottom: 'none' }}></td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--on-surface-variant)' }}>
-                      Route Expenses & GST:
+                  <tr className="billing-tfoot-row">
+                    <td colSpan={4} className="billing-tfoot-label">
+                      Route Expenses:
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--on-surface)' }}>
+                    <td className="billing-tfoot-val font-mono">
                       {formatCurrency(invoice.tax_amount)}
                     </td>
                   </tr>
                 )}
-                <tr className="grand-total">
-                  <td colSpan={3} style={{ borderBottom: 'none' }}></td>
-                  <td style={{ textAlign: 'right', fontWeight: 800 }}>
+                <tr className="billing-tfoot-grand">
+                  <td colSpan={4} className="billing-tfoot-grand-label">
                     Total Payable:
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 800 }}>
+                  <td className="billing-tfoot-grand-val font-mono">
                     {formatCurrency(invoice.total_amount)}
                   </td>
                 </tr>

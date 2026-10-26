@@ -298,7 +298,7 @@ export const TaxInvoicesPage: React.FC = () => {
                   <th className="py-3.5 px-4">Invoice No & Date</th>
                   <th className="py-3.5 px-4">Corporate Client</th>
                   <th className="py-3.5 px-4">Statement Ref</th>
-                  <th className="py-3.5 px-4">Subtotal + GST</th>
+                  <th className="py-3.5 px-4">Subtotal + Expenses</th>
                   <th className="py-3.5 px-4">Total Amount</th>
                   <th className="py-3.5 px-4">Payment Status</th>
                   <th className="py-3.5 px-4">Transaction ID / Number</th>
@@ -359,13 +359,13 @@ export const TaxInvoicesPage: React.FC = () => {
                         )}
                       </td>
 
-                      {/* Subtotal + GST */}
+                      {/* Subtotal + Expenses */}
                       <td className="py-3.5 px-4">
                         <div className="font-mono font-medium text-on-surface">
                           {formatCurrency(inv.subtotal_amount)}
                         </div>
                         <div className="text-[10px] text-on-surface-variant font-mono">
-                          + {formatCurrency(inv.tax_amount)} GST
+                          + {formatCurrency(inv.tax_amount)} expenses
                         </div>
                       </td>
 

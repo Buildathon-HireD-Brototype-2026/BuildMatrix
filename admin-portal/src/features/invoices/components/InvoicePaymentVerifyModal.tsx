@@ -202,9 +202,9 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
                 )}
               </div>
               <div>
-                <span className="text-on-surface-variant text-[11px] block">Subtotal & Taxes</span>
+                <span className="text-on-surface-variant text-[11px] block">Subtotal & Expenses</span>
                 <span className="font-mono text-on-surface">
-                  {formatCurrency(invoice.subtotal_amount)} + {formatCurrency(invoice.tax_amount)} (GST)
+                  {formatCurrency(invoice.subtotal_amount)} + {formatCurrency(invoice.tax_amount)} (Expenses)
                 </span>
               </div>
               <div className="sm:text-right">
