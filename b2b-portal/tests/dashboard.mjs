@@ -56,6 +56,17 @@ try {
     },
   ];
 
+  const mockInvoices = [
+    {
+      id: 801,
+      invoice_number: 'INV-2026-001',
+      issue_date: '2026-10-26',
+      due_date: '2026-11-26',
+      total_amount: 46200,
+      payment_status: 'unpaid',
+    },
+  ];
+
   const capturedUrls = [];
   api.defaults.adapter = async (config) => {
     capturedUrls.push(config.url);
@@ -70,18 +81,27 @@ try {
     if (config.url === '/company/statements') {
       return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: mockStatements } };
     }
+    if (config.url === '/company/invoices') {
+      return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: mockInvoices } };
+    }
 
     return { config, status: 404, statusText: 'Not Found', headers: {}, data: { success: false } };
   };
 
   const data = await companyDashboardApi.getDashboardData();
 
-  // 1. Verify live shipment & dispatch telemetry
-  assert.equal(data.activeTripsCount, 1, 'Should count 1 ongoing trip');
+  // 1. Verify 6 Required PRD KPIs (Section 3.B)
+  assert.equal(data.totalOrdersCount, 3, 'Should count 3 total orders');
   assert.equal(data.pendingOrdersCount, 1, 'Should count 1 received/pending order');
+  assert.equal(data.activeTripsCount, 1, 'Should count 1 ongoing trip');
+  assert.equal(data.completedTripsCount, 1, 'Should count 1 completed trip');
+  assert.equal(data.pendingStatementsCount, 0, 'Should count 0 pending statements');
+  assert.equal(data.pendingInvoicesCount, 1, 'Should count 1 pending unpaid invoice');
+
+  // 2. Operational & Settlement Telemetry
   assert.equal(data.completedThisMonth, 1, 'Should count 1 completed trip in the current month');
 
-  // 2. Verify Delivery Closing OTP widget data (PRD D-09)
+  // 3. Verify Delivery Closing OTP widget data (PRD D-09)
   assert.equal(data.ongoingTrips.length, 1);
   const liveTrip = data.ongoingTrips[0];
   assert.equal(liveTrip.id, 501);
@@ -89,17 +109,21 @@ try {
   assert.equal(liveTrip.driver_name, 'Suresh Kumar');
   assert.equal(liveTrip.closing_otp, '849201', 'Delivery closing code must be exposed to the client per PRD D-09');
 
-  // 3. Verify Recent Orders (up to 5)
+  // 4. Verify Recent Orders (up to 5)
   assert.equal(data.recentOrders.length, 3);
   assert.equal(data.recentOrders[0].order_number, 'ORD-2026-1011');
   assert.equal(data.recentOrders[0].status, 'received');
 
-  // 4. Verify Billing & Statements
+  // 5. Verify Statements & Invoices Billing Summary
   assert.ok(data.latestStatement, 'Latest verified statement must be present');
   assert.equal(data.latestStatement.net_amount, 46200);
   assert.equal(data.latestStatement.status, 'verified');
 
-  console.log('PASS: B2B Dashboard telemetry, active delivery tracking, PRD D-09 closing OTP, and verified statements widget.');
+  assert.ok(data.latestInvoice, 'Latest invoice must be present');
+  assert.equal(data.latestInvoice.invoice_number, 'INV-2026-001');
+  assert.equal(data.latestInvoice.payment_status, 'unpaid');
+
+  console.log('PASS: B2B Dashboard 6 PRD KPIs, active delivery tracking, PRD D-09 closing OTP, recent orders, and billing dossiers verified.');
 } finally {
   await server.close();
 }
