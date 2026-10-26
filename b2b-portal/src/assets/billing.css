@@ -1384,6 +1384,47 @@
   margin-top: 24px;
 }
 
+.billing-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 20px;
+  padding: 18px 20px;
+}
+
+@media (max-width: 640px) {
+  .billing-info-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 14px 16px;
+  }
+}
+
+.billing-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.billing-info-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--on-surface-variant);
+}
+
+.billing-info-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+  word-break: break-word;
+}
+
+.billing-info-value.highlight {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .billing-meta-list {
   display: flex;
   flex-direction: column;
