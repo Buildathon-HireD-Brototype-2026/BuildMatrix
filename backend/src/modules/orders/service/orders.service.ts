@@ -386,6 +386,7 @@ export class OrdersService {
     if (
       order.trip_id &&
       !order.closing_otp &&
+      order.trip_status !== 'closed' &&
       order.trip_status !== 'completed' &&
       order.trip_status !== 'cancelled'
     ) {

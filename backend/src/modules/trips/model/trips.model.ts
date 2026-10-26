@@ -46,7 +46,7 @@ export interface Trip {
   eta?: Date | string | null;
   estimated_duration_minutes?: number | null;
   estimated_distance_km?: number | null;
-  status: 'unassigned' | 'assigned' | 'ongoing' | 'completed' | 'cancelled';
+  status: 'unassigned' | 'assigned' | 'ongoing' | 'closed' | 'completed' | 'cancelled';
   driver_name?: string | null;
   driver_phone?: string | null;
   driver_license_number?: string | null;

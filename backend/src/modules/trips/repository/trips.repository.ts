@@ -751,7 +751,7 @@ export class TripsRepository {
     const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
     const query = `
       UPDATE trips
-      SET status = 'completed',
+      SET status = 'closed',
           end_time = NOW(),
           closure_selfie_url = COALESCE($2, closure_selfie_url),
           driver_share_percent = COALESCE($3, driver_share_percent, 30.00),

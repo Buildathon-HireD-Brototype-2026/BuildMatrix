@@ -225,9 +225,10 @@ export default function TripsScreen() {
           actionText: "Resume Trip",
           actionBg: "#0284C7",
         };
+      case "closed":
       case "completed":
         return {
-          label: "COMPLETED",
+          label: "CLOSED",
           color: isDark ? "#34D399" : "#059669",
           bg: isDark ? "rgba(16, 185, 129, 0.2)" : "#DCFCE7",
           border: isDark ? "rgba(52, 211, 153, 0.35)" : "#BBF7D0",
@@ -273,8 +274,10 @@ export default function TripsScreen() {
   );
   const completedCount = useMemo(
     () =>
-      trips.filter((t) => String(t.status || "").toLowerCase() === "completed")
-        .length,
+      trips.filter((t) => {
+        const s = String(t.status || "").toLowerCase();
+        return s === "completed" || s === "closed";
+      }).length,
     [trips]
   );
 
@@ -283,8 +286,12 @@ export default function TripsScreen() {
     return trips.filter((trip) => {
       const tripStatusNorm = String(trip.status || "").toLowerCase();
       // 1. Status Filter
-      if (selectedFilter !== "all" && tripStatusNorm !== selectedFilter) {
-        return false;
+      if (selectedFilter !== "all") {
+        if (selectedFilter === "completed") {
+          if (tripStatusNorm !== "completed" && tripStatusNorm !== "closed") return false;
+        } else if (tripStatusNorm !== selectedFilter) {
+          return false;
+        }
       }
       // 2. Search Query (trip_number, id, pickup, drop, company)
       if (searchQuery.trim()) {
@@ -349,7 +356,7 @@ export default function TripsScreen() {
     },
     {
       key: "completed",
-      label: "Completed",
+      label: "Closed",
       count: completedCount,
       icon: (isActive) => (
         <CheckmarkDoubleIcon
@@ -713,7 +720,7 @@ export default function TripsScreen() {
             ) : (
               filteredTrips.map((trip) => {
                 const badge = getStatusBadge(trip.status);
-                const isCompleted = String(trip.status || "").toLowerCase() === "completed";
+                const isCompleted = String(trip.status || "").toLowerCase() === "completed" || String(trip.status || "").toLowerCase() === "closed";
                 const isOngoing = String(trip.status || "").toLowerCase() === "ongoing";
                 const isAssigned = String(trip.status || "").toLowerCase() === "assigned";
                 const pickupParsed = parseLocationDisplay(trip.pickup_location);

@@ -459,11 +459,12 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
           color: theme.secondary,
           label: "ONGOING",
         };
+      case "closed":
       case "completed":
         return {
           bg: isDark ? "rgba(16, 185, 129, 0.2)" : "#DCFCE7",
           color: theme.tertiary,
-          label: "COMPLETED",
+          label: "CLOSED",
         };
       case "cancelled":
         return {
@@ -1138,8 +1139,8 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
             )}
           </View>
 
-          {/* Active Trip Payout Notice (shown only when trip is not completed) */}
-          {String(trip.status || "").toLowerCase() !== "completed" && (
+          {/* Active Trip Payout Notice (shown only when trip is not completed / closed) */}
+          {!["completed", "closed"].includes(String(trip.status || "").toLowerCase()) && (
             <View
               style={[
                 styles.earningsCard,
@@ -1475,7 +1476,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                   )}
                 </Pressable>
               </View>
-            ) : trip.status === "completed" ? (
+            ) : (trip.status === "completed" || trip.status === "closed") ? (
               <View style={{ gap: 14 }}>
                 {/* Completed Banner */}
                 <View

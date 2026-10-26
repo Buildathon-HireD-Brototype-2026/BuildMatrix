@@ -228,7 +228,7 @@ export const TripDetailsPage: React.FC = () => {
                     )}
                   </>
                 )}
-                {!['completed', 'cancelled'].includes(statusLower) && (
+                {!['closed', 'completed', 'cancelled'].includes(statusLower) && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -548,7 +548,7 @@ export const TripDetailsPage: React.FC = () => {
                 <h3 className="font-title-md font-bold text-on-surface">Trip Fare & Billing</h3>
               </div>
               <div className="flex items-center gap-2">
-                {!['completed', 'cancelled'].includes(statusLower) && (
+                {!['closed', 'completed', 'cancelled'].includes(statusLower) && (
                   <>
                     <Button
                       size="sm"
@@ -570,7 +570,7 @@ export const TripDetailsPage: React.FC = () => {
                     </Button>
                   </>
                 )}
-                {statusLower === 'completed' && (
+                {(statusLower === 'closed' || statusLower === 'completed') && (
                   <span
                     className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium border border-border"
                     title="Trip is closed. The finalized trip amount remains unchanged."
