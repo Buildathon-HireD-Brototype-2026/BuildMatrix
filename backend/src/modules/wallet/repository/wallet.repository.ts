@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { PoolClient } from 'pg';
 import { pool } from '../../../shared/database/pool';
 import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
 
 @Injectable()
 export class WalletRepository {
-  async findByDriverId(driverId: number): Promise<Wallet | null> {
-    const res = await pool.query<Wallet>(
+  async findByDriverId(driverId: number, client?: PoolClient): Promise<Wallet | null> {
+    const runner = client || pool;
+    const res = await runner.query<Wallet>(
       `SELECT w.*,
               u.name AS driver_name,
               u.phone AS driver_phone,
@@ -20,14 +22,14 @@ export class WalletRepository {
     if (res.rows[0]) return res.rows[0];
 
     // Auto-create wallet if not exists
-    const createRes = await pool.query<Wallet>(
+    const createRes = await runner.query<Wallet>(
       'INSERT INTO wallets (driver_id, balance, currency, status) VALUES ($1, 0.00, \'INR\', \'active\') RETURNING *',
       [driverId],
     );
     const created = createRes.rows[0];
     if (!created) return null;
 
-    const enriched = await pool.query<Wallet>(
+    const enriched = await runner.query<Wallet>(
       `SELECT w.*,
               u.name AS driver_name,
               u.phone AS driver_phone,
@@ -83,7 +85,61 @@ export class WalletRepository {
     description?: string,
     tripId?: number,
     referenceId?: string,
+    externalClient?: PoolClient,
   ): Promise<WalletTransaction> {
+    if (externalClient) {
+      // Execute within caller's provided managed transaction
+      if (tripId && type === 'credit') {
+        const existingTx = await externalClient.query<WalletTransaction>(
+          'SELECT * FROM wallet_transactions WHERE wallet_id = $1 AND trip_id = $2 AND transaction_type = $3',
+          [walletId, tripId, 'credit'],
+        );
+        if (existingTx.rows.length > 0) {
+          return existingTx.rows[0];
+        }
+      }
+
+      // Lock wallet row for atomic update
+      const walletRes = await externalClient.query<Wallet>(
+        'SELECT * FROM wallets WHERE id = $1 FOR UPDATE',
+        [walletId],
+      );
+      if (!walletRes.rows[0]) {
+        throw new Error(`Wallet with ID ${walletId} not found`);
+      }
+
+      const currentBalance = Number(walletRes.rows[0].balance);
+      const newBalance = type === 'credit' ? currentBalance + amount : currentBalance - amount;
+
+      if (type === 'debit' && newBalance < 0) {
+        throw new Error('Insufficient wallet balance');
+      }
+
+      // Update wallet balance
+      await externalClient.query(
+        'UPDATE wallets SET balance = $1, updated_at = NOW() WHERE id = $2',
+        [newBalance, walletId],
+      );
+
+      // Record transaction with balance_after
+      const txQuery = `
+        INSERT INTO wallet_transactions (wallet_id, trip_id, transaction_type, amount, balance_after, reference_id, description)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING *
+      `;
+      const txRes = await externalClient.query<WalletTransaction>(txQuery, [
+        walletId,
+        tripId || null,
+        type,
+        amount,
+        newBalance,
+        referenceId || null,
+        description || null,
+      ]);
+
+      return txRes.rows[0];
+    }
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -146,6 +202,18 @@ export class WalletRepository {
     } finally {
       client.release();
     }
+  }
+
+  async addTransactionWithClient(
+    client: PoolClient,
+    walletId: number,
+    type: 'credit' | 'debit',
+    amount: number,
+    description?: string,
+    tripId?: number,
+    referenceId?: string,
+  ): Promise<WalletTransaction> {
+    return this.addTransaction(walletId, type, amount, description, tripId, referenceId, client);
   }
 
   async findAllDriverWallets(status?: string, search?: string): Promise<DriverWalletListItem[]> {
