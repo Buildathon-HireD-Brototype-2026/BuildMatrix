@@ -49,7 +49,7 @@ export const TripsPage: React.FC = () => {
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'assigned' | 'unassigned' | 'completed' | 'cancelled'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'assigned' | 'unassigned' | 'closed' | 'completed' | 'cancelled'>('all');
 
   // Pagination
   const PAGE_SIZE = 8;
@@ -101,7 +101,7 @@ export const TripsPage: React.FC = () => {
       if (s === 'ongoing' || s === 'at_risk' || s === 'on_time') ongoing++;
       else if (s === 'assigned' || s === 'scheduled') assigned++;
       else if (s === 'unassigned') unassigned++;
-      else if (s === 'completed') completed++;
+      else if (s === 'completed' || s === 'closed') completed++;
       else if (s === 'cancelled') cancelled++;
 
       totalFare += Number(t.trip_amount || 0);
@@ -120,6 +120,8 @@ export const TripsPage: React.FC = () => {
           if (s !== 'ongoing' && s !== 'at_risk' && s !== 'on_time') return false;
         } else if (statusFilter === 'assigned') {
           if (s !== 'assigned' && s !== 'scheduled') return false;
+        } else if (statusFilter === 'closed' || statusFilter === 'completed') {
+          if (s !== 'closed' && s !== 'completed') return false;
         } else if (s !== statusFilter) {
           return false;
         }
@@ -463,7 +465,7 @@ export const TripsPage: React.FC = () => {
               { id: 'ongoing', label: 'In Transit', count: metrics.ongoing },
               { id: 'assigned', label: 'Assigned', count: metrics.assigned },
               { id: 'unassigned', label: 'Unassigned', count: metrics.unassigned },
-              { id: 'completed', label: 'Completed', count: metrics.completed },
+              { id: 'closed', label: 'Closed', count: metrics.completed },
               { id: 'cancelled', label: 'Cancelled', count: metrics.cancelled },
             ] as const
           ).map((tab) => (

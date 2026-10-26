@@ -25,7 +25,7 @@ export class TripsService {
 
   async ensureClosingOtp(trip: Trip | null): Promise<Trip | null> {
     if (!trip) return trip;
-    if (!trip.closing_otp && trip.status !== 'completed' && trip.status !== 'cancelled') {
+    if (!trip.closing_otp && trip.status !== 'closed' && trip.status !== 'completed' && trip.status !== 'cancelled') {
       const code = OtpUtil.generateNumericOtp(6);
       trip.closing_otp = code;
       try {
@@ -57,8 +57,8 @@ export class TripsService {
       delete clone.company_share_amount;
       delete clone.company_rate_percent;
 
-      // Payout amount is hidden until the trip is officially completed
-      if (clone.status !== 'completed') {
+      // Payout amount is hidden until the trip is officially closed / completed
+      if (clone.status !== 'closed' && clone.status !== 'completed') {
         delete clone.driver_share_amount;
       }
       return clone as Trip;
@@ -187,7 +187,7 @@ export class TripsService {
 
   async assignDriver(id: number | string, dto: AssignDriverDto): Promise<Trip> {
     const trip = await this.getTripById(id);
-    if (trip.status === 'completed' || trip.status === 'cancelled') {
+    if (trip.status === 'closed' || trip.status === 'completed' || trip.status === 'cancelled') {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: `Cannot assign driver to trip in '${trip.status}' status.`,
@@ -234,7 +234,7 @@ export class TripsService {
     const trip = await this.getTripById(id, user);
 
     // Once the trip is closed / completed, finalized trip amount must remain unchanged
-    if (trip.status === 'completed') {
+    if (trip.status === 'closed' || trip.status === 'completed') {
       throw new BadRequestException({
         code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
         message: 'Cannot update trip amount. The trip has already been completed and finalized.',
@@ -268,7 +268,7 @@ export class TripsService {
   async updateTripEta(id: number | string, dto: UpdateTripEtaDto, user?: any): Promise<Trip> {
     const trip = await this.getTripById(id, user);
 
-    if (trip.status === 'completed') {
+    if (trip.status === 'closed' || trip.status === 'completed') {
       throw new BadRequestException({
         code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
         message: 'Cannot update ETA for a completed/closed trip.',
@@ -362,7 +362,7 @@ export class TripsService {
         message: 'Trip is already ongoing.',
       });
     }
-    if (trip.status === 'completed' || trip.status === 'cancelled') {
+    if (trip.status === 'closed' || trip.status === 'completed' || trip.status === 'cancelled') {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: `Cannot start a trip that is already ${trip.status}.`,
@@ -417,7 +417,7 @@ export class TripsService {
 
   async closeTrip(id: number | string, dto: CloseTripDto, user?: any): Promise<Trip> {
     const trip = await this.getTripById(id, user);
-    if (trip.status === 'completed') {
+    if (trip.status === 'closed' || trip.status === 'completed') {
       throw new BadRequestException({
         code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
         message: MESSAGES.TRIPS.ALREADY_COMPLETED,
@@ -528,7 +528,7 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
       if (trip.company_id && !completed.company_id) {
         completed.company_id = trip.company_id;
       }
-      completed.status = 'completed';
+      completed.status = 'closed';
       completed.driver_share_percent = appliedDriverRate;
       completed.platform_share_percent = appliedPlatformRate;
       completed.company_share_percent = appliedCompanyRate;
@@ -602,7 +602,7 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
       }
     }
 
-    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'completed' with OTP verification`);
+    this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'closed' with OTP verification`);
     const enriched = await this.enrichTripUrls(completed);
     return this.sanitizeTripForUser(enriched, user)!;
   }
@@ -666,7 +666,7 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
 
   async cancelTrip(id: number | string, reason?: string): Promise<Trip> {
     const trip = await this.getTripById(id);
-    if (trip.status === 'completed') {
+    if (trip.status === 'closed' || trip.status === 'completed') {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: 'Completed trips cannot be cancelled.',
@@ -685,7 +685,7 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
    */
   async getTripReport(id: number | string, user?: any) {
     const trip = await this.getTripById(id, user);
-    const isClosed = trip.status === 'completed';
+    const isClosed = trip.status === 'closed' || trip.status === 'completed';
 
     if (!isClosed) {
       return {

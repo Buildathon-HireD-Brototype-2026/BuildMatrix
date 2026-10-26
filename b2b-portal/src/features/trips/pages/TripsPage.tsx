@@ -125,13 +125,13 @@ function TripsContent({ companyId }: { companyId: number }) {
   const [attempt, setAttempt] = useState(0);
 
   // Filters & Search
-  const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'assigned' | 'unassigned' | 'completed' | 'cancelled'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'assigned' | 'unassigned' | 'closed' | 'completed' | 'cancelled'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 6;
 
   useEffect(() => {
-    if (searchParams.get('status') === 'completed') setStatusFilter('completed');
+    if (searchParams.get('status') === 'completed' || searchParams.get('status') === 'closed') setStatusFilter('closed');
   }, [searchParams]);
 
   useEffect(() => {
@@ -185,7 +185,7 @@ function TripsContent({ companyId }: { companyId: number }) {
       if (s === 'ongoing' || s === 'at_risk' || s === 'on_time') ongoing++;
       else if (s === 'assigned' || s === 'scheduled') assigned++;
       else if (s === 'unassigned') unassigned++;
-      else if (s === 'completed') completed++;
+      else if (s === 'completed' || s === 'closed') completed++;
       else if (s === 'cancelled') cancelled++;
     });
 
@@ -204,6 +204,8 @@ function TripsContent({ companyId }: { companyId: number }) {
           if (s !== 'ongoing' && s !== 'at_risk' && s !== 'on_time') return false;
         } else if (statusFilter === 'assigned') {
           if (s !== 'assigned' && s !== 'scheduled') return false;
+        } else if (statusFilter === 'closed' || statusFilter === 'completed') {
+          if (s !== 'closed' && s !== 'completed') return false;
         } else if (s !== statusFilter) {
           return false;
         }
@@ -332,7 +334,7 @@ function TripsContent({ companyId }: { companyId: number }) {
                   { id: 'ongoing', label: 'In Transit', count: metrics.ongoing },
                   { id: 'assigned', label: 'Scheduled', count: metrics.assigned },
                   { id: 'unassigned', label: 'Pending Driver', count: metrics.unassigned },
-                  { id: 'completed', label: 'Completed', count: metrics.completed },
+                  { id: 'closed', label: 'Closed', count: metrics.completed },
                   { id: 'cancelled', label: 'Cancelled', count: metrics.cancelled },
                 ] as const
               ).map((tab) => (
@@ -531,7 +533,7 @@ function TripCard({ trip }: { trip: CompanyTrip }) {
             className="company-orders-button company-order-view-btn"
             aria-label={`View details for Trip #${tripRef}`}
           >
-            <span>{statusNorm === 'completed' ? 'View Trip Report' : 'Track & Details'}</span>
+            <span>{(statusNorm === 'completed' || statusNorm === 'closed') ? 'View Trip Report' : 'Track & Details'}</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
