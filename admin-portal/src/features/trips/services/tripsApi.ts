@@ -84,6 +84,21 @@ export class TripsApi {
   }
 
   /**
+   * Override trip ETA or duration for an active trip (Admin).
+   * Endpoint: PATCH /api/v1/admin/trips/:id/eta
+   */
+  async updateTripEta(
+    id: number | string,
+    payload: { eta?: string; estimated_duration_minutes?: number; notes?: string },
+  ): Promise<AdminTrip> {
+    const res = await apiClient.patch<ApiResponse<AdminTrip> | AdminTrip>(`/admin/trips/${id}/eta`, payload);
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as AdminTrip;
+  }
+
+  /**
    * Start a trip (transitions status from 'assigned' to 'ongoing').
    * Endpoint: POST /api/v1/admin/trips/:id/start
    */

@@ -1,10 +1,11 @@
 import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, BadRequestException } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
-import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
+import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { ResponseUtil } from '../../../shared/utils/response.util';
 import { TRIPS_ROUTES } from '../routes/trips.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -93,13 +94,28 @@ export class TripsController {
     };
   }
 
+  @Patch(TRIPS_ROUTES.ETA)
+  @Roles('admin', 'manager')
+  async overrideTripEta(
+    @Param('id') id: string,
+    @Body() dto: UpdateTripEtaDto,
+    @Req() req: any,
+  ) {
+    const data = await this.tripsService.updateTripEta(id, dto, req?.user);
+    return ResponseUtil.success(data, MESSAGES.TRIPS.ETA_UPDATED);
+  }
+
   @Patch(TRIPS_ROUTES.BY_ID)
   @Roles('admin', 'manager')
   async updateTrip(
     @Param('id') id: string,
-    @Body() dto: UpdateTripAmountDto,
+    @Body() dto: any,
     @Req() req: any,
   ) {
+    if ((dto.eta !== undefined || dto.estimated_duration_minutes !== undefined) && dto.trip_amount === undefined) {
+      const data = await this.tripsService.updateTripEta(id, dto, req?.user);
+      return ResponseUtil.success(data, MESSAGES.TRIPS.ETA_UPDATED);
+    }
     const data = await this.tripsService.updateTripAmount(id, dto, req?.user);
     return {
       message: MESSAGES.TRIPS.AMOUNT_UPDATED,

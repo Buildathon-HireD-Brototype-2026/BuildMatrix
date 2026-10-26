@@ -5,6 +5,7 @@ import { Button } from '../../../components/common/Button';
 import { TripStatusBadge } from '../components/TripStatusBadge';
 import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
 import { EditTripAmountModal } from '../components/EditTripAmountModal';
+import { EditTripEtaModal } from '../components/EditTripEtaModal';
 import { tripsApi } from '../services/tripsApi';
 import { AdminTrip } from '../types';
 import { ROUTES } from '../../../app/config';
@@ -52,6 +53,7 @@ export const TripDetailsPage: React.FC = () => {
   const [isNotFound, setIsNotFound] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isEditAmountModalOpen, setIsEditAmountModalOpen] = useState(false);
+  const [isEditEtaModalOpen, setIsEditEtaModalOpen] = useState(false);
 
   const loadTrip = useCallback(async () => {
     if (!id || !id.trim()) {
@@ -206,25 +208,38 @@ export const TripDetailsPage: React.FC = () => {
         <div className="lg:col-span-2 space-y-6">
           {/* Route Corridor Card */}
           <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-border">
+            <div className="flex items-center justify-between pb-2 border-b border-border gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-[20px]">explore</span>
                 <h3 className="font-title-md font-bold text-on-surface">Transit Corridor</h3>
               </div>
-              {(trip.estimated_distance_km || trip.estimated_duration_minutes) && (
-                <div className="flex items-center gap-2 text-xs">
-                  {trip.estimated_distance_km && (
-                    <span className="px-2.5 py-1 rounded-md bg-surface-container font-mono font-medium text-on-surface border border-border">
-                      {trip.estimated_distance_km} km
-                    </span>
-                  )}
-                  {trip.estimated_duration_minutes && (
-                    <span className="px-2.5 py-1 rounded-md bg-surface-container font-mono font-medium text-on-surface border border-border">
-                      ~{formatDuration(trip.estimated_duration_minutes)}
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center gap-2 text-xs">
+                {(trip.estimated_distance_km || trip.estimated_duration_minutes) && (
+                  <>
+                    {trip.estimated_distance_km && (
+                      <span className="px-2.5 py-1 rounded-md bg-surface-container font-mono font-medium text-on-surface border border-border">
+                        {trip.estimated_distance_km} km
+                      </span>
+                    )}
+                    {trip.estimated_duration_minutes && (
+                      <span className="px-2.5 py-1 rounded-md bg-surface-container font-mono font-medium text-on-surface border border-border">
+                        ~{formatDuration(trip.estimated_duration_minutes)}
+                      </span>
+                    )}
+                  </>
+                )}
+                {!['completed', 'cancelled'].includes(statusLower) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsEditEtaModalOpen(true)}
+                    leftIcon={<span className="material-symbols-outlined text-[14px]">schedule</span>}
+                    className="h-7 px-2.5 text-xs font-semibold"
+                  >
+                    Override ETA
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="space-y-4 pl-1">
@@ -532,26 +547,39 @@ export const TripDetailsPage: React.FC = () => {
                 <span className="material-symbols-outlined text-primary text-[20px]">payments</span>
                 <h3 className="font-title-md font-bold text-on-surface">Trip Fare & Billing</h3>
               </div>
-              {!['completed', 'cancelled'].includes(statusLower) && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setIsEditAmountModalOpen(true)}
-                  leftIcon={<span className="material-symbols-outlined text-[14px]">edit</span>}
-                  className="h-7 px-2.5 text-xs font-semibold"
-                >
-                  Edit Fare
-                </Button>
-              )}
-              {statusLower === 'completed' && (
-                <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium border border-border"
-                  title="Trip is closed. The finalized trip amount remains unchanged."
-                >
-                  <span className="material-symbols-outlined text-[13px]">lock</span>
-                  <span>Finalized Fare</span>
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {!['completed', 'cancelled'].includes(statusLower) && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsEditEtaModalOpen(true)}
+                      leftIcon={<span className="material-symbols-outlined text-[14px]">schedule</span>}
+                      className="h-7 px-2.5 text-xs font-semibold"
+                    >
+                      Override ETA
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsEditAmountModalOpen(true)}
+                      leftIcon={<span className="material-symbols-outlined text-[14px]">edit</span>}
+                      className="h-7 px-2.5 text-xs font-semibold"
+                    >
+                      Edit Fare
+                    </Button>
+                  </>
+                )}
+                {statusLower === 'completed' && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-xs font-medium border border-border"
+                    title="Trip is closed. The finalized trip amount remains unchanged."
+                  >
+                    <span className="material-symbols-outlined text-[13px]">lock</span>
+                    <span>Finalized Fare</span>
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="p-4 rounded-xl bg-surface-container/60 dark:bg-surface-container/30 border border-border space-y-3">
@@ -706,6 +734,13 @@ export const TripDetailsPage: React.FC = () => {
         isOpen={isEditAmountModalOpen}
         trip={trip}
         onClose={() => setIsEditAmountModalOpen(false)}
+        onSuccess={() => loadTrip()}
+      />
+
+      <EditTripEtaModal
+        isOpen={isEditEtaModalOpen}
+        trip={trip}
+        onClose={() => setIsEditEtaModalOpen(false)}
         onSuccess={() => loadTrip()}
       />
     </PageContainer>

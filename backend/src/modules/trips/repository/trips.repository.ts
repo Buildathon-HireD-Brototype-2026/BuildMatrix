@@ -661,6 +661,46 @@ export class TripsRepository {
     return updatedTrip || null;
   }
 
+  async updateTripEta(
+    id: number | string,
+    eta?: Date | string | null,
+    durationMinutes?: number | null,
+    notes?: string,
+  ): Promise<Trip | null> {
+    const isNum = !isNaN(Number(id));
+    const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
+
+    const existing = await this.findById(id);
+    if (!existing) return null;
+
+    let updatedNotes = existing.notes;
+    if (notes && notes.trim()) {
+      updatedNotes = existing.notes
+        ? `${existing.notes} | ETA override note: ${notes.trim()}`
+        : notes.trim();
+    }
+
+    const query = `
+      UPDATE trips
+      SET eta = COALESCE($2, eta),
+          estimated_duration_minutes = COALESCE($3, estimated_duration_minutes),
+          notes = COALESCE($4, notes),
+          updated_at = NOW()
+      WHERE ${whereId}
+      RETURNING id
+    `;
+
+    const res = await pool.query(query, [
+      String(id),
+      eta ? new Date(eta) : null,
+      durationMinutes != null ? Number(durationMinutes) : null,
+      notes && notes.trim() ? updatedNotes : null,
+    ]);
+
+    if (!res.rows[0]) return null;
+    return this.findById(res.rows[0].id);
+  }
+
   async startTrip(id: number | string, startSelfieUrl?: string): Promise<Trip | null> {
     const isNum = !isNaN(Number(id));
     const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
