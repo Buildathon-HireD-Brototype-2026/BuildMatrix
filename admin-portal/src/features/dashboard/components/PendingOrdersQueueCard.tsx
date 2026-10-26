@@ -11,6 +11,43 @@ export interface PendingOrdersQueueCardProps {
   onOrderActionCompleted?: () => void;
 }
 
+function formatScheduleDate(dateStr?: string | null): string {
+  if (!dateStr) return 'Flexible';
+  try {
+    const str = String(dateStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      const [y, m, d] = str.split('-').map(Number);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      if (months[m - 1]) return `${d} ${months[m - 1]} ${y}`;
+    }
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    return dateStr;
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatScheduleTime(timeStr?: string | null): string {
+  if (!timeStr) return '';
+  try {
+    const str = String(timeStr).trim();
+    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(str)) {
+      const parts = str.split(':');
+      const hours = parseInt(parts[0], 10);
+      const minutes = parts[1];
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      const h12 = hours % 12 || 12;
+      return `${h12}:${minutes} ${ampm}`;
+    }
+    return timeStr;
+  } catch {
+    return timeStr;
+  }
+}
+
 export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
   orders = [],
   onOrderActionCompleted,
@@ -28,7 +65,7 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
               Pending Orders Inbox
             </h2>
             {orders.length > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm font-bold text-[11px]">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm font-bold text-[11px]">
                 {orders.length} Awaiting Review
               </span>
             )}
@@ -60,7 +97,7 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
             </p>
           </div>
         ) : (
-          <table className="w-full text-left font-body-md text-[13px] min-w-[800px]">
+          <table className="w-full text-left font-body-md text-[13px] min-w-[840px]">
             <thead className="bg-surface-container-low text-on-surface-variant font-label-sm uppercase tracking-wider text-[11px] border-b border-border">
               <tr>
                 <th scope="col" className="py-3.5 px-6 font-semibold">
@@ -88,6 +125,8 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
                 const orderNum = order.order_number || `#ORD-${order.id}`;
                 const companyName = order.company_name || 'B2B Client';
                 const estAmount = order.estimated_amount ? formatCurrency(Number(order.estimated_amount)) : 'TBD';
+                const formattedDate = formatScheduleDate(order.requested_date);
+                const formattedTime = formatScheduleTime(order.requested_time);
 
                 return (
                   <tr
@@ -103,19 +142,19 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 text-on-surface font-medium truncate max-w-[160px]">
+                    <td className="py-4 px-4 text-on-surface font-medium truncate max-w-[180px]">
                       {companyName}
                     </td>
 
-                    <td className="py-4 px-4 text-on-surface-variant max-w-[220px]">
+                    <td className="py-4 px-4 text-on-surface-variant max-w-[300px]">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="truncate max-w-[95px]" title={order.pickup_location}>
+                        <span className="truncate max-w-[130px]" title={order.pickup_location}>
                           {order.pickup_location}
                         </span>
                         <span className="material-symbols-outlined text-[14px] text-outline">
                           trending_flat
                         </span>
-                        <span className="truncate max-w-[95px] text-on-surface font-medium" title={order.drop_location}>
+                        <span className="truncate max-w-[130px] text-on-surface font-medium" title={order.drop_location}>
                           {order.drop_location}
                         </span>
                       </div>
@@ -124,9 +163,11 @@ export const PendingOrdersQueueCard: React.FC<PendingOrdersQueueCardProps> = ({
                     <td className="py-4 px-4 text-on-surface-variant text-xs">
                       <div className="flex flex-col">
                         <span className="font-medium text-on-surface">
-                          {order.requested_date}
+                          {formattedDate}
                         </span>
-                        <span className="text-[11px] text-outline">{order.requested_time}</span>
+                        {formattedTime && (
+                          <span className="text-[11px] text-outline font-telemetry-num">{formattedTime}</span>
+                        )}
                       </div>
                     </td>
 

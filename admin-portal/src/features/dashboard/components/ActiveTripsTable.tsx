@@ -30,6 +30,11 @@ export const ActiveTripsTable: React.FC<ActiveTripsTableProps> = ({
     if (elapsedMinutes < 60) return `${elapsedMinutes}m`;
     const hours = Math.floor(elapsedMinutes / 60);
     const mins = elapsedMinutes % 60;
+    if (hours >= 24) {
+      const days = Math.floor(hours / 24);
+      const remHours = hours % 24;
+      return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
+    }
     return `${hours}h ${mins}m`;
   };
 
@@ -91,7 +96,7 @@ export const ActiveTripsTable: React.FC<ActiveTripsTableProps> = ({
             </p>
           </div>
         ) : (
-          <table className="w-full text-left font-body-md text-[13px] min-w-[840px]">
+          <table className="w-full text-left font-body-md text-[13px] min-w-[880px]">
             <thead className="bg-surface-container-low text-on-surface-variant font-label-sm uppercase tracking-wider text-[11px] border-b border-border">
               <tr>
                 <th scope="col" className="py-3.5 px-6 font-semibold">
@@ -147,19 +152,19 @@ export const ActiveTripsTable: React.FC<ActiveTripsTableProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 text-on-surface font-medium truncate max-w-[160px]">
+                    <td className="py-4 px-4 text-on-surface font-medium truncate max-w-[180px]">
                       {companyName}
                     </td>
 
-                    <td className="py-4 px-4 text-on-surface-variant max-w-[220px]">
+                    <td className="py-4 px-4 text-on-surface-variant max-w-[300px]">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="truncate max-w-[95px] text-on-surface-variant" title={origin}>
+                        <span className="truncate max-w-[130px] text-on-surface-variant" title={origin}>
                           {origin}
                         </span>
                         <span className="material-symbols-outlined text-[14px] text-outline">
                           trending_flat
                         </span>
-                        <span className="truncate max-w-[95px] text-on-surface font-medium" title={dest}>
+                        <span className="truncate max-w-[130px] text-on-surface font-medium" title={dest}>
                           {dest}
                         </span>
                       </div>
@@ -170,7 +175,7 @@ export const ActiveTripsTable: React.FC<ActiveTripsTableProps> = ({
                         <span className="material-symbols-outlined text-[16px] text-outline">
                           account_circle
                         </span>
-                        <span className="truncate max-w-[120px]">{driverName}</span>
+                        <span className="truncate max-w-[140px]">{driverName}</span>
                       </div>
                     </td>
 

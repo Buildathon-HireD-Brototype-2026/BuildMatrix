@@ -46,7 +46,7 @@ export const DashboardPage: React.FC = () => {
   const currentPeriod = `${monthName} 1 – ${monthName} ${lastDay}, ${year}`;
 
   return (
-    <PageContainer>
+    <PageContainer maxWidthClass="w-full max-w-full">
       {/* Header & Dynamic Reporting Period Badge */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
         <div className="flex flex-col gap-1">
