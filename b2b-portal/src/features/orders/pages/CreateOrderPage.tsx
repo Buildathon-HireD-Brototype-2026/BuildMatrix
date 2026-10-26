@@ -415,7 +415,6 @@ function OrderForm({ companyId }: { companyId: number }) {
               aria-invalid={Boolean(errors.vehicle_type)}
               aria-describedby={errors.vehicle_type ? 'order-vehicle-error' : undefined}
             >
-              <option value="">No preference</option>
               <option value="sedan">Sedan</option>
               <option value="suv">SUV</option>
               <option value="van">Van</option>
@@ -469,17 +468,6 @@ function OrderForm({ companyId }: { companyId: number }) {
             value={values.contact_phone}
             onChange={e => setField('contact_phone', e.target.value)}
             error={errors.contact_phone}
-          />
-
-          <Field
-            label="Receiver phone"
-            name="receiver_phone"
-            icon={<Phone size={18} />}
-            type="tel"
-            placeholder="e.g. 9876543211"
-            value={values.receiver_phone || ''}
-            onChange={e => setField('receiver_phone', e.target.value)}
-            error={errors.receiver_phone}
           />
 
           <div className="field order-wide">

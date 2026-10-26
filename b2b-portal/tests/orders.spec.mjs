@@ -147,11 +147,14 @@ test('valid submission trims values, converts local pickup time to UTC, and disp
   });
   const form = await openCreate(page);
   await fillRequired(form, { pickupAddress: `  ${pickup}  `, deliveryAddress: `  ${delivery}  ` });
-  await form.getByLabel(/^Vehicle type/).selectOption('van');
+  await expect(form.getByLabel(/Receiver phone/i)).toHaveCount(0);
+  const vehicleSelect = form.getByLabel(/^Vehicle type/);
+  await expect(vehicleSelect.locator('option')).toHaveText(['Sedan', 'SUV', 'Van', 'Bus', 'Truck']);
+  await expect(vehicleSelect.locator('option', { hasText: /No preference/i })).toHaveCount(0);
+  await vehicleSelect.selectOption('van');
   await form.getByLabel(/^Passenger count/).fill('3');
   await form.getByLabel(/^Contact person/).fill('  Priya Sharma  ');
   await form.getByLabel(/^Contact phone/).fill('  9876543210  ');
-  await form.getByLabel(/^Receiver phone/).fill('  9876543211  ');
   await form.getByLabel(/^Notes/).fill('  Call before arrival.  ');
   await form.getByRole('button', { name: 'Submit Order', exact: true }).click();
   await expect(page).toHaveURL(/\/orders$/);
@@ -169,7 +172,6 @@ test('valid submission trims values, converts local pickup time to UTC, and disp
     passenger_count: 3,
     contact_person: 'Priya Sharma',
     contact_phone: '9876543210',
-    receiver_phone: '9876543211',
     notes: 'Call before arrival.',
   });
   expect(requests.findIndex(request => request.method === 'GET')).toBeGreaterThan(requests.findIndex(request => request.method === 'POST'));
