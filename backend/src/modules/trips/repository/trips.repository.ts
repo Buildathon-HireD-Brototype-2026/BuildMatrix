@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PoolClient } from 'pg';
 import { pool } from '../../../shared/database/pool';
 import { Trip } from '../model/trips.model';
 import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
@@ -744,6 +745,7 @@ export class TripsRepository {
       platform_share_amount?: number;
       company_share_amount?: number;
     },
+    client?: PoolClient,
   ): Promise<Trip | null> {
     const isNum = !isNaN(Number(id));
     const whereId = isNum ? '(id::text = $1 OR trip_number = $1)' : 'trip_number = $1';
@@ -762,7 +764,8 @@ export class TripsRepository {
       WHERE ${whereId}
       RETURNING *
     `;
-    const res = await pool.query<Trip>(query, [
+    const runner = client || pool;
+    const res = await runner.query<Trip>(query, [
       String(id),
       closureSelfieUrl || null,
       shares?.driver_share_percent ?? null,
@@ -771,6 +774,22 @@ export class TripsRepository {
       shares?.platform_share_amount ?? shares?.company_share_amount ?? null,
     ]);
     return res.rows[0] || null;
+  }
+
+  async completeTripWithClient(
+    client: PoolClient,
+    id: number | string,
+    closureSelfieUrl?: string,
+    shares?: {
+      driver_share_percent?: number;
+      platform_share_percent?: number;
+      company_share_percent?: number;
+      driver_share_amount?: number;
+      platform_share_amount?: number;
+      company_share_amount?: number;
+    },
+  ): Promise<Trip | null> {
+    return this.completeTrip(id, closureSelfieUrl, shares, client);
   }
 
   async cancelTrip(id: number | string, reason?: string): Promise<Trip | null> {

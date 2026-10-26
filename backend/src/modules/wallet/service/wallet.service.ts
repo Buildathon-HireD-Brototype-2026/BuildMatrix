@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { PoolClient } from 'pg';
 import { WalletRepository } from '../repository/wallet.repository';
 import { CreditWalletDto, DebitWalletDto } from '../validation/wallet.dto';
 import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
@@ -54,12 +55,14 @@ export class WalletService {
     return { wallet, transactions };
   }
 
-  async creditWallet(dto: CreditWalletDto): Promise<WalletTransaction> {
+  async creditWallet(dto: CreditWalletDto, client?: PoolClient): Promise<WalletTransaction> {
     const driverId = Number(dto.driver_id);
     const amount = Number(dto.amount);
     const tripId = dto.trip_id !== undefined && dto.trip_id !== null ? Number(dto.trip_id) : undefined;
 
-    const wallet = await this.walletRepository.findByDriverId(driverId);
+    const wallet = client
+      ? await this.walletRepository.findByDriverId(driverId, client)
+      : await this.walletRepository.findByDriverId(driverId);
     if (!wallet) {
       throw new BadRequestException({
         code: ERROR_CODES.NOT_FOUND,
@@ -67,17 +70,31 @@ export class WalletService {
       });
     }
 
-    const transaction = await this.walletRepository.addTransaction(
-      wallet.id,
-      'credit',
-      amount,
-      dto.description || 'Wallet credit',
-      tripId,
-    );
+    const transaction = client
+      ? await this.walletRepository.addTransaction(
+          wallet.id,
+          'credit',
+          amount,
+          dto.description || 'Wallet credit',
+          tripId,
+          undefined,
+          client,
+        )
+      : await this.walletRepository.addTransaction(
+          wallet.id,
+          'credit',
+          amount,
+          dto.description || 'Wallet credit',
+          tripId,
+        );
     this.logger.log(
       `[Payout Processing] Credited ₹${amount} to Driver ${driverId} wallet (Trip ID: ${tripId || 'N/A'})`,
     );
     return transaction;
+  }
+
+  async creditWalletWithClient(client: PoolClient, dto: CreditWalletDto): Promise<WalletTransaction> {
+    return this.creditWallet(dto, client);
   }
 
   async debitWallet(dto: DebitWalletDto): Promise<WalletTransaction> {
