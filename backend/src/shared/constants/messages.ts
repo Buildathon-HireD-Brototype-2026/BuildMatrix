@@ -76,6 +76,7 @@ export abstract class Messages {
     DRIVER_ASSIGNED: 'Driver assigned successfully',
     DRIVER_REASSIGNED: 'Driver reassigned successfully',
     AMOUNT_UPDATED: 'Trip amount updated successfully',
+    ETA_UPDATED: 'Trip ETA updated successfully',
     CANNOT_REASSIGN_ONGOING: 'Driver reassignment is not allowed once the trip has started unless explicitly supported by business rules.',
     CANNOT_UPDATE_COMPLETED_AMOUNT: 'Cannot update trip amount. The trip has already been closed and finalized.',
   });

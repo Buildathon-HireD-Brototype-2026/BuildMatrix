@@ -340,6 +340,13 @@ function TripDetailsContent({
                   {trip.requested_time ? String(trip.requested_time).slice(0, 5) : 'Anytime'}
                 </div>
               </div>
+
+              <div>
+                <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>Estimated Arrival (ETA)</div>
+                <div style={{ fontSize: '14px', fontWeight: 600, marginTop: '2px', color: trip.eta ? 'var(--primary, #0284c7)' : 'inherit' }}>
+                  {trip.eta ? formatScheduleDate(trip.eta) : 'Dynamic corridor'}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -467,6 +474,11 @@ function TripDetailsContent({
                   {trip.start_time
                     ? `Transit began at ${formatScheduleDate(trip.start_time)}`
                     : 'Awaiting departure'}
+                  {trip.eta && (
+                    <div style={{ marginTop: '4px', color: isOngoing ? 'var(--primary, #0284c7)' : 'var(--on-surface-variant)', fontWeight: isOngoing ? 600 : 400 }}>
+                      Expected Arrival (ETA): {formatScheduleDate(trip.eta)}
+                    </div>
+                  )}
                 </div>
               </div>
 

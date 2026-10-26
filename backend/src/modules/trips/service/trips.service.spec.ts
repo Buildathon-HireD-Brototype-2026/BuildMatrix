@@ -87,6 +87,15 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           notes: notes || mockTrip.notes,
         });
       }),
+      updateTripEta: jest.fn().mockImplementation((id: number, eta?: Date | string | null, durationMinutes?: number | null, notes?: string) => {
+        return Promise.resolve({
+          ...mockTrip,
+          id,
+          eta: eta ? new Date(eta) : mockTrip.eta,
+          estimated_duration_minutes: durationMinutes != null ? durationMinutes : mockTrip.estimated_duration_minutes,
+          notes: notes || mockTrip.notes,
+        });
+      }),
     };
 
     mockOtpsService = {
@@ -271,6 +280,158 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       });
 
       await expect(service.updateTripAmount(101, { trip_amount: -100 })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Admin Manual ETA & Duration Manual Override (PRD B-04)', () => {
+    it('should allow admin to override ETA and duration on an unassigned trip', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'unassigned',
+      });
+
+      const targetEta = '2026-10-26T16:30:00.000Z';
+      const result = await service.updateTripEta(101, {
+        eta: targetEta,
+        estimated_duration_minutes: 55,
+        notes: 'Adjusted for rainy conditions',
+      });
+
+      expect(mockTripsRepo.updateTripEta).toHaveBeenCalledWith(
+        101,
+        new Date(targetEta),
+        55,
+        'Adjusted for rainy conditions',
+      );
+      expect(result).toBeDefined();
+    });
+
+    it('should allow admin to override ETA and duration on an assigned trip before departure', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'assigned',
+        driver_id: 7,
+      });
+
+      const targetEta = '2026-10-26T18:00:00.000Z';
+      const result = await service.updateTripEta(101, {
+        eta: targetEta,
+        estimated_duration_minutes: 40,
+      });
+
+      expect(mockTripsRepo.updateTripEta).toHaveBeenCalledWith(
+        101,
+        new Date(targetEta),
+        40,
+        undefined,
+      );
+      expect(result).toBeDefined();
+    });
+
+    it('should allow admin to override ETA while trip is ongoing (mid-transit)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'ongoing',
+        driver_id: 7,
+      });
+
+      const targetEta = '2026-10-26T20:15:00.000Z';
+      const result = await service.updateTripEta(101, {
+        eta: targetEta,
+        estimated_duration_minutes: 90,
+        notes: 'Heavy traffic congestion on NH-66 bypass',
+      });
+
+      expect(mockTripsRepo.updateTripEta).toHaveBeenCalledWith(
+        101,
+        new Date(targetEta),
+        90,
+        'Heavy traffic congestion on NH-66 bypass',
+      );
+      expect(result).toBeDefined();
+    });
+
+    it('should allow updating only ETA without changing duration', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'ongoing',
+      });
+
+      const targetEta = '2026-10-26T19:00:00.000Z';
+      await service.updateTripEta(101, { eta: targetEta });
+
+      expect(mockTripsRepo.updateTripEta).toHaveBeenCalledWith(
+        101,
+        new Date(targetEta),
+        null,
+        undefined,
+      );
+    });
+
+    it('should allow updating only duration without changing ETA', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'assigned',
+      });
+
+      await service.updateTripEta(101, { estimated_duration_minutes: 35 });
+
+      expect(mockTripsRepo.updateTripEta).toHaveBeenCalledWith(
+        101,
+        null,
+        35,
+        undefined,
+      );
+    });
+
+    it('should reject updating ETA once the trip is completed (closed)', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'completed',
+      });
+
+      await expect(
+        service.updateTripEta(101, { eta: '2026-10-26T20:00:00.000Z', estimated_duration_minutes: 60 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject updating ETA if the trip is cancelled', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'cancelled',
+      });
+
+      await expect(
+        service.updateTripEta(101, { eta: '2026-10-26T20:00:00.000Z' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject when neither ETA nor duration is provided', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'ongoing',
+      });
+
+      await expect(service.updateTripEta(101, {})).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject invalid ETA date format', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'ongoing',
+      });
+
+      await expect(service.updateTripEta(101, { eta: 'invalid-date-format' })).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject duration less than 1 minute', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        status: 'ongoing',
+      });
+
+      await expect(service.updateTripEta(101, { estimated_duration_minutes: 0 })).rejects.toThrow(BadRequestException);
+      await expect(service.updateTripEta(101, { estimated_duration_minutes: -15 })).rejects.toThrow(BadRequestException);
     });
   });
 
