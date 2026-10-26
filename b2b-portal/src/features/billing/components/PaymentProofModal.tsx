@@ -11,6 +11,7 @@ import {
   Eye,
   ExternalLink,
   Download,
+  RotateCcw,
 } from 'lucide-react';
 import { companyInvoicesService } from '../services/companyInvoices.service';
 import type { CompanyInvoiceDetails } from '../types';
@@ -29,13 +30,22 @@ export function PaymentProofModal({
   onClose,
   onSuccess,
 }: PaymentProofModalProps) {
+  const isRejected =
+    (invoice.payment_status === 'pending' || invoice.payment_status === 'unpaid') &&
+    Boolean(invoice.payment_notes && invoice.payment_reference);
+  const isPaymentSubmitted =
+    invoice.payment_status === 'payment_submitted' || invoice.payment_status === 'in_progress';
+
   const [utrNumber, setUtrNumber] = useState(invoice.payment_reference || '');
   const [paymentDate, setPaymentDate] = useState(
     invoice.payment_date
       ? String(invoice.payment_date).slice(0, 10)
       : new Date().toISOString().slice(0, 10),
   );
-  const [paymentNotes, setPaymentNotes] = useState(invoice.payment_notes || '');
+  // Do not prefill client remarks with admin's rejection notes
+  const [paymentNotes, setPaymentNotes] = useState(
+    isRejected ? '' : (invoice.payment_notes || ''),
+  );
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -179,10 +189,16 @@ export function PaymentProofModal({
           <div className="payment-modal-header">
             <div>
               <h2 id="modal-title" className="payment-modal-title">
-                Submit Payment Proof
+                {isRejected
+                  ? 'Resubmit Payment Proof'
+                  : isPaymentSubmitted
+                  ? 'Update Payment Proof'
+                  : 'Submit Payment Proof'}
               </h2>
               <p className="payment-modal-subtitle">
-                Record corporate offline transfer for Invoice <strong>{invoice.invoice_number}</strong> (Payable: <strong>{totalFormatted}</strong>)
+                {isRejected
+                  ? `Correct and resubmit bank remittance for Invoice ${invoice.invoice_number} (Payable: ${totalFormatted})`
+                  : `Record corporate offline transfer for Invoice ${invoice.invoice_number} (Payable: ${totalFormatted})`}
               </p>
             </div>
             <button
@@ -195,6 +211,34 @@ export function PaymentProofModal({
               <X size={20} />
             </button>
           </div>
+
+          {isRejected && (
+            <div
+              style={{
+                margin: '14px 24px 0 24px',
+                background: 'color-mix(in srgb, #ef4444 10%, var(--surface))',
+                border: '1px solid color-mix(in srgb, #ef4444 35%, var(--border))',
+                borderRadius: '10px',
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+              }}
+            >
+              <AlertCircle size={20} style={{ color: '#ef4444', flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#ef4444' }}>
+                  Previous Submission Declined by Finance Administrator
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--on-surface)', marginTop: '4px' }}>
+                  <strong>Admin Reason: </strong>"{invoice.payment_notes}"
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
+                  Please verify that your Transaction ID / Number matches the bank counterfoil and upload a clearer receipt if requested.
+                </div>
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="payment-modal-error" role="alert">
@@ -468,13 +512,22 @@ export function PaymentProofModal({
               <button
                 type="submit"
                 className="company-orders-button"
-                style={{ background: 'var(--primary, #6366f1)', color: '#ffffff' }}
+                style={{
+                  background: isRejected ? '#ef4444' : 'var(--primary, #6366f1)',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                }}
                 disabled={submitting}
               >
                 {submitting ? (
                   <>
                     <Loader2 size={16} className="spin" />
-                    Submitting Payment Proof...
+                    {isRejected ? 'Resubmitting Proof...' : 'Submitting Payment Proof...'}
+                  </>
+                ) : isRejected ? (
+                  <>
+                    <RotateCcw size={16} />
+                    Resubmit for Verification
                   </>
                 ) : (
                   <>

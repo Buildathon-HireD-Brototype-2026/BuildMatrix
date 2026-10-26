@@ -19,6 +19,16 @@ export const InvoiceStatusBadge: React.FC<InvoiceStatusBadgeProps> = ({ status, 
       variant: 'warning',
       dot: true,
     },
+    rejected: {
+      label: 'Payment Proof Declined',
+      variant: 'error',
+      dot: true,
+    },
+    declined: {
+      label: 'Payment Proof Declined',
+      variant: 'error',
+      dot: true,
+    },
     in_progress: {
       label: 'Payment Submitted (Awaiting Verification)',
       variant: 'primary',

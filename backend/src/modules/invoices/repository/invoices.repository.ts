@@ -550,6 +550,8 @@ export class InvoicesRepository {
              payment_receipt_path = COALESCE($8, payment_receipt_path),
              payment_notes = $9,
              payment_submitted_at = CURRENT_TIMESTAMP,
+             payment_verified_by = NULL,
+             payment_verified_at = NULL,
              updated_at = CURRENT_TIMESTAMP
        WHERE id = $10
        RETURNING *

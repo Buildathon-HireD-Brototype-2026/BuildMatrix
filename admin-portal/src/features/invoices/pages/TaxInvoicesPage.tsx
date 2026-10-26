@@ -311,12 +311,19 @@ export const TaxInvoicesPage: React.FC = () => {
                     inv.payment_status === 'in_progress' ||
                     inv.payment_status === 'payment_submitted';
                   const isPaid = inv.payment_status === 'paid';
+                  const isRejected =
+                    (inv.payment_status === 'pending' || (inv.payment_status as string) === 'unpaid') &&
+                    Boolean(inv.payment_notes && inv.payment_reference);
 
                   return (
                     <tr
                       key={`inv-${inv.id}`}
                       className={`hover:bg-surface-variant/20 transition-colors group ${
-                        isSubmitted ? 'bg-amber-500/5' : ''
+                        isSubmitted
+                          ? 'bg-amber-500/5'
+                          : isRejected
+                          ? 'bg-red-500/5'
+                          : ''
                       }`}
                     >
                       {/* Invoice No & Date */}
@@ -376,7 +383,7 @@ export const TaxInvoicesPage: React.FC = () => {
 
                       {/* Status Badge */}
                       <td className="py-3.5 px-4">
-                        <InvoiceStatusBadge status={inv.payment_status} />
+                        <InvoiceStatusBadge status={isRejected ? 'rejected' : inv.payment_status} />
                       </td>
 
                       {/* Transaction ID / Number */}
@@ -389,6 +396,14 @@ export const TaxInvoicesPage: React.FC = () => {
                             <span className="text-[10px] text-on-surface-variant block">
                               {inv.payment_bank_name || 'Bank Transfer'}
                             </span>
+                            {isRejected && (
+                              <span
+                                className="text-[10px] text-error font-medium block mt-0.5 truncate max-w-[180px]"
+                                title={inv.payment_notes || undefined}
+                              >
+                                Reason: {inv.payment_notes}
+                              </span>
+                            )}
                           </div>
                         ) : isPaid ? (
                           <span className="text-[11px] text-teal-600 dark:text-teal-400 font-medium">
@@ -417,6 +432,20 @@ export const TaxInvoicesPage: React.FC = () => {
                               }
                             >
                               Verify Payment
+                            </Button>
+                          ) : isRejected ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setSelectedInvoiceForVerify(inv)}
+                              className="border-error/40 text-error hover:bg-error-container/20"
+                              leftIcon={
+                                <span className="material-symbols-outlined text-[16px]">
+                                  history
+                                </span>
+                              }
+                            >
+                              Declined
                             </Button>
                           ) : isPaid ? (
                             <Button

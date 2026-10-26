@@ -69,6 +69,10 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
 
   if (!isOpen || !invoice) return null;
 
+  const isRejected =
+    (invoice.payment_status === 'pending' || (invoice.payment_status as string) === 'unpaid') &&
+    Boolean(invoice.payment_notes && invoice.payment_reference);
+
   const formatCurrency = (val: number | string | undefined | null) =>
     `₹${Number(val || 0).toLocaleString('en-IN', {
       minimumFractionDigits: 2,
@@ -137,6 +141,39 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
             </div>
           )}
 
+          {/* Rejection State Notice */}
+          {isRejected && (
+            <div className="bg-error-container/20 text-on-error-container p-4 rounded-xl border border-error/30 text-xs flex items-start gap-3">
+              <span className="material-symbols-outlined text-error text-[22px] shrink-0 mt-0.5">
+                cancel
+              </span>
+              <div className="flex-1">
+                <p className="font-bold text-sm text-error">
+                  Payment Proof Declined (Awaiting Client Resubmission)
+                </p>
+                <p className="mt-1 text-on-surface">
+                  <strong>Rejection Reason: </strong>"{invoice.payment_notes}"
+                </p>
+                {invoice.payment_verified_at && (
+                  <p className="text-[11px] text-on-surface-variant mt-1">
+                    Declined on {new Date(invoice.payment_verified_at).toLocaleString('en-IN')}{invoice.verified_by_name ? ` by ${invoice.verified_by_name}` : ''}.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Resubmission / Client Remarks Banner */}
+          {invoice.payment_notes && !isRejected && (
+            <div className="bg-primary/5 text-on-surface p-3.5 rounded-xl border border-primary/20 text-xs flex items-start gap-2.5">
+              <span className="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">notes</span>
+              <div>
+                <span className="font-bold block text-on-surface">Client Remarks on Resubmission:</span>
+                <span className="text-on-surface-variant mt-0.5 block">{invoice.payment_notes}</span>
+              </div>
+            </div>
+          )}
+
           {/* Invoice Summary Card */}
           <div className="bg-surface-variant/30 rounded-xl p-4 border border-border">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
@@ -152,7 +189,7 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant block">
                   Current Status
                 </span>
-                <InvoiceStatusBadge status={invoice.payment_status} />
+                <InvoiceStatusBadge status={isRejected ? 'rejected' : invoice.payment_status} />
               </div>
             </div>
 
