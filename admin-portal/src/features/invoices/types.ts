@@ -1,4 +1,4 @@
-export type StatementStatus = 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected';
+export type StatementStatus = 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected' | 'published';
 
 export interface MonthlyStatement {
   id: number;
@@ -15,6 +15,9 @@ export interface MonthlyStatement {
   created_by?: number | null;
   creator_name?: string;
   creator_email?: string;
+  published_by?: number | null;
+  published_at?: string | null;
+  publisher_name?: string;
   verification_count?: number;
   created_at: string;
   updated_at: string;

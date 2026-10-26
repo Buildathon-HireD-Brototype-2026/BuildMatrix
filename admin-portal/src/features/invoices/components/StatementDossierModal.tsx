@@ -9,6 +9,7 @@ import {
   VerificationDetailsResponse,
 } from '../types';
 import { StatementStatusBadge } from './StatementStatusBadge';
+import { StatementPublishModal } from './StatementPublishModal';
 
 const MONTH_NAMES = [
   '',
@@ -53,6 +54,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
   const [decision, setDecision] = useState<'approved' | 'rejected'>('approved');
   const [comments, setComments] = useState<string>('');
   const [regenerating, setRegenerating] = useState<boolean>(false);
+  const [isPublishOpen, setIsPublishOpen] = useState<boolean>(false);
 
   const formatCurrency = (val: number | string | undefined): string => {
     const num = Number(val || 0);
@@ -173,7 +175,8 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
     return `#STM-${String(details.id).padStart(4, '0')}`;
   }, [details]);
 
-  const isVerified = details?.status === 'verified' || details?.status === 'sent';
+  const isPublished = details?.status === 'published';
+  const isVerified = details?.status === 'verified';
   const approvedVerifications = (details?.verifications || []).filter((v) => v.status === 'approved');
   const creatorVerification = approvedVerifications[0];
   const secondVerification = approvedVerifications[1];
@@ -471,32 +474,46 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
               {/* Step 4: Company Portal Release */}
               <div
                 className={`rounded-lg p-3 border ${
-                  isVerified
-                    ? 'bg-emerald-500/10 border-emerald-500/20'
+                  isPublished
+                    ? 'bg-teal-500/10 border-teal-500/30'
+                    : isVerified
+                    ? 'bg-amber-500/10 border-amber-500/30'
                     : 'bg-surface-variant/10 border-border/40 opacity-70'
                 }`}
               >
                 <div className="flex items-center gap-2 mb-1">
                   <span
                     className={`material-symbols-outlined text-[18px] ${
-                      isVerified ? 'text-emerald-500' : 'text-on-surface-variant'
+                      isPublished
+                        ? 'text-teal-600 dark:text-teal-400'
+                        : isVerified
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-on-surface-variant'
                     }`}
                   >
-                    {isVerified ? 'cloud_done' : 'lock'}
+                    {isPublished ? 'cloud_done' : isVerified ? 'publish' : 'lock'}
                   </span>
                   <span className="text-xs font-bold text-on-surface">4. Company Portal</span>
                 </div>
                 <div className="text-[11px] leading-tight">
-                  {isVerified ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {isPublished ? (
+                    <span className="text-teal-600 dark:text-teal-400 font-semibold">
                       Published & Accessible
+                    </span>
+                  ) : isVerified ? (
+                    <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                      Ready to Publish
                     </span>
                   ) : (
                     <span className="text-on-surface-variant">Restricted from client portal</span>
                   )}
                 </div>
                 <div className="text-[10px] text-on-surface-variant/70 mt-1">
-                  {isVerified ? 'Dual sign-off complete' : 'Awaiting 2 sign-offs'}
+                  {isPublished
+                    ? (details.published_at ? `Published on ${new Date(details.published_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Released to partner')
+                    : isVerified
+                    ? 'Awaiting Admin Release'
+                    : 'Awaiting 2 sign-offs'}
                 </div>
               </div>
             </div>
@@ -666,15 +683,38 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
 
           {/* Embedded Verification Action & Audit Panel */}
           <div className="border border-border rounded-xl p-4 bg-surface-variant/20">
-            {isVerified ? (
-              <div className="flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
-                <span className="material-symbols-outlined text-2xl">verified</span>
+            {isPublished ? (
+              <div className="flex items-center gap-3 text-teal-600 dark:text-teal-400">
+                <span className="material-symbols-outlined text-2xl">cloud_done</span>
                 <div>
-                  <h4 className="text-sm font-bold">Dual-Admin Verification Complete & Authorized</h4>
+                  <h4 className="text-sm font-bold">Statement Published & Released to Partner</h4>
                   <p className="text-xs text-on-surface-variant mt-0.5">
-                    This statement has been verified by the creator and peer-reviewed by a second administrator. Published to client portal.
+                    This statement is active and visible in the corporate partner portal.
+                    {details.published_at && ` Released on ${new Date(details.published_at).toLocaleString('en-IN')}.`}
                   </p>
                 </div>
+              </div>
+            ) : isVerified ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
+                <div className="flex items-start gap-3 text-emerald-700 dark:text-emerald-400">
+                  <span className="material-symbols-outlined text-2xl shrink-0 mt-0.5">verified</span>
+                  <div>
+                    <h4 className="text-sm font-bold">Dual-Admin Verification Complete & Authorized</h4>
+                    <p className="text-xs text-on-surface-variant mt-0.5">
+                      Both administrators have approved this statement. Click <strong>Publish Statement</strong> to release it to the corporate partner portal.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() => setIsPublishOpen(true)}
+                  className="bg-teal-600 hover:bg-teal-700 text-white shrink-0 shadow-sm"
+                  leftIcon={<span className="material-symbols-outlined text-[18px]">publish</span>}
+                >
+                  Publish Statement
+                </Button>
               </div>
             ) : auditData?.is_rejected ? (
               <div className="space-y-3">
@@ -908,7 +948,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                         }
                       >
                         {decision === 'approved'
-                          ? 'Submit Second Admin Approval & Publish'
+                          ? 'Submit Second Admin Verification Approval'
                           : 'Reject Statement & Email Creator'}
                       </Button>
                     </div>
@@ -936,12 +976,42 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
           {/* Modal Footer */}
           <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-on-surface-variant">
             <span>HireD Financial Accounting Ledger • Immutable Audit Trail</span>
-            <Button variant="secondary" size="sm" onClick={onClose}>
-              Close Dossier
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={onClose}>
+                Close Dossier
+              </Button>
+              {isVerified && !isPublished && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsPublishOpen(true)}
+                  className="bg-teal-600 hover:bg-teal-700 text-white shadow-sm"
+                  leftIcon={<span className="material-symbols-outlined text-[16px]">publish</span>}
+                >
+                  Publish Statement
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       ) : null}
+
+      {isPublishOpen && details && (
+        <StatementPublishModal
+          isOpen={isPublishOpen}
+          onClose={() => setIsPublishOpen(false)}
+          statement={details}
+          onSuccess={async (updated) => {
+            setIsPublishOpen(false);
+            setSuccessMsg('Statement published successfully to corporate partner portal!');
+            if (onSuccess) {
+              onSuccess(updated);
+            }
+            await loadData();
+          }}
+        />
+      )}
     </Modal>
   );
 };

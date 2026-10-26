@@ -89,9 +89,9 @@ export function StatementDetailsPage() {
           return;
         }
 
-        // Eligibility verification guard: only verified or sent statements can be accessed by company
-        if (statement.status !== 'verified' && statement.status !== 'sent') {
-          setState({ status: 'forbidden' });
+        // Eligibility verification guard: only published statements can be accessed by company
+        if (statement.status !== 'published') {
+          setState({ status: 'not_found' });
           return;
         }
 

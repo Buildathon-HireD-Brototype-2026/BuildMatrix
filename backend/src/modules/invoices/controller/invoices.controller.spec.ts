@@ -42,6 +42,7 @@ describe('InvoicesController - ADM-305 & ADM-306 Endpoints', () => {
         verification: { id: 1, statement_id: 101, verified_by: 2, status: 'approved', verified_at: new Date() },
         statement: { ...mockStatement, status: 'pending_second_verification' },
       }),
+      publishStatement: jest.fn().mockResolvedValue({ ...mockStatement, status: 'published' }),
     } as any;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -110,6 +111,14 @@ describe('InvoicesController - ADM-305 & ADM-306 Endpoints', () => {
     expect(res.data.statement.status).toBe('verified');
     expect(res.data.invoice).toBeDefined();
     expect(res.data.invoice.invoice_number).toBe('INV-2026-0101');
+  });
+
+  it('POST /admin/statements/:statementId/publish - publishes verified statement to partner portal', async () => {
+    const res = await controller.publishStatement('101', '', { user: { role: 'admin', id: 2 } });
+    expect(service.publishStatement).toHaveBeenCalledWith(101, 2);
+    expect(res.success).toBe(true);
+    expect(res.message).toBe('Statement published successfully to partner portal.');
+    expect(res.data.status).toBe('published');
   });
 
   it('GET /admin/statements/:id/details - returns trip-wise statement breakdown', async () => {

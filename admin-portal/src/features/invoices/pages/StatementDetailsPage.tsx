@@ -6,6 +6,7 @@ import { statementsApi } from '../services/statementsApi';
 import { StatementDetails, MonthlyStatement } from '../types';
 import { StatementStatusBadge } from '../components/StatementStatusBadge';
 import { StatementVerificationModal } from '../components/StatementVerificationModal';
+import { StatementPublishModal } from '../components/StatementPublishModal';
 import { ROUTES } from '../../../app/config';
 
 const MONTH_NAMES = [
@@ -33,6 +34,7 @@ export const StatementDetailsPage: React.FC = () => {
   const [details, setDetails] = useState<StatementDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isVerifyOpen, setIsVerifyOpen] = useState<boolean>(false);
+  const [isPublishOpen, setIsPublishOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const fetchDetails = async () => {
@@ -64,9 +66,15 @@ export const StatementDetailsPage: React.FC = () => {
   const handleVerificationSuccess = (updated: MonthlyStatement) => {
     showToast(
       updated.status === 'verified'
-        ? 'Statement dual-verification approved and published!'
+        ? 'Statement dual-verification approved! It can now be published to the partner portal.'
         : 'First verification recorded! Statement now awaiting second administrator audit.'
     );
+    fetchDetails();
+  };
+
+  const handlePublishSuccess = (updated: MonthlyStatement) => {
+    showToast('Statement published successfully to partner portal!');
+    setDetails((prev) => (prev ? { ...prev, status: updated.status } : null));
     fetchDetails();
   };
 
@@ -116,7 +124,7 @@ export const StatementDetailsPage: React.FC = () => {
             Refresh
           </Button>
 
-          {details && details.status !== 'verified' && details.status !== 'sent' && (
+          {details && details.status !== 'verified' && details.status !== 'published' && details.status !== 'sent' && (
             <Button
               variant="primary"
               size="sm"
@@ -124,6 +132,18 @@ export const StatementDetailsPage: React.FC = () => {
               leftIcon={<span className="material-symbols-outlined text-[18px]">verified_user</span>}
             >
               Verify Statement
+            </Button>
+          )}
+
+          {details && details.status === 'verified' && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsPublishOpen(true)}
+              leftIcon={<span className="material-symbols-outlined text-[18px]">send</span>}
+              id="publish-statement-btn"
+            >
+              Publish Statement
             </Button>
           )}
         </div>
@@ -434,6 +454,16 @@ export const StatementDetailsPage: React.FC = () => {
           onClose={() => setIsVerifyOpen(false)}
           statementId={statementId}
           onSuccess={handleVerificationSuccess}
+        />
+      )}
+
+      {/* Publish Modal */}
+      {statementId && details && (
+        <StatementPublishModal
+          isOpen={isPublishOpen}
+          onClose={() => setIsPublishOpen(false)}
+          statement={details}
+          onSuccess={handlePublishSuccess}
         />
       )}
     </PageContainer>
