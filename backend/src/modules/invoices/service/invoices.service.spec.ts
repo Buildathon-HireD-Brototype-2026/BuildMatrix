@@ -18,6 +18,8 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
     total_amount: 50000.0,
     total_expenses: 2500.0,
     net_amount: 52500.0,
+    total_driver_share: 15000.0,
+    total_platform_share: 35000.0,
     status: 'draft',
     created_by: 1, // Admin 1 created the statement
     created_at: new Date('2026-10-01'),
@@ -40,6 +42,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         trip_number: 'TRP-1001',
         trip_amount: 10000.0,
         statement_trip_amount: 10000.0,
+        applied_rate: 30.0,
         driver_share_percent: 30.0,
         platform_share_percent: 70.0,
         driver_share_amount: 3000.0,
@@ -92,6 +95,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       expect(details.total_driver_share).toBe(15000.0);
       expect(details.total_platform_share).toBe(35000.0);
       expect(details.trips).toHaveLength(1);
+      expect(details.trips[0].applied_rate).toBe(30.0);
       expect(details.trips[0].driver_share_amount).toBe(3000.0);
       expect(details.trips[0].platform_share_amount).toBe(7000.0);
     });

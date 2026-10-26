@@ -418,7 +418,7 @@ export const StatementDetailsPage: React.FC = () => {
                             </td>
                             <td className="py-3 px-4 font-mono text-secondary">
                               <div className="font-semibold">{formatCurrency(trip.driver_share_amount)}</div>
-                              <div className="text-[10px] text-on-surface-variant">{trip.driver_share_percent || 30}%</div>
+                              <div className="text-[10px] text-on-surface-variant">{(trip.applied_rate ?? trip.driver_share_percent) || 30}%</div>
                             </td>
                             <td className="py-3 px-4 font-mono text-primary">
                               <div className="font-semibold">{formatCurrency(trip.platform_share_amount)}</div>
