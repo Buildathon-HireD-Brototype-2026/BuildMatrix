@@ -7,9 +7,8 @@ import { OtpUtil } from '../../../shared/utils/otp.util';
 
 @Injectable()
 export class TripsRepository {
-  async findAll(): Promise<Trip[]> {
-    const res = await pool.query<Trip>(
-      `SELECT t.*,
+  async findAll(status?: string): Promise<Trip[]> {
+    let query = `SELECT t.*,
               o.order_number,
               o.pickup_location,
               o.drop_location,
@@ -29,9 +28,15 @@ export class TripsRepository {
               COALESCE(t.company_address, c.address) AS company_address
          FROM trips t
          LEFT JOIN orders o ON t.order_id = o.id
-         LEFT JOIN companies c ON o.company_id = c.id
-        ORDER BY t.id DESC`
-    );
+         LEFT JOIN companies c ON o.company_id = c.id`;
+    const params: any[] = [];
+    if (status && status !== 'all') {
+      query += ` WHERE t.status = $1`;
+      params.push(status);
+    }
+    query += ` ORDER BY t.id DESC`;
+
+    const res = await pool.query<Trip>(query, params);
     return res.rows;
   }
 

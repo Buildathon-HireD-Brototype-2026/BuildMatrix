@@ -1,18 +1,53 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Badge } from '../../../components/common/Badge';
+import { Button } from '../../../components/common/Button';
 import {
   KpiCard,
   OrderOverviewCard,
   TripStatusCard,
   ActiveTripsTable,
   RecentActivityFeed,
+  PendingOrdersQueueCard,
+  dashboardApi,
+  AdminDashboardData,
 } from '../index';
+import { formatCurrency } from '../../../utils/formatters';
 
 export const DashboardPage: React.FC = () => {
+  const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastSynced, setLastSynced] = useState<Date>(new Date());
+
+  const loadDashboard = useCallback(async (showRefreshingSpinner = false) => {
+    if (showRefreshingSpinner) setIsRefreshing(true);
+    try {
+      const dashboardData = await dashboardApi.getDashboardData();
+      setData(dashboardData);
+      setLastSynced(new Date());
+    } catch (err) {
+      console.error('Failed to load dashboard data:', err);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  // Dynamically calculate current reporting period (e.g. Oct 1 – Oct 31, 2026)
+  const now = new Date();
+  const monthName = now.toLocaleString('en-US', { month: 'short' });
+  const year = now.getFullYear();
+  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
+  const currentPeriod = `${monthName} 1 – ${monthName} ${lastDay}, ${year}`;
+
   return (
     <PageContainer>
-      {/* Header & Informational Reporting Period Badge */}
+      {/* Header & Dynamic Reporting Period Badge */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -24,101 +59,132 @@ export const DashboardPage: React.FC = () => {
             </Badge>
           </div>
           <p className="font-body-md text-on-surface-variant text-xs sm:text-[14px]">
-            Monitor orders, trips, drivers, and monthly statements
+            Real-time fleet telemetry, dispatches, orders inbox, and INR statement settlement
           </p>
         </div>
 
-        <div className="flex items-center">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="w-full sm:w-auto inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant text-xs sm:text-[13px] font-medium border border-border shadow-sm">
             <span className="material-symbols-outlined text-[18px] text-primary">
               calendar_today
             </span>
             <span>
               Reporting Period:{' '}
-              <strong className="text-on-surface font-semibold">Oct 1 – Oct 31, 2025</strong>
+              <strong className="text-on-surface font-semibold">{currentPeriod}</strong>
             </span>
             <span className="hidden sm:inline text-outline">•</span>
             <span className="flex items-center gap-1 text-tertiary">
               <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
-              Real-time telemetry synced
+              Synced {lastSynced.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
           </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 px-3 rounded-xl gap-1 text-xs"
+            onClick={() => loadDashboard(true)}
+            disabled={isRefreshing || isLoading}
+            title="Refresh live telemetry"
+          >
+            <span
+              className={`material-symbols-outlined text-[16px] ${
+                isRefreshing ? 'animate-spin text-primary' : 'text-on-surface-variant'
+              }`}
+            >
+              sync
+            </span>
+            <span className="hidden sm:inline">{isRefreshing ? 'Syncing...' : 'Sync Radar'}</span>
+          </Button>
         </div>
       </div>
 
-      {/* 4-Column Spacious KPI Cards Grid (Responsive 1 -> 2 -> 4 cols) */}
+      {/* 4-Column Live KPI Metric Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
-        {/* KPI 1: Active Trips */}
+        {/* KPI 1: Active In-Transit Trips */}
         <KpiCard
-          title="Active Trips"
-          value={48}
-          subtitle="Across 12 metro corridors"
+          title="Active In-Transit Trips"
+          value={isLoading ? '—' : data?.activeTripsCount ?? 0}
+          subtitle="Real-time ongoing fleet dispatches"
           icon="local_shipping"
           iconContainerClass="bg-primary-container text-on-primary-container"
+          isTelemetryNum
           trendBadge={
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm font-semibold text-[11px]">
-              <span className="material-symbols-outlined text-[13px]">trending_up</span>
-              +12.4%
-            </span>
+            <Badge variant="live" dot pulseDot>
+              EN ROUTE
+            </Badge>
           }
         />
 
-        {/* KPI 2: Pending Orders */}
+        {/* KPI 2: Pending Orders Inbox */}
         <KpiCard
-          title="Pending Orders"
-          value={14}
-          subtitle="Awaiting dispatch review"
+          title="Pending Orders Inbox"
+          value={isLoading ? '—' : data?.pendingOrdersCount ?? 0}
+          subtitle="Awaiting dispatcher review & fare"
           icon="assignment"
           iconContainerClass="bg-secondary-container text-on-secondary-container"
+          isTelemetryNum
           trendBadge={
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm font-semibold text-[11px] border border-border">
-              3 high-priority
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm font-semibold text-[11px]">
+              <span className="material-symbols-outlined text-[13px]">pending</span>
+              Awaiting Action
             </span>
           }
         />
 
-        {/* KPI 3: Available Drivers */}
+        {/* KPI 3: Available On-Duty Drivers */}
         <KpiCard
-          title="Available Drivers"
-          value={62}
-          subtitle="89% of 70 total fleet on-duty"
+          title="Available On-Duty Drivers"
+          value={isLoading ? '—' : data?.availableDriversCount ?? 0}
+          subtitle="Ready for immediate assignment"
           icon="airline_seat_recline_normal"
           iconContainerClass="bg-tertiary-container text-on-tertiary-container"
+          isTelemetryNum
           trendBadge={
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm font-semibold text-[11px]">
               <span className="material-symbols-outlined text-[13px]">check_circle</span>
-              Active
+              Online Fleet
             </span>
           }
         />
 
-        {/* KPI 4: Open Monthly Statements */}
+        {/* KPI 4: Open Monthly Statements (INR ₹) */}
         <KpiCard
           title="Open Monthly Statements"
-          value="$128,450"
-          subtitle="6 statements due for month-end"
+          value={isLoading ? '—' : formatCurrency(data?.openStatementsAmount ?? 0)}
+          subtitle="Current billing cycle unverified / draft"
           icon="receipt_long"
           iconContainerClass="bg-surface-container-high text-primary"
           isTelemetryNum
           trendBadge={
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface font-label-sm font-semibold text-[11px] border border-border">
-              Due in 5d
+              Current Month
             </span>
           }
         />
       </div>
 
-      {/* Operational Overview: 2-Column Grid (1 col on mobile/tablet, 2 on lg) */}
+      {/* Pending Orders 1-Click Action Queue Widget */}
+      <PendingOrdersQueueCard
+        orders={data?.recentOrders}
+        onOrderActionCompleted={() => loadDashboard(true)}
+      />
+
+      {/* Live Active Trips Radar Widget / Table */}
+      <ActiveTripsTable
+        trips={data?.activeTrips}
+        totalActiveCount={data?.activeTripsCount}
+        onTripUpdated={() => loadDashboard(true)}
+      />
+
+      {/* Operational Overview: 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
-        <OrderOverviewCard />
-        <TripStatusCard />
+        <OrderOverviewCard data={data?.orderOverview} />
+        <TripStatusCard items={data?.tripStatusSummary} totalRecorded={data?.activeTripsCount} />
       </div>
 
-      {/* Active Trips Full Table Section */}
-      <ActiveTripsTable />
-
-      {/* Recent Activity Full Section */}
-      <RecentActivityFeed />
+      {/* Recent Operations Activity Feed */}
+      <RecentActivityFeed activities={data?.recentActivities} />
     </PageContainer>
   );
 };

@@ -51,3 +51,5 @@ export interface DashboardData {
   activeTrips: Trip[];
   recentActivities: ActivityEvent[];
 }
+
+export type { AdminDashboardData } from './services/dashboardApi';
