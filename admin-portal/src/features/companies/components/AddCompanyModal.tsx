@@ -20,8 +20,6 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [phoneDigits, setPhoneDigits] = useState('');
   const [address, setAddress] = useState('');
   const [driverShare, setDriverShare] = useState<number | string>(30);
@@ -30,15 +28,11 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const resetForm = () => {
     setName('');
     setContactName('');
     setEmail('');
-    setPassword('');
-    setShowPassword(false);
-    setCopied(false);
     setPhoneDigits('');
     setAddress('');
     setDriverShare(30);
@@ -50,47 +44,6 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
   const handleClose = () => {
     resetForm();
     onClose();
-  };
-
-  const handleGeneratePassword = () => {
-    // Generate a readable, company-related password that admins can easily share with the client
-    const rawBase = name.trim() || contactName.trim() || 'Partner';
-    const words = rawBase
-      .replace(/[^a-zA-Z0-9\s]/g, '')
-      .split(/\s+/)
-      .filter(Boolean);
-
-    let prefix = '';
-    if (words.length > 0) {
-      prefix = words
-        .slice(0, 2)
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-        .join('');
-    }
-
-    if (prefix.length < 3) {
-      prefix = `${prefix}Partner`;
-    } else if (prefix.length > 12) {
-      prefix = prefix.slice(0, 12);
-    }
-
-    // 4-digit number (e.g. 2026 or clean random 4-digit number)
-    const randomDigits = Math.floor(1000 + Math.random() * 9000);
-    const readablePassword = `${prefix}@${randomDigits}`;
-
-    setPassword(readablePassword);
-    setShowPassword(true);
-    setCopied(false);
-    if (fieldErrors.password) {
-      setFieldErrors((prev) => ({ ...prev, password: '' }));
-    }
-  };
-
-  const handleCopyPassword = () => {
-    if (!password) return;
-    navigator.clipboard.writeText(password);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -140,11 +93,9 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
       name: name.trim(),
       contact_name: contactName.trim(),
       email: email.trim(),
-      password: password.trim(),
       phone: formattedPhone,
       address: address.trim() || undefined,
       driver_share_percent: isNaN(dShare) ? 0 : dShare,
-      platform_share_percent: isNaN(cShare) ? 0 : cShare,
       company_share_percent: isNaN(cShare) ? 0 : cShare,
     };
 
@@ -345,78 +296,6 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
             ) : null}
           </div>
 
-          {/* Initial Partner Portal Login Password */}
-          <div className="sm:col-span-2 flex flex-col gap-1.5 p-3.5 rounded-xl bg-surface-container-low border border-border">
-            <div className="flex items-center justify-between">
-              <label htmlFor="company-password-add" className="font-label-md text-label-md text-on-surface font-semibold flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[18px] text-primary">key</span>
-                Company Portal Login Password *
-              </label>
-              <div className="flex items-center gap-1.5">
-                {password && (
-                  <button
-                    type="button"
-                    onClick={handleCopyPassword}
-                    className="text-xs font-semibold text-on-surface-variant hover:text-primary flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:bg-surface-container-high"
-                    title="Copy password to clipboard"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">
-                      {copied ? 'check' : 'content_copy'}
-                    </span>
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleGeneratePassword}
-                  className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1 transition-colors px-2 py-0.5 rounded-md hover:bg-primary/10"
-                  title="Generate a readable company password"
-                >
-                  <span className="material-symbols-outlined text-[14px]">autorenew</span>
-                  Generate Password
-                </button>
-              </div>
-            </div>
-
-            <div className="relative flex items-center w-full">
-              <span className="absolute left-3 material-symbols-outlined text-outline text-[18px] pointer-events-none">
-                lock
-              </span>
-              <input
-                id="company-password-add"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter password (min 8 chars, letter & number)"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
-                }}
-                className={`w-full h-10 pl-9 pr-10 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary ${
-                  fieldErrors.password ? 'border-error focus:border-error focus:ring-error' : ''
-                }`}
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 text-on-surface-variant hover:text-on-surface p-1 transition-colors flex items-center"
-                title={showPassword ? 'Hide password' : 'Show password'}
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  {showPassword ? 'visibility_off' : 'visibility'}
-                </span>
-              </button>
-            </div>
-
-            {fieldErrors.password ? (
-              <span className="font-label-sm text-label-sm text-error">{fieldErrors.password}</span>
-            ) : (
-              <p className="text-[11px] text-on-surface-variant">
-                The partner company will use this password along with their email to log into the B2B portal.
-              </p>
-            )}
-          </div>
-
           <div className="sm:col-span-2 flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <label className="font-label-md text-label-md text-on-surface-variant">
@@ -466,7 +345,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
             />
 
             <Input
-              label="Platform Share % *"
+              label="Company Share % *"
               type="number"
               min={0}
               max={100}
@@ -487,7 +366,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
             <div
               className="h-full bg-secondary transition-all duration-200"
               style={{ width: `${Math.min(100, Math.max(0, Number(companyShare) || 0))}%` }}
-              title={`Platform: ${companyShare}%`}
+              title={`Company: ${companyShare}%`}
             />
           </div>
 

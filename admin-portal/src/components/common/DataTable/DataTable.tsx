@@ -16,8 +16,6 @@ export interface DataTableProps<T> {
   isLoading?: boolean;
   emptyMessage?: string;
   onRowClick?: (item: T) => void;
-  /** Optional per-row className — receives the row item and index */
-  rowClassName?: (item: T, index: number) => string;
   className?: string;
   minWidth?: string;
 }
@@ -29,7 +27,6 @@ export function DataTable<T>({
   isLoading = false,
   emptyMessage = 'No records found',
   onRowClick,
-  rowClassName,
   className = '',
   minWidth = 'min-w-[600px]',
 }: DataTableProps<T>): React.ReactElement {
@@ -62,7 +59,7 @@ export function DataTable<T>({
               <th
                 key={col.key}
                 scope="col"
-                className={`py-3 px-3 sm:px-3.5 font-semibold ${
+                className={`py-3.5 px-4 font-semibold ${
                   col.align === 'right'
                     ? 'text-right'
                     : col.align === 'center'
@@ -82,12 +79,12 @@ export function DataTable<T>({
               onClick={() => onRowClick?.(item)}
               className={`hover:bg-surface-container-high/40 transition-colors ${
                 onRowClick ? 'cursor-pointer' : ''
-              } ${rowClassName ? rowClassName(item, idx) : ''}`}
+              }`}
             >
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`py-3 px-3 sm:px-3.5 ${
+                  className={`py-4 px-4 ${
                     col.align === 'right'
                       ? 'text-right'
                       : col.align === 'center'

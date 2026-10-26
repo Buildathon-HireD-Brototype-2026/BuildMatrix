@@ -83,9 +83,7 @@ api.interceptors.response.use(
       requestUrl.includes("/driver/verify-otp") ||
       requestUrl.includes("/driver/register") ||
       requestUrl.includes("/driver/auth-settings") ||
-      requestUrl.includes("/driver/check-phone") ||
-      requestUrl.includes("/driver/forgot-password") ||
-      requestUrl.includes("/driver/reset-password");
+      requestUrl.includes("/driver/check-phone");
 
     // Only handle 401 for authenticated session requests (not login/register/auth endpoints)
     if (
@@ -93,31 +91,6 @@ api.interceptors.response.use(
       originalRequest?._retry ||
       isAuthEndpoint
     ) {
-      if (error.response?.status === 401 && originalRequest?._retry && !isAuthEndpoint) {
-        if (onAuthFailed) {
-          await onAuthFailed();
-        }
-      }
-
-      if (error.response?.status === 429) {
-        const resData = error.response.data as any;
-        const serverMessage = resData?.error?.message || resData?.message;
-        const cleanMessage =
-          serverMessage && typeof serverMessage === 'string' && !serverMessage.includes('ThrottlerException')
-            ? serverMessage
-            : 'Too many requests. Please wait a moment before trying again.';
-
-        error.message = cleanMessage;
-        (error as any).isRateLimited = true;
-        if (resData && typeof resData === 'object') {
-          if (resData.error && typeof resData.error === 'object') {
-            resData.error.message = cleanMessage;
-          } else {
-            resData.message = cleanMessage;
-          }
-        }
-      }
-
       return Promise.reject(error);
     }
 

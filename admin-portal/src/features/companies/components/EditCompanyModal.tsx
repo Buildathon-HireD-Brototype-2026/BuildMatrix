@@ -47,7 +47,7 @@ export const EditCompanyModal: React.FC<EditCompanyModalProps> = ({
       setAddress(company.address || '');
       setStatus(company.status || 'active');
       setDriverShare(company.driver_share_percent ?? 30);
-      setCompanyShare((company as any).platform_share_percent ?? company.company_share_percent ?? 70);
+      setCompanyShare(company.company_share_percent ?? 70);
       setFieldErrors({});
       setGeneralError(null);
     }
@@ -105,8 +105,7 @@ export const EditCompanyModal: React.FC<EditCompanyModalProps> = ({
       address: address.trim() || undefined,
       status,
       driver_share_percent: isNaN(dShare) ? undefined : dShare,
-      platform_share_percent: isNaN(cShare) ? undefined : cShare,
-          company_share_percent: isNaN(cShare) ? undefined : cShare,
+      company_share_percent: isNaN(cShare) ? undefined : cShare,
     };
 
     const validationResult = updateCompanySchema.safeParse(payload);
@@ -405,7 +404,7 @@ export const EditCompanyModal: React.FC<EditCompanyModalProps> = ({
             />
 
             <Input
-              label="Platform Share % *"
+              label="Company Share % *"
               type="number"
               min={0}
               max={100}
@@ -426,7 +425,7 @@ export const EditCompanyModal: React.FC<EditCompanyModalProps> = ({
             <div
               className="h-full bg-secondary transition-all duration-200"
               style={{ width: `${Math.min(100, Math.max(0, Number(companyShare) || 0))}%` }}
-              title={`Platform: ${companyShare}%`}
+              title={`Company: ${companyShare}%`}
             />
           </div>
 

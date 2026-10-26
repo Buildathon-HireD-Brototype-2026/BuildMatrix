@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
+  ArrowLeft,
   Award,
   Briefcase,
   CheckCircle2,
@@ -274,7 +275,7 @@ export function CompanyDocumentsPage() {
   return (
     <>
       {/* Page Heading & Header Actions */}
-      <div className="portal-page-heading portal-page-heading--split">
+      <div className="portal-page-heading">
         <div>
           <p className="portal-eyebrow">Compliance & KYC</p>
           <h1>Company Compliance Documents</h1>
@@ -282,7 +283,11 @@ export function CompanyDocumentsPage() {
             Submit statutory business documents to complete verification and enable transport order booking.
           </p>
         </div>
-        <div className="portal-page-heading__actions">
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <Link to="/profile" className="company-profile-button secondary">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Profile Details
+          </Link>
           <button
             type="button"
             className="company-profile-button"

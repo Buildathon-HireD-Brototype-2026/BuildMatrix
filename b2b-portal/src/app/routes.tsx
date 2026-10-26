@@ -27,33 +27,6 @@ const CompanyDocumentsPage = React.lazy(() =>
 const CreateOrderPage = React.lazy(() =>
   import('../features/orders/pages/CreateOrderPage').then((m) => ({ default: m.CreateOrderPage }))
 );
-const OrdersPage = React.lazy(() =>
-  import('../features/orders/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
-);
-const OrderDetailsPage = React.lazy(() =>
-  import('../features/orders/pages/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage }))
-);
-const EditOrderPage = React.lazy(() =>
-  import('../features/orders/pages/EditOrderPage').then((m) => ({ default: m.EditOrderPage }))
-);
-const TripsPage = React.lazy(() =>
-  import('../features/trips/pages/TripsPage').then((m) => ({ default: m.TripsPage }))
-);
-const TripDetailsPage = React.lazy(() =>
-  import('../features/trips/pages/TripDetailsPage').then((m) => ({ default: m.TripDetailsPage }))
-);
-const StatementsPage = React.lazy(() =>
-  import('../features/billing').then((m) => ({ default: m.StatementsPage }))
-);
-const StatementDetailsPage = React.lazy(() =>
-  import('../features/billing').then((m) => ({ default: m.StatementDetailsPage }))
-);
-const InvoicesPage = React.lazy(() =>
-  import('../features/billing').then((m) => ({ default: m.InvoicesPage }))
-);
-const InvoiceDetailsPage = React.lazy(() =>
-  import('../features/billing').then((m) => ({ default: m.InvoiceDetailsPage }))
-);
 const NavigationPlaceholderPage = React.lazy(() =>
   import('../components/common/NavigationPlaceholderPage').then((m) => ({ default: m.NavigationPlaceholderPage }))
 );
@@ -146,32 +119,10 @@ export const AppRoutes: React.FC = () => {
         <Route path={ROUTES.COMPANY.PROFILE} element={<LazyRoute component={CompanyProfilePage} />} />
         <Route path="/documents" element={<LazyRoute component={CompanyDocumentsPage} />} />
         <Route path="/orders/create" element={<LazyRoute component={CreateOrderPage} />} />
-        <Route path="/orders/:orderId/edit" element={<LazyRoute component={EditOrderPage} />} />
-        <Route path="/orders/:orderId" element={<LazyRoute component={OrderDetailsPage} />} />
-        <Route path="/orders" element={<LazyRoute component={OrdersPage} />} />
-        <Route path="/trips" element={<LazyRoute component={TripsPage} />} />
-        <Route path="/trips/report" element={<Navigate to="/trips?status=completed" replace />} />
-        <Route path="/trips/:tripId" element={<LazyRoute component={TripDetailsPage} />} />
-        <Route path="/billing/statements" element={<LazyRoute component={StatementsPage} />} />
-        <Route path="/billing/statements/:statementId" element={<LazyRoute component={StatementDetailsPage} />} />
-        <Route path="/statements" element={<Navigate to="/billing/statements" replace />} />
-        <Route path="/billing/invoices" element={<LazyRoute component={InvoicesPage} />} />
-        <Route path="/billing/invoices/:invoiceId" element={<LazyRoute component={InvoiceDetailsPage} />} />
-        <Route path="/invoices" element={<Navigate to="/billing/invoices" replace />} />
-
         {companyNavigation
+          .slice(1)
           .flatMap((group) => group.items)
-          .filter(
-            (item) =>
-              item.path !== '/orders' &&
-              item.path !== '/orders/create' &&
-              item.path !== '/profile' &&
-              item.path !== '/documents' &&
-              item.path !== '/trips' &&
-              item.path !== '/trips/report' &&
-              item.path !== '/billing/statements' &&
-              item.path !== '/billing/invoices'
-          )
+          .filter((item) => item.path !== '/orders/create')
           .map((item) => (
             <Route
               key={item.path}

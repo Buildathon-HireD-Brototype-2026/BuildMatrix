@@ -38,9 +38,5 @@ temp/
 # IDE & OS Files
 .DS_Store
 Thumbs.db
-
-# Infisical
-.infisical.yaml
-.infisical/
 .vscode/
 .idea/

@@ -76,31 +76,9 @@ export const driverKycService = {
   },
 
   /**
-   * Get all fleet drivers (with optional status and search filter)
+   * Get all active fleet drivers
    */
-  async getAllDrivers(params?: { status?: string; search?: string }): Promise<{ success: boolean; data: Driver[] }> {
-    return apiClient.get<{ success: boolean; data: Driver[] }>('/drivers', params);
-  },
-
-  /**
-   * Admin blocks / suspends a driver, immediately terminating active sessions
-   */
-  async blockDriver(driverId: number, reason?: string): Promise<ActionResponse> {
-    const id = Number(driverId);
-    if (!id || isNaN(id)) {
-      throw new Error(`Invalid driver ID: ${driverId}`);
-    }
-    return apiClient.post<ActionResponse>(`/admin/drivers/${id}/block`, { reason });
-  },
-
-  /**
-   * Admin allows / unblocks a driver, restoring active status
-   */
-  async unblockDriver(driverId: number): Promise<ActionResponse> {
-    const id = Number(driverId);
-    if (!id || isNaN(id)) {
-      throw new Error(`Invalid driver ID: ${driverId}`);
-    }
-    return apiClient.post<ActionResponse>(`/admin/drivers/${id}/allow`, {});
+  async getAllDrivers(): Promise<{ success: boolean; data: Driver[] }> {
+    return apiClient.get<{ success: boolean; data: Driver[] }>('/drivers');
   },
 };

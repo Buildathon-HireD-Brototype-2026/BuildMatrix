@@ -61,18 +61,14 @@ export class AuthApi {
    */
   async resetPassword(values: ResetPasswordValues): Promise<void> {
     const validated = resetPasswordSchema.parse(values);
-    const payload: ResetPasswordRequest & { otp?: string; token?: string } = {
+    const payload: ResetPasswordRequest = {
       email: validated.email,
-      ...(validated.verificationMethod === 'otp'
-        ? { otp: validated.verificationCode }
-        : { token: validated.verificationCode }),
       newPassword: validated.newPassword,
       confirmPassword: validated.confirmPassword,
+      ...(validated.verificationMethod === 'otp' ? { otp: validated.verificationCode } : { token: validated.verificationCode }),
     };
     const { data } = await api.post<ApiResponse<null>>('/company/reset-password', payload);
-    if (data?.success !== true) {
-      throw new Error((data as any)?.message || 'Unable to reset your password. Please try again.');
-    }
+    if (data?.success !== true) throw new Error('Unable to reset your password. Please try again.');
   }
 
   /**

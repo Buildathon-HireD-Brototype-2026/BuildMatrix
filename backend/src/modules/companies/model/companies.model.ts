@@ -15,8 +15,7 @@ export interface Company {
   address?: string;
   status: CompanyStatus;
   driver_share_percent: number;
-  platform_share_percent?: number;
-  company_share_percent?: number;
+  company_share_percent: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -47,3 +46,4 @@ export interface CompanyDocument {
   created_at?: Date | string;
   updated_at?: Date | string;
 }
+

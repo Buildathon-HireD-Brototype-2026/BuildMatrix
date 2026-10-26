@@ -9,8 +9,6 @@ export const DRIVERS_ROUTES = {
   // Driver KYC Flow
   KYC_STATE: 'kyc/state',
   KYC_UPLOAD_URL: 'kyc/upload-url',
-  KYC_LOCAL_UPLOAD: 'kyc/local-upload',
-  KYC_VIEW: 'kyc/view',
   KYC_STEP_PERSONAL: 'kyc/step/personal',
   KYC_STEP_SELFIE: 'kyc/step/selfie',
   KYC_STEP_DOCUMENT: 'kyc/step/document/:type',
@@ -21,19 +19,11 @@ export const DRIVERS_ROUTES = {
   // Driver Availability & Shift Calendar
   AVAILABILITY: 'availability',
   AVAILABILITY_BY_ID: 'availability/:id',
-  ROSTER: 'roster',
-  ADMIN_DRIVER_CALENDAR: ':id/calendar',
 
-  // Admin KYC & Account Status Actions
+  // Admin KYC Review
   ADMIN_KYC_QUEUE: 'kyc/queue',
   ADMIN_KYC_DOSSIER: 'kyc/:id',
   ADMIN_KYC_APPROVE: 'kyc/:id/approve',
   ADMIN_KYC_REJECT: 'kyc/:id/reject',
-  BLOCK: ':id/block',
-  ALLOW: ':id/allow',
-  UNBLOCK: ':id/unblock',
-
-  // Push Notifications
-  PUSH_TOKEN: 'push-token',
 } as const;
 

@@ -20,41 +20,23 @@ const CompanyDetailsPage = React.lazy(() =>
 const DriversPage = React.lazy(() =>
   import('../features/drivers/pages/DriversPage').then((m) => ({ default: m.DriversPage }))
 );
-const DriverRosterPage = React.lazy(() =>
-  import('../features/drivers/pages/DriverRosterPage').then((m) => ({ default: m.DriverRosterPage }))
-);
 const OrdersPage = React.lazy(() =>
   import('../features/orders/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
-);
-const OrderDetailsPage = React.lazy(() =>
-  import('../features/orders/pages/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage }))
 );
 const TripsPage = React.lazy(() =>
   import('../features/trips/pages/TripsPage').then((m) => ({ default: m.TripsPage }))
 );
-const TripDetailsPage = React.lazy(() =>
-  import('../features/trips/pages/TripDetailsPage').then((m) => ({ default: m.TripDetailsPage }))
-);
 const ExpensesPage = React.lazy(() =>
   import('../features/expenses/pages/ExpensesPage').then((m) => ({ default: m.ExpensesPage }))
 );
-const ExpenseDetailsPage = React.lazy(() =>
-  import('../features/expenses/pages/ExpenseDetailsPage').then((m) => ({ default: m.ExpenseDetailsPage }))
-);
 const PayrollPage = React.lazy(() =>
   import('../features/payroll/pages/PayrollPage').then((m) => ({ default: m.PayrollPage }))
-);
-const PayrollDetailsPage = React.lazy(() =>
-  import('../features/payroll/pages/PayrollDetailsPage').then((m) => ({ default: m.PayrollDetailsPage }))
 );
 const WalletPage = React.lazy(() =>
   import('../features/wallet/pages/WalletPage').then((m) => ({ default: m.WalletPage }))
 );
 const InvoicesPage = React.lazy(() =>
   import('../features/invoices/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
-);
-const StatementDetailsPage = React.lazy(() =>
-  import('../features/invoices/pages/StatementDetailsPage').then((m) => ({ default: m.StatementDetailsPage }))
 );
 const ReportsPage = React.lazy(() =>
   import('../features/reports/pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
@@ -177,48 +159,24 @@ export const router = createBrowserRouter([
             element: <LazyRoute component={DriversPage} />,
           },
           {
-            path: 'drivers/:driverId/wallet',
-            element: <LazyRoute component={WalletPage} />,
-          },
-          {
             path: 'kyc',
             element: <LazyRoute component={DriversPage} />,
-          },
-          {
-            path: 'roster',
-            element: <LazyRoute component={DriverRosterPage} />,
           },
           {
             path: 'orders',
             element: <LazyRoute component={OrdersPage} />,
           },
           {
-            path: 'orders/:id',
-            element: <LazyRoute component={OrderDetailsPage} />,
-          },
-          {
             path: 'trips',
             element: <LazyRoute component={TripsPage} />,
-          },
-          {
-            path: 'trips/:id',
-            element: <LazyRoute component={TripDetailsPage} />,
           },
           {
             path: 'expenses',
             element: <LazyRoute component={ExpensesPage} />,
           },
           {
-            path: 'expenses/:id',
-            element: <LazyRoute component={ExpenseDetailsPage} />,
-          },
-          {
             path: 'payroll',
             element: <LazyRoute component={PayrollPage} />,
-          },
-          {
-            path: 'payroll/:id',
-            element: <LazyRoute component={PayrollDetailsPage} />,
           },
           {
             path: 'wallet',
@@ -229,16 +187,8 @@ export const router = createBrowserRouter([
             element: <LazyRoute component={InvoicesPage} />,
           },
           {
-            path: 'invoices/:id',
-            element: <LazyRoute component={StatementDetailsPage} />,
-          },
-          {
             path: 'monthly-statements',
             element: <LazyRoute component={InvoicesPage} />,
-          },
-          {
-            path: 'monthly-statements/:id',
-            element: <LazyRoute component={StatementDetailsPage} />,
           },
           {
             path: 'reports',
