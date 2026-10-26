@@ -576,6 +576,97 @@ export class InvoicesRepository {
     return { ...res.rows[0], items: itemsRes.rows };
   }
 
+async findAllInvoices(filters?: { status?: string; search?: string }): Promise<Invoice[]> {
+    let query = `
+      SELECT i.*, 
+             c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+             s.month AS statement_month, s.year AS statement_year, s.total_trips AS statement_total_trips,
+             u.name AS verified_by_name
+        FROM invoices i
+        LEFT JOIN companies c ON i.company_id = c.id
+        LEFT JOIN monthly_statements s ON i.statement_id = s.id
+        LEFT JOIN users u ON i.payment_verified_by = u.id
+       WHERE 1=1
+    `;
+    const params: any[] = [];
+
+    if (filters?.status && filters.status !== 'all') {
+      if (filters.status === 'in_progress' || filters.status === 'payment_submitted') {
+        params.push('in_progress', 'payment_submitted');
+        query += ` AND i.payment_status IN (${params.length - 1}, ${params.length})`;
+      } else {
+        params.push(filters.status);
+        query += ` AND i.payment_status = ${params.length}`;
+      }
+    }
+
+    if (filters?.search && filters.search.trim()) {
+      const term = `%${filters.search.trim().toLowerCase()}%`;
+      params.push(term);
+      query += ` AND (LOWER(i.invoice_number) LIKE ${params.length} OR LOWER(COALESCE(c.name, '')) LIKE ${params.length} OR LOWER(COALESCE(i.payment_reference, '')) LIKE ${params.length})`;
+    }
+
+    query += ` ORDER BY i.id DESC`;
+
+    const res = await pool.query<Invoice>(query, params);
+    if (res.rows.length === 0) return [];
+
+    const invoiceIds = res.rows.map((r) => r.id);
+    const itemsRes = await pool.query<InvoiceItem>(
+      'SELECT * FROM invoice_items WHERE invoice_id = ANY($1::int[]) ORDER BY id ASC',
+      [invoiceIds],
+    );
+
+    const itemsByInvoiceId = new Map<number, InvoiceItem[]>();
+    for (const item of itemsRes.rows) {
+      const existing = itemsByInvoiceId.get(item.invoice_id) || [];
+      existing.push(item);
+      itemsByInvoiceId.set(item.invoice_id, existing);
+    }
+
+    return res.rows.map((row) => ({
+      ...row,
+      items: itemsByInvoiceId.get(row.id) || [],
+      statement: row.statement_id
+        ? {
+            id: Number(row.statement_id),
+            month: (row as any).statement_month,
+            year: (row as any).statement_year,
+            total_trips: (row as any).statement_total_trips,
+          }
+        : undefined,
+    }));
+  }
+
+  async verifyInvoicePayment(
+    invoiceId: number,
+    adminId: number,
+    action: 'approve' | 'reject',
+    notes?: string,
+  ): Promise<Invoice | null> {
+    const nextStatus = action === 'approve' ? 'paid' : 'pending';
+    const query = `
+      UPDATE invoices
+         SET payment_status = $1,
+             payment_verified_by = $2,
+             payment_verified_at = CURRENT_TIMESTAMP,
+             payment_notes = COALESCE($3, payment_notes),
+             paid_amount = CASE WHEN $1 = 'paid' THEN COALESCE(paid_amount, total_amount) ELSE paid_amount END,
+             updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4
+       RETURNING *
+    `;
+    const res = await pool.query<Invoice>(query, [
+      nextStatus,
+      adminId,
+      notes || null,
+      invoiceId,
+    ]);
+
+    if (!res.rows[0]) return null;
+    return this.findInvoiceById(invoiceId);
+  }
+
   async getSystemSetting(key: string): Promise<string | null> {
     try {
       const res = await pool.query<{ value: string }>(

@@ -50,6 +50,9 @@ const PayrollDetailsPage = React.lazy(() =>
 const WalletPage = React.lazy(() =>
   import('../features/wallet/pages/WalletPage').then((m) => ({ default: m.WalletPage }))
 );
+const TaxInvoicesPage = React.lazy(() =>
+  import('../features/invoices/pages/TaxInvoicesPage').then((m) => ({ default: m.TaxInvoicesPage }))
+);
 const InvoicesPage = React.lazy(() =>
   import('../features/invoices/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
 );
@@ -226,11 +229,11 @@ export const router = createBrowserRouter([
           },
           {
             path: 'invoices',
-            element: <LazyRoute component={InvoicesPage} />,
+            element: <LazyRoute component={TaxInvoicesPage} />,
           },
           {
             path: 'invoices/:id',
-            element: <LazyRoute component={StatementDetailsPage} />,
+            element: <LazyRoute component={TaxInvoicesPage} />,
           },
           {
             path: 'monthly-statements',
