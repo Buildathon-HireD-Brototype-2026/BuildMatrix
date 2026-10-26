@@ -1093,13 +1093,114 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
+.dash-counter-num {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: dashNumPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes dashNumPop {
+  0% {
+    opacity: 0.6;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dashShimmerWave {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.dash-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.14) 37%,
+    rgba(255, 255, 255, 0.04) 63%
+  ) !important;
+  background-size: 400% 100% !important;
+  animation: dashShimmerWave 1.6s ease-in-out infinite !important;
+}
+
 .dash-skeleton-val {
   display: inline-block;
-  width: 44px;
+  width: 48px;
   height: 28px;
   background: rgba(255, 255, 255, 0.06);
   border-radius: 8px;
-  animation: dashPulse 1.5s infinite;
+}
+.dash-skeleton-val.sm {
+  width: 64px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.dash-skeleton-card {
+  pointer-events: none;
+  opacity: 0.85;
+}
+.dash-skeleton-line {
+  height: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+.dash-skeleton-line.tiny {
+  width: 50px;
+  height: 12px;
+}
+.dash-skeleton-line.short {
+  width: 100px;
+}
+.dash-skeleton-box {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+.dash-skeleton-box.route {
+  height: 52px;
+}
+.dash-skeleton-box.specs {
+  height: 48px;
+}
+.dash-skeleton-box.otp {
+  height: 64px;
+}
+
+.dash-skeleton-row td {
+  padding: 16px 14px;
+}
+.dash-skeleton-cell {
+  display: inline-block;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  vertical-align: middle;
+}
+.dash-skeleton-cell.short {
+  width: 80px;
+}
+.dash-skeleton-cell.medium {
+  width: 120px;
+}
+.dash-skeleton-cell.long {
+  width: 220px;
+}
+.dash-skeleton-cell.badge {
+  width: 72px;
+  height: 20px;
+  border-radius: 9999px;
+}
+.dash-skeleton-cell.btn {
+  width: 84px;
+  height: 26px;
+  border-radius: 6px;
 }
 .dash-kpi-footer {
   display: flex;

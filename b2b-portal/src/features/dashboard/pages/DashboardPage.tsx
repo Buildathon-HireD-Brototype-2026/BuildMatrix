@@ -45,6 +45,68 @@ const initialDashboardData: CompanyDashboardData = {
 
 type StatusFilterOption = 'ALL' | 'received' | 'accepted' | 'ongoing' | 'completed' | 'rejected';
 
+interface AnimatedCounterProps {
+  value: number;
+  duration?: number;
+  prefix?: string;
+  suffix?: string;
+}
+
+function AnimatedCounter({
+  value,
+  duration = 850,
+  prefix = '',
+  suffix = '',
+}: AnimatedCounterProps) {
+  const [displayValue, setDisplayValue] = useState<number>(0);
+
+  useEffect(() => {
+    if (!Number.isFinite(value) || value <= 0) {
+      setDisplayValue(0);
+      return;
+    }
+
+    let startTimestamp: number | null = null;
+    let animationFrameId: number;
+    const startValue = 0;
+    const diff = value - startValue;
+
+    const step = (timestamp: number) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const elapsed = timestamp - startTimestamp;
+      const progress = Math.min(elapsed / duration, 1);
+
+      // easeOutCubic: fast initial count, gentle easing at the end
+      const easeProgress = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(startValue + diff * easeProgress);
+
+      setDisplayValue(current);
+
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(step);
+      } else {
+        setDisplayValue(value);
+      }
+    };
+
+    animationFrameId = requestAnimationFrame(step);
+
+    return () => {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+    };
+  }, [value, duration]);
+
+  return (
+    <span className="dash-counter-num">
+      {prefix}
+      {displayValue.toLocaleString('en-IN')}
+      {suffix}
+    </span>
+  );
+}
+
 export function DashboardPage() {
   const { session } = useAuth();
 
@@ -349,7 +411,11 @@ export function DashboardPage() {
                 </span>
               </div>
               <div className="dash-kpi-number">
-                {loading ? <span className="dash-skeleton-val" /> : kpi.value}
+                {loading ? (
+                  <span className="dash-skeleton-val dash-skeleton-shimmer" aria-hidden="true" />
+                ) : (
+                  <AnimatedCounter value={kpi.value} duration={800} />
+                )}
               </div>
               <div className="dash-kpi-footer">
                 <span className="dash-kpi-desc">{kpi.description}</span>
@@ -378,7 +444,21 @@ export function DashboardPage() {
           </Link>
         </div>
 
-        {dashboardData.ongoingTrips.length > 0 ? (
+        {loading ? (
+          <div className="dash-deliveries-grid">
+            {[1, 2].map((k) => (
+              <div key={k} className="dash-delivery-card dash-skeleton-card">
+                <div className="dash-delivery-top">
+                  <div className="dash-skeleton-line short dash-skeleton-shimmer" />
+                  <div className="dash-skeleton-line tiny dash-skeleton-shimmer" />
+                </div>
+                <div className="dash-skeleton-box route dash-skeleton-shimmer" />
+                <div className="dash-skeleton-box specs dash-skeleton-shimmer" />
+                <div className="dash-skeleton-box otp dash-skeleton-shimmer" />
+              </div>
+            ))}
+          </div>
+        ) : dashboardData.ongoingTrips.length > 0 ? (
           <div className="dash-deliveries-grid">
             {dashboardData.ongoingTrips.map((trip) => {
               const isCopied = copiedOtpId === trip.id;
@@ -579,7 +659,34 @@ export function DashboardPage() {
         </div>
 
         {/* Data Table (Desktop) & Stacked Cards (Mobile) */}
-        {displayedOrders.length > 0 ? (
+        {loading ? (
+          <div className="dash-orders-table-wrapper">
+            <table className="dash-orders-table" aria-label="Loading recent transport orders">
+              <thead>
+                <tr>
+                  <th scope="col">Order Ref</th>
+                  <th scope="col">Pickup & Drop-off Route</th>
+                  <th scope="col">Scheduled Date</th>
+                  <th scope="col">Vehicle</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[1, 2, 3, 4, 5].map((k) => (
+                  <tr key={k} className="dash-skeleton-row">
+                    <td><span className="dash-skeleton-cell short dash-skeleton-shimmer" /></td>
+                    <td><span className="dash-skeleton-cell long dash-skeleton-shimmer" /></td>
+                    <td><span className="dash-skeleton-cell medium dash-skeleton-shimmer" /></td>
+                    <td><span className="dash-skeleton-cell short dash-skeleton-shimmer" /></td>
+                    <td><span className="dash-skeleton-cell badge dash-skeleton-shimmer" /></td>
+                    <td><span className="dash-skeleton-cell btn dash-skeleton-shimmer" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : displayedOrders.length > 0 ? (
           <div className="dash-orders-table-wrapper">
             <table className="dash-orders-table" aria-label="Recent transport orders">
               <thead>
@@ -783,19 +890,33 @@ export function DashboardPage() {
                 <div className="dash-billing-stat">
                   <span className="label">Consolidated Trips</span>
                   <span className="value">
-                    {dashboardData.latestStatement?.total_trips ?? dashboardData.completedThisMonth}
+                    {loading ? (
+                      <span className="dash-skeleton-val sm dash-skeleton-shimmer" aria-hidden="true" />
+                    ) : (
+                      <AnimatedCounter
+                        value={dashboardData.latestStatement?.total_trips ?? dashboardData.completedThisMonth}
+                        duration={750}
+                      />
+                    )}
                   </span>
                 </div>
                 <div className="dash-billing-stat">
                   <span className="label">Net Freight</span>
                   <span className="value text-emerald">
-                    ₹
-                    {Number(
-                      dashboardData.latestStatement?.net_amount ||
-                        dashboardData.latestStatement?.total_amount ||
-                        dashboardData.unbilledAmount ||
-                        0,
-                    ).toLocaleString('en-IN')}
+                    {loading ? (
+                      <span className="dash-skeleton-val sm dash-skeleton-shimmer" aria-hidden="true" />
+                    ) : (
+                      <AnimatedCounter
+                        value={Number(
+                          dashboardData.latestStatement?.net_amount ||
+                            dashboardData.latestStatement?.total_amount ||
+                            dashboardData.unbilledAmount ||
+                            0,
+                        )}
+                        prefix="₹"
+                        duration={950}
+                      />
+                    )}
                   </span>
                 </div>
               </div>
@@ -840,14 +961,28 @@ export function DashboardPage() {
               <div className="dash-billing-numbers">
                 <div className="dash-billing-stat">
                   <span className="label">Pending Invoices</span>
-                  <span className="value">{dashboardData.pendingInvoicesCount}</span>
+                  <span className="value">
+                    {loading ? (
+                      <span className="dash-skeleton-val sm dash-skeleton-shimmer" aria-hidden="true" />
+                    ) : (
+                      <AnimatedCounter value={dashboardData.pendingInvoicesCount} duration={650} />
+                    )}
+                  </span>
                 </div>
                 <div className="dash-billing-stat">
                   <span className="label">Total Invoiced</span>
                   <span className="value">
-                    {dashboardData.latestInvoice
-                      ? `₹${Number(dashboardData.latestInvoice.total_amount).toLocaleString('en-IN')}`
-                      : 'Settled upon verification'}
+                    {loading ? (
+                      <span className="dash-skeleton-val sm dash-skeleton-shimmer" aria-hidden="true" />
+                    ) : dashboardData.latestInvoice ? (
+                      <AnimatedCounter
+                        value={Number(dashboardData.latestInvoice.total_amount)}
+                        prefix="₹"
+                        duration={950}
+                      />
+                    ) : (
+                      'Settled upon verification'
+                    )}
                   </span>
                 </div>
               </div>
