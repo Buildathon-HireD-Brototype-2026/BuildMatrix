@@ -13,6 +13,64 @@ import { DriversRepository } from './repository/drivers.repository';
 import { StorageService } from '../../shared/storage/storage.service';
 import { ERROR_CODES } from '../../shared/constants/messages';
 
+const mockDocuments: any[] = [];
+let nextDocId = 1;
+
+jest.mock('../../shared/database/pool', () => ({
+  pool: {
+    query: jest.fn().mockImplementation(async (sql: string, params: any[] = []) => {
+      const upper = sql.toUpperCase();
+
+      if (upper.includes('FROM DRIVERS') && upper.includes('WHERE ID = $1')) {
+        const id = Number(params[0]);
+        if (id === 1) {
+          return {
+            rows: [{ id: 1, user_id: 10, license_types: ['car'], status: 'active' }],
+            rowCount: 1,
+          };
+        }
+        return { rows: [], rowCount: 0 };
+      }
+
+      if (upper.includes('INSERT INTO DRIVER_DOCUMENTS')) {
+        const doc = {
+          id: nextDocId++,
+          driver_id: params[0],
+          document_type: params[1],
+          document_url: params[2],
+          original_filename: params[3],
+          stored_filename: params[4],
+          mime_type: params[5],
+          file_size: params[6],
+          expiry_date: params[7],
+          verification_status: 'pending',
+          created_at: new Date(),
+          updated_at: new Date(),
+        };
+        mockDocuments.push(doc);
+        return { rows: [doc], rowCount: 1 };
+      }
+
+      if (upper.includes('FROM DRIVER_DOCUMENTS WHERE DRIVER_ID = $1')) {
+        const driverId = Number(params[0]);
+        const rows = mockDocuments.filter((d) => d.driver_id === driverId);
+        return { rows, rowCount: rows.length };
+      }
+
+      if (upper.includes('FROM DRIVER_DOCUMENTS WHERE ID = $1')) {
+        const id = Number(params[0]);
+        const doc = mockDocuments.find((d) => d.id === id);
+        return { rows: doc ? [doc] : [], rowCount: doc ? 1 : 0 };
+      }
+
+      return { rows: [], rowCount: 0 };
+    }),
+    connect: jest.fn(),
+    on: jest.fn(),
+    end: jest.fn(),
+  },
+}));
+
 describe('Document Upload & Security E2E (BEA-002)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
@@ -77,7 +135,7 @@ describe('Document Upload & Security E2E (BEA-002)', () => {
       { sub: 1, email: 'admin@test.com', role: 'admin' },
       { secret: config.accessSecret },
     );
-  });
+  }, 30000);
 
   afterAll(async () => {
     fs.rmSync(tempDir, { recursive: true, force: true });

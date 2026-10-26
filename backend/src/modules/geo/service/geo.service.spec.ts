@@ -1,10 +1,48 @@
 import { BadRequestException } from '@nestjs/common';
 import { GeoService } from './geo.service';
 
+jest.mock('../../../shared/database/pool', () => ({
+  pool: {
+    query: jest.fn().mockResolvedValue({ rows: [] }),
+    connect: jest.fn(),
+    on: jest.fn(),
+    end: jest.fn(),
+  },
+}));
+
 describe('GeoService - Indian Postal PIN Code Lookup & Caching', () => {
   let service: GeoService;
 
+  beforeAll(() => {
+    global.fetch = jest.fn().mockImplementation(async (url: string) => {
+      if (typeof url === 'string' && url.includes('682017')) {
+        return {
+          ok: true,
+          json: async () => [
+            {
+              Status: 'Success',
+              PostOffice: [{ Name: 'Kakkanad', State: 'Kerala', District: 'Ernakulam' }],
+            },
+          ],
+        };
+      }
+      if (typeof url === 'string' && url.includes('560001')) {
+        return {
+          ok: true,
+          json: async () => [
+            {
+              Status: 'Success',
+              PostOffice: [{ Name: 'Bengaluru G.P.O.', State: 'Karnataka', District: 'Bengaluru' }],
+            },
+          ],
+        };
+      }
+      return { ok: false };
+    }) as any;
+  });
+
   beforeEach(async () => {
+    jest.clearAllMocks();
     service = new GeoService();
     await service.onModuleInit();
   });
