@@ -131,7 +131,7 @@ function TripsContent({ companyId }: { companyId: number }) {
   const PAGE_SIZE = 6;
 
   useEffect(() => {
-    if (searchParams.get('status') === 'completed' || searchParams.get('status') === 'closed') setStatusFilter('closed');
+    if (searchParams.get('status') === 'completed' || searchParams.get('status') === 'closed') setStatusFilter('completed');
   }, [searchParams]);
 
   useEffect(() => {
@@ -334,7 +334,7 @@ function TripsContent({ companyId }: { companyId: number }) {
                   { id: 'ongoing', label: 'In Transit', count: metrics.ongoing },
                   { id: 'assigned', label: 'Scheduled', count: metrics.assigned },
                   { id: 'unassigned', label: 'Pending Driver', count: metrics.unassigned },
-                  { id: 'closed', label: 'Closed', count: metrics.completed },
+                  { id: 'completed', label: 'Completed', count: metrics.completed },
                   { id: 'cancelled', label: 'Cancelled', count: metrics.cancelled },
                 ] as const
               ).map((tab) => (
