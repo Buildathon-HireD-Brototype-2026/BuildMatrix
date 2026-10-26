@@ -70,13 +70,13 @@ function generateRecentActivities(
           metaHighlight: 'Live Tracking',
         },
       });
-    } else if (status === 'completed') {
+    } else if (status === 'completed' || status === 'closed') {
       events.push({
         timestamp,
         event: {
           id: `act-trip-done-${t.id}`,
-          title: 'Trip completed with OTP',
-          description: `${tripNum} safely delivered at ${dest} for ${company}.`,
+          title: 'Trip closed with OTP',
+          description: `${tripNum} safely delivered and closed at ${dest} for ${company}.`,
           timeAgo: formatTimeAgo(time),
           icon: 'check_circle',
           iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
@@ -318,7 +318,10 @@ export const dashboardApi = {
     const totalTripsCount = allTrips.length;
     const ongoingTripsCount = ongoingTrips.length;
     const assignedTripsCount = allTrips.filter((t) => (t.status || '').toLowerCase() === 'assigned').length;
-    const completedTripsCount = allTrips.filter((t) => (t.status || '').toLowerCase() === 'completed').length;
+    const completedTripsCount = allTrips.filter((t) => {
+      const s = (t.status || '').toLowerCase();
+      return s === 'completed' || s === 'closed';
+    }).length;
     const delayedTripsCount = allTrips.filter((t) => {
       const s = (t.status || '').toUpperCase();
       return s === 'DELAYED' || s === 'CANCELLED';
