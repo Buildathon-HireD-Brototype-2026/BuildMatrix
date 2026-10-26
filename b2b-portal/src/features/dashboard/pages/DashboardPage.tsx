@@ -274,15 +274,6 @@ export function DashboardPage() {
       path: '/trips?status=completed',
     },
     {
-      id: 'pending-statements',
-      label: 'Pending Statements',
-      value: dashboardData.pendingStatementsCount,
-      icon: FileSpreadsheet,
-      accent: 'kpi-purple',
-      description: 'Under verification',
-      path: '/billing/statements',
-    },
-    {
       id: 'pending-invoices',
       label: 'Pending Invoices',
       value: dashboardData.pendingInvoicesCount,
