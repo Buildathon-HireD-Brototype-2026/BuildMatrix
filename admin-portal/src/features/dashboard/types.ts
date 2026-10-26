@@ -13,15 +13,24 @@ export interface KpiMetric {
 }
 
 export interface OrderDistribution {
-  pendingCount: number;
-  pendingPercent: number;
-  scheduledCount: number;
-  scheduledPercent: number;
-  inProgressCount: number;
-  inProgressPercent: number;
-  completedCount: number;
-  completedPercent: number;
+  receivedCount: number;
+  receivedPercent: number;
+  acceptedCount: number;
+  acceptedPercent: number;
+  rejectedCount: number;
+  rejectedPercent: number;
+  cancelledCount: number;
+  cancelledPercent: number;
   totalOrders: number;
+  // Backward compatibility aliases
+  pendingCount?: number;
+  pendingPercent?: number;
+  scheduledCount?: number;
+  scheduledPercent?: number;
+  inProgressCount?: number;
+  inProgressPercent?: number;
+  completedCount?: number;
+  completedPercent?: number;
 }
 
 export interface TripStatusSummaryItem {
@@ -51,3 +60,5 @@ export interface DashboardData {
   activeTrips: Trip[];
   recentActivities: ActivityEvent[];
 }
+
+export type { AdminDashboardData } from './services/dashboardApi';

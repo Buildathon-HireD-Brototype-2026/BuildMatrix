@@ -239,6 +239,7 @@
   -webkit-font-smoothing: antialiased;
   /* Prevent icon ligature text from showing before font loads */
   font-display: block;
+  vertical-align: middle;
 }
 
 /* ==========================================================================

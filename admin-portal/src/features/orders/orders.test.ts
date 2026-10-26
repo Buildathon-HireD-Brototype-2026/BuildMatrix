@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import { OrdersApi } from './services/ordersApi';
 import { getOrderStatusBadgeConfig } from '../../utils/statusHelpers';
 import { AdminOrder, AcceptOrderPayload, RejectOrderPayload } from './types';
+import {
+  format12HourTime,
+  parseTimeTo12Hour,
+  getOrderPickupTimestamp,
+  getOrderScheduleDisplay,
+} from './pages/OrdersPage';
 
 describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', () => {
   describe('Status Configuration Helpers', () => {
@@ -310,6 +316,135 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+  });
+
+  describe('12-Hour Schedule Formatting & Accurate Overdue Detection', () => {
+    it('formats 24-hour times into 12-hour AM/PM format correctly', () => {
+      assert.equal(format12HourTime(23, 13), '11:13 PM');
+      assert.equal(format12HourTime(19, 27), '7:27 PM');
+      assert.equal(format12HourTime(9, 5), '9:05 AM');
+      assert.equal(format12HourTime(12, 0), '12:00 PM');
+      assert.equal(format12HourTime(0, 30), '12:30 AM');
+      assert.equal(format12HourTime(0, 0), '12:00 AM');
+    });
+
+    it('parses diverse time string inputs to 12-hour format', () => {
+      assert.equal(parseTimeTo12Hour('23:13:00'), '11:13 PM');
+      assert.equal(parseTimeTo12Hour('23:13'), '11:13 PM');
+      assert.equal(parseTimeTo12Hour('08:45:00'), '8:45 AM');
+      assert.equal(parseTimeTo12Hour('12:15'), '12:15 PM');
+      assert.equal(parseTimeTo12Hour('11:13 PM'), '11:13 PM');
+      assert.equal(parseTimeTo12Hour(null), '');
+      assert.equal(parseTimeTo12Hour(undefined), '');
+    });
+
+    it('accurately computes local pickup timestamp without UTC timezone skew', () => {
+      const order: AdminOrder = {
+        id: 12,
+        order_number: 'ORD-M85R64',
+        company_id: 7,
+        pickup_location: 'Kakkanchery',
+        drop_location: 'Koduvally',
+        requested_date: '2026-10-26',
+        requested_time: '23:13:00',
+        status: 'received',
+        passenger_count: 1,
+        created_at: '2026-10-26T09:14:11.273Z',
+        updated_at: '2026-10-26T09:14:11.273Z',
+      };
+
+      const ts = getOrderPickupTimestamp(order);
+      assert.notEqual(ts, null);
+
+      const d = new Date(ts!);
+      assert.equal(d.getFullYear(), 2026);
+      assert.equal(d.getMonth(), 9); // October
+      assert.equal(d.getDate(), 26);
+      assert.equal(d.getHours(), 23);
+      assert.equal(d.getMinutes(), 13);
+    });
+
+    it('does NOT mark a newly created order scheduled for future today as overdue', () => {
+      // Simulating order #12 created for 23:13 when current time is 20:45
+      const futureOrderToday: AdminOrder = {
+        id: 12,
+        company_id: 1,
+        pickup_location: 'A',
+        drop_location: 'B',
+        requested_date: '2026-10-26',
+        requested_time: '23:13:00',
+        scheduled_at: '2026-10-26T17:43:00.000Z',
+        status: 'received',
+        passenger_count: 1,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const pickupTs = getOrderPickupTimestamp(futureOrderToday);
+      assert.notEqual(pickupTs, null);
+
+      // Given a reference time of 20:45 on the same day:
+      const simulatedCurrentTime = new Date(2026, 9, 26, 20, 45, 0).getTime();
+      const isOverdue = pickupTs! < simulatedCurrentTime;
+      assert.equal(isOverdue, false, 'Future pickup today must not be marked overdue');
+    });
+
+    it('correctly marks past scheduled orders as overdue', () => {
+      const pastOrder: AdminOrder = {
+        id: 5,
+        company_id: 1,
+        pickup_location: 'A',
+        drop_location: 'B',
+        requested_date: '2026-10-20',
+        requested_time: '10:00:00',
+        status: 'received',
+        passenger_count: 1,
+        created_at: '2026-10-19T00:00:00Z',
+        updated_at: '2026-10-19T00:00:00Z',
+      };
+
+      const pickupTs = getOrderPickupTimestamp(pastOrder);
+      assert.notEqual(pickupTs, null);
+
+      const now = new Date(2026, 9, 26, 20, 45, 0).getTime();
+      assert.equal(pickupTs! < now, true, 'Past order must be marked overdue');
+    });
+
+    it('displays 12-hour AM/PM format in getOrderScheduleDisplay', () => {
+      const order12: AdminOrder = {
+        id: 12,
+        company_id: 7,
+        pickup_location: 'A',
+        drop_location: 'B',
+        requested_date: '2026-10-26',
+        requested_time: '23:13:00',
+        status: 'received',
+        passenger_count: 1,
+        created_at: '2026-10-26T00:00:00Z',
+        updated_at: '2026-10-26T00:00:00Z',
+      };
+
+      const display12 = getOrderScheduleDisplay(order12);
+      assert.equal(display12.date, '26 Oct 2026');
+      assert.equal(display12.time, '11:13 PM');
+
+      const order11: AdminOrder = {
+        id: 11,
+        company_id: 1,
+        pickup_location: 'A',
+        drop_location: 'B',
+        requested_date: '2026-10-29',
+        requested_time: '19:27:00',
+        status: 'received',
+        passenger_count: 1,
+        created_at: '2026-10-26T00:00:00Z',
+        updated_at: '2026-10-26T00:00:00Z',
+      };
+
+      const display11 = getOrderScheduleDisplay(order11);
+      assert.equal(display11.date, '29 Oct 2026');
+      assert.equal(display11.time, '7:27 PM');
     });
   });
 });

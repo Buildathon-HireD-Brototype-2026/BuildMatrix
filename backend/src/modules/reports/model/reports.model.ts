@@ -5,4 +5,8 @@ export interface SystemMetrics {
   activeCompanies: number;
   totalRevenue: number;
   totalDriverPayouts: number;
+  activeTripsCount?: number;
+  pendingOrdersCount?: number;
+  availableDriversCount?: number;
+  openStatementsAmount?: number;
 }

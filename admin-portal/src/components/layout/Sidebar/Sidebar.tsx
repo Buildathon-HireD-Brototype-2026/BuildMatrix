@@ -157,14 +157,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed left-0 top-0 h-full w-64 bg-surface-container-low z-50 flex flex-col justify-between p-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-border overflow-y-auto transform transition-transform duration-200 ease-in-out ${
+        className={`fixed left-0 top-0 h-screen max-h-screen w-64 bg-surface-container-low z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-border overflow-hidden transform transition-transform duration-200 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${className}`}
         aria-label="Main Navigation Sidebar"
       >
-        <div className="flex flex-col gap-space-md">
-          {/* Brand / Logo + Mobile Close Button */}
-          <div className="relative flex items-center justify-center py-2 px-2">
+        {/* Brand / Logo + Mobile Close Button — Fixed at Top */}
+        <div className="shrink-0 sticky top-0 px-space-md pt-space-md pb-3 border-b border-border/40 bg-surface-container-low z-20">
+          <div className="relative flex items-center justify-center py-1 px-2">
             <HireDLogo size="md" showBadge={true} badge="OPS" />
 
             {/* Mobile Close Button */}
@@ -177,8 +177,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
+        </div>
 
-          {/* Navigation */}
+        {/* Scrollable Navigation Area */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-space-md py-3 scrollbar-thin overscroll-contain">
           <nav className="flex flex-col gap-3">
             {navSections.map((section, sIndex) => (
               <div key={section.title || `section-${sIndex}`} className="flex flex-col gap-1">
@@ -227,8 +229,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
         </div>
 
-        {/* Footer System Status & Settings */}
-        <div className="flex flex-col gap-space-sm pt-space-md mt-auto border-t border-border">
+        {/* Footer System Status & Settings — Fixed at Bottom */}
+        <div className="shrink-0 sticky bottom-0 px-space-md py-3.5 mt-auto border-t border-border bg-surface-container-low flex flex-col gap-space-sm z-20">
           <div className="flex items-center gap-space-sm px-space-xs py-space-xs">
             <span className="flex h-2.5 w-2.5 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75" />

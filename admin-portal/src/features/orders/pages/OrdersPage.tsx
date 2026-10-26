@@ -50,24 +50,107 @@ function formatRequestedDate(dateStr?: string | Date | null): string {
   return String(dateStr).slice(0, 10);
 }
 
-function getOrderScheduleDisplay(order: AdminOrder): { date: string; time: string } {
-  // If scheduled_at is present, it's the authoritative exact pickup timestamp
+/**
+ * Formats 24-hour hour and minute numbers/strings to a clean 12-hour AM/PM string.
+ * Example: (23, 13) -> "11:13 PM", (9, 5) -> "9:05 AM", (0, 0) -> "12:00 AM"
+ */
+export function format12HourTime(hours: number, minutes: number | string): string {
+  const h = Number(hours);
+  const m = String(minutes).padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${m} ${ampm}`;
+}
+
+/**
+ * Parses any time string ("HH:MM", "HH:MM:SS", "H:MM", or 12h) into 12-hour AM/PM format.
+ */
+export function parseTimeTo12Hour(timeStr?: string | null): string {
+  if (!timeStr) return '';
+  const trimmed = String(timeStr).trim();
+  const timeMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (timeMatch) {
+    return format12HourTime(parseInt(timeMatch[1], 10), timeMatch[2]);
+  }
+  if (/^\d{1,2}:\d{2}\s*(?:AM|PM)$/i.test(trimmed)) {
+    return trimmed.toUpperCase();
+  }
+  return trimmed;
+}
+
+/**
+ * Extracts a local timestamp (epoch ms) representing the exact scheduled pickup.
+ * Prioritizes requested_date + requested_time as the canonical user input,
+ * avoiding UTC-induced timezone shifts from TIMESTAMP WITHOUT TIME ZONE columns.
+ */
+export function getOrderPickupTimestamp(order: AdminOrder): number | null {
+  if (order.requested_date && order.requested_time) {
+    const rawDate = String(order.requested_date).trim();
+    const rawTime = String(order.requested_time).trim();
+
+    let year: number | null = null;
+    let month: number | null = null;
+    let day: number | null = null;
+
+    if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+      const parts = rawDate.slice(0, 10).split('-').map(Number);
+      year = parts[0];
+      month = parts[1];
+      day = parts[2];
+    } else {
+      const parsedDate = new Date(rawDate);
+      if (!isNaN(parsedDate.getTime())) {
+        year = parsedDate.getFullYear();
+        month = parsedDate.getMonth() + 1;
+        day = parsedDate.getDate();
+      }
+    }
+
+    const timeParts = rawTime.match(/^(\d{1,2}):(\d{2})/);
+    if (year && month && day && timeParts) {
+      const hour = parseInt(timeParts[1], 10);
+      const minute = parseInt(timeParts[2], 10);
+      const localDate = new Date(year, month - 1, day, hour, minute);
+      if (!isNaN(localDate.getTime())) {
+        return localDate.getTime();
+      }
+    }
+  }
+
   if (order.scheduled_at) {
     const d = new Date(order.scheduled_at);
     if (!isNaN(d.getTime())) {
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const date = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-      const hours = d.getHours();
-      const minutes = String(d.getMinutes()).padStart(2, '0');
-      const time = `${String(hours).padStart(2, '0')}:${minutes}`;
+      return d.getTime();
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Returns formatted { date, time } in 12-hour format for an order.
+ */
+export function getOrderScheduleDisplay(order: AdminOrder): { date: string; time: string } {
+  // If requested_date is present, format it
+  const date = formatRequestedDate(order.requested_date || (order.scheduled_at ? String(order.scheduled_at) : null));
+
+  // Determine time in 12-hour format
+  if (order.requested_time) {
+    const parsed = parseTimeTo12Hour(order.requested_time);
+    if (parsed) {
+      return { date, time: parsed };
+    }
+  }
+
+  if (order.scheduled_at) {
+    const d = new Date(order.scheduled_at);
+    if (!isNaN(d.getTime())) {
+      const time = format12HourTime(d.getHours(), d.getMinutes());
       return { date, time };
     }
   }
 
-  // Fallback to requested_date & requested_time
-  const date = formatRequestedDate(order.requested_date);
-  const time = order.requested_time ? String(order.requested_time).slice(0, 5) : 'Anytime';
-  return { date, time };
+  return { date, time: 'Anytime' };
 }
 
 
@@ -156,12 +239,16 @@ export const OrdersPage: React.FC = () => {
     return { total, received, accepted, rejected, cancelled };
   }, [orders]);
 
-  // Overdue order detection (received + past scheduled_at)
+  // Overdue order detection (received + past scheduled pickup)
   const overdueIds = useMemo(() => {
     const now = Date.now();
     return new Set(
       orders
-        .filter((o) => o.status === 'received' && o.scheduled_at && new Date(o.scheduled_at).getTime() < now)
+        .filter((o) => {
+          if (o.status !== 'received') return false;
+          const ts = getOrderPickupTimestamp(o);
+          return ts !== null && ts < now;
+        })
         .map((o) => o.id),
     );
   }, [orders]);
@@ -284,12 +371,12 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'route',
       header: 'Route (Pickup → Drop)',
-      headerClassName: 'min-w-[180px]',
-      className: 'min-w-[180px] max-w-[240px]',
+      headerClassName: 'min-w-[200px]',
+      className: 'min-w-[200px]',
       render: (order) => {
         const durationText = formatDuration(order.estimated_duration_minutes);
         return (
-          <div className="space-y-0.5 py-0.5 max-w-[235px]">
+          <div className="space-y-0.5 py-0.5">
             {/* Pickup */}
             <div className="flex items-center gap-1.5 text-xs text-on-surface">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -329,8 +416,8 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'schedule',
       header: 'Schedule',
-      headerClassName: 'w-[115px]',
-      className: 'w-[115px] whitespace-nowrap',
+      headerClassName: 'w-[130px]',
+      className: 'w-[130px] whitespace-nowrap',
       render: (order) => {
         const schedule = getOrderScheduleDisplay(order);
         return (
@@ -425,7 +512,7 @@ export const OrdersPage: React.FC = () => {
   ];
 
   return (
-    <PageContainer>
+    <PageContainer maxWidthClass="w-full max-w-full">
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 p-4 bg-surface-container rounded-2xl border border-border shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5">

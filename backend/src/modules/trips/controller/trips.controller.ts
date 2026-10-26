@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Body, UseGuards, Req, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Req, BadRequestException } from '@nestjs/common';
 import { TripsService } from '../service/trips.service';
 import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -15,7 +15,7 @@ export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
   @Get()
-  async getAllTrips(@Req() req: any) {
+  async getAllTrips(@Req() req: any, @Query('status') status?: string) {
     if (req?.user?.role === 'driver') {
       const data = await this.tripsService.getDriverTrips(req.user.id);
       return {
@@ -32,7 +32,7 @@ export class TripsController {
       };
     }
 
-    const data = await this.tripsService.getAllTrips();
+    const data = await this.tripsService.getAllTrips(status);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,

@@ -61,6 +61,27 @@ function formatScheduleDate(dateStr?: string | Date | null): string {
   return String(dateStr).slice(0, 10);
 }
 
+function formatScheduleTime(timeStr?: string | null): string {
+  if (!timeStr) return '—';
+  try {
+    const str = String(timeStr).trim();
+    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(str)) {
+      const parts = str.split(':');
+      const hours = parseInt(parts[0], 10);
+      const minutes = parts[1];
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      const h12 = hours % 12 || 12;
+      return `${h12}:${minutes} ${ampm}`;
+    }
+    if (/^\d{1,2}:\d{2}\s*(?:AM|PM)$/i.test(str)) {
+      return str.toUpperCase();
+    }
+    return timeStr;
+  } catch {
+    return timeStr;
+  }
+}
+
 function formatDriverAddress(addr?: string | null): string {
   if (!addr) return 'Address on file';
   if (typeof addr === 'string' && addr.trim().startsWith('{')) {
@@ -177,7 +198,7 @@ export const OrderDetailsPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <PageContainer>
+      <PageContainer maxWidthClass="w-full max-w-full">
         <div className="flex flex-col items-center justify-center p-20 text-on-surface-variant" role="status" aria-label="Loading order details">
           <span className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin mb-3" />
           <span className="text-xs font-semibold">Loading order details...</span>
@@ -188,7 +209,7 @@ export const OrderDetailsPage: React.FC = () => {
 
   if (isNotFound) {
     return (
-      <PageContainer>
+      <PageContainer maxWidthClass="w-full max-w-full">
         <div className="flex flex-col items-center justify-center p-16 text-center max-w-md mx-auto">
           <span className="material-symbols-outlined text-[48px] text-outline mb-3">
             search_off
@@ -213,7 +234,7 @@ export const OrderDetailsPage: React.FC = () => {
 
   if (error || !order) {
     return (
-      <PageContainer>
+      <PageContainer maxWidthClass="w-full max-w-full">
         <div className="p-6 bg-error-container text-on-error-container border border-error/20 rounded-2xl flex flex-col items-center text-center max-w-lg mx-auto" role="alert">
           <span className="material-symbols-outlined text-[36px] mb-2">error</span>
           <h2 className="text-base font-bold mb-1">Couldn't Load Order Details</h2>
@@ -245,7 +266,7 @@ export const OrderDetailsPage: React.FC = () => {
   };
 
   return (
-    <PageContainer>
+    <PageContainer maxWidthClass="w-full max-w-full">
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 p-4 bg-surface-container rounded-2xl border border-border shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-5">
@@ -620,7 +641,7 @@ export const OrderDetailsPage: React.FC = () => {
                   Requested Time
                 </span>
                 <span className="font-medium text-on-surface mt-0.5 block">
-                  {order.requested_time ? String(order.requested_time).slice(0, 5) : (order.scheduled_at ? new Date(order.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—')}
+                  {order.requested_time ? formatScheduleTime(order.requested_time) : (order.scheduled_at ? formatScheduleTime(new Date(order.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })) : '—')}
                 </span>
               </div>
             </div>
