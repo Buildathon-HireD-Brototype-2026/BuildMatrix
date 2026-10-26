@@ -166,7 +166,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       repository.addVerification.mockResolvedValueOnce(mockVerification);
       repository.updateStatementStatus.mockResolvedValueOnce({
         ...mockStatement,
-        status: 'pending_second_verification',
+        status: 'pending_verification',
       });
 
       const result = await service.verifyInvoice(101, 1, {
@@ -182,9 +182,9 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       );
       expect(repository.updateStatementStatus).toHaveBeenCalledWith(
         101,
-        'pending_second_verification',
+        'pending_verification',
       );
-      expect(result.statement.status).toBe('pending_second_verification');
+      expect(result.statement.status).toBe('pending_verification');
     });
 
     it('strictly forbids the statement creator from performing second verification', async () => {
@@ -423,7 +423,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       repository.findById
         .mockResolvedValueOnce({
           ...mockStatement,
-          status: 'pending_second_verification',
+          status: 'pending_verification',
         })
         .mockResolvedValueOnce({
           ...mockStatement,
@@ -476,7 +476,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       });
       repository.updateStatementStatus.mockResolvedValueOnce({
         ...mockStatement,
-        status: 'pending_second_verification',
+        status: 'pending_verification',
       });
 
       const result = await service.verifyInvoice(101, 1, {
@@ -484,7 +484,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         comments: 'Creator approval',
       });
 
-      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'pending_second_verification');
+      expect(repository.updateStatementStatus).toHaveBeenCalledWith(101, 'pending_verification');
       expect(repository.createInvoice).not.toHaveBeenCalled();
       expect(result.invoice).toBeUndefined();
     });
@@ -636,10 +636,10 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);
     });
 
-    it('rejects publishing a statement in pending_second_verification status with 400 Bad Request', async () => {
+    it('rejects publishing a statement in pending_verification status with 400 Bad Request', async () => {
       repository.findById.mockResolvedValueOnce({
         ...mockStatement,
-        status: 'pending_second_verification',
+        status: 'pending_verification',
       });
 
       await expect(service.publishStatement(101, 2)).rejects.toThrow(BadRequestException);

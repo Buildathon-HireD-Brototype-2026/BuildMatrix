@@ -57,9 +57,10 @@ flowchart TD
     
     AtomicClose --> MonthEnd["Month-End Corporate Billing"]
     MonthEnd --> Consolidate["Admin 1 consolidates closed trips<br/>Statement status: 'draft'"]
-    Consolidate --> Admin1Sign["Admin 1 submits first approval<br/>Status: 'pending_second_verification'"]
-    Admin1Sign --> Admin2Sign["Admin 2 (distinct user ID) submits approval<br/>Status: 'verified' / 'published'"]
-    Admin2Sign --> PartnerInvoice["Statement published to B2B Partner Portal<br/>Offline institutional settlement"]
+    Consolidate --> Admin1Sign["Admin 1 submits first approval<br/>Status: 'pending_verification'"]
+    Admin1Sign --> Admin2Sign["Admin 2 (distinct user ID) submits approval<br/>Status: 'verified'"]
+    Admin2Sign --> PublishStatement["Finance Admin publishes statement<br/>Status: 'published'"]
+    PublishStatement --> PartnerInvoice["Statement published to B2B Partner Portal<br/>Offline institutional settlement"]
 ```
 
 ---
@@ -136,7 +137,7 @@ stateDiagram-v2
 5. **Two-Person Billing Verification**:
    - Admin 1 consolidates closed trips for a billing month into a Draft statement.
    - Admin 1 submits initial approval.
-   - Admin 2 (a different administrator user ID) inspects line items and submits secondary approval, transitioning the statement to `verified`/`published`.
+   - Admin 2 (a different administrator user ID) inspects line items and submits secondary approval, transitioning the statement to `verified`. Finance Admin then publishes the statement to `published` status for corporate partner access.
 
 ---
 

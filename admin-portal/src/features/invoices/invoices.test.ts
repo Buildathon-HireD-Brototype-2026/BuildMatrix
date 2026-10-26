@@ -39,7 +39,7 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
           total_amount: 14500.0,
           total_expenses: 1200.0,
           net_amount: 15700.0,
-          status: 'pending_second_verification',
+          status: 'pending_verification',
           created_by: 1,
           creator_name: 'Admin Verifier 1',
           created_at: '2026-10-01T10:00:00Z',

@@ -1,3 +1,11 @@
+export type StatementStatus =
+  | 'draft'
+  | 'pending_verification'
+  | 'verified'
+  | 'published'
+  | 'pending_second_verification'
+  | 'sent';
+
 export interface MonthlyStatement {
   id: number;
   company_id: number;
@@ -8,7 +16,7 @@ export interface MonthlyStatement {
   total_amount: number | string;
   total_expenses: number | string;
   net_amount: number | string;
-  status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'published';
+  status: StatementStatus;
   published_by?: number;
   published_at?: string;
   publisher_name?: string;

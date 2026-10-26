@@ -44,7 +44,7 @@ describe('COM-302 company statement HTTP access', () => {
     total_amount: 14500,
     total_expenses: 1200,
     net_amount: 15700,
-    status: 'pending_second_verification',
+    status: 'pending_verification',
     created_at: new Date('2026-10-01T10:00:00Z'),
     updated_at: new Date('2026-10-02T12:00:00Z'),
   };

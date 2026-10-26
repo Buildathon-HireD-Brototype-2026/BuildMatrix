@@ -28,7 +28,7 @@ export class InvoicesRepository {
        WHERE ms.company_id = $1
     `;
     if (onlyPublished) {
-      query += ` AND ms.status = 'published'`;
+      query += ` AND ms.status IN ('published', 'sent')`;
     }
     query += ` ORDER BY ms.year DESC, ms.month DESC, ms.id DESC`;
     const res = await pool.query<MonthlyStatement>(query, [companyId]);

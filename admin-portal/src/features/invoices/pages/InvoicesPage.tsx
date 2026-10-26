@@ -99,8 +99,14 @@ export const InvoicesPage: React.FC = () => {
   const filteredStatements = useMemo(() => {
     return statements.filter((stmt) => {
       // Status filter
-      if (selectedStatus !== 'all' && stmt.status !== selectedStatus) {
-        return false;
+      if (selectedStatus !== 'all') {
+        if (selectedStatus === 'pending_verification' || selectedStatus === 'pending_second_verification') {
+          if (stmt.status !== 'pending_verification' && stmt.status !== 'pending_second_verification') {
+            return false;
+          }
+        } else if (stmt.status !== selectedStatus) {
+          return false;
+        }
       }
       // Year filter
       if (selectedYear !== 'all' && String(stmt.year) !== selectedYear) {
@@ -194,7 +200,7 @@ export const InvoicesPage: React.FC = () => {
             >
               <option value="all">All Verification Statuses</option>
               <option value="draft">Draft (Pending Review)</option>
-              <option value="pending_second_verification">Pending 2nd Verification</option>
+              <option value="pending_verification">Pending Verification</option>
               <option value="verified">Verified (Pending Publication)</option>
               <option value="published">Published</option>
               <option value="sent">Settled & Published</option>
@@ -301,7 +307,7 @@ export const InvoicesPage: React.FC = () => {
               <tbody className="divide-y divide-border">
                 {filteredStatements.map((stmt, idx) => {
                   const isPendingVerification =
-                    stmt.status === 'draft' || stmt.status === 'pending_second_verification';
+                    stmt.status === 'draft' || stmt.status === 'pending_verification' || stmt.status === 'pending_second_verification';
 
                   return (
                     <tr

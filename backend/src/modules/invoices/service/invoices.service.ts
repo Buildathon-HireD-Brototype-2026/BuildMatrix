@@ -70,7 +70,7 @@ export class InvoicesService {
       });
     }
 
-    if (details.status !== 'published') {
+    if (details.status !== 'published' && details.status !== 'sent') {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
         message: 'Published statement not found for your company.',
@@ -382,7 +382,7 @@ export class InvoicesService {
           });
       }
     } else if (approvedVerifications.length === 0 && dto.status === 'approved') {
-      nextStatus = 'pending_second_verification';
+      nextStatus = 'pending_verification';
     } else if (approvedVerifications.length >= 1 && dto.status === 'approved') {
       nextStatus = 'verified';
     }
