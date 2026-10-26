@@ -5,7 +5,6 @@ import {
   View,
   ScrollView,
   Pressable,
-  SafeAreaView,
   Alert,
   ActivityIndicator,
   Modal,
@@ -15,6 +14,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
+import { AppHeader } from "../../components/common/AppHeader";
 import {
   CalendarIcon,
   ClockIcon,
@@ -31,7 +31,7 @@ import {
   updateAvailabilitySlot,
   deleteAvailabilitySlot,
 } from "../../services/availability.service";
-import { getKycState } from "../../services/kyc.service";
+import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
 import type {
@@ -56,17 +56,27 @@ const PRESET_SHIFTS: PresetShift[] = [
 
 const WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+const formatLocalDate = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 export default function DriverAvailabilityScreen() {
   const router = useRouter();
   const { theme, isDark } = useTheme();
 
   // Current calendar view state
   const today = useMemo(() => new Date(), []);
+  const todayStr = useMemo(() => formatLocalDate(today), [today]);
   const [currentYear, setCurrentYear] = useState<number>(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(today.getMonth()); // 0-indexed
   const [selectedDateStr, setSelectedDateStr] = useState<string>(() => {
-    return today.toISOString().split("T")[0];
+    return formatLocalDate(new Date());
   });
+
+  const isPastDate = selectedDateStr < todayStr;
 
   const [slots, setSlots] = useState<DriverAvailabilitySlot[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -82,28 +92,23 @@ export default function DriverAvailabilityScreen() {
   const [slotNotes, setSlotNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  const [kycState, setKycState] = useState<KycState | null>(null);
-  const [isLoadingKyc, setIsLoadingKyc] = useState<boolean>(true);
+  const kycState = useKycStore((state) => state.kycState);
+  const fetchKycState = useKycStore((state) => state.fetchKycState);
+  const isLoadingKyc = useKycStore((state) => state.isLoading);
   const [isRefreshingKyc, setIsRefreshingKyc] = useState<boolean>(false);
 
   const fetchKyc = useCallback(async (refresh = false) => {
     if (refresh) {
       setIsRefreshingKyc(true);
-    } else {
-      setIsLoadingKyc(true);
     }
     try {
-      const res = await getKycState();
-      if (res && res.data) {
-        setKycState(res.data);
-      }
+      await fetchKycState(refresh);
     } catch (err) {
       console.warn("Failed to fetch KYC state on availability screen:", err);
     } finally {
-      setIsLoadingKyc(false);
       setIsRefreshingKyc(false);
     }
-  }, []);
+  }, [fetchKycState]);
 
   useEffect(() => {
     fetchKyc();
@@ -165,9 +170,10 @@ export default function DriverAvailabilityScreen() {
   };
 
   const handleJumpToToday = () => {
-    setCurrentYear(today.getFullYear());
-    setCurrentMonth(today.getMonth());
-    setSelectedDateStr(today.toISOString().split("T")[0]);
+    const now = new Date();
+    setCurrentYear(now.getFullYear());
+    setCurrentMonth(now.getMonth());
+    setSelectedDateStr(formatLocalDate(now));
   };
 
   // Month Title Formatter
@@ -241,6 +247,10 @@ export default function DriverAvailabilityScreen() {
 
   // Open Add Modal
   const handleOpenAddModal = (dateStr: string = selectedDateStr) => {
+    if (dateStr < todayStr) {
+      Alert.alert("Past Date", "Schedules cannot be added for past dates.");
+      return;
+    }
     setEditingSlotId(null);
     setModalDate(dateStr);
     setStartTime("08:00");
@@ -252,6 +262,11 @@ export default function DriverAvailabilityScreen() {
 
   // Open Edit Modal
   const handleOpenEditModal = (slot: DriverAvailabilitySlot) => {
+    const slotDateStr = slot.date.split("T")[0];
+    if (slotDateStr < todayStr) {
+      Alert.alert("Past Date", "Past shift schedules cannot be modified.");
+      return;
+    }
     if (slot.status === "booked") {
       Alert.alert(
         "Shift Locked",
@@ -260,7 +275,7 @@ export default function DriverAvailabilityScreen() {
       return;
     }
     setEditingSlotId(slot.id);
-    setModalDate(slot.date.split("T")[0]);
+    setModalDate(slotDateStr);
     setStartTime(slot.start_time.slice(0, 5));
     setEndTime(slot.end_time.slice(0, 5));
     setSlotStatus(slot.status);
@@ -277,6 +292,11 @@ export default function DriverAvailabilityScreen() {
 
   // Save Modal
   const handleSaveSlot = async () => {
+    if (modalDate < todayStr) {
+      Alert.alert("Invalid Date", "Schedules cannot be added for past dates.");
+      return;
+    }
+
     if (!startTime || !endTime) {
       Alert.alert("Time Required", "Please specify both start time and end time (HH:mm).");
       return;
@@ -320,6 +340,11 @@ export default function DriverAvailabilityScreen() {
 
   // Delete Slot
   const handleDeleteSlot = (slot: DriverAvailabilitySlot) => {
+    const slotDateStr = slot.date.split("T")[0];
+    if (slotDateStr < todayStr) {
+      Alert.alert("Past Date", "Past shift schedules cannot be removed.");
+      return;
+    }
     if (slot.status === "booked") {
       Alert.alert("Cannot Delete", "This slot has an assigned dispatch order.");
       return;
@@ -381,43 +406,10 @@ export default function DriverAvailabilityScreen() {
     }
   };
 
-  const todayStr = today.toISOString().split("T")[0];
-
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.surface }]}>
-      {/* 1. Header Bar */}
-      <View style={[styles.navHeader, { borderBottomColor: theme.border }]}>
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-        >
-          <ChevronLeftIcon color={theme.textPrimary} size={24} />
-        </Pressable>
-
-        <View style={styles.headerTitleCol}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-            Availability Calendar
-          </Text>
-          <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-            {isVerifiedActive
-              ? "Intelligent Dispatch & Shift Slots"
-              : "Verification status and shift eligibility"}
-          </Text>
-        </View>
-
-        {isVerifiedActive && (
-          <Pressable
-            onPress={handleJumpToToday}
-            style={({ pressed }) => [
-              styles.todayBtn,
-              { backgroundColor: isDark ? "rgba(79, 70, 229, 0.2)" : "#EEF2FF" },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.todayBtnText, { color: theme.primary }]}>Today</Text>
-          </Pressable>
-        )}
-      </View>
+    <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
+      {/* Unified Static Header (Branding & Global Controls) */}
+      <AppHeader />
 
       <ScrollView
         contentContainerStyle={[styles.scrollBody, { backgroundColor: theme.background }]}
@@ -431,6 +423,55 @@ export default function DriverAvailabilityScreen() {
           />
         }
       >
+        {/* Page Title Section matching My Trips / HireD standard */}
+        <View style={styles.headerRow}>
+          <View style={styles.titleWithIcon}>
+            <View
+              style={[
+                styles.titleIconBadge,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(79, 70, 229, 0.18)"
+                    : "#EEF2FF",
+                },
+              ]}
+            >
+              <CalendarIcon color={theme.primary} size={22} />
+            </View>
+            <View style={styles.titleTextCol}>
+              <Text style={[styles.pageTitle, { color: theme.textPrimary }]}>
+                Availability Calendar
+              </Text>
+              <Text style={[styles.pageSubtitle, { color: theme.textSecondary }]}>
+                {isVerifiedActive
+                  ? "Intelligent Dispatch & Shift Slots"
+                  : "Verification status and shift eligibility"}
+              </Text>
+            </View>
+          </View>
+
+          {isVerifiedActive && (
+            <Pressable
+              onPress={handleJumpToToday}
+              style={({ pressed }) => [
+                styles.todayBtn,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(79, 70, 229, 0.2)"
+                    : "#EEF2FF",
+                  borderColor: isDark
+                    ? "rgba(129, 140, 248, 0.3)"
+                    : "rgba(79, 70, 229, 0.2)",
+                  borderWidth: 1,
+                },
+                pressed && styles.pressed,
+              ]}
+              hitSlop={6}
+            >
+              <Text style={[styles.todayBtnText, { color: theme.primary }]}>Today</Text>
+            </Pressable>
+          )}
+        </View>
         {!isVerifiedActive ? (
           <VerificationStatusGate
             pageType="calendar"
@@ -513,6 +554,7 @@ export default function DriverAvailabilityScreen() {
               {calendarDays.map((cell, idx) => {
                 const isSelected = cell.dateStr === selectedDateStr;
                 const isToday = cell.dateStr === todayStr;
+                const isPast = cell.dateStr < todayStr;
                 const daySlots = slotsByDate.get(cell.dateStr) || [];
 
                 return (
@@ -530,6 +572,9 @@ export default function DriverAvailabilityScreen() {
                         borderWidth: 1.5,
                         borderRadius: 10,
                       },
+                      !isSelected && !isToday && isPast && {
+                        opacity: 0.6,
+                      },
                     ]}
                   >
                     <Text
@@ -538,6 +583,8 @@ export default function DriverAvailabilityScreen() {
                         {
                           color: isSelected
                             ? "#FFFFFF"
+                            : isPast
+                            ? theme.textMuted
                             : !cell.isCurrentMonth
                             ? theme.textMuted
                             : theme.textPrimary,
@@ -594,33 +641,54 @@ export default function DriverAvailabilityScreen() {
           ]}
         >
           <View style={styles.selectedDateHeader}>
-            <View>
-              <Text style={[styles.selectedDateTitle, { color: theme.textPrimary }]}>
-                {new Date(selectedDateStr + "T00:00:00").toLocaleDateString("default", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </Text>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={[styles.selectedDateTitle, { color: theme.textPrimary }]}>
+                  {new Date(selectedDateStr + "T00:00:00").toLocaleDateString("default", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </Text>
+                {isPastDate && (
+                  <View
+                    style={{
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 6,
+                      backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "#F1F5F9",
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: "600", color: theme.textMuted }}>
+                      PAST
+                    </Text>
+                  </View>
+                )}
+              </View>
               <Text style={[styles.selectedDateSub, { color: theme.textSecondary }]}>
                 {selectedDateSlots.length === 0
-                  ? "No active shift slots"
+                  ? isPastDate
+                    ? "No shifts recorded for this date"
+                    : "No active shift slots"
                   : `${selectedDateSlots.length} schedule slot(s) assigned`}
               </Text>
             </View>
 
-            <Pressable
-              onPress={() => handleOpenAddModal(selectedDateStr)}
-              style={({ pressed }) => [
-                styles.addSlotBtn,
-                { backgroundColor: theme.primary },
-                pressed && styles.pressed,
-              ]}
-            >
-              <PlusIcon color="#FFFFFF" size={16} />
-              <Text style={styles.addSlotBtnText}>Add Shift</Text>
-            </Pressable>
+            {/* Schedule adding option removed for previous days */}
+            {!isPastDate && (
+              <Pressable
+                onPress={() => handleOpenAddModal(selectedDateStr)}
+                style={({ pressed }) => [
+                  styles.addSlotBtn,
+                  { backgroundColor: theme.primary },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <PlusIcon color="#FFFFFF" size={16} />
+                <Text style={styles.addSlotBtnText}>Add Shift</Text>
+              </Pressable>
+            )}
           </View>
 
           {/* Slots List */}
@@ -633,10 +701,12 @@ export default function DriverAvailabilityScreen() {
             >
               <ClockIcon color={theme.textMuted} size={28} />
               <Text style={[styles.emptySlotTitle, { color: theme.textPrimary }]}>
-                Off Duty for This Date
+                {isPastDate ? "No Past Shifts" : "Off Duty for This Date"}
               </Text>
               <Text style={[styles.emptySlotDesc, { color: theme.textSecondary }]}>
-                Tap "Add Shift" to declare shift hours and receive order dispatches.
+                {isPastDate
+                  ? "Schedules cannot be added for previous dates."
+                  : 'Tap "Add Shift" to declare shift hours and receive order dispatches.'}
               </Text>
             </View>
           ) : (
@@ -684,7 +754,7 @@ export default function DriverAvailabilityScreen() {
 
                     {/* Actions */}
                     <View style={styles.slotActionsRow}>
-                      {!isBooked && (
+                      {!isBooked && !isPastDate && (
                         <Pressable
                           onPress={() => handleOpenEditModal(slot)}
                           style={({ pressed }) => [styles.editBtn, pressed && styles.pressed]}
@@ -695,7 +765,7 @@ export default function DriverAvailabilityScreen() {
                         </Pressable>
                       )}
 
-                      {!isBooked && (
+                      {!isBooked && !isPastDate && (
                         <Pressable
                           onPress={() => handleDeleteSlot(slot)}
                           style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
@@ -710,6 +780,12 @@ export default function DriverAvailabilityScreen() {
                       {isBooked && (
                         <Text style={[styles.bookedNotice, { color: theme.secondary }]}>
                           Order assigned by dispatch planner (Read-only)
+                        </Text>
+                      )}
+
+                      {isPastDate && !isBooked && (
+                        <Text style={[styles.bookedNotice, { color: theme.textMuted }]}>
+                          Past schedule record (Read-only)
                         </Text>
                       )}
                     </View>
@@ -895,7 +971,7 @@ export default function DriverAvailabilityScreen() {
         </View>
       </Modal>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -903,39 +979,49 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  navHeader: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    marginBottom: 16,
   },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  titleWithIcon: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  titleIconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
-  headerTitleCol: {
+  titleTextCol: {
     flex: 1,
-    marginLeft: 8,
   },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-    letterSpacing: -0.2,
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.5,
   },
-  headerSubtitle: {
-    fontSize: 11,
+  pageSubtitle: {
+    fontSize: 13,
     fontWeight: "500",
-    marginTop: 1,
+    marginTop: 2,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
   },
   todayBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
   todayBtnText: {
     fontSize: 12,

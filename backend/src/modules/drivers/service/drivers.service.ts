@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { DriversRepository, DriverFullProfile } from '../repository/drivers.repository';
 import { Driver, DriverDocument } from '../model/drivers.model';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
-import { GeoService } from '../../geo/geo.service';
+import { GeoService } from '../../geo/service/geo.service';
 import {
   CreateDriverProfileDto,
   UpdateDriverProfileDto,
@@ -28,6 +28,7 @@ import {
   sanitizeOriginalFilename,
 } from '../../../shared/utils/file-validation.util';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
+import { PushNotificationService } from '../../../shared/notifications/push.service';
 
 @Injectable()
 export class DriversService {
@@ -36,10 +37,27 @@ export class DriversService {
     private readonly storageService: StorageService,
     private readonly r2StorageService: R2StorageService,
     @Optional() private readonly geoService?: GeoService,
+    @Optional() private readonly pushService?: PushNotificationService,
   ) {}
 
-  async getAllDrivers(): Promise<Driver[]> {
-    return this.driversRepository.findAll();
+  async getAllDrivers(status?: string, search?: string): Promise<any[]> {
+    return this.driversRepository.findAllFleet(status, search);
+  }
+
+  async getAssignableDrivers(
+    pickupPincode?: string,
+    pickupDistrict?: string,
+    pickupState?: string,
+    scheduledDate?: string,
+    scheduledTime?: string,
+  ) {
+    return this.driversRepository.findAllAssignable(
+      pickupPincode,
+      pickupDistrict,
+      pickupState,
+      scheduledDate,
+      scheduledTime,
+    );
   }
 
   async getDriverById(id: number): Promise<Driver> {
@@ -447,6 +465,7 @@ export class DriversService {
       expiry_date: dto.expiry_date || dto.expiryDate,
       issue_date: dto.issue_date || dto.issueDate,
       id_type: dto.id_type || dto.id_sub_type || dto.idSubType,
+      license_types: dto.license_types || dto.licenseTypes,
     };
 
     return this.driversRepository.saveKycDocument(userId, docType, normalizedDto);
@@ -548,7 +567,16 @@ export class DriversService {
         message: 'Driver profile not found',
       });
     }
-    return this.driversRepository.adminApproveKyc(driverId, adminId);
+    const result = await this.driversRepository.adminApproveKyc(driverId, adminId);
+
+    // Fire push notification (non-blocking)
+    if (this.pushService && dossier.expo_push_token) {
+      this.pushService
+        .sendKycApproved(dossier.expo_push_token, dossier.name || 'Driver')
+        .catch((err) => console.warn('Push notification failed (approve):', err));
+    }
+
+    return result;
   }
 
   /**
@@ -563,12 +591,59 @@ export class DriversService {
       });
     }
     const finalReason = dto.rejection_reason || dto.reason || 'Dossier did not pass verification.';
-    return this.driversRepository.adminRejectKyc(
+    const result = await this.driversRepository.adminRejectKyc(
       driverId,
       adminId,
       finalReason,
       dto.rejected_fields || [],
     );
+
+    // Fire push notification (non-blocking)
+    if (this.pushService && dossier.expo_push_token) {
+      this.pushService
+        .sendKycRejected(dossier.expo_push_token, dossier.name || 'Driver', finalReason)
+        .catch((err) => console.warn('Push notification failed (reject):', err));
+    }
+
+    return result;
+  }
+
+  /**
+   * Admin: Block driver and immediately revoke active sessions
+   */
+  async blockDriver(driverId: number, reason?: string) {
+    const driver = await this.driversRepository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.updateDriverStatus(driverId, 'blocked', reason);
+  }
+
+  /**
+   * Admin: Allow / unblock driver
+   */
+  async allowDriver(driverId: number) {
+    const driver = await this.driversRepository.findById(driverId);
+    if (!driver) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver profile not found',
+      });
+    }
+    return this.driversRepository.updateDriverStatus(driverId, 'active');
+  }
+
+  /**
+   * Driver: Save Expo push notification token
+   */
+  async savePushToken(userId: number, token: string): Promise<void> {
+    if (!token || !token.startsWith('ExponentPushToken[')) {
+      throw new BadRequestException('Invalid Expo push token format');
+    }
+    await this.driversRepository.savePushToken(userId, token);
   }
 
   /**
@@ -582,7 +657,35 @@ export class DriversService {
   }
 
   /**
-   * Driver: Retrieve calendar availability slots
+   * Admin: Get daily driver roster combining shifts & booked trips.
+   */
+  async getRoster(dateStr?: string, district?: string, search?: string) {
+    const today = new Date().toISOString().slice(0, 10);
+    const date = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim()) ? dateStr.trim() : today;
+    return this.driversRepository.getRosterByDate(date, district, search);
+  }
+
+  /**
+   * Admin: Get monthly calendar of shifts & trips for an individual driver.
+   */
+  async getDriverMonthlyCalendar(driverId: number, monthStr?: string) {
+    const now = new Date();
+    let year = now.getFullYear();
+    let month = now.getMonth() + 1;
+
+    if (monthStr && /^\d{4}-\d{2}$/.test(monthStr.trim())) {
+      const [y, m] = monthStr.trim().split('-').map(Number);
+      if (y >= 2020 && y <= 2040 && m >= 1 && m <= 12) {
+        year = y;
+        month = m;
+      }
+    }
+
+    return this.driversRepository.getDriverMonthlyCalendar(driverId, year, month);
+  }
+
+  /**
+   * Driver / Admin: Retrieve calendar availability slots
    */
   async getAvailability(userId: number, startDate?: string, endDate?: string) {
     const driver = await this.driversRepository.findByUserId(userId);
@@ -646,7 +749,7 @@ export class DriversService {
       });
     }
 
-    if (slot.driver_id !== driver.id) {
+    if (Number(slot.driver_id) !== Number(driver.id)) {
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
         message: 'Unauthorized access to availability slot',
@@ -692,7 +795,7 @@ export class DriversService {
       });
     }
 
-    if (slot.driver_id !== driver.id) {
+    if (Number(slot.driver_id) !== Number(driver.id)) {
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
         message: 'Unauthorized access to availability slot',

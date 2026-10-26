@@ -141,7 +141,7 @@ describe('DriversController (BEA-002)', () => {
     });
 
     it('RolesGuard throws ForbiddenException when user does not have required role', () => {
-      const reflector = { getAllAndOverride: jest.fn().mockReturnValue(['admin']) } as any;
+      const reflector = { getAllAndOverride: jest.fn().mockImplementation((key) => (key === 'roles' ? ['admin'] : false)) } as any;
       const guard = new RolesGuard(reflector);
       const context = {
         getHandler: jest.fn(),

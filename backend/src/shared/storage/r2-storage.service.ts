@@ -100,7 +100,7 @@ export class R2StorageService {
     }
 
     // Local dev fallback URL
-    return `/uploads/${fileKey}`;
+    return `/api/v1/drivers/kyc/view?key=${encodeURIComponent(fileKey)}`;
   }
 
   /**

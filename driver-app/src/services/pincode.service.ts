@@ -311,10 +311,18 @@ export function lookupOfflinePincode(pincode: string): PincodeLookupResult | nul
  *    - Never calls external 3rd-party APIs directly from mobile app
  * 2. Secondary: If network is offline or backend is unreachable, immediately falls back to local offline prefix map
  */
+const pincodeMemoryCache = new Map<string, PincodeLookupResult>();
+
 export async function lookupPincodeHybrid(pincode: string): Promise<PincodeLookupResult | null> {
   const clean = pincode.trim();
   if (!/^[1-9][0-9]{5}$/.test(clean)) {
     return null;
+  }
+
+  // Fast check: return from client memory cache if already looked up
+  const cached = pincodeMemoryCache.get(clean);
+  if (cached) {
+    return cached;
   }
 
   // 1. Call Backend Caching Proxy Endpoint
@@ -334,18 +342,24 @@ export async function lookupPincodeHybrid(pincode: string): Promise<PincodeLooku
 
     if (res?.data?.data?.state) {
       const { state, district, localities } = res.data.data;
-      return {
+      const result: PincodeLookupResult = {
         pincode: clean,
         state,
         district: district || state,
         localities: localities || [],
         source: "backend_cache",
       };
+      pincodeMemoryCache.set(clean, result);
+      return result;
     }
   } catch {
     // If backend proxy is unreachable or device is offline, gracefully fall back to local offline map
   }
 
   // 2. Client-side Offline Fallback (zero network needed)
-  return lookupOfflinePincode(clean);
+  const offlineResult = lookupOfflinePincode(clean);
+  if (offlineResult) {
+    pincodeMemoryCache.set(clean, offlineResult);
+  }
+  return offlineResult;
 }

@@ -6,14 +6,14 @@ import { pool } from './pool';
 export async function runMigration() {
   console.log('Running database schema migrations...');
 
-  // Discover migration files from dist or src
-  const distMigrationsDir = path.join(__dirname, 'migrations');
+  // Discover migration files from src or dist
   const srcMigrationsDir = path.join(process.cwd(), 'src', 'shared', 'database', 'migrations');
+  const distMigrationsDir = path.join(__dirname, 'migrations');
 
-  const migrationsDir = fs.existsSync(distMigrationsDir) && fs.readdirSync(distMigrationsDir).some(f => f.endsWith('.sql'))
-    ? distMigrationsDir
-    : fs.existsSync(srcMigrationsDir)
+  const migrationsDir = fs.existsSync(srcMigrationsDir) && fs.readdirSync(srcMigrationsDir).some(f => f.endsWith('.sql'))
     ? srcMigrationsDir
+    : fs.existsSync(distMigrationsDir) && fs.readdirSync(distMigrationsDir).some(f => f.endsWith('.sql'))
+    ? distMigrationsDir
     : null;
 
   if (!migrationsDir) {

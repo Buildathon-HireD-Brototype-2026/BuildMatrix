@@ -24,7 +24,6 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from '../service/auth.service';
 import { CompaniesService } from '../../companies/service/companies.service';
-import { OrdersService } from '../../orders/service/orders.service';
 import { ReportsService } from '../../reports/service/reports.service';
 import { OtpsService } from '../../otps/service/otps.service';
 import { DriversService } from '../../drivers/service/drivers.service';
@@ -36,65 +35,57 @@ import {
   DriverRegisterDto,
   DriverSendOtpDto,
   DriverVerifyOtpDto,
+  DriverForgotPasswordDto,
+  DriverResetPasswordDto,
   RefreshTokenDto,
   CompanyForgotPasswordDto,
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
 import { UpdateDriverProfileDto } from '../../drivers/validation/drivers.dto';
 import { CreateCompanyDto, UpdateCompanyDto, UploadCompanyDocumentDto } from '../../companies/validation/companies.dto';
-import { CreateOrderDto } from '../../orders/validation/orders.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { AUTH_ROUTES } from '../routes/auth.routes';
 import { ResponseUtil } from '../../../shared/utils/response.util';
+import { CookieUtil } from '../../../shared/utils/cookie.util';
 
 @ApiTags('Admin Auth')
 @Controller(AUTH_ROUTES.ADMIN_ROOT)
 export class AdminAuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login (POST /api/v1/admin/login)' })
   async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: AdminLoginDto) {
     const data = await this.authService.loginAdmin(dto, req.ip, req.get('user-agent'));
     if (data.refreshToken) {
-      res.cookie('refreshToken', data.refreshToken, {
-        httpOnly: true,
-        secure: false,
-        sameSite: 'lax',
-        path: '/',
-      });
+      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
     }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
-  @Post('refresh')
+  @Post(AUTH_ROUTES.REFRESH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
   async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
     const token = dto.refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
     if (data.refreshToken) {
-      res.cookie('refreshToken', data.refreshToken, {
-        httpOnly: true,
-        secure: false,
-        sameSite: 'lax',
-        path: '/',
-      });
+      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
     }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Post('logout')
+  @Post(AUTH_ROUTES.LOGOUT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin logout (POST /api/v1/admin/logout)' })
   async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
-    res.clearCookie('refreshToken', { path: '/' });
+    CookieUtil.clearRefreshTokenCookie(res);
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
@@ -113,20 +104,23 @@ export class CompanyAuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly companiesService: CompaniesService,
-    private readonly ordersService: OrdersService,
     private readonly reportsService: ReportsService,
   ) {}
 
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Company account login (POST /api/v1/company/login)' })
-  async login(@Req() req: any, @Body() dto: CompanyLoginDto) {
+  async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: CompanyLoginDto) {
     const data = await this.authService.loginCompany(dto, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
+    }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
-  @Post('forgot-password')
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @Post(AUTH_ROUTES.FORGOT_PASSWORD)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request company password reset OTP (POST /api/v1/company/forgot-password)' })
   async forgotPassword(@Body() dto: CompanyForgotPasswordDto) {
@@ -134,7 +128,7 @@ export class CompanyAuthController {
     return ResponseUtil.success(data, data.message);
   }
 
-  @Post('reset-password')
+  @Post(AUTH_ROUTES.RESET_PASSWORD)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset company password with OTP (POST /api/v1/company/reset-password)' })
   async resetPassword(@Body() dto: CompanyResetPasswordDto) {
@@ -142,22 +136,26 @@ export class CompanyAuthController {
     return ResponseUtil.success(data, data.message);
   }
 
-  @Post('refresh')
+  @Post(AUTH_ROUTES.REFRESH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh company tokens (POST /api/v1/company/refresh)' })
-  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
+  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
     const token = dto.refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
+    }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Post('logout')
+  @Post(AUTH_ROUTES.LOGOUT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Company logout (POST /api/v1/company/logout)' })
-  async logout(@Req() req: any) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
+    CookieUtil.clearRefreshTokenCookie(res);
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
@@ -189,7 +187,7 @@ export class CompanyAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Get('dashboard')
+  @Get(AUTH_ROUTES.DASHBOARD)
   @ApiOperation({ summary: 'Get company dashboard analytics (GET /api/v1/company/dashboard)' })
   async getDashboard() {
     const data = await this.reportsService.getDashboardMetrics();
@@ -198,18 +196,7 @@ export class CompanyAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Post('orders')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Company create transport order (POST /api/v1/company/orders)' })
-  async createCompanyOrder(@Req() req: any, @Body() dto: CreateOrderDto) {
-    const companyId = req.user?.company_id || dto.company_id || 1;
-    const data = await this.ordersService.createOrder({ ...dto, company_id: companyId });
-    return ResponseUtil.success(data, MESSAGES.ORDERS.CREATED);
-  }
-
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
-  @Get('documents')
+  @Get(AUTH_ROUTES.DOCUMENTS)
   @ApiOperation({ summary: 'Get current company compliance documents (GET /api/v1/company/documents)' })
   async getDocuments(@Req() req: any) {
     const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
@@ -222,7 +209,7 @@ export class CompanyAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Post('documents')
+  @Post(AUTH_ROUTES.DOCUMENTS)
   @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({ summary: 'Upload company compliance document (POST /api/v1/company/documents)' })
   async uploadDocument(
@@ -246,7 +233,7 @@ export class CompanyAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Delete('documents/:documentId')
+  @Delete(AUTH_ROUTES.DOCUMENT_BY_ID)
   @ApiOperation({ summary: 'Delete company compliance document (DELETE /api/v1/company/documents/:documentId)' })
   async deleteDocument(@Req() req: any, @Param('documentId', ParseIntPipe) documentId: number) {
     const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
@@ -259,7 +246,7 @@ export class CompanyAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Get('documents/:documentId/download')
+  @Get(AUTH_ROUTES.DOCUMENT_DOWNLOAD)
   @ApiOperation({ summary: 'Download company compliance document (GET /api/v1/company/documents/:documentId/download)' })
   async downloadDocument(
     @Req() req: any,
@@ -280,7 +267,7 @@ export class CompanyAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Post('submit-review')
+  @Post(AUTH_ROUTES.SUBMIT_REVIEW)
   @ApiOperation({ summary: 'Submit company compliance documents for verification (POST /api/v1/company/submit-review)' })
   async submitReview(@Req() req: any) {
     const companyId = req.user?.company_id || (req.user?.role === 'admin' ? 1 : null);
@@ -302,7 +289,7 @@ export class DriverAuthController {
     private readonly settingsService: SettingsService,
   ) {}
 
-  @Get('check-phone')
+  @Get(AUTH_ROUTES.CHECK_PHONE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Check if phone number is available for driver registration (GET /api/v1/driver/check-phone)' })
   async checkPhone(@Query('phone') phone: string) {
@@ -313,7 +300,7 @@ export class DriverAuthController {
     return ResponseUtil.success({ available: true }, 'Phone number is available for registration');
   }
 
-  @Post('send-otp')
+  @Post(AUTH_ROUTES.SEND_OTP)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send OTP to driver phone number (POST /api/v1/driver/send-otp)' })
   async sendOtp(@Body() dto: DriverSendOtpDto) {
@@ -345,16 +332,16 @@ export class DriverAuthController {
     );
   }
 
-  @Post('verify-otp')
+  @Post(AUTH_ROUTES.VERIFY_OTP)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify driver OTP code (POST /api/v1/driver/verify-otp)' })
   async verifyOtp(@Body() dto: DriverVerifyOtpDto) {
     const settings = await this.settingsService.getDriverAuthSettings();
 
-    // If admin disabled OTP verification, accept the admin configured demo OTP (or '123456') directly
+    // If admin disabled OTP verification, accept the admin configured demo OTP directly
     if (!settings.otpVerificationEnabled) {
       const allowedCode = (settings.demoOtp || '123456').trim();
-      if (dto.otp_code === allowedCode || dto.otp_code === '123456') {
+      if (dto.otp_code === allowedCode) {
         return ResponseUtil.success({ verified: true, bypass: true }, 'OTP verified successfully (Admin bypass mode)');
       }
       throw new BadRequestException({
@@ -367,7 +354,7 @@ export class DriverAuthController {
     return ResponseUtil.success({ verified: true }, MESSAGES.OTP.VERIFIED);
   }
 
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
@@ -385,7 +372,7 @@ export class DriverAuthController {
     return ResponseUtil.success(data, MESSAGES.AUTH.REGISTER_SUCCESS);
   }
 
-  @Post('refresh')
+  @Post(AUTH_ROUTES.REFRESH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh driver tokens (POST /api/v1/driver/refresh)' })
   async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
@@ -396,7 +383,7 @@ export class DriverAuthController {
 
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
-  @Post('logout')
+  @Post(AUTH_ROUTES.LOGOUT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver logout (POST /api/v1/driver/logout)' })
   async logout(@Req() req: any) {
@@ -430,5 +417,46 @@ export class DriverAuthController {
   async updateProfile(@Req() req: any, @Body() dto: UpdateDriverProfileDto) {
     const profile = await this.driversService.updateMyProfile(req.user.id, dto);
     return ResponseUtil.success(profile, MESSAGES.DRIVERS.PROFILE_UPDATED);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // DRIVER FORGOT PASSWORD (public — no JWT required)
+  // ─────────────────────────────────────────────────────────────
+
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @Post(AUTH_ROUTES.FORGOT_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request driver password reset OTP (POST /api/v1/driver/forgot-password)' })
+  async forgotPassword(@Body() dto: DriverForgotPasswordDto) {
+    // Check admin OTP bypass setting (same pattern as sendOtp)
+    const settings = await this.settingsService.getDriverAuthSettings();
+
+    if (!settings.otpVerificationEnabled) {
+      return ResponseUtil.success(
+        {
+          message: 'OTP verification is bypassed by admin.',
+          bypass: true,
+          demoOtp: settings.demoOtp,
+          otpVerificationEnabled: false,
+        },
+        'If an account exists for this phone, you will receive an OTP to reset your password.',
+      );
+    }
+
+    // Strict mode: service generates and stores the phone OTP
+    const data = await this.authService.driverForgotPassword(dto, settings);
+    return ResponseUtil.success(data, data.message);
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @Post(AUTH_ROUTES.RESET_PASSWORD)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset driver password with OTP (POST /api/v1/driver/reset-password)' })
+  async resetPassword(@Body() dto: DriverResetPasswordDto) {
+    // Check admin OTP bypass setting (same pattern as verifyOtp)
+    const settings = await this.settingsService.getDriverAuthSettings();
+
+    const data = await this.authService.driverResetPassword(dto, settings);
+    return ResponseUtil.success(data, data.message);
   }
 }

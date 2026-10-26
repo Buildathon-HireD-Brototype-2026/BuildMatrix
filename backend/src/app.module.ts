@@ -28,7 +28,7 @@ import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware
     ThrottlerModule.forRoot([
       {
         ttl: 60000,
-        limit: 10,
+        limit: 100,
       },
     ]),
     HealthModule,

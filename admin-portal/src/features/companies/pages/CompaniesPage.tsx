@@ -84,8 +84,9 @@ export const CompaniesPage: React.FC = () => {
     const under_review = companies.filter((c) => c.status === 'under_review').length;
     const verified = companies.filter((c) => c.status === 'verified').length;
     const active = companies.filter((c) => c.status === 'active').length;
+    const suspended = companies.filter((c) => c.status === 'suspended').length;
     const inactive = companies.filter((c) => c.status === 'inactive').length;
-    return { total, onboarding, under_review, verified, active, inactive };
+    return { total, onboarding, under_review, verified, active, suspended, inactive };
   }, [companies]);
 
   const handleAddSuccess = (newComp: Company) => {
@@ -99,9 +100,13 @@ export const CompaniesPage: React.FC = () => {
   };
 
   const handleStatusToggleSuccess = (updatedComp: Company) => {
-    showToast(
-      `Company "${updatedComp.name}" is now ${updatedComp.status === 'active' ? 'active' : 'inactive'}!`
-    );
+    const statusLabel =
+      updatedComp.status === 'suspended'
+        ? 'blocked / suspended'
+        : updatedComp.status === 'active'
+        ? 'allowed / active'
+        : 'deactivated';
+    showToast(`Company "${updatedComp.name}" is now ${statusLabel}!`);
     fetchCompanies();
   };
 
@@ -212,20 +217,38 @@ export const CompaniesPage: React.FC = () => {
             <span className="material-symbols-outlined text-[16px]">edit</span>
           </button>
 
-          {/* Quick Deactivate / Reactivate Action */}
+          {/* Quick Block / Allow / Deactivate Action */}
           <button
             type="button"
             onClick={() => setDeactivatingCompany(company)}
             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-              company.status === 'active'
-                ? 'bg-surface-container hover:bg-red-500/20 text-on-surface-variant hover:text-red-400'
-                : 'bg-surface-container hover:bg-emerald-500/20 text-on-surface-variant hover:text-emerald-400'
+              company.status === 'suspended'
+                ? 'bg-surface-container hover:bg-emerald-500/20 text-on-surface-variant hover:text-emerald-400'
+                : company.status === 'inactive'
+                ? 'bg-surface-container hover:bg-emerald-500/20 text-on-surface-variant hover:text-emerald-400'
+                : 'bg-surface-container hover:bg-red-500/20 text-on-surface-variant hover:text-red-400'
             }`}
-            title={company.status === 'active' ? 'Deactivate Company' : 'Reactivate Company'}
-            aria-label={`${company.status === 'active' ? 'Deactivate' : 'Activate'} ${company.name}`}
+            title={
+              company.status === 'suspended'
+                ? 'Allow / Unblock Company'
+                : company.status === 'inactive'
+                ? 'Activate Company'
+                : 'Block / Deactivate Company'
+            }
+            aria-label={`${
+              company.status === 'suspended'
+                ? 'Allow'
+                : company.status === 'inactive'
+                ? 'Activate'
+                : 'Block or Deactivate'
+            } ${company.name}`}
           >
             <span className="material-symbols-outlined text-[16px]">
-              {company.status === 'active' ? 'block' : 'check_circle'}
+              {company.status === 'suspended'
+                ? 'lock_open'
+                : company.status === 'inactive'
+                ? 'check_circle'
+                : 'block'}
             </span>
           </button>
         </div>
@@ -343,6 +366,21 @@ export const CompaniesPage: React.FC = () => {
             Active
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-500/15 text-emerald-400">
               {counts.active}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('suspended')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              statusFilter === 'suspended'
+                ? 'bg-red-500/20 text-red-400 border border-red-500/30 shadow-sm'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-red-400" />
+            Suspended
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-red-500/15 text-red-400">
+              {counts.suspended}
             </span>
           </button>
           <button

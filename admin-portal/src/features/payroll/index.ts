@@ -1,2 +1,4 @@
 export * from './types';
-export * from './pages/PayrollPage';
+export * from './services/payrollApi';
+export * from './components';
+export * from './pages';

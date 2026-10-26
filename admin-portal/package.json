@@ -8,6 +8,7 @@
     "dev:infisical": "infisical run --env=front -- vite",
     "pull:env": "infisical export --env=front --format=dotenv > .env",
     "build": "tsc -b && vite build",
+    "test": "npx tsx --test src/features/companies/companies.test.ts src/features/auth/auth.test.ts src/features/orders/orders.test.ts src/features/payroll/payroll.test.ts src/features/wallet/wallet.test.ts src/features/invoices/invoices.test.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -28,6 +29,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "vite": "^8.3.0"
   }

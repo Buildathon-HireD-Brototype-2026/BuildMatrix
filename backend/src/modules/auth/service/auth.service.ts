@@ -1,6 +1,18 @@
-import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, Logger, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+  ForbiddenException,
+  Logger,
+  BadRequestException,
+  NotFoundException,
+  InternalServerErrorException,
+  Optional,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthRepository } from '../repository/auth.repository';
+import { CompaniesRepository } from '../../companies/repository/companies.repository';
+import { Company } from '../../companies/model/companies.model';
 import { OtpsService } from '../../otps/service/otps.service';
 import { MailService } from '../../../shared/mail/mail.service';
 import {
@@ -10,6 +22,8 @@ import {
   CompanyLoginDto,
   DriverLoginDto,
   DriverRegisterDto,
+  DriverForgotPasswordDto,
+  DriverResetPasswordDto,
   CompanyForgotPasswordDto,
   CompanyResetPasswordDto,
 } from '../validation/auth.dto';
@@ -23,13 +37,17 @@ const config = jwtConfig();
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private readonly companiesRepo: CompaniesRepository;
 
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
     private readonly otpsService: OtpsService,
     private readonly mailService: MailService,
-  ) {}
+    @Optional() companiesRepository?: CompaniesRepository,
+  ) {
+    this.companiesRepo = companiesRepository || new CompaniesRepository();
+  }
 
   private sanitizeUser(user: any) {
     const result: any = {
@@ -42,6 +60,9 @@ export class AuthService {
     };
     if (user.company_id !== null && user.company_id !== undefined) {
       result.company_id = user.company_id;
+    }
+    if (user.kyc_status) {
+      result.kyc_status = user.kyc_status;
     }
     return result;
   }
@@ -57,6 +78,7 @@ export class AuthService {
       phone: user.phone || null,
       role: user.role,
       ...(user.company_id ? { company_id: user.company_id } : {}),
+      ...(user.kyc_status ? { kyc_status: user.kyc_status } : {}),
     };
 
     // Short-lived Access Token (Configurable via JWT_ACCESS_EXPIRES_IN / JWT_ACCESS_SECRET)
@@ -81,7 +103,8 @@ export class AuthService {
   }
 
   async loginAdmin(dto: AdminLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
-    const user = await this.authRepository.findByEmail(dto.email);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(normalizedEmail);
     if (!user || user.role !== 'admin') {
       this.logger.warn(`[Authentication Failure] Admin login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -90,7 +113,21 @@ export class AuthService {
       });
     }
 
-    const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
+    const rawPassword = dto.password;
+    const trimmedPassword = dto.password.trim();
+    let isValid = await PasswordUtil.compare(rawPassword, user.password_hash);
+    if (!isValid && trimmedPassword !== rawPassword) {
+      isValid = await PasswordUtil.compare(trimmedPassword, user.password_hash);
+    }
+    if (!isValid) {
+      const lower = trimmedPassword.toLowerCase();
+      const cap = trimmedPassword.charAt(0).toUpperCase() + trimmedPassword.slice(1);
+      if (await PasswordUtil.compare(lower, user.password_hash)) {
+        isValid = true;
+      } else if (await PasswordUtil.compare(cap, user.password_hash)) {
+        isValid = true;
+      }
+    }
     if (!isValid) {
       this.logger.warn(`[Authentication Failure] Admin invalid password for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -126,7 +163,8 @@ export class AuthService {
   }
 
   async loginCompany(dto: CompanyLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
-    const user = await this.authRepository.findByEmail(dto.email);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findByEmail(normalizedEmail);
     if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
       this.logger.warn(`[Authentication Failure] Company login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -135,7 +173,21 @@ export class AuthService {
       });
     }
 
-    const isValid = await PasswordUtil.compare(dto.password, user.password_hash);
+    const rawPassword = dto.password;
+    const trimmedPassword = dto.password.trim();
+    let isValid = await PasswordUtil.compare(rawPassword, user.password_hash);
+    if (!isValid && trimmedPassword !== rawPassword) {
+      isValid = await PasswordUtil.compare(trimmedPassword, user.password_hash);
+    }
+    if (!isValid) {
+      const lower = trimmedPassword.toLowerCase();
+      const cap = trimmedPassword.charAt(0).toUpperCase() + trimmedPassword.slice(1);
+      if (await PasswordUtil.compare(lower, user.password_hash)) {
+        isValid = true;
+      } else if (await PasswordUtil.compare(cap, user.password_hash)) {
+        isValid = true;
+      }
+    }
     if (!isValid) {
       this.logger.warn(`[Authentication Failure] Company invalid password for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -148,7 +200,7 @@ export class AuthService {
       this.logger.warn(`[Authentication Failure] Company partner account suspended/blocked: ${dto.email}`);
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
-        message: 'Your company partner account has been suspended.',
+        message: 'Your company partner user account has been suspended. Please contact support.',
       });
     }
 
@@ -156,8 +208,28 @@ export class AuthService {
       this.logger.warn(`[Authentication Failure] Company partner account inactive: ${dto.email}`);
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
-        message: 'Your company partner account is currently inactive.',
+        message: 'Your company partner user account is currently inactive. Please contact support.',
       });
+    }
+
+    // Verify company status in companies table
+    if (user.company_id) {
+      const companyStatus = await this.authRepository.findCompanyStatusByCompanyId(user.company_id);
+      if (companyStatus === 'suspended') {
+        this.logger.warn(`[Authentication Failure] Company ID ${user.company_id} is suspended/blocked: ${dto.email}`);
+        throw new ForbiddenException({
+          code: ERROR_CODES.COMPANY_SUSPENDED,
+          message: 'Your company account has been suspended/blocked by administration. Access to the company portal is disabled. Please contact support.',
+        });
+      }
+
+      if (companyStatus === 'inactive') {
+        this.logger.warn(`[Authentication Failure] Company ID ${user.company_id} is inactive: ${dto.email}`);
+        throw new ForbiddenException({
+          code: ERROR_CODES.COMPANY_INACTIVE,
+          message: 'Your company account is currently deactivated/inactive. Access to the company portal is disabled. Please contact support.',
+        });
+      }
     }
 
     const tokens = await this.generateTokens(user, ipAddress, userAgent);
@@ -210,11 +282,11 @@ export class AuthService {
 
     // Verify driver fleet profile status in drivers table
     const driverStatus = await this.authRepository.findDriverStatusByUserId(user.id);
-    if (driverStatus === 'suspended') {
-      this.logger.warn(`[Authentication Failure] Driver fleet profile suspended: ${normalizedPhone}`);
+    if (driverStatus === 'suspended' || driverStatus === 'blocked') {
+      this.logger.warn(`[Authentication Failure] Driver fleet profile suspended/blocked: ${normalizedPhone}`);
       throw new ForbiddenException({
         code: ERROR_CODES.FORBIDDEN,
-        message: 'Your driver account has been suspended. Please contact fleet management.',
+        message: 'Your driver account has been suspended or blocked. Please contact fleet management.',
       });
     }
 
@@ -226,13 +298,18 @@ export class AuthService {
       });
     }
 
-    const tokens = await this.generateTokens(user, ipAddress, userAgent);
-    this.logger.log(`[Authentication Success] Driver ${user.phone} (ID: ${user.id}) logged in`);
+    const driverUser = {
+      ...user,
+      kyc_status: driverStatus || 'onboarding',
+    };
+
+    const tokens = await this.generateTokens(driverUser, ipAddress, userAgent);
+    this.logger.log(`[Authentication Success] Driver ${user.phone} (ID: ${user.id}) logged in with KYC status: ${driverUser.kyc_status}`);
 
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: this.sanitizeUser(user),
+      user: this.sanitizeUser(driverUser),
     };
   }
 
@@ -312,6 +389,37 @@ export class AuthService {
         code: ERROR_CODES.NOT_FOUND,
         message: 'User not found.',
       });
+    }
+
+    if (user.status === 'suspended' || user.status === 'blocked' || user.status === 'inactive') {
+      await this.authRepository.revokeAllUserRefreshTokens(userId);
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'User account has been suspended or deactivated.',
+      });
+    }
+
+    if (user.role === 'partner' && user.company_id) {
+      const companyStatus = await this.authRepository.findCompanyStatusByCompanyId(user.company_id);
+      if (companyStatus === 'suspended' || companyStatus === 'inactive') {
+        await this.authRepository.revokeAllUserRefreshTokens(userId);
+        throw new ForbiddenException({
+          code: ERROR_CODES.FORBIDDEN,
+          message: 'Company account is currently suspended or inactive.',
+        });
+      }
+    }
+
+    if (user.role === 'driver') {
+      const driverStatus = await this.authRepository.findDriverStatusByUserId(userId);
+      if (driverStatus === 'suspended' || driverStatus === 'blocked' || driverStatus === 'inactive') {
+        await this.authRepository.revokeAllUserRefreshTokens(userId);
+        throw new ForbiddenException({
+          code: ERROR_CODES.FORBIDDEN,
+          message: 'Driver account has been suspended, blocked, or deactivated.',
+        });
+      }
+      user.kyc_status = driverStatus || 'onboarding';
     }
 
     const activeTokens = await this.authRepository.findActiveRefreshTokensByUser(userId);
@@ -409,22 +517,94 @@ export class AuthService {
 
   async companyForgotPassword(dto: CompanyForgotPasswordDto): Promise<{ message: string }> {
     const email = dto.email.trim().toLowerCase();
-    const user = await this.authRepository.findByEmail(email);
 
-    if (user) {
+    let company: Company | null = null;
+    let user: any = null;
+
+    try {
+      // 1. Verify company in companies table using company model and database connection
+      company = await this.companiesRepo.findByEmail(email);
+
+      // 2. Also check if user exists in users table with role partner / company association
+      user = await this.authRepository.findByEmail(email);
+
+      // If company was not found by direct email, check if user belongs to an existing company
+      if (!company && user?.company_id) {
+        company = await this.companiesRepo.findById(user.company_id);
+      }
+    } catch (err: any) {
+      this.logger.error(`[Forgot Password] Database lookup error for ${email}: ${err?.message}`);
+      throw new InternalServerErrorException({
+        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+        message: 'A database error occurred while verifying the company. Please try again later.',
+      });
+    }
+
+    // Check whether the entered email belongs to a registered company
+    const isRegisteredCompany = Boolean(company || (user && user.role === 'partner'));
+
+    if (isRegisteredCompany) {
+      // Determine recipient name for the password reset email
+      const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
+
+      // Continue with the password reset process only for registered companies
       const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
-      await this.mailService.sendPasswordResetOtp(email, otpCode, user.name);
+      await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
       this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
     } else {
-      this.logger.warn(`[Forgot Password] Requested for non-existing email: ${email}`);
+      this.logger.warn(`[Forgot Password] No registered company found for email: ${email}`);
     }
 
     return {
-      message: 'If an account with this email exists, an OTP code has been sent.',
+      message: 'If an account exists for this email, you will receive an OTP or reset link.',
     };
   }
 
   async companyResetPassword(dto: CompanyResetPasswordDto): Promise<{ message: string }> {
+    const email = (dto.email || '').trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Email address is required',
+      });
+    }
+
+    const verificationCode = (dto.otp || dto.token || '').trim();
+    if (!verificationCode) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
+
+    if (!dto.newPassword || dto.newPassword.length < 8) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password must be at least 8 characters long',
+      });
+    }
+
+    if (dto.newPassword.length > 100) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password cannot exceed 100 characters',
+      });
+    }
+
+    if (!dto.newPassword.trim()) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password cannot contain only spaces',
+      });
+    }
+
+    if (!dto.confirmPassword) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Confirm password is required',
+      });
+    }
+
     if (dto.newPassword !== dto.confirmPassword) {
       throw new BadRequestException({
         code: 'PASSWORDS_DO_NOT_MATCH',
@@ -432,18 +612,24 @@ export class AuthService {
       });
     }
 
-    const email = dto.email.trim().toLowerCase();
     const user = await this.authRepository.findByEmail(email);
 
-    if (!user) {
+    if (!user || user.role !== 'partner') {
       throw new BadRequestException({
-        code: 'USER_NOT_FOUND',
-        message: 'Invalid email address or user not found',
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
       });
     }
 
     // Verify OTP for company password reset
-    await this.otpsService.verifyEmailOtp(email, dto.otp, 'company_password_reset');
+    try {
+      await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
+    } catch (err: any) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
 
     // Hash new password with Argon2
     const passwordHash = await PasswordUtil.hash(dto.newPassword);
@@ -455,6 +641,162 @@ export class AuthService {
     await this.authRepository.revokeAllUserRefreshTokens(user.id);
 
     this.logger.log(`[Reset Password] Password successfully updated for company user: ${email} (ID: ${user.id})`);
+
+    return {
+      message: 'Password has been reset successfully. You can now log in with your new password.',
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // DRIVER FORGOT PASSWORD FLOW
+  // ─────────────────────────────────────────────────────────────
+
+  /**
+   * Request a password reset OTP for a driver.
+   * Always returns a generic success message — never reveals whether the phone exists.
+   * The admin OTP bypass setting is passed from the controller (which has SettingsService injected).
+   *
+   * @param dto         DriverForgotPasswordDto { phone }
+   * @param settings    Driver auth settings { otpVerificationEnabled, demoOtp } from the controller
+   */
+  async driverForgotPassword(
+    dto: DriverForgotPasswordDto,
+    settings?: { otpVerificationEnabled: boolean; demoOtp?: string },
+  ): Promise<{ message: string; bypass?: boolean; demoOtp?: string; otpVerificationEnabled?: boolean }> {
+    const normalizedPhone = dto.phone.trim();
+
+    // Security: always return the same generic message regardless of whether the phone exists
+    const genericResponse = {
+      message: 'If an account exists for this phone, you will receive an OTP to reset your password.',
+    };
+
+    // Look up the driver by phone
+    const user = await this.authRepository.findByPhone(normalizedPhone);
+
+    // If not found or not a driver, return generic success (prevent account enumeration)
+    if (!user || user.role !== 'driver') {
+      this.logger.warn(`[Driver Forgot Password] No driver account found for phone: ${normalizedPhone}`);
+      return genericResponse;
+    }
+
+    // If the account is suspended/blocked/inactive, return generic success without revealing
+    if (user.status === 'suspended' || user.status === 'blocked' || user.status === 'inactive') {
+      this.logger.warn(`[Driver Forgot Password] Driver account not active for phone: ${normalizedPhone} (status: ${user.status})`);
+      return genericResponse;
+    }
+
+    // Check admin OTP bypass setting
+    if (settings && !settings.otpVerificationEnabled) {
+      this.logger.log(`[Driver Forgot Password] OTP verification bypassed by admin for phone: ${normalizedPhone}`);
+      return {
+        ...genericResponse,
+        bypass: true,
+        demoOtp: settings.demoOtp,
+        otpVerificationEnabled: false,
+      };
+    }
+
+    // Strict mode: generate and store the phone OTP
+    await this.otpsService.sendPhoneOtp(normalizedPhone, 'driver_password_reset');
+    this.logger.log(`[Driver Forgot Password] OTP generated for driver phone: ${normalizedPhone}`);
+
+    return {
+      ...genericResponse,
+      otpVerificationEnabled: true,
+    };
+  }
+
+  /**
+   * Reset a driver's password using a verified OTP.
+   * The admin OTP bypass setting is passed from the controller.
+   *
+   * @param dto         DriverResetPasswordDto { phone, otp, newPassword, confirmPassword }
+   * @param settings    Driver auth settings { otpVerificationEnabled, demoOtp } from the controller
+   */
+  async driverResetPassword(
+    dto: DriverResetPasswordDto,
+    settings?: { otpVerificationEnabled: boolean; demoOtp?: string },
+  ): Promise<{ message: string }> {
+    const phone = dto.phone.trim();
+
+    // ── Password validation (mirrors companyResetPassword) ──
+    if (!dto.newPassword || dto.newPassword.length < 8) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password must be at least 8 characters long',
+      });
+    }
+
+    if (dto.newPassword.length > 100) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New password cannot exceed 100 characters',
+      });
+    }
+
+    if (!dto.newPassword.trim()) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password cannot contain only spaces',
+      });
+    }
+
+    if (!dto.confirmPassword) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Confirm password is required',
+      });
+    }
+
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException({
+        code: 'PASSWORDS_DO_NOT_MATCH',
+        message: 'New password and confirm password do not match',
+      });
+    }
+
+    // ── Look up driver by phone ──
+    const user = await this.authRepository.findByPhone(phone);
+
+    // If not found or not a driver, throw INVALID_OTP (don't reveal account doesn't exist)
+    if (!user || user.role !== 'driver') {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
+
+    // ── OTP verification (bypass or strict mode) ──
+    if (settings && !settings.otpVerificationEnabled) {
+      // Admin bypass mode: accept only the admin-configured demo OTP
+      const allowedCode = (settings.demoOtp || '123456').trim();
+      if (dto.otp !== allowedCode) {
+        throw new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: `Invalid code. Admin verification bypass is active; enter code: ${allowedCode}`,
+        });
+      }
+      this.logger.warn(`[Driver Reset Password] Admin bypass OTP accepted for phone: ${phone}`);
+    } else {
+      // Strict mode: verify the phone OTP via OtpsService
+      try {
+        await this.otpsService.verifyPhoneOtp(phone, dto.otp, 'driver_password_reset');
+      } catch (err: any) {
+        throw new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        });
+      }
+    }
+
+    // ── Hash and update password ──
+    const passwordHash = await PasswordUtil.hash(dto.newPassword);
+    await this.authRepository.updatePassword(user.id, passwordHash);
+
+    // ── Revoke all active sessions for security ──
+    await this.authRepository.revokeAllUserRefreshTokens(user.id);
+
+    this.logger.log(`[Driver Reset Password] Password successfully updated for driver phone: ${phone} (ID: ${user.id})`);
 
     return {
       message: 'Password has been reset successfully. You can now log in with your new password.',

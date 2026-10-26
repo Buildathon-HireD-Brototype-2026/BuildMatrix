@@ -63,6 +63,9 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       deleteCompany: jest.fn().mockImplementation((id: number) => {
         return Promise.resolve(id === 1 ? { ...mockCompany, status: 'inactive' } : null);
       }),
+      revokeRefreshTokensByCompanyId: jest.fn().mockResolvedValue(undefined),
+      findUserByEmail: jest.fn().mockResolvedValue(null),
+      createPartnerUser: jest.fn().mockResolvedValue({ id: 1 }),
       findByType: jest.fn().mockImplementation(() => Promise.resolve(null)),
       findDocumentsByCompanyId: jest.fn().mockResolvedValue([mockDocument]),
       findDocumentById: jest.fn().mockImplementation((cId: number, dId: number) => {
@@ -157,6 +160,35 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
         company_share_percent: 50, // Sum = 90 !== 100
       };
       await expect(service.createCompany(dto)).rejects.toThrow(BadRequestException);
+    });
+
+    it('should create company and partner user when password is provided', async () => {
+      const dto = {
+        name: 'TechLogistics',
+        contact_name: 'Anil Kumar',
+        email: 'partner@techlogistics.com',
+        phone: '+91 9123456789',
+        password: 'SecurePassword123!',
+      };
+      const result = await service.createCompany(dto);
+      expect(result.name).toBe('TechLogistics');
+      expect(mockRepo.createPartnerUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Anil Kumar',
+          email: 'partner@techlogistics.com',
+          phone: '+91 9123456789',
+        }),
+      );
+    });
+
+    it('should throw ConflictException if user with same email already exists', async () => {
+      mockRepo.findUserByEmail = jest.fn().mockResolvedValue({ id: 99 });
+      const dto = {
+        name: 'Existing User Corp',
+        email: 'existing@user.com',
+        password: 'SecurePassword123!',
+      };
+      await expect(service.createCompany(dto)).rejects.toThrow(ConflictException);
     });
   });
 

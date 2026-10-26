@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ConflictException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company, CompanyDocument } from '../model/companies.model';
@@ -27,9 +28,12 @@ import {
   sanitizeOriginalFilename,
 } from '../../../shared/utils/file-validation.util';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
+import { PasswordUtil } from '../../../shared/utils/password.util';
 
 @Injectable()
 export class CompaniesService {
+  private readonly logger = new Logger(CompaniesService.name);
+
   constructor(
     private readonly companiesRepository: CompaniesRepository,
     private readonly storageService: StorageService,
@@ -60,23 +64,50 @@ export class CompaniesService {
       });
     }
 
-    if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
-      if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+    if (dto.password) {
+      const existingUser = await this.companiesRepository.findUserByEmail(normalizedEmail);
+      if (existingUser) {
+        throw new ConflictException({
+          code: ERROR_CODES.CONFLICT,
+          message: 'A user account with this email address already exists.',
+        });
+      }
+    }
+
+    const createPlatformShare = dto.platform_share_percent ?? dto.company_share_percent;
+    if (dto.driver_share_percent !== undefined && createPlatformShare !== undefined) {
+      if (dto.driver_share_percent + createPlatformShare !== 100) {
         throw new BadRequestException({
           code: ERROR_CODES.BAD_REQUEST,
           message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
         });
       }
     }
-    return this.companiesRepository.create({
+
+    const company = await this.companiesRepository.create({
       status: dto.status || 'onboarding',
       ...dto,
       email: normalizedEmail,
     });
+
+    if (dto.password) {
+      const passwordHash = await PasswordUtil.hash(dto.password);
+      await this.companiesRepository.createPartnerUser({
+        company_id: company.id,
+        name: company.contact_name || company.name,
+        email: normalizedEmail,
+        phone: company.phone || null,
+        password_hash: passwordHash,
+      });
+      this.logger.log(`[Company] Created partner user account for ${normalizedEmail} (Company ID: ${company.id})`);
+    }
+
+    return company;
   }
 
   async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {
-    if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+    const platformShare = dto.platform_share_percent ?? dto.company_share_percent;
+    if (platformShare === undefined || dto.driver_share_percent + platformShare !== 100) {
       throw new BadRequestException({
         code: ERROR_CODES.BAD_REQUEST,
         message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
@@ -86,7 +117,7 @@ export class CompaniesService {
     const updated = await this.companiesRepository.updateSplit(
       id,
       dto.driver_share_percent,
-      dto.company_share_percent,
+      platformShare,
     );
 
     if (!updated) {
@@ -113,8 +144,9 @@ export class CompaniesService {
       }
     }
 
-    if (dto.driver_share_percent !== undefined && dto.company_share_percent !== undefined) {
-      if (dto.driver_share_percent + dto.company_share_percent !== 100) {
+    const updatePlatformShare = dto.platform_share_percent ?? dto.company_share_percent;
+    if (dto.driver_share_percent !== undefined && updatePlatformShare !== undefined) {
+      if (dto.driver_share_percent + updatePlatformShare !== 100) {
         throw new BadRequestException({
           code: ERROR_CODES.BAD_REQUEST,
           message: MESSAGES.VALIDATION.PERCENTAGE_OUT_OF_BOUNDS,
@@ -132,6 +164,12 @@ export class CompaniesService {
         message: MESSAGES.COMPANIES.NOT_FOUND,
       });
     }
+
+    if (dto.status === 'suspended' || dto.status === 'inactive') {
+      await this.companiesRepository.revokeRefreshTokensByCompanyId(id);
+      this.logger.warn(`[Company Access Control] Company ID: ${id} status set to '${dto.status}'. All active refresh tokens revoked.`);
+    }
+
     return updated;
   }
 
@@ -145,6 +183,10 @@ export class CompaniesService {
         message: MESSAGES.COMPANIES.NOT_FOUND,
       });
     }
+
+    await this.companiesRepository.revokeRefreshTokensByCompanyId(id);
+    this.logger.warn(`[Company Access Control] Company ID: ${id} deactivated. All active refresh tokens revoked.`);
+
     return deactivated;
   }
 
@@ -429,5 +471,38 @@ export class CompaniesService {
     }
 
     await this.companiesRepository.deleteDocument(companyId, documentId);
+  }
+
+  /**
+   * Block / Suspend a company: sets status to 'suspended' and terminates all active sessions.
+   */
+  async blockCompany(id: number): Promise<Company> {
+    await this.getCompanyById(id);
+    const updated = await this.companiesRepository.updateCompany(id, { status: 'suspended' });
+    if (!updated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    await this.companiesRepository.revokeRefreshTokensByCompanyId(id);
+    this.logger.warn(`[Company Access Control] Company ID: ${id} has been BLOCKED/SUSPENDED. Active sessions revoked.`);
+    return updated;
+  }
+
+  /**
+   * Allow / Activate a company: restores status to 'active'.
+   */
+  async allowCompany(id: number): Promise<Company> {
+    await this.getCompanyById(id);
+    const updated = await this.companiesRepository.updateCompany(id, { status: 'active' });
+    if (!updated) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: MESSAGES.COMPANIES.NOT_FOUND,
+      });
+    }
+    this.logger.log(`[Company Access Control] Company ID: ${id} has been ALLOWED/ACTIVATED.`);
+    return updated;
   }
 }

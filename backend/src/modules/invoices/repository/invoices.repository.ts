@@ -5,18 +5,263 @@ import { MonthlyStatement, StatementVerification, Statement, Invoice, InvoiceIte
 @Injectable()
 export class InvoicesRepository {
   async findAll(): Promise<MonthlyStatement[]> {
-    const res = await pool.query<MonthlyStatement>('SELECT * FROM monthly_statements ORDER BY id DESC');
+    const res = await pool.query<MonthlyStatement>(
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
+              u.name AS creator_name, u.email AS creator_email,
+              (SELECT COUNT(*) FROM statement_verifications sv WHERE sv.statement_id = ms.id) AS verification_count
+         FROM monthly_statements ms
+         JOIN companies c ON ms.company_id = c.id
+         LEFT JOIN users u ON ms.created_by = u.id
+        ORDER BY ms.year DESC, ms.month DESC, ms.id DESC`
+    );
     return res.rows;
   }
 
+  async findByCompanyId(companyId: number, onlyPublished = false): Promise<MonthlyStatement[]> {
+    let query = `
+      SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
+             u.name AS creator_name, u.email AS creator_email,
+             (SELECT COUNT(*) FROM statement_verifications sv WHERE sv.statement_id = ms.id) AS verification_count
+        FROM monthly_statements ms
+        JOIN companies c ON ms.company_id = c.id
+        LEFT JOIN users u ON ms.created_by = u.id
+       WHERE ms.company_id = $1
+    `;
+    if (onlyPublished) {
+      query += ` AND ms.status = 'published'`;
+    }
+    query += ` ORDER BY ms.year DESC, ms.month DESC, ms.id DESC`;
+    const res = await pool.query<MonthlyStatement>(query, [companyId]);
+    return res.rows;
+  }
+
+  async findStatementDetails(id: number): Promise<any | null> {
+    const stmtRes = await pool.query(
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name, c.phone AS company_phone, c.address AS company_address,
+              c.driver_share_percent AS company_driver_share_percent,
+              COALESCE(c.platform_share_percent, c.company_share_percent, 70.00) AS company_platform_share_percent,
+              u.name AS creator_name, u.email AS creator_email
+         FROM monthly_statements ms
+         JOIN companies c ON ms.company_id = c.id
+         LEFT JOIN users u ON ms.created_by = u.id
+        WHERE ms.id = $1`,
+      [id],
+    );
+    if (!stmtRes.rows[0]) return null;
+
+    const verifications = await this.findVerifications(id);
+
+    const tripsRes = await pool.query(
+      `SELECT st.trip_amount AS statement_trip_amount,
+              t.id, t.trip_number, t.status, t.trip_amount, t.start_time, t.end_time, t.created_at,
+              t.driver_share_percent, t.company_share_percent, t.platform_share_percent,
+              t.driver_share_amount, t.company_share_amount, t.platform_share_amount,
+              t.driver_id,
+              u_driver.name AS driver_name,
+              o.order_number, o.pickup_location, o.drop_location, o.vehicle_type
+         FROM statement_trips st
+         JOIN trips t ON st.trip_id = t.id
+         LEFT JOIN orders o ON t.order_id = o.id
+         LEFT JOIN drivers d ON t.driver_id = d.id
+         LEFT JOIN users u_driver ON d.user_id = u_driver.id
+        WHERE st.statement_id = $1
+        ORDER BY t.id ASC`,
+      [id],
+    );
+
+    const rawStmt = stmtRes.rows[0];
+    const tripIds = tripsRes.rows.map((trip: any) => trip.id).filter(Boolean);
+    const expensesByTripId: Record<string, any[]> = {};
+    if (tripIds.length > 0) {
+      try {
+        const expRes = await pool.query(
+          `SELECT id, trip_id, expense_type, amount, description, receipt_url, created_at
+             FROM trip_expenses
+            WHERE trip_id = ANY($1::bigint[])
+            ORDER BY id ASC`,
+          [tripIds],
+        );
+        for (const exp of expRes.rows) {
+          const tid = String(exp.trip_id);
+          if (!expensesByTripId[tid]) expensesByTripId[tid] = [];
+          expensesByTripId[tid].push({
+            id: exp.id,
+            type: exp.expense_type,
+            amount: Number(exp.amount),
+            description: exp.description,
+            receipt_url: exp.receipt_url,
+          });
+        }
+      } catch (_err) {
+        // Fallback gracefully if trip_expenses is inaccessible
+      }
+    }
+
+    const trips = tripsRes.rows.map((trip: any) => {
+      const tripAmount = Number(trip.statement_trip_amount || trip.trip_amount || 0);
+      const driverPercent = Number(trip.driver_share_percent || rawStmt.company_driver_share_percent || 30.00);
+      const platformPercent = Number(trip.platform_share_percent || trip.company_share_percent || rawStmt.company_platform_share_percent || 70.00);
+      const driverAmount = trip.driver_share_amount !== null && trip.driver_share_amount !== undefined
+        ? Number(trip.driver_share_amount)
+        : Math.round(tripAmount * (driverPercent / 100) * 100) / 100;
+      const platformAmount = trip.platform_share_amount !== null && trip.platform_share_amount !== undefined
+        ? Number(trip.platform_share_amount)
+        : trip.company_share_amount !== null && trip.company_share_amount !== undefined
+        ? Number(trip.company_share_amount)
+        : Math.round(tripAmount * (platformPercent / 100) * 100) / 100;
+
+      const expenses = expensesByTripId[String(trip.id)] || (Array.isArray(trip.expenses) ? trip.expenses : []);
+
+      return {
+        ...trip,
+        expenses,
+        trip_amount: tripAmount,
+        driver_share_percent: driverPercent,
+        platform_share_percent: platformPercent,
+        driver_share_amount: driverAmount,
+        platform_share_amount: platformAmount,
+      };
+    });
+
+    const totalDriverShare = Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.driver_share_amount || 0), 0) * 100) / 100;
+    const totalPlatformShare = Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.platform_share_amount || 0), 0) * 100) / 100;
+
+    let invoice: any = null;
+    try {
+      const invRes = await pool.query(
+        `SELECT id, statement_id, invoice_number, issue_date, due_date, subtotal, tax_amount, discount, total_amount, payment_status, created_at
+           FROM invoices
+          WHERE statement_id = $1
+          LIMIT 1`,
+        [id],
+      );
+      if (invRes.rows[0]) {
+        invoice = invRes.rows[0];
+      }
+    } catch {
+      // Fallback gracefully if statement_id column is not yet queried
+    }
+
+    return {
+      ...rawStmt,
+      driver_share_percent: rawStmt.company_driver_share_percent || 30.00,
+      platform_share_percent: rawStmt.company_platform_share_percent || 70.00,
+      total_driver_share: totalDriverShare,
+      total_platform_share: totalPlatformShare,
+      creator: rawStmt.created_by
+        ? {
+            id: Number(rawStmt.created_by),
+            name: rawStmt.creator_name || `Admin #${rawStmt.created_by}`,
+            email: rawStmt.creator_email || 'admin@hired.com',
+          }
+        : null,
+      verifications,
+      trips,
+      invoice,
+    };
+  }
+
+  async consolidateStatement(companyId: number, month: number, year: number, createdBy?: number): Promise<MonthlyStatement> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const tripsRes = await client.query(
+        `SELECT t.id, t.trip_number, t.trip_amount, t.end_time, t.created_at,
+                COALESCE((SELECT SUM(amount) FROM trip_expenses te WHERE te.trip_id = t.id), 0) AS expenses_amount,
+                o.order_number, o.pickup_location, o.drop_location
+           FROM trips t
+           JOIN orders o ON t.order_id = o.id
+          WHERE o.company_id = $1
+            AND t.status = 'completed'
+            AND EXTRACT(MONTH FROM COALESCE(t.end_time, t.created_at)) = $2
+            AND EXTRACT(YEAR FROM COALESCE(t.end_time, t.created_at)) = $3
+          ORDER BY t.id ASC`,
+        [companyId, month, year],
+      );
+
+      const trips = tripsRes.rows;
+      const totalTrips = trips.length;
+      const totalAmount = trips.reduce((sum, trip) => sum + Number(trip.trip_amount || 0), 0);
+      const totalExpenses = trips.reduce((sum, trip) => {
+        if (trip.expenses_amount !== undefined && trip.expenses_amount !== null) {
+          return sum + Number(trip.expenses_amount || 0);
+        }
+        const expenses = Array.isArray(trip.expenses) ? trip.expenses : [];
+        return sum + expenses.reduce((sub: number, e: any) => sub + Number(e.amount || 0), 0);
+      }, 0);
+      const netAmount = Math.round((totalAmount + totalExpenses) * 100) / 100;
+
+      // Check existing statement
+      const existingRes = await client.query<MonthlyStatement>(
+        'SELECT * FROM monthly_statements WHERE company_id = $1 AND month = $2 AND year = $3',
+        [companyId, month, year],
+      );
+
+      let statement: MonthlyStatement;
+      if (existingRes.rows.length > 0) {
+        const updateRes = await client.query<MonthlyStatement>(
+          `UPDATE monthly_statements
+              SET total_trips = $1, total_amount = $2, total_expenses = $3, net_amount = $4,
+                  status = 'draft',
+                  created_by = COALESCE(created_by, $5), updated_at = NOW()
+            WHERE id = $6
+            RETURNING *`,
+          [totalTrips, totalAmount, totalExpenses, netAmount, createdBy || 1, existingRes.rows[0].id],
+        );
+        statement = updateRes.rows[0];
+
+        // Reset verifications so approval cycle starts fresh upon re-generating
+        await client.query('DELETE FROM statement_verifications WHERE statement_id = $1', [statement.id]);
+      } else {
+        const insertRes = await client.query<MonthlyStatement>(
+          `INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, status, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)
+           RETURNING *`,
+          [companyId, month, year, totalTrips, totalAmount, totalExpenses, netAmount, createdBy || 1],
+        );
+        statement = insertRes.rows[0];
+      }
+
+      // Refresh statement_trips links
+      await client.query('DELETE FROM statement_trips WHERE statement_id = $1', [statement.id]);
+      for (const trip of trips) {
+        await client.query(
+          'INSERT INTO statement_trips (statement_id, trip_id, trip_amount) VALUES ($1, $2, $3)',
+          [statement.id, trip.id, Number(trip.trip_amount || 0)],
+        );
+      }
+
+      await client.query('COMMIT');
+      return statement;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async findById(id: number): Promise<MonthlyStatement | null> {
-    const res = await pool.query<MonthlyStatement>('SELECT * FROM monthly_statements WHERE id = $1', [id]);
+    const res = await pool.query<MonthlyStatement>(
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
+              u.name AS creator_name, u.email AS creator_email
+         FROM monthly_statements ms
+         JOIN companies c ON ms.company_id = c.id
+         LEFT JOIN users u ON ms.created_by = u.id
+        WHERE ms.id = $1`,
+      [id],
+    );
     return res.rows[0] || null;
   }
 
   async findVerifications(statementId: number): Promise<StatementVerification[]> {
     const res = await pool.query<StatementVerification>(
-      'SELECT * FROM statement_verifications WHERE statement_id = $1 ORDER BY id ASC',
+      `SELECT sv.*, u.name AS verifier_name, u.email AS verifier_email
+         FROM statement_verifications sv
+         LEFT JOIN users u ON sv.verified_by = u.id
+        WHERE sv.statement_id = $1
+        ORDER BY sv.id ASC`,
       [statementId],
     );
     return res.rows;
@@ -24,8 +269,8 @@ export class InvoicesRepository {
 
   async createStatement(data: Partial<MonthlyStatement>): Promise<MonthlyStatement> {
     const query = `
-      INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft')
+      INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, status, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)
       RETURNING *
     `;
     const res = await pool.query<MonthlyStatement>(query, [
@@ -36,6 +281,7 @@ export class InvoicesRepository {
       data.total_amount || 0.00,
       data.total_expenses || 0.00,
       data.net_amount || 0.00,
+      data.created_by || 1,
     ]);
     return res.rows[0];
   }
@@ -66,6 +312,26 @@ export class InvoicesRepository {
       [status, id],
     );
     return res.rows[0] || null;
+  }
+
+  async publishStatement(id: number, publishedBy: number): Promise<MonthlyStatement | null> {
+    try {
+      const res = await pool.query<MonthlyStatement>(
+        `UPDATE monthly_statements
+            SET status = 'published',
+                published_by = $1,
+                published_at = NOW(),
+                updated_at = NOW()
+          WHERE id = $2
+          RETURNING *`,
+        [publishedBy, id],
+      );
+      if (res.rows[0]) return res.rows[0];
+    } catch (_err) {
+      // Fallback if published_by / published_at columns are not yet in table
+      return this.updateStatementStatus(id, 'published');
+    }
+    return this.updateStatementStatus(id, 'published');
   }
 
   // BE-004: Statements Schema
@@ -103,12 +369,13 @@ export class InvoicesRepository {
       await client.query('BEGIN');
 
       const invQuery = `
-        INSERT INTO invoices (company_id, invoice_number, customer_id, issue_date, due_date, subtotal, tax_amount, discount, total_amount, payment_status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        INSERT INTO invoices (company_id, statement_id, invoice_number, customer_id, issue_date, due_date, subtotal, tax_amount, discount, total_amount, payment_status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING *
       `;
       const invRes = await client.query<Invoice>(invQuery, [
         data.company_id,
+        data.statement_id || null,
         data.invoice_number,
         data.customer_id || null,
         data.issue_date,
@@ -150,20 +417,68 @@ export class InvoicesRepository {
 
   async findInvoicesByCompanyId(companyId: number): Promise<Invoice[]> {
     const res = await pool.query<Invoice>(
-      'SELECT * FROM invoices WHERE company_id = $1 ORDER BY issue_date DESC, id DESC',
+      `SELECT i.*, 
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+         FROM invoices i
+         LEFT JOIN companies c ON i.company_id = c.id
+        WHERE i.company_id = $1
+        ORDER BY i.issue_date DESC, i.id DESC`,
       [companyId],
     );
     return res.rows;
   }
 
-  async findInvoiceById(id: number): Promise<Invoice | null> {
-    const res = await pool.query<Invoice>('SELECT * FROM invoices WHERE id = $1', [id]);
+  async findInvoiceById(id: number | string): Promise<Invoice | null> {
+    const isNum = typeof id === 'number' || (!isNaN(Number(id)) && /^\d+$/.test(String(id)));
+    const query = isNum
+      ? `SELECT i.*, 
+                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+           FROM invoices i
+           LEFT JOIN companies c ON i.company_id = c.id
+          WHERE i.id = $1`
+      : `SELECT i.*, 
+                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+           FROM invoices i
+           LEFT JOIN companies c ON i.company_id = c.id
+          WHERE i.invoice_number = $1`;
+    const res = await pool.query<Invoice>(query, [id]);
     if (!res.rows[0]) return null;
 
     const itemsRes = await pool.query<InvoiceItem>(
       'SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id ASC',
-      [id],
+      [res.rows[0].id],
     );
     return { ...res.rows[0], items: itemsRes.rows };
+  }
+
+  async findInvoiceByStatementId(statementId: number): Promise<Invoice | null> {
+    const res = await pool.query<Invoice>(
+      `SELECT i.*, 
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+         FROM invoices i
+         LEFT JOIN companies c ON i.company_id = c.id
+        WHERE i.statement_id = $1
+        LIMIT 1`,
+      [statementId],
+    );
+    if (!res.rows[0]) return null;
+
+    const itemsRes = await pool.query<InvoiceItem>(
+      'SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id ASC',
+      [res.rows[0].id],
+    );
+    return { ...res.rows[0], items: itemsRes.rows };
+  }
+
+  async getSystemSetting(key: string): Promise<string | null> {
+    try {
+      const res = await pool.query<{ value: string }>(
+        'SELECT value FROM system_settings WHERE key = $1 LIMIT 1',
+        [key],
+      );
+      return res.rows[0]?.value || null;
+    } catch {
+      return null;
+    }
   }
 }
