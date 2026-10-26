@@ -67,6 +67,57 @@ export class InvoicesController {
     };
   }
 
+  @Get(['tax-invoices', 'tax-invoices/all'])
+  async getTaxInvoices(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    const data = await this.invoicesService.getAllTaxInvoices({ status, search });
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Get('tax-invoices/:invoiceId/receipt')
+  async downloadTaxInvoiceReceipt(
+    @Param('invoiceId') invoiceId: string,
+    @Res() res: Response,
+  ) {
+    const { filePath, mimeType, originalFilename } =
+      await this.invoicesService.getPaymentReceiptFileForAdmin(invoiceId);
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `inline; filename="${originalFilename}"`);
+    res.sendFile(filePath);
+  }
+
+  @Get('tax-invoices/:invoiceId')
+  async getTaxInvoice(@Param('invoiceId') invoiceId: string) {
+    const data = await this.invoicesService.getTaxInvoiceById(invoiceId);
+    return {
+      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      data,
+    };
+  }
+
+  @Post(['tax-invoices/:invoiceId/verify-payment', ':invoiceId/verify-payment'])
+  async verifyInvoicePayment(
+    @Param('invoiceId') invoiceId: string,
+    @Body() dto: VerifyPaymentDto,
+    @Req() req: any,
+  ) {
+    const adminUserId = req.user?.sub || req.user?.id || 1;
+    const data = await this.invoicesService.verifyInvoicePayment(invoiceId, adminUserId, dto);
+    const msg = dto.action === 'approve'
+      ? 'Invoice payment verified and marked as paid'
+      : 'Invoice payment proof rejected';
+    return {
+      message: msg,
+      data,
+    };
+  }
+
   @Get([':statementId/verification', ':id/verification'])
   async getVerificationDetails(
     @Param('statementId') paramStatementId: string,
@@ -173,57 +224,6 @@ export class InvoicesController {
     const adminUserId = req.user?.sub || req.user?.id || 1;
     const data = await this.invoicesService.publishStatement(targetId, adminUserId);
     return ResponseUtil.success(data, 'Statement published successfully to partner portal.');
-  }
-
-  @Get(['tax-invoices', 'tax-invoices/all'])
-  async getTaxInvoices(
-    @Query('status') status?: string,
-    @Query('search') search?: string,
-  ) {
-    const data = await this.invoicesService.getAllTaxInvoices({ status, search });
-    return {
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-      data,
-    };
-  }
-
-  @Get('tax-invoices/:invoiceId')
-  async getTaxInvoice(@Param('invoiceId') invoiceId: string) {
-    const data = await this.invoicesService.getTaxInvoiceById(invoiceId);
-    return {
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-      data,
-    };
-  }
-
-  @Get('tax-invoices/:invoiceId/receipt')
-  async downloadTaxInvoiceReceipt(
-    @Param('invoiceId') invoiceId: string,
-    @Res() res: Response,
-  ) {
-    const { filePath, mimeType, originalFilename } =
-      await this.invoicesService.getPaymentReceiptFileForAdmin(invoiceId);
-
-    res.setHeader('Content-Type', mimeType);
-    res.setHeader('Content-Disposition', `inline; filename="${originalFilename}"`);
-    res.sendFile(filePath);
-  }
-
-  @Post([':invoiceId/verify-payment', 'tax-invoices/:invoiceId/verify-payment'])
-  async verifyInvoicePayment(
-    @Param('invoiceId') invoiceId: string,
-    @Body() dto: VerifyPaymentDto,
-    @Req() req: any,
-  ) {
-    const adminUserId = req.user?.sub || req.user?.id || 1;
-    const data = await this.invoicesService.verifyInvoicePayment(invoiceId, adminUserId, dto);
-    const msg = dto.action === 'approve'
-      ? 'Invoice payment verified and marked as paid'
-      : 'Invoice payment proof rejected';
-    return {
-      message: msg,
-      data,
-    };
   }
 
 }
