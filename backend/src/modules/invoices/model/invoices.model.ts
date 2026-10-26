@@ -9,6 +9,8 @@ export interface MonthlyStatement {
   total_amount: number;
   total_expenses: number;
   net_amount: number;
+  total_driver_share?: number;
+  total_platform_share?: number;
   status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'rejected' | 'published';
   created_by?: number | null;
   creator_name?: string;
@@ -38,6 +40,7 @@ export interface StatementTrip {
   trip_number: string;
   status: string;
   trip_amount: number;
+  applied_rate?: number;
   expenses?: any;
   start_time?: Date | string;
   end_time?: Date | string;

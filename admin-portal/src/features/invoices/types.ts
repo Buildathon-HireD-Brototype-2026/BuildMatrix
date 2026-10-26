@@ -33,6 +33,7 @@ export interface StatementTrip {
   status: string;
   trip_amount: number | string;
   statement_trip_amount?: number | string;
+  applied_rate?: number;
   driver_share_percent?: number;
   platform_share_percent?: number;
   company_share_percent?: number;

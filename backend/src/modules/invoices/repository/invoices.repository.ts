@@ -53,6 +53,9 @@ export class InvoicesRepository {
 
     const tripsRes = await pool.query(
       `SELECT st.trip_amount AS statement_trip_amount,
+              st.applied_rate,
+              st.driver_share_amount AS st_driver_share_amount,
+              st.platform_share_amount AS st_platform_share_amount,
               t.id, t.trip_number, t.status, t.trip_amount, t.start_time, t.end_time, t.created_at,
               t.driver_share_percent, t.company_share_percent, t.platform_share_percent,
               t.driver_share_amount, t.company_share_amount, t.platform_share_amount,
@@ -99,16 +102,22 @@ export class InvoicesRepository {
 
     const trips = tripsRes.rows.map((trip: any) => {
       const tripAmount = Number(trip.statement_trip_amount || trip.trip_amount || 0);
-      const driverPercent = Number(trip.driver_share_percent || rawStmt.company_driver_share_percent || 30.00);
-      const platformPercent = Number(trip.platform_share_percent || trip.company_share_percent || rawStmt.company_platform_share_percent || 70.00);
-      const driverAmount = trip.driver_share_amount !== null && trip.driver_share_amount !== undefined
-        ? Number(trip.driver_share_amount)
-        : Math.round(tripAmount * (driverPercent / 100) * 100) / 100;
-      const platformAmount = trip.platform_share_amount !== null && trip.platform_share_amount !== undefined
-        ? Number(trip.platform_share_amount)
-        : trip.company_share_amount !== null && trip.company_share_amount !== undefined
-        ? Number(trip.company_share_amount)
-        : Math.round(tripAmount * (platformPercent / 100) * 100) / 100;
+      const appliedRate = trip.applied_rate !== null && trip.applied_rate !== undefined
+        ? Number(trip.applied_rate)
+        : Number(trip.driver_share_percent || rawStmt.company_driver_share_percent || 30.00);
+      const platformPercent = Number(trip.platform_share_percent || trip.company_share_percent || rawStmt.company_platform_share_percent || (100 - appliedRate));
+      const driverAmount = trip.st_driver_share_amount !== null && trip.st_driver_share_amount !== undefined
+        ? Number(trip.st_driver_share_amount)
+        : (trip.driver_share_amount !== null && trip.driver_share_amount !== undefined
+            ? Number(trip.driver_share_amount)
+            : Math.round(tripAmount * (appliedRate / 100) * 100) / 100);
+      const platformAmount = trip.st_platform_share_amount !== null && trip.st_platform_share_amount !== undefined
+        ? Number(trip.st_platform_share_amount)
+        : (trip.platform_share_amount !== null && trip.platform_share_amount !== undefined
+            ? Number(trip.platform_share_amount)
+            : (trip.company_share_amount !== null && trip.company_share_amount !== undefined
+                ? Number(trip.company_share_amount)
+                : Math.round(tripAmount * (platformPercent / 100) * 100) / 100));
 
       const expenses = expensesByTripId[String(trip.id)] || (Array.isArray(trip.expenses) ? trip.expenses : []);
 
@@ -116,15 +125,20 @@ export class InvoicesRepository {
         ...trip,
         expenses,
         trip_amount: tripAmount,
-        driver_share_percent: driverPercent,
+        applied_rate: appliedRate,
+        driver_share_percent: appliedRate,
         platform_share_percent: platformPercent,
         driver_share_amount: driverAmount,
         platform_share_amount: platformAmount,
       };
     });
 
-    const totalDriverShare = Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.driver_share_amount || 0), 0) * 100) / 100;
-    const totalPlatformShare = Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.platform_share_amount || 0), 0) * 100) / 100;
+    const totalDriverShare = rawStmt.total_driver_share !== null && rawStmt.total_driver_share !== undefined
+      ? Number(rawStmt.total_driver_share)
+      : Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.driver_share_amount || 0), 0) * 100) / 100;
+    const totalPlatformShare = rawStmt.total_platform_share !== null && rawStmt.total_platform_share !== undefined
+      ? Number(rawStmt.total_platform_share)
+      : Math.round(trips.reduce((sum: number, t: any) => sum + Number(t.platform_share_amount || 0), 0) * 100) / 100;
 
     let invoice: any = null;
     try {
@@ -168,29 +182,56 @@ export class InvoicesRepository {
 
       const tripsRes = await client.query(
         `SELECT t.id, t.trip_number, t.trip_amount, t.end_time, t.created_at,
+                t.driver_share_percent, t.platform_share_percent, t.company_share_percent,
+                t.driver_share_amount, t.platform_share_amount, t.company_share_amount,
                 COALESCE((SELECT SUM(amount) FROM trip_expenses te WHERE te.trip_id = t.id), 0) AS expenses_amount,
                 o.order_number, o.pickup_location, o.drop_location
            FROM trips t
            JOIN orders o ON t.order_id = o.id
           WHERE o.company_id = $1
-            AND t.status = 'completed'
+            AND t.status IN ('closed', 'completed')
             AND EXTRACT(MONTH FROM COALESCE(t.end_time, t.created_at)) = $2
             AND EXTRACT(YEAR FROM COALESCE(t.end_time, t.created_at)) = $3
           ORDER BY t.id ASC`,
         [companyId, month, year],
       );
 
-      const trips = tripsRes.rows;
+      const trips = tripsRes.rows.map((trip: any) => {
+        const tripAmount = Number(trip.trip_amount || 0);
+        const appliedRate = trip.driver_share_percent != null
+          ? Number(trip.driver_share_percent)
+          : 30.00;
+        const driverShareAmount = trip.driver_share_amount != null
+          ? Number(trip.driver_share_amount)
+          : Math.round((tripAmount * (appliedRate / 100)) * 100) / 100;
+        const platformShareAmount = trip.platform_share_amount != null
+          ? Number(trip.platform_share_amount)
+          : (trip.company_share_amount != null
+              ? Number(trip.company_share_amount)
+              : Math.round((tripAmount - driverShareAmount) * 100) / 100);
+
+        return {
+          ...trip,
+          trip_amount: tripAmount,
+          applied_rate: appliedRate,
+          driver_share_amount: driverShareAmount,
+          platform_share_amount: platformShareAmount,
+        };
+      });
+
       const totalTrips = trips.length;
-      const totalAmount = trips.reduce((sum, trip) => sum + Number(trip.trip_amount || 0), 0);
-      const totalExpenses = trips.reduce((sum, trip) => {
+      const totalAmount = Math.round(trips.reduce((sum, trip) => sum + Number(trip.trip_amount || 0), 0) * 100) / 100;
+      const totalExpenses = Math.round(trips.reduce((sum, trip) => {
         if (trip.expenses_amount !== undefined && trip.expenses_amount !== null) {
           return sum + Number(trip.expenses_amount || 0);
         }
         const expenses = Array.isArray(trip.expenses) ? trip.expenses : [];
         return sum + expenses.reduce((sub: number, e: any) => sub + Number(e.amount || 0), 0);
-      }, 0);
+      }, 0) * 100) / 100;
       const netAmount = Math.round((totalAmount + totalExpenses) * 100) / 100;
+
+      const totalDriverShare = Math.round(trips.reduce((sum, trip) => sum + Number(trip.driver_share_amount || 0), 0) * 100) / 100;
+      const totalPlatformShare = Math.round(trips.reduce((sum, trip) => sum + Number(trip.platform_share_amount || 0), 0) * 100) / 100;
 
       // Check existing statement
       const existingRes = await client.query<MonthlyStatement>(
@@ -203,11 +244,12 @@ export class InvoicesRepository {
         const updateRes = await client.query<MonthlyStatement>(
           `UPDATE monthly_statements
               SET total_trips = $1, total_amount = $2, total_expenses = $3, net_amount = $4,
+                  total_driver_share = $5, total_platform_share = $6,
                   status = 'draft',
-                  created_by = COALESCE(created_by, $5), updated_at = NOW()
-            WHERE id = $6
+                  created_by = COALESCE(created_by, $7), updated_at = NOW()
+            WHERE id = $8
             RETURNING *`,
-          [totalTrips, totalAmount, totalExpenses, netAmount, createdBy || 1, existingRes.rows[0].id],
+          [totalTrips, totalAmount, totalExpenses, netAmount, totalDriverShare, totalPlatformShare, createdBy || 1, existingRes.rows[0].id],
         );
         statement = updateRes.rows[0];
 
@@ -215,10 +257,10 @@ export class InvoicesRepository {
         await client.query('DELETE FROM statement_verifications WHERE statement_id = $1', [statement.id]);
       } else {
         const insertRes = await client.query<MonthlyStatement>(
-          `INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, status, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)
+          `INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, total_driver_share, total_platform_share, status, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10)
            RETURNING *`,
-          [companyId, month, year, totalTrips, totalAmount, totalExpenses, netAmount, createdBy || 1],
+          [companyId, month, year, totalTrips, totalAmount, totalExpenses, netAmount, totalDriverShare, totalPlatformShare, createdBy || 1],
         );
         statement = insertRes.rows[0];
       }
@@ -227,8 +269,16 @@ export class InvoicesRepository {
       await client.query('DELETE FROM statement_trips WHERE statement_id = $1', [statement.id]);
       for (const trip of trips) {
         await client.query(
-          'INSERT INTO statement_trips (statement_id, trip_id, trip_amount) VALUES ($1, $2, $3)',
-          [statement.id, trip.id, Number(trip.trip_amount || 0)],
+          `INSERT INTO statement_trips (statement_id, trip_id, trip_amount, applied_rate, driver_share_amount, platform_share_amount)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            statement.id,
+            trip.id,
+            Number(trip.trip_amount || 0),
+            Number(trip.applied_rate || 30.00),
+            Number(trip.driver_share_amount || 0),
+            Number(trip.platform_share_amount || 0),
+          ],
         );
       }
 
@@ -269,8 +319,8 @@ export class InvoicesRepository {
 
   async createStatement(data: Partial<MonthlyStatement>): Promise<MonthlyStatement> {
     const query = `
-      INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, status, created_by)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)
+      INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, total_driver_share, total_platform_share, status, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10)
       RETURNING *
     `;
     const res = await pool.query<MonthlyStatement>(query, [
@@ -281,6 +331,8 @@ export class InvoicesRepository {
       data.total_amount || 0.00,
       data.total_expenses || 0.00,
       data.net_amount || 0.00,
+      data.total_driver_share || 0.00,
+      data.total_platform_share || 0.00,
       data.created_by || 1,
     ]);
     return res.rows[0];

@@ -29,6 +29,8 @@ describe('COM-302 company statement HTTP access', () => {
     total_amount: 19800,
     total_expenses: 850,
     net_amount: 20650,
+    total_driver_share: 5940,
+    total_platform_share: 13860,
     status: 'published',
     created_at: new Date('2026-09-01T09:30:00Z'),
     updated_at: new Date('2026-09-03T15:45:00Z'),
@@ -86,6 +88,11 @@ describe('COM-302 company statement HTTP access', () => {
       order_number: 'ORD-501',
       trip_amount: 5000,
       statement_trip_amount: 5000,
+      applied_rate: 30,
+      driver_share_percent: 30,
+      platform_share_percent: 70,
+      driver_share_amount: 1500,
+      platform_share_amount: 3500,
       status: 'completed',
       pickup_location: 'Kochi Hub',
       drop_location: 'Calicut Depot',
@@ -219,7 +226,12 @@ describe('COM-302 company statement HTTP access', () => {
     expect(response.body.data.id).toBe(201);
     expect(response.body.data.status).toBe('published');
     expect(response.body.data.net_amount).toBe(20650);
+    expect(response.body.data.total_driver_share).toBe(5940);
+    expect(response.body.data.total_platform_share).toBe(13860);
     expect(response.body.data.trips).toBeDefined();
+    expect(response.body.data.trips[0].applied_rate).toBe(30);
+    expect(response.body.data.trips[0].driver_share_amount).toBe(1500);
+    expect(response.body.data.trips[0].platform_share_amount).toBe(3500);
     // Driver phone and license must be sanitized from included trips
     for (const t of response.body.data.trips) {
       expect(t.driver_phone).toBeUndefined();

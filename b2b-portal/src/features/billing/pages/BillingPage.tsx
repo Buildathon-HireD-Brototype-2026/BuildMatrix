@@ -574,6 +574,20 @@ export function BillingPage() {
                 </div>
 
                 <div>
+                  <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)', fontWeight: 600 }}>DRIVER SHARE</div>
+                  <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--secondary, #0284c7)', marginTop: '2px', fontFamily: 'monospace' }}>
+                    ₹{Number(selectedStatement.total_driver_share || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)', fontWeight: 600 }}>PLATFORM SHARE</div>
+                  <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary, #2563eb)', marginTop: '2px', fontFamily: 'monospace' }}>
+                    ₹{Number(selectedStatement.total_platform_share || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </div>
+                </div>
+
+                <div>
                   <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)', fontWeight: 600 }}>ROUTE EXPENSES</div>
                   <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--on-surface)', marginTop: '2px', fontFamily: 'monospace' }}>
                     ₹{Number(selectedStatement.total_expenses).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -648,6 +662,8 @@ export function BillingPage() {
                           <th style={{ padding: '8px 12px', fontWeight: 600 }}>ROUTE</th>
                           <th style={{ padding: '8px 12px', fontWeight: 600 }}>VEHICLE</th>
                           <th style={{ padding: '8px 12px', fontWeight: 600 }}>FARE</th>
+                          <th style={{ padding: '8px 12px', fontWeight: 600 }}>DRIVER SHARE</th>
+                          <th style={{ padding: '8px 12px', fontWeight: 600 }}>PLATFORM SHARE</th>
                           <th style={{ padding: '8px 12px', fontWeight: 600 }}>EXPENSES</th>
                           <th style={{ padding: '8px 12px', fontWeight: 600 }}>COMPLETED AT</th>
                         </tr>
@@ -679,6 +695,14 @@ export function BillingPage() {
                               </td>
                               <td style={{ padding: '10px 12px', fontWeight: 600, fontFamily: 'monospace' }}>
                                 ₹{Number(t.statement_trip_amount || t.trip_amount || 0).toLocaleString('en-IN')}
+                              </td>
+                              <td style={{ padding: '10px 12px', fontWeight: 600, fontFamily: 'monospace', color: 'var(--secondary, #0284c7)' }}>
+                                ₹{Number(t.driver_share_amount || 0).toLocaleString('en-IN')}
+                                <div style={{ fontSize: '10px', color: 'var(--on-surface-variant)' }}>{(t.applied_rate ?? t.driver_share_percent) || 30}%</div>
+                              </td>
+                              <td style={{ padding: '10px 12px', fontWeight: 600, fontFamily: 'monospace', color: 'var(--primary, #2563eb)' }}>
+                                ₹{Number(t.platform_share_amount || 0).toLocaleString('en-IN')}
+                                <div style={{ fontSize: '10px', color: 'var(--on-surface-variant)' }}>{t.platform_share_percent || (100 - Number((t.applied_rate ?? t.driver_share_percent) || 30))}%</div>
                               </td>
                               <td style={{ padding: '10px 12px', fontWeight: 600, fontFamily: 'monospace' }}>
                                 ₹{tripExpenses.toLocaleString('en-IN')}

@@ -8,6 +8,8 @@ export interface MonthlyStatement {
   total_amount: number | string;
   total_expenses: number | string;
   net_amount: number | string;
+  total_driver_share?: number | string;
+  total_platform_share?: number | string;
   status: 'draft' | 'pending_second_verification' | 'verified' | 'sent' | 'published';
   published_by?: number;
   published_at?: string;
@@ -26,6 +28,11 @@ export interface StatementTrip {
   vehicle_type?: string;
   status: string;
   trip_amount: number | string;
+  applied_rate?: number;
+  driver_share_percent?: number;
+  platform_share_percent?: number;
+  driver_share_amount?: number | string;
+  platform_share_amount?: number | string;
   expenses?: Array<{
     amount: number;
     category?: string;
@@ -39,6 +46,10 @@ export interface StatementTrip {
 export interface StatementDetails extends MonthlyStatement {
   company_email?: string;
   company_phone?: string;
+  driver_share_percent?: number;
+  platform_share_percent?: number;
+  total_driver_share?: number | string;
+  total_platform_share?: number | string;
   verifications: Array<{
     id: number;
     statement_id: number;
