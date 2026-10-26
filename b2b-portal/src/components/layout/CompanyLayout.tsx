@@ -38,9 +38,9 @@ export function CompanyLayout() {
 
   return <div className="portal-shell">
     <a href="#company-main" className="portal-skip-link">Skip to content</a>
-    <aside className="portal-desktop-sidebar"><Sidebar onSignOut={signOut} signingOut={signingOut} /></aside>
+    <aside className="portal-desktop-sidebar"><Sidebar /></aside>
     <dialog ref={drawer} id="company-navigation-dialog" className="portal-drawer" aria-label="Company navigation" onClose={() => setMenuOpen(false)} onClick={event => { if (event.target === event.currentTarget) closeMenu(); }}>
-      <Sidebar onNavigate={closeMenu} onClose={closeMenu} onSignOut={signOut} signingOut={signingOut} />
+      <Sidebar onNavigate={closeMenu} onClose={closeMenu} />
     </dialog>
     <div className="portal-main-column">
       <Navbar onOpenMenu={openMenu} menuOpen={menuOpen} onSignOut={signOut} signingOut={signingOut} />

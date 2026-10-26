@@ -11,17 +11,6 @@ export class PayrollService {
     return this.payrollRepository.findAll();
   }
 
-  async getPayrollById(id: number): Promise<PayrollRecord> {
-    const record = await this.payrollRepository.findById(id);
-    if (!record) {
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: MESSAGES.PAYROLL.NOT_FOUND,
-      });
-    }
-    return record;
-  }
-
   async getPayrollByTrip(tripId: number): Promise<PayrollRecord> {
     const record = await this.payrollRepository.findByTripId(tripId);
     if (!record) {

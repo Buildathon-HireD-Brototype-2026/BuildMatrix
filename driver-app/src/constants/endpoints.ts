@@ -7,8 +7,6 @@ export const ENDPOINTS = {
     VERIFY_OTP: "/driver/verify-otp",
     REGISTER: "/driver/register",
     AUTH_SETTINGS: "/driver/auth-settings",
-    FORGOT_PASSWORD: "/driver/forgot-password",
-    RESET_PASSWORD: "/driver/reset-password",
   },
 
   DRIVER: {
@@ -22,8 +20,6 @@ export const ENDPOINTS = {
       `/driver/trips/${tripId}`,
     START: (tripId: string) =>
       `/driver/trips/${tripId}/start`,
-    SELFIE: (tripId: string) =>
-      `/driver/trips/${tripId}/selfie`,
     CLOSE: (tripId: string) =>
       `/driver/trips/${tripId}/close`,
     EXPENSES: (tripId: string) =>
@@ -47,7 +43,6 @@ export const ENDPOINTS = {
   },
   GEO: {
     PINCODE: (pincode: string) => `/geo/pincode/${pincode}`,
-    ESTIMATE_ROUTE: "/geo/estimate-route",
   },
   AVAILABILITY: {
     LIST: "/drivers/availability",

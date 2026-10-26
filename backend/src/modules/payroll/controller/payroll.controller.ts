@@ -36,13 +36,4 @@ export class PayrollController {
       data,
     };
   }
-
-  @Get(PAYROLL_ROUTES.BY_ID)
-  async getPayrollById(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.payrollService.getPayrollById(id);
-    return {
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
-      data,
-    };
-  }
 }

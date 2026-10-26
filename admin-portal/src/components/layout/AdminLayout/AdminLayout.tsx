@@ -10,16 +10,7 @@ export interface AdminLayoutProps {
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showLoginToast, setShowLoginToast] = useState(false);
-  const [isToastExiting, setIsToastExiting] = useState(false);
   const location = useLocation();
-
-  const dismissToast = React.useCallback(() => {
-    setIsToastExiting(true);
-    setTimeout(() => {
-      setShowLoginToast(false);
-      setIsToastExiting(false);
-    }, 380);
-  }, []);
 
   useEffect(() => {
     const hasLoginFlag =
@@ -27,7 +18,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
     if (hasLoginFlag) {
       sessionStorage.removeItem('show_login_toast');
-      setIsToastExiting(false);
       setShowLoginToast(true);
       if (location.state?.loginSuccess) {
         window.history.replaceState({}, document.title);
@@ -35,27 +25,21 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     }
   }, [location.state]);
 
-  // Auto-dismiss the success popup after 2.8 seconds
+  // Auto-dismiss the success popup after 2 seconds
   useEffect(() => {
-    if (showLoginToast && !isToastExiting) {
+    if (showLoginToast) {
       const timer = setTimeout(() => {
-        dismissToast();
-      }, 2800);
+        setShowLoginToast(false);
+      }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [showLoginToast, isToastExiting, dismissToast]);
+  }, [showLoginToast]);
 
   return (
     <div className="min-h-screen bg-background text-on-surface flex overflow-x-hidden relative">
       {/* Top Center Success Toast Notification */}
       {showLoginToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed top-5 left-1/2 z-[100] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto px-4 sm:px-5 py-3 rounded-2xl bg-surface-container/95 dark:bg-surface-container-high/95 backdrop-blur-md border border-emerald-500/40 text-on-surface shadow-2xl flex items-center gap-3.5 will-change-transform ${
-            isToastExiting ? 'animate-toast-exit' : 'animate-toast-enter'
-          }`}
-        >
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[100] max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto px-4 sm:px-5 py-3 rounded-2xl bg-surface-container/95 dark:bg-surface-container-high/95 backdrop-blur-md border border-emerald-500/40 text-on-surface shadow-2xl flex items-center gap-3.5 animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="w-8 h-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 shrink-0 shadow-sm">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -71,7 +55,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           </div>
           <button
             type="button"
-            onClick={dismissToast}
+            onClick={() => setShowLoginToast(false)}
             className="p-1 rounded-lg text-outline hover:text-on-surface transition-colors ml-auto cursor-pointer"
             aria-label="Dismiss notification"
           >

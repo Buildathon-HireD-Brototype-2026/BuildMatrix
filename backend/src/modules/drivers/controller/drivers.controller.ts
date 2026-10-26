@@ -19,10 +19,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { Request, Response } from 'express';
 import * as path from 'path';
-import * as fs from 'fs';
 import * as crypto from 'crypto';
-import { ApiTags, ApiBearerAuth, ApiConsumes, ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
-import { Public } from '../../../shared/decorators/public.decorator';
+import { ApiTags, ApiBearerAuth, ApiConsumes, ApiBody, ApiOperation } from '@nestjs/swagger';
 import { DriversService } from '../service/drivers.service';
 import {
   CreateDriverProfileDto,
@@ -36,7 +34,6 @@ import {
   AdminRejectKycDto,
   CreateAvailabilitySlotDto,
   UpdateAvailabilitySlotDto,
-  SavePushTokenDto,
 } from '../validation/drivers.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
@@ -112,157 +109,17 @@ export class DriversController {
   constructor(private readonly driversService: DriversService) {}
 
   @Get()
-  @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'List all driver profiles (admin)', description: 'Returns drivers sorted by proximity to the pickup location and enriched with real-time availability.' })
-  @ApiQuery({ name: 'pickup_pincode',  required: false, description: 'Pickup pincode — drivers in same pincode ranked #1', example: '670641' })
-  @ApiQuery({ name: 'pickup_district', required: false, description: 'Pickup district — fallback tier 2', example: 'Kannur' })
-  @ApiQuery({ name: 'pickup_state',    required: false, description: 'Pickup state — fallback tier 3', example: 'Kerala' })
-  @ApiQuery({ name: 'date',            required: false, description: 'Scheduled date (YYYY-MM-DD) to check availability', example: '2026-10-15' })
-  @ApiQuery({ name: 'time',            required: false, description: 'Scheduled time (HH:mm) to check trip conflict', example: '10:00' })
-  @ApiQuery({ name: 'status',          required: false, description: 'Filter fleet by status: active, blocked, etc.', example: 'blocked' })
-  @ApiQuery({ name: 'search',          required: false, description: 'Search fleet by name, phone, email, license', example: 'Rohith' })
-  @ApiResponse({ status: 200, description: 'Drivers retrieved and sorted by proximity with availability status' })
-  async getAllDrivers(
-    @Query('pickup_pincode')  pickupPincode?:  string,
-    @Query('pickup_district') pickupDistrict?: string,
-    @Query('pickup_state')    pickupState?:    string,
-    @Query('date')            date?:           string,
-    @Query('time')            time?:           string,
-    @Query('status')          status?:         string,
-    @Query('search')          search?:         string,
-  ) {
-    if (pickupPincode || pickupDistrict || pickupState || (date && time)) {
-      const data = await this.driversService.getAssignableDrivers(
-        pickupPincode,
-        pickupDistrict,
-        pickupState,
-        date,
-        time,
-      );
-      return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
-    }
-
-    const data = await this.driversService.getAllDrivers(status, search);
-    return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
-  }
-
-  @Get([DRIVERS_ROUTES.ROSTER, 'admin/roster'])
-  @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'Get daily driver availability roster (admin)' })
-  @ApiQuery({ name: 'date',     required: false, description: 'Target date (YYYY-MM-DD)', example: '2026-10-15' })
-  @ApiQuery({ name: 'district', required: false, description: 'Filter by district', example: 'Kannur' })
-  @ApiQuery({ name: 'search',   required: false, description: 'Search by name, phone, or license', example: 'Rohith' })
-  @ApiResponse({ status: 200, description: 'Driver daily roster retrieved' })
-  async getRoster(
-    @Query('date')     date?:     string,
-    @Query('district') district?: string,
-    @Query('search')   search?:   string,
-  ) {
-    const data = await this.driversService.getRoster(date, district, search);
+  @ApiOperation({ summary: 'Get all drivers' })
+  async getAllDrivers() {
+    const data = await this.driversService.getAllDrivers();
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
       data,
     };
   }
 
-  // ==========================================
-  // DRIVER AVAILABILITY & SHIFTS
-  // ==========================================
-
-  @Get(DRIVERS_ROUTES.AVAILABILITY)
-  @Roles('driver', 'admin', 'manager')
-  @ApiOperation({ summary: 'Get driver availability calendar slots' })
-  @ApiQuery({ name: 'startDate', required: false, description: 'Filter from date (YYYY-MM-DD)', example: '2026-10-01' })
-  @ApiQuery({ name: 'endDate', required: false, description: 'Filter to date (YYYY-MM-DD)', example: '2026-10-31' })
-  @ApiQuery({ name: 'driverId', required: false, description: 'Driver ID (required for admin users)', example: 11 })
-  @ApiResponse({ status: 200, description: 'Availability slots retrieved' })
-  async getAvailability(
-    @Req() req: Request,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-    @Query('driverId') driverId?: string,
-  ) {
-    const user = req.user as any;
-
-    // If admin/manager, allow fetching for specified driverId
-    if (user.role === 'admin' || user.role === 'manager') {
-      if (driverId) {
-        const slots = await this.driversService.getDriverMonthlyCalendar(Number(driverId));
-        return {
-          message: 'Driver availability slots retrieved',
-          data: slots,
-        };
-      }
-    }
-
-    const data = await this.driversService.getAvailability(user.id, startDate, endDate);
-    return {
-      message: 'Driver availability slots retrieved',
-      data,
-    };
-  }
-
-  @Post(DRIVERS_ROUTES.AVAILABILITY)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Create availability slot', description: 'Mark a shift window as available, unavailable, or on leave.' })
-  @ApiBody({ type: CreateAvailabilitySlotDto })
-  @ApiResponse({ status: 201, description: 'Slot created' })
-  async createAvailability(
-    @Req() req: Request,
-    @Body() dto: CreateAvailabilitySlotDto,
-  ) {
-    const user = req.user as any;
-    const data = await this.driversService.createAvailability(user.id, dto);
-    return {
-      message: 'Driver availability slot created successfully',
-      data,
-    };
-  }
-
-  @Put(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Update availability slot' })
-  @ApiParam({ name: 'id', description: 'Availability slot ID', example: 3 })
-  @ApiBody({ type: UpdateAvailabilitySlotDto })
-  @ApiResponse({ status: 200, description: 'Slot updated' })
-  @ApiResponse({ status: 404, description: 'Slot not found' })
-  async updateAvailability(
-    @Req() req: Request,
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateAvailabilitySlotDto,
-  ) {
-    const user = req.user as any;
-    const data = await this.driversService.updateAvailability(user.id, id, dto);
-    return {
-      message: 'Driver availability slot updated successfully',
-      data,
-    };
-  }
-
-  @Delete(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Delete availability slot' })
-  @ApiParam({ name: 'id', description: 'Availability slot ID', example: 3 })
-  @ApiResponse({ status: 200, description: 'Slot deleted' })
-  @ApiResponse({ status: 404, description: 'Slot not found' })
-  async deleteAvailability(
-    @Req() req: Request,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
-    const user = req.user as any;
-    await this.driversService.deleteAvailability(user.id, id);
-    return {
-      message: 'Driver availability slot deleted successfully',
-      data: { id },
-    };
-  }
-
   @Get(DRIVERS_ROUTES.BY_ID)
-  @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'Get driver profile by ID (admin)' })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiResponse({ status: 200, description: 'Driver retrieved' })
-  @ApiResponse({ status: 404, description: 'Driver not found' })
+  @ApiOperation({ summary: 'Get driver by ID' })
   async getDriverById(@Param('id', ParseIntPipe) id: number) {
     const data = await this.driversService.getDriverById(id);
     return {
@@ -272,10 +129,7 @@ export class DriversController {
   }
 
   @Post()
-  @Roles('admin')
-  @ApiOperation({ summary: 'Create driver profile (admin)', description: 'Admin creates a driver record linked to an existing user account.' })
-  @ApiBody({ type: CreateDriverProfileDto })
-  @ApiResponse({ status: 201, description: 'Driver profile created' })
+  @ApiOperation({ summary: 'Create driver profile' })
   async createDriver(@Body() dto: CreateDriverProfileDto) {
     const data = await this.driversService.createDriver(dto);
     return {
@@ -285,10 +139,8 @@ export class DriversController {
   }
 
   @Post(DRIVERS_ROUTES.UPLOAD_DOCUMENT)
-  @Roles('admin', 'driver')
   @UseInterceptors(FileInterceptor('file', multerOptions))
-  @ApiOperation({ summary: 'Upload driver document (BEA-002)', description: 'Upload license, identity, or selfie document. File must be PDF/JPG/PNG under 10MB.' })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
+  @ApiOperation({ summary: 'Upload a driver document (BEA-002)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     description: 'Driver document upload',
@@ -297,13 +149,11 @@ export class DriversController {
       properties: {
         file: { type: 'string', format: 'binary', description: 'Document file (PDF, JPG, JPEG, PNG)' },
         document_type: { type: 'string', enum: ['license', 'identity', 'selfie'], description: 'Type of document' },
-        expiry_date: { type: 'string', format: 'date', description: 'Document expiry date (optional)', example: '2030-12-31' },
+        expiry_date: { type: 'string', format: 'date', description: 'Document expiry date (optional)' },
       },
       required: ['file', 'document_type'],
     },
   })
-  @ApiResponse({ status: 201, description: 'Document uploaded' })
-  @ApiResponse({ status: 400, description: 'Invalid file type, size, or missing file' })
   async uploadDocument(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UploadDocumentDto,
@@ -334,10 +184,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.DOCUMENTS)
-  @Roles('admin', 'manager', 'driver')
-  @ApiOperation({ summary: 'List driver documents' })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiResponse({ status: 200, description: 'Documents retrieved' })
+  @ApiOperation({ summary: 'Get driver documents' })
   async getDriverDocuments(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
@@ -351,13 +198,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.DOCUMENT_DOWNLOAD)
-  @Roles('admin', 'manager', 'driver')
-  @ApiOperation({ summary: 'Download a driver document file' })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiParam({ name: 'documentId', description: 'Document ID', example: 8 })
-  @ApiResponse({ status: 200, description: 'File download stream' })
-  @ApiResponse({ status: 403, description: 'Access denied — not your document' })
-  @ApiResponse({ status: 404, description: 'Document or file not found' })
+  @ApiOperation({ summary: 'Download a specific driver document' })
   async downloadDocument(
     @Param('id', ParseIntPipe) id: number,
     @Param('documentId', ParseIntPipe) documentId: number,
@@ -382,9 +223,7 @@ export class DriversController {
   // ==========================================
 
   @Get(DRIVERS_ROUTES.KYC_STATE)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Get driver KYC state', description: 'Returns current KYC progress, all saved steps, uploaded document metadata, and any rejection feedback for the authenticated driver.' })
-  @ApiResponse({ status: 200, description: 'KYC state retrieved' })
+  @ApiOperation({ summary: 'Get current driver KYC state, draft steps, and rejection feedback' })
   async getKycState(@Req() req: Request) {
     const user = req.user as any;
     const data = await this.driversService.getKycState(user.id);
@@ -395,12 +234,7 @@ export class DriversController {
   }
 
   @Post(DRIVERS_ROUTES.KYC_UPLOAD_URL)
-  @Roles('driver')
-  @ApiOperation({
-    summary: 'Get pre-signed R2 upload URL',
-    description: 'Returns a short-lived PUT URL for direct client-side document upload to Cloudflare R2. Use the returned key as the image URL in subsequent KYC step calls.',
-  })
-  @ApiResponse({ status: 201, description: 'Pre-signed URL generated', schema: { example: { uploadUrl: 'https://...', key: 'kyc/docs/uuid.jpg' } } })
+  @ApiOperation({ summary: 'Generate pre-signed R2 PUT upload URL for direct document upload' })
   async getKycUploadUrl(@Req() req: Request, @Body() dto: KycPresignedUrlDto) {
     const user = req.user as any;
     const mimeType = dto.mimeType || dto.mime_type || 'image/jpeg';
@@ -411,87 +245,8 @@ export class DriversController {
     };
   }
 
-  @Put(DRIVERS_ROUTES.KYC_LOCAL_UPLOAD)
-  @Public()
-  @ApiOperation({ summary: 'Local dev direct file upload endpoint (simulates R2 presigned PUT)' })
-  async handleLocalUpload(
-    @Query('fileKey') fileKey: string,
-    @Req() req: Request,
-    @Res() res: Response,
-  ) {
-    if (!fileKey) {
-      throw new BadRequestException('fileKey query parameter is required');
-    }
-    const safeKey = path.normalize(fileKey).replace(/^(\.\.[\/\\])+/, '');
-    const destPath = path.resolve(process.cwd(), 'uploads', safeKey);
-    const destDir = path.dirname(destPath);
-    if (!fs.existsSync(destDir)) {
-      fs.mkdirSync(destDir, { recursive: true });
-    }
-
-    const writeStream = fs.createWriteStream(destPath);
-    req.pipe(writeStream);
-
-    writeStream.on('finish', () => {
-      return res.status(200).json({
-        success: true,
-        message: 'File uploaded locally successfully',
-        fileKey: safeKey,
-      });
-    });
-
-    writeStream.on('error', (err) => {
-      return res.status(500).json({
-        success: false,
-        error: { message: err.message },
-      });
-    });
-  }
-
-  @Get(DRIVERS_ROUTES.KYC_VIEW)
-  @Public()
-  @ApiOperation({ summary: 'View document, selfie, or receipt image' })
-  async viewStoredFile(
-    @Query('key') key: string,
-    @Res() res: Response,
-  ) {
-    if (!key) {
-      throw new BadRequestException('Storage key is required');
-    }
-    const safeKey = path.normalize(key).replace(/^(\.\.[\/\\])+/, '');
-    const possiblePaths = [
-      path.resolve(process.cwd(), 'uploads', safeKey),
-      path.resolve(process.cwd(), 'backend', 'uploads', safeKey),
-      path.resolve(__dirname, '../../../../uploads', safeKey),
-      path.resolve(__dirname, '../../../../../uploads', safeKey),
-    ];
-    const foundPath = possiblePaths.find((p) => fs.existsSync(p));
-
-    if (!foundPath) {
-      // If file doesn't exist on disk in local dev, provide reliable fallback
-      const fallbackPaths = [
-        path.resolve(process.cwd(), '../driver-app/assets/icon.png'),
-        path.resolve(process.cwd(), 'driver-app/assets/icon.png'),
-        path.resolve(__dirname, '../../../../driver-app/assets/icon.png'),
-      ];
-      const foundFallback = fallbackPaths.find((p) => fs.existsSync(p));
-      if (foundFallback) {
-        return res.sendFile(foundFallback);
-      }
-      return res.status(404).json({
-        success: false,
-        error: { message: 'Requested document or image is not found in storage' },
-      });
-    }
-    return res.sendFile(foundPath);
-  }
-
   @Post(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
-  @Roles('driver')
-  @ApiOperation({ summary: 'KYC Step 1 — Save personal details', description: 'Saves name, DOB, gender, email, and residential address. Accepts DD/MM/YYYY or YYYY-MM-DD for date.' })
-  @ApiBody({ type: KycStepPersonalDto })
-  @ApiResponse({ status: 201, description: 'Personal details saved' })
-  @ApiResponse({ status: 400, description: 'Validation error' })
+  @ApiOperation({ summary: 'Save KYC Step 1: Personal Details' })
   async saveKycPersonal(@Req() req: Request, @Body() dto: KycStepPersonalDto) {
     const user = req.user as any;
     const data = await this.driversService.saveKycPersonal(user.id, dto);
@@ -507,10 +262,7 @@ export class DriversController {
   }
 
   @Post(DRIVERS_ROUTES.KYC_STEP_SELFIE)
-  @Roles('driver')
-  @ApiOperation({ summary: 'KYC Step 2 — Save profile selfie', description: 'Provide the R2 storage key from the pre-signed upload URL step.' })
-  @ApiBody({ type: KycStepSelfieDto })
-  @ApiResponse({ status: 201, description: 'Selfie saved' })
+  @ApiOperation({ summary: 'Save KYC Step 2: Live Profile Selfie' })
   async saveKycSelfie(@Req() req: Request, @Body() dto: KycStepSelfieDto) {
     const user = req.user as any;
     const data = await this.driversService.saveKycSelfie(user.id, dto);
@@ -526,15 +278,7 @@ export class DriversController {
   }
 
   @Post(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
-  @Roles('driver')
-  @ApiOperation({
-    summary: 'KYC Step 3 — Save a core document',
-    description: 'Save one of: driving_licence, identity_card, pan_card, or police_clearance. For driving_licence, also pass license_types array.',
-  })
-  @ApiParam({ name: 'type', description: 'Document type', enum: ['driving_licence', 'identity_card', 'pan_card', 'police_clearance'], example: 'driving_licence' })
-  @ApiBody({ type: KycStepDocumentDto })
-  @ApiResponse({ status: 201, description: 'Document saved' })
-  @ApiResponse({ status: 400, description: 'Missing required fields for this document type' })
+  @ApiOperation({ summary: 'Save KYC Step 3: Core Document (driving_licence, identity_card, pan_card, police_clearance)' })
   async saveKycDocument(
     @Req() req: Request,
     @Param('type') type: string,
@@ -558,10 +302,7 @@ export class DriversController {
   }
 
   @Post(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
-  @Roles('driver')
-  @ApiOperation({ summary: 'KYC Step 4 — Save nominee & emergency contact', description: 'Saves the nominee name, relationship, DOB, emergency phone, and ID proof document key.' })
-  @ApiBody({ type: KycStepNomineeDto })
-  @ApiResponse({ status: 201, description: 'Nominee details saved' })
+  @ApiOperation({ summary: 'Save KYC Step 4: Nominee Details' })
   async saveKycNominee(@Req() req: Request, @Body() dto: KycStepNomineeDto) {
     const user = req.user as any;
     const data = await this.driversService.saveKycNominee(user.id, dto);
@@ -577,13 +318,7 @@ export class DriversController {
   }
 
   @Post(DRIVERS_ROUTES.KYC_SUBMIT)
-  @Roles('driver')
-  @ApiOperation({
-    summary: 'KYC Step 5 — Submit dossier for admin review',
-    description: 'Final submission. Validates all 4 core documents are present (PCC strictly required). Transitions status to under_review.',
-  })
-  @ApiResponse({ status: 201, description: 'KYC submitted — now under admin review' })
-  @ApiResponse({ status: 400, description: 'Missing mandatory documents (e.g. PCC not uploaded)' })
+  @ApiOperation({ summary: 'Submit KYC for Admin Verification (strictly checks PCC & mandatory documents)' })
   async submitKyc(@Req() req: Request) {
     const user = req.user as any;
     const data = await this.driversService.submitKyc(user.id);
@@ -594,11 +329,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.KYC_PINCODE)
-  @Roles('driver')
-  @ApiOperation({ summary: 'Lookup Indian PIN code', description: 'Resolves state and district from a 6-digit Indian postal PIN code using backend proxy with caching.' })
-  @ApiParam({ name: 'pincode', description: '6-digit Indian postal PIN code', example: '682017' })
-  @ApiResponse({ status: 200, description: 'Location resolved', schema: { example: { state: 'Kerala', district: 'Ernakulam' } } })
-  @ApiResponse({ status: 400, description: 'Invalid or unrecognised PIN code' })
+  @ApiOperation({ summary: 'Lookup Indian postal PIN code location with backend proxy & caching' })
   async lookupPincode(@Param('pincode') pincode: string) {
     const data = await this.driversService.lookupPincode(pincode);
     return {
@@ -608,28 +339,66 @@ export class DriversController {
   }
 
   // ==========================================
-  // DRIVER ROSTER & AVAILABILITY CALENDAR (ADMIN & DRIVER)
+  // DRIVER APP: AVAILABILITY & SHIFT CALENDAR
   // ==========================================
 
-
-  @Get([DRIVERS_ROUTES.ADMIN_DRIVER_CALENDAR, 'admin/:id/calendar'])
-  @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'Get monthly calendar of shifts and trips for an individual driver (admin)' })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 11 })
-  @ApiQuery({ name: 'month', required: false, description: 'Target month (YYYY-MM)', example: '2026-10' })
-  @ApiResponse({ status: 200, description: 'Driver monthly calendar retrieved' })
-  async getDriverCalendar(
-    @Param('id', ParseIntPipe) id: number,
-    @Query('month') month?: string,
+  @Get(DRIVERS_ROUTES.AVAILABILITY)
+  @ApiOperation({ summary: 'Get driver availability calendar slots' })
+  async getAvailability(
+    @Req() req: Request,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    const data = await this.driversService.getDriverMonthlyCalendar(id, month);
+    const user = req.user as any;
+    const data = await this.driversService.getAvailability(user.id, startDate, endDate);
     return {
-      message: MESSAGES.SUCCESS.DATA_RETRIEVED,
+      message: 'Driver availability slots retrieved',
       data,
     };
   }
 
+  @Post(DRIVERS_ROUTES.AVAILABILITY)
+  @ApiOperation({ summary: 'Create driver availability shift slot' })
+  async createAvailability(
+    @Req() req: Request,
+    @Body() dto: CreateAvailabilitySlotDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.createAvailability(user.id, dto);
+    return {
+      message: 'Driver availability slot created successfully',
+      data,
+    };
+  }
 
+  @Put(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
+  @ApiOperation({ summary: 'Update driver availability shift slot' })
+  async updateAvailability(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAvailabilitySlotDto,
+  ) {
+    const user = req.user as any;
+    const data = await this.driversService.updateAvailability(user.id, id, dto);
+    return {
+      message: 'Driver availability slot updated successfully',
+      data,
+    };
+  }
+
+  @Delete(DRIVERS_ROUTES.AVAILABILITY_BY_ID)
+  @ApiOperation({ summary: 'Delete driver availability shift slot' })
+  async deleteAvailability(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const user = req.user as any;
+    await this.driversService.deleteAvailability(user.id, id);
+    return {
+      message: 'Driver availability slot deleted successfully',
+      data: { id },
+    };
+  }
 
   // ==========================================
   // ADMIN PORTAL: KYC VERIFICATION ENDPOINTS
@@ -637,10 +406,7 @@ export class DriversController {
 
   @Get(DRIVERS_ROUTES.ADMIN_KYC_QUEUE)
   @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'Admin: Get pending KYC queue', description: 'Returns paginated list of drivers with under_review status awaiting admin dossier inspection.' })
-  @ApiQuery({ name: 'page', required: false, example: 1, description: 'Page number' })
-  @ApiQuery({ name: 'limit', required: false, example: 20, description: 'Results per page' })
-  @ApiResponse({ status: 200, description: 'KYC queue retrieved' })
+  @ApiOperation({ summary: 'Admin: Get pending KYC queue' })
   async getAdminKycQueue(
     @Query('page') page: string = '1',
     @Query('limit') limit: string = '20',
@@ -656,10 +422,7 @@ export class DriversController {
 
   @Get(DRIVERS_ROUTES.ADMIN_KYC_DOSSIER)
   @Roles('admin', 'manager')
-  @ApiOperation({ summary: 'Admin: Get full driver KYC dossier', description: 'Returns all KYC steps, documents with signed viewing URLs, selfie, nominee, and rejection history.' })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiResponse({ status: 200, description: 'Dossier retrieved' })
-  @ApiResponse({ status: 404, description: 'Driver not found' })
+  @ApiOperation({ summary: 'Admin: Get driver KYC dossier with signed document viewing URLs' })
   async getAdminKycDossier(@Param('id', ParseIntPipe) id: number) {
     const data = await this.driversService.getAdminKycDossier(id);
     return {
@@ -670,14 +433,7 @@ export class DriversController {
 
   @Post(DRIVERS_ROUTES.ADMIN_KYC_APPROVE)
   @Roles('admin')
-  @ApiOperation({
-    summary: 'Admin: Approve driver KYC',
-    description: "Activates the driver account (status → 'active'), approves all submitted documents, and sends an instant push notification to the driver's phone.",
-  })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiBody({ type: AdminApproveKycDto, required: false })
-  @ApiResponse({ status: 201, description: 'Driver KYC approved and activated' })
-  @ApiResponse({ status: 404, description: 'Driver not found' })
+  @ApiOperation({ summary: 'Admin: Approve driver KYC and activate account' })
   async adminApproveKyc(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
@@ -693,14 +449,7 @@ export class DriversController {
 
   @Post(DRIVERS_ROUTES.ADMIN_KYC_REJECT)
   @Roles('admin')
-  @ApiOperation({
-    summary: 'Admin: Reject driver KYC',
-    description: "Sets driver status to 'rejected' with a reason and flags specific documents. The driver sees the reason in the app and can resubmit. Sends a push notification.",
-  })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiBody({ type: AdminRejectKycDto })
-  @ApiResponse({ status: 201, description: 'KYC rejected and driver notified' })
-  @ApiResponse({ status: 404, description: 'Driver not found' })
+  @ApiOperation({ summary: 'Admin: Reject driver KYC with structured feedback' })
   async adminRejectKyc(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: Request,
@@ -712,65 +461,6 @@ export class DriversController {
       message: 'Driver KYC rejected and feedback recorded',
       data,
     };
-  }
-
-  @Post(DRIVERS_ROUTES.BLOCK)
-  @Roles('admin')
-  @ApiOperation({
-    summary: 'Admin: Block / suspend driver',
-    description: 'Sets driver and user status to blocked, immediately revoking active refresh tokens and preventing dispatch.',
-  })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiBody({ schema: { type: 'object', properties: { reason: { type: 'string' } } }, required: false })
-  @ApiResponse({ status: 200, description: 'Driver blocked and session terminated' })
-  @ApiResponse({ status: 404, description: 'Driver not found' })
-  async blockDriver(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() body?: { reason?: string },
-  ) {
-    const data = await this.driversService.blockDriver(id, body?.reason);
-    return {
-      message: 'Driver blocked successfully and active sessions revoked',
-      data,
-    };
-  }
-
-  @Post([DRIVERS_ROUTES.ALLOW, DRIVERS_ROUTES.UNBLOCK])
-  @Roles('admin')
-  @ApiOperation({
-    summary: 'Admin: Allow / unblock driver',
-    description: 'Restores driver and user status to active, permitting them to login and accept trips.',
-  })
-  @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
-  @ApiResponse({ status: 200, description: 'Driver restored to active status' })
-  @ApiResponse({ status: 404, description: 'Driver not found' })
-  async allowDriver(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.driversService.allowDriver(id);
-    return {
-      message: 'Driver successfully restored to active status',
-      data,
-    };
-  }
-
-  // ==========================================
-  // PUSH NOTIFICATIONS
-  // ==========================================
-
-  @Post(DRIVERS_ROUTES.PUSH_TOKEN)
-  @Roles('driver')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('JWT-auth')
-  @ApiOperation({
-    summary: 'Register Expo push notification token',
-    description: "Saves the driver's Expo push token to the database. Called automatically on app startup after login. Used to send KYC approval/rejection notifications.",
-  })
-  @ApiBody({ type: SavePushTokenDto })
-  @ApiResponse({ status: 201, description: 'Push token registered' })
-  @ApiResponse({ status: 400, description: 'Invalid Expo push token format' })
-  async savePushToken(@Req() req: Request, @Body() dto: SavePushTokenDto) {
-    const user = req.user as any;
-    await this.driversService.savePushToken(user.id, dto.expo_push_token);
-    return { message: 'Push token registered successfully' };
   }
 }
 

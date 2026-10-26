@@ -19,14 +19,10 @@ erDiagram
     companies ||--o{ users : ""
     users ||--o| drivers : ""
     users ||--o{ otps : ""
-    users ||--o{ refresh_tokens : ""
     trips ||--o{ otps : ""
-    companies ||--o{ company_documents : ""
     drivers ||--o{ driver_documents : ""
     companies ||--o{ orders : ""
     users ||--o{ orders : "rejected_by"
-    users ||--o{ orders : "cancelled_by"
-    users ||--o{ drivers : "reviewed_by"
     orders ||--o| trips : ""
     drivers ||--o{ trips : ""
     drivers ||--o{ driver_availability : ""
@@ -81,22 +77,6 @@ erDiagram
         timestamp updated_at
     }
 
-    company_documents {
-        bigint id PK
-        bigint company_id FK
-        varchar document_type
-        varchar document_url
-        varchar original_filename
-        varchar stored_filename
-        varchar mime_type
-        integer file_size
-        date expiry_date
-        varchar verification_status
-        text notes
-        timestamp created_at
-        timestamp updated_at
-    }
-
     otps {
         bigint id PK
         bigint user_id FK
@@ -114,30 +94,10 @@ erDiagram
         bigint id PK
         bigint user_id FK, UK
         date date_of_birth
-        varchar gender
         varchar license_number
         date license_expiry
         varchar license_type
         varchar profile_photo_url
-        varchar selfie_url
-        text address
-        varchar pincode
-        varchar city
-        varchar district
-        varchar state
-        varchar nominee_name
-        varchar nominee_relation
-        date nominee_dob
-        varchar nominee_id_type
-        varchar nominee_id_number
-        varchar nominee_id_url
-        varchar nominee_phone
-        text expo_push_token
-        integer kyc_current_step
-        timestamp submitted_at
-        timestamp reviewed_at
-        bigint reviewed_by FK
-        text rejection_reason
         varchar status
         timestamp created_at
         timestamp updated_at
@@ -148,70 +108,41 @@ erDiagram
         bigint driver_id FK
         varchar document_type
         varchar document_url
-        varchar back_document_url
-        varchar document_number
-        date issue_date
         date expiry_date
         varchar verification_status
-        text rejection_note
-        varchar original_filename
-        varchar stored_filename
-        varchar mime_type
-        integer file_size
         timestamp created_at
         timestamp updated_at
     }
 
     orders {
         bigint id PK
-        varchar order_number UK
         bigint company_id FK
         text pickup_location
         text drop_location
         date requested_date
         time requested_time
-        timestamp scheduled_at
         varchar vehicle_type
+        integer passenger_count
         decimal estimated_amount
         varchar contact_person
         varchar contact_phone
-        text notes
+        varchar receiver_phone
         integer estimated_duration_minutes
         decimal estimated_distance_km
         varchar status
         text rejection_reason
         bigint rejected_by FK
         timestamp rejected_at
-        timestamp cancelled_at
-        bigint cancelled_by FK
-        text cancellation_reason
         timestamp created_at
         timestamp updated_at
     }
 
     trips {
         bigint id PK
-        varchar trip_number UK
         bigint order_id FK, UK
         bigint driver_id FK
         text notes
         decimal trip_amount
-        varchar driver_name
-        varchar driver_phone
-        varchar driver_license_number
-        date driver_license_expiry
-        text driver_address
-        jsonb driver_snapshot
-        varchar company_name
-        varchar company_phone
-        varchar company_email
-        text company_address
-        decimal driver_share_percent
-        decimal company_share_percent
-        decimal driver_share_amount
-        decimal company_share_amount
-        jsonb company_snapshot
-        varchar closing_otp
         timestamp start_time
         timestamp end_time
         varchar start_selfie_url
@@ -381,35 +312,6 @@ erDiagram
         time end_time
         varchar status
         text notes
-        timestamp created_at
-        timestamp updated_at
-    }
-
-    postal_pincode_cache {
-        varchar pincode PK
-        varchar state
-        varchar district
-        jsonb localities
-        varchar source
-        timestamp created_at
-        timestamp updated_at
-    }
-
-    system_settings {
-        varchar key PK
-        text value
-        text description
-        timestamp updated_at
-    }
-
-    refresh_tokens {
-        bigint id PK
-        bigint user_id FK
-        varchar token_hash
-        varchar ip_address
-        text user_agent
-        timestamp expires_at
-        boolean revoked
         timestamp created_at
         timestamp updated_at
     }

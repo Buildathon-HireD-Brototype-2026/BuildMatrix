@@ -1,7 +1,6 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { LogBox } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider, useTheme } from "../src/context/ThemeContext";
 
 // Suppress known upstream development warning in Expo Router SDK 52 / React 19 Fabric
@@ -23,14 +22,11 @@ function RootNavigation() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
-        <Stack.Screen name="forgot-password-phone" options={{ headerShown: false }} />
-        <Stack.Screen name="forgot-password-reset" options={{ headerShown: false }} />
         <Stack.Screen name="signup-phone" options={{ headerShown: false }} />
         <Stack.Screen name="signup-otp" options={{ headerShown: false }} />
         <Stack.Screen name="signup-details" options={{ headerShown: false }} />
         <Stack.Screen name="kyc" options={{ headerShown: false }} />
         <Stack.Screen name="availability" options={{ headerShown: false }} />
-        <Stack.Screen name="trip/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
       </Stack>
     </>
@@ -39,10 +35,8 @@ function RootNavigation() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <RootNavigation />
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <ThemeProvider>
+      <RootNavigation />
+    </ThemeProvider>
   );
 }

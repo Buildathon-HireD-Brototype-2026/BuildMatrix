@@ -71,11 +71,6 @@ export const useAuthStore = create<AuthState>((set) => ({
     await storage.removeItem(REFRESH_TOKEN_KEY);
     await storage.removeItem(USER_KEY);
 
-    try {
-      const { useKycStore } = require("./kyc.store");
-      useKycStore.getState().reset();
-    } catch {}
-
     set({
       user: null,
       accessToken: null,
@@ -136,10 +131,6 @@ export const useAuthStore = create<AuthState>((set) => ({
   updateUser: async (updatedFields) => {
     set((state) => {
       if (!state.user) return state;
-      const hasChanged = Object.entries(updatedFields).some(
-        ([key, val]) => (state.user as any)[key] !== val
-      );
-      if (!hasChanged) return state;
       const newUser = { ...state.user, ...updatedFields };
       storage.setItem(USER_KEY, JSON.stringify(newUser)).catch(() => {});
       return { user: newUser };
@@ -151,18 +142,21 @@ export const useAuthStore = create<AuthState>((set) => ({
 setAuthTokenGetter(() => useAuthStore.getState().accessToken);
 setTokenRefreshHandler((token) => useAuthStore.getState().setAccessToken(token));
 setAuthFailedHandler(async () => {
+  const wasAuthenticated = useAuthStore.getState().isAuthenticated;
   await useAuthStore.getState().logout();
-  try {
-    const isAlreadyOnAuthScreen =
-      typeof window !== "undefined" &&
-      window.location &&
-      (window.location.pathname.includes("login") ||
-        window.location.pathname.includes("signup"));
+  if (wasAuthenticated) {
+    try {
+      const isAlreadyOnAuthScreen =
+        typeof window !== "undefined" &&
+        window.location &&
+        (window.location.pathname.includes("login") ||
+          window.location.pathname.includes("signup"));
 
-    if (!isAlreadyOnAuthScreen) {
-      router.replace("/login");
+      if (!isAlreadyOnAuthScreen) {
+        router.replace("/login");
+      }
+    } catch (err) {
+      console.warn("Auto-redirect to /login failed:", err);
     }
-  } catch (err) {
-    console.warn("Auto-redirect to /login failed:", err);
   }
 });

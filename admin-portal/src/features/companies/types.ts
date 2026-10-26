@@ -26,10 +26,8 @@ export interface CreateCompanyInput {
   email?: string;
   phone?: string;
   address?: string;
-  password?: string;
   driver_share_percent?: number;
   company_share_percent?: number;
-  platform_share_percent?: number;
 }
 
 export interface UpdateCompanyInput {

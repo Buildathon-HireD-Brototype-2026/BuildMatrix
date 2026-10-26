@@ -40,10 +40,9 @@ export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
-  const { registered, phone: registeredPhone, reset } = useLocalSearchParams<{
+  const { registered, phone: registeredPhone } = useLocalSearchParams<{
     registered?: string;
     phone?: string;
-    reset?: string;
   }>();
 
   const phoneInputRef = useRef<TextInput>(null);
@@ -56,23 +55,6 @@ export default function LoginScreen() {
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (cooldownSeconds === null || cooldownSeconds <= 0) {
-      if (cooldownSeconds === 0) {
-        setCooldownSeconds(null);
-        setServerError("");
-      }
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setCooldownSeconds((prev) => (prev !== null && prev > 1 ? prev - 1 : 0));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [cooldownSeconds]);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -125,10 +107,7 @@ export default function LoginScreen() {
         });
       }
     }
-    if (reset === "true") {
-      setSuccessMessage("Password reset successfully! Please log in with your new password.");
-    }
-  }, [registered, registeredPhone, reset, setValue]);
+  }, [registered, registeredPhone, setValue]);
 
   const handleLogin = async (data: LoginFormData) => {
     Keyboard.dismiss();
@@ -465,26 +444,6 @@ export default function LoginScreen() {
                 ) : null}
               </View>
 
-              {/* Forgot Password Link */}
-              <View style={styles.forgotPasswordRow}>
-                <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: "/forgot-password-phone",
-                      params: { phone: phoneValue || "" },
-                    })
-                  }
-                  disabled={isLoading}
-                  hitSlop={6}
-                >
-                  <Text
-                    style={[styles.forgotPasswordLink, { color: theme.primary }]}
-                  >
-                    Forgot Password?
-                  </Text>
-                </Pressable>
-              </View>
-
               {/* Success Banner */}
               {successMessage ? (
                 <View
@@ -716,16 +675,6 @@ const styles = StyleSheet.create({
   loginButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
-    fontWeight: "700",
-  },
-  forgotPasswordRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    marginTop: -4,
-    marginBottom: -2,
-  },
-  forgotPasswordLink: {
-    fontSize: 13,
     fontWeight: "700",
   },
   signupContainer: {
