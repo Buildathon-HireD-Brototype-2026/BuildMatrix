@@ -239,6 +239,7 @@ export const OrderDetailsPage: React.FC = () => {
     unassigned: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
     assigned: 'bg-primary/10 text-primary border-primary/30',
     ongoing: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+    closed: 'bg-surface-container-high text-on-surface-variant border-border',
     completed: 'bg-surface-container-high text-on-surface-variant border-border',
     cancelled: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30',
   };
@@ -442,7 +443,7 @@ export const OrderDetailsPage: React.FC = () => {
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] text-on-surface-variant font-medium block">Trip Amount</span>
-                      {!['completed', 'cancelled'].includes(trip.status) && (
+                      {!['closed', 'completed', 'cancelled'].includes(trip.status) && (
                         <button
                           type="button"
                           onClick={() => setIsEditAmountModalOpen(true)}
@@ -452,7 +453,7 @@ export const OrderDetailsPage: React.FC = () => {
                           <span>Edit</span>
                         </button>
                       )}
-                      {trip.status === 'completed' && (
+                      {(trip.status === 'closed' || trip.status === 'completed') && (
                         <span className="text-[10px] text-on-surface-variant flex items-center gap-0.5" title="Finalized fare">
                           <span className="material-symbols-outlined text-[12px]">lock</span>
                           <span>Finalized</span>

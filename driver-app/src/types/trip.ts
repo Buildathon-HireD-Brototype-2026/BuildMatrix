@@ -1,4 +1,4 @@
-export type TripStatus = 'unassigned' | 'assigned' | 'ongoing' | 'completed' | 'cancelled';
+export type TripStatus = 'unassigned' | 'assigned' | 'ongoing' | 'closed' | 'completed' | 'cancelled';
 
 export interface TripExpense {
   id: number;

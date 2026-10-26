@@ -91,7 +91,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         return Promise.resolve({
           ...mockTrip,
           id,
-          status: 'completed',
+          status: 'closed',
           closure_selfie_url: selfieUrl || null,
           end_time: new Date(),
         });
@@ -100,7 +100,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         return Promise.resolve({
           ...mockTrip,
           id,
-          status: 'completed',
+          status: 'closed',
           closure_selfie_url: selfieUrl || null,
           end_time: new Date(),
           ...(shares || {}),
@@ -611,7 +611,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         otp_code: '654321',
         trip_id: 101,
       });
-      expect(result.status).toBe('completed');
+      expect(result.status).toBe('closed');
       expect(result.closure_selfie_url).toBe('https://storage.hired.com/selfies/close_101.jpg');
       expect(mockClient.query).toHaveBeenCalledWith('BEGIN');
       expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
@@ -943,10 +943,10 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(sanitized!.company_share_amount).toBeUndefined();
     });
 
-    it('should reveal only driver_share_amount for completed trip while keeping trip_amount and percentages unreadable', () => {
+    it('should reveal only driver_share_amount for completed/closed trip while keeping trip_amount and percentages unreadable', () => {
       const completedTrip: Trip = {
         ...fullFinancialTrip,
-        status: 'completed',
+        status: 'closed',
       };
 
       const sanitized = service.sanitizeTripForUser(completedTrip, { id: 7, role: 'driver' });

@@ -24,7 +24,7 @@ export const EditTripEtaModal: React.FC<EditTripEtaModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const statusLower = (trip?.status || '').toLowerCase();
-  const isCompleted = statusLower === 'completed';
+  const isCompleted = statusLower === 'completed' || statusLower === 'closed';
   const isCancelled = statusLower === 'cancelled';
   const isEditable = !isCompleted && !isCancelled;
 

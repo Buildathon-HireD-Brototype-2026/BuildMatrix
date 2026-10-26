@@ -2,6 +2,7 @@ export type TripStatus =
   | 'unassigned'
   | 'assigned'
   | 'ongoing'
+  | 'closed'
   | 'completed'
   | 'cancelled'
   | string;
