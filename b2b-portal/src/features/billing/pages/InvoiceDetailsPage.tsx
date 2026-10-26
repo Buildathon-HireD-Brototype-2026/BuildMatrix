@@ -448,46 +448,32 @@ export function InvoiceDetailsPage() {
         </section>
       )}
 
-      {/* Offline Payment Confirmation & Reconciliation Card */}
-      {(isPaymentSubmitted || invoice.payment_reference) && (
+      {/* Offline Payment Confirmation & Reconciliation Card (Only shown when payment proof is submitted in progress or settled) */}
+      {!isRejected && (isPaymentSubmitted || (isPaid && Boolean(invoice.payment_reference))) && (
         <section
-          className={`billing-card billing-payment-card ${isRejected ? 'rejected' : ''}`}
+          className="billing-card billing-payment-card"
           role="region"
           aria-label="Payment Submission Details"
           style={{ marginTop: '20px' }}
         >
           <div className="billing-card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              {isRejected ? (
-                <XCircle
-                  size={22}
-                  style={{
-                    color: '#ef4444',
-                    flexShrink: 0,
-                  }}
-                />
-              ) : (
-                <Building2
-                  size={22}
-                  style={{
-                    color: isPaid ? 'var(--success, #10b981)' : 'var(--warning, #f59e0b)',
-                    flexShrink: 0,
-                  }}
-                />
-              )}
+              <Building2
+                size={22}
+                style={{
+                  color: isPaid ? 'var(--success, #10b981)' : 'var(--warning, #f59e0b)',
+                  flexShrink: 0,
+                }}
+              />
               <div>
                 <h2 style={{ fontSize: '17px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
                   {isPaid
                     ? 'Payment Settled & Reconciled'
-                    : isRejected
-                    ? 'Payment Proof Declined (Requires Resubmission)'
                     : 'Payment Proof Submitted (In Progress)'}
                 </h2>
                 <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
                   {isPaid
                     ? 'Payment verified and settled by platform finance administrators.'
-                    : isRejected
-                    ? 'The previously submitted bank payment proof was declined. Review the administrator remarks below and click Resubmit Proof.'
                     : 'Transaction details submitted via corporate banking. Platform administrators are reviewing the bank receipt.'}
                 </span>
               </div>
@@ -498,26 +484,10 @@ export function InvoiceDetailsPage() {
                 type="button"
                 onClick={() => setIsPaymentModalOpen(true)}
                 className="company-orders-button"
-                style={{
-                  fontSize: '12px',
-                  padding: '6px 14px',
-                  background: isRejected ? '#ef4444' : undefined,
-                  color: isRejected ? '#ffffff' : undefined,
-                  border: isRejected ? 'none' : undefined,
-                  fontWeight: isRejected ? 600 : undefined,
-                }}
+                style={{ fontSize: '12px', padding: '6px 12px' }}
               >
-                {isRejected ? (
-                  <>
-                    <RotateCcw size={13} />
-                    Resubmit Proof
-                  </>
-                ) : (
-                  <>
-                    <FileEdit size={13} />
-                    Edit Details
-                  </>
-                )}
+                <FileEdit size={13} />
+                Edit Details
               </button>
             )}
           </div>
@@ -525,13 +495,8 @@ export function InvoiceDetailsPage() {
           <div className="billing-payment-grid">
             <div className="billing-payment-item">
               <span className="billing-payment-label">Transaction ID / Number</span>
-              <span className="billing-payment-value font-mono" style={{ fontWeight: 700, color: isRejected ? '#ef4444' : 'var(--on-surface)' }}>
+              <span className="billing-payment-value font-mono" style={{ fontWeight: 700, color: 'var(--on-surface)' }}>
                 {invoice.payment_reference || '—'}
-                {isRejected && (
-                  <span style={{ fontSize: '11px', marginLeft: '6px', fontWeight: 600, color: '#ef4444' }}>
-                    (Declined)
-                  </span>
-                )}
               </span>
             </div>
 
@@ -645,25 +610,8 @@ export function InvoiceDetailsPage() {
           )}
 
           {invoice.payment_notes && (
-            <div
-              className="billing-payment-notes"
-              style={{
-                background: isRejected
-                  ? 'color-mix(in srgb, #ef4444 8%, transparent)'
-                  : undefined,
-                borderTop: isRejected ? '1px dashed #ef4444' : undefined,
-              }}
-            >
-              {isRejected ? (
-                <div>
-                  <strong style={{ color: '#ef4444' }}>Admin Rejection Remark:</strong>{' '}
-                  <span style={{ color: 'var(--on-surface)' }}>{invoice.payment_notes}</span>
-                </div>
-              ) : (
-                <div>
-                  <strong>Notes:</strong> {invoice.payment_notes}
-                </div>
-              )}
+            <div className="billing-payment-notes">
+              <strong>Notes:</strong> {invoice.payment_notes}
             </div>
           )}
         </section>
