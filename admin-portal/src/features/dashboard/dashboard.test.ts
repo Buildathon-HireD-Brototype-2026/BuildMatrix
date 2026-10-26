@@ -156,8 +156,12 @@ describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
         assert.strictEqual(result.recentOrders.length, 1);
         assert.strictEqual(result.recentOrders[0].id, 201);
 
-        // Order distribution check
+        // Order distribution check (Order Lifecycle)
         assert.strictEqual(result.orderOverview.totalOrders, 2);
+        assert.strictEqual(result.orderOverview.receivedCount, 1);
+        assert.strictEqual(result.orderOverview.acceptedCount, 1);
+        assert.strictEqual(result.orderOverview.rejectedCount, 0);
+        assert.strictEqual(result.orderOverview.cancelledCount, 0);
         assert.strictEqual(result.orderOverview.pendingCount, 1);
         assert.strictEqual(result.orderOverview.scheduledCount, 1);
 

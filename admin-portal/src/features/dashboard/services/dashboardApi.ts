@@ -289,29 +289,38 @@ export const dashboardApi = {
       return sum + (isNaN(net) ? 0 : net);
     }, 0);
 
-    // Compute order distribution
+    // Compute order lifecycle distribution (received, accepted, rejected, cancelled)
     const totalOrdersCount = allOrders.length;
-    const pendingCount = pendingOrders.length;
-    const scheduledOrdersCount = allOrders.filter((o) => (o.status || '').toLowerCase() === 'accepted').length;
-    const inProgressOrdersCount = allOrders.filter((o) => {
+    const receivedCount = allOrders.filter((o) => {
       const s = (o.status || '').toLowerCase();
-      return s === 'ongoing' || s === 'in_progress' || s === 'in_transit';
+      return s === 'received' || s === 'pending';
     }).length;
-    const completedOrdersCount = allOrders.filter((o) => (o.status || '').toLowerCase() === 'completed').length;
+    const acceptedCount = allOrders.filter((o) => (o.status || '').toLowerCase() === 'accepted').length;
+    const rejectedCount = allOrders.filter((o) => (o.status || '').toLowerCase() === 'rejected').length;
+    const cancelledCount = allOrders.filter((o) => (o.status || '').toLowerCase() === 'cancelled').length;
 
     const calcPercent = (count: number) =>
       totalOrdersCount > 0 ? Math.round((count / totalOrdersCount) * 100) : 0;
 
     const orderOverview: OrderDistribution = {
-      pendingCount,
-      pendingPercent: calcPercent(pendingCount),
-      scheduledCount: scheduledOrdersCount,
-      scheduledPercent: calcPercent(scheduledOrdersCount),
-      inProgressCount: inProgressOrdersCount,
-      inProgressPercent: calcPercent(inProgressOrdersCount),
-      completedCount: completedOrdersCount,
-      completedPercent: calcPercent(completedOrdersCount),
+      receivedCount,
+      receivedPercent: calcPercent(receivedCount),
+      acceptedCount,
+      acceptedPercent: calcPercent(acceptedCount),
+      rejectedCount,
+      rejectedPercent: calcPercent(rejectedCount),
+      cancelledCount,
+      cancelledPercent: calcPercent(cancelledCount),
       totalOrders: totalOrdersCount,
+      // Backward compatibility aliases
+      pendingCount: receivedCount,
+      pendingPercent: calcPercent(receivedCount),
+      scheduledCount: acceptedCount,
+      scheduledPercent: calcPercent(acceptedCount),
+      inProgressCount: rejectedCount,
+      inProgressPercent: calcPercent(rejectedCount),
+      completedCount: cancelledCount,
+      completedPercent: calcPercent(cancelledCount),
     };
 
     // Compute trip status breakdown
@@ -378,7 +387,7 @@ export const dashboardApi = {
         (ongoingTripsCount > 0 ? ongoingTripsCount : metricsData.totalTrips || 0),
       pendingOrdersCount:
         metricsData.pendingOrdersCount ??
-        (pendingCount > 0 ? pendingCount : metricsData.totalOrders || 0),
+        (receivedCount > 0 ? receivedCount : metricsData.totalOrders || 0),
       availableDriversCount:
         metricsData.availableDriversCount ?? metricsData.activeDrivers ?? 0,
       openStatementsAmount:
