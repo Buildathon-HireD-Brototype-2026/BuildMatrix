@@ -619,3 +619,713 @@
     font-size: 12px;
   }
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   Payment Status Badges & Payment Dossier
+   ───────────────────────────────────────────────────────────── */
+.billing-badge-payment_submitted,
+.billing-badge-in_progress,
+.billing-badge-in-progress {
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+:root[data-theme="light"] .billing-badge-payment_submitted,
+:root[data-theme="light"] .billing-badge-in_progress,
+:root[data-theme="light"] .billing-badge-in-progress,
+.light .billing-badge-payment_submitted,
+.light .billing-badge-in_progress,
+.light .billing-badge-in-progress {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.billing-payment-card {
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--border));
+  background: color-mix(in srgb, #f59e0b 3%, var(--surface-container));
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+.billing-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.billing-payment-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.billing-payment-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--on-surface-variant);
+}
+
+.billing-payment-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+  word-break: break-all;
+}
+
+.billing-payment-value.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.billing-payment-receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.billing-payment-notes {
+  padding: 12px 20px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  background: color-mix(in srgb, var(--on-surface) 2%, transparent);
+  border-top: 1px dashed var(--border);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Payment Proof Modal & File Upload Component
+   ───────────────────────────────────────────────────────────── */
+.payment-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.payment-modal-dialog {
+  background: var(--surface, #1e1e24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 16px;
+  width: 100%;
+  max-width: 560px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  animation: modalScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.payment-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  gap: 16px;
+}
+
+.payment-modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--on-surface);
+  margin: 0;
+}
+
+.payment-modal-subtitle {
+  font-size: 13px;
+  color: var(--on-surface-variant);
+  margin: 4px 0 0;
+}
+
+.payment-modal-close {
+  background: transparent;
+  border: none;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.payment-modal-close:hover {
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.payment-modal-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 24px 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--error, #ef4444);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.payment-modal-form {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.payment-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 520px) {
+  .payment-form-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.payment-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payment-form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.required-star {
+  color: var(--error, #ef4444);
+  font-weight: 700;
+}
+
+.payment-form-input,
+.payment-form-select,
+.payment-form-textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-container, rgba(255, 255, 255, 0.04));
+  color: var(--on-surface);
+  font-size: 13px;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.payment-form-input:focus,
+.payment-form-select:focus,
+.payment-form-textarea:focus {
+  outline: none;
+  border-color: var(--primary, #6366f1);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+.payment-form-hint {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+/* File Dropzone */
+.payment-dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 24px 16px;
+  text-align: center;
+  background: var(--surface-container, rgba(255, 255, 255, 0.02));
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.payment-dropzone:hover,
+.payment-dropzone.drag-over {
+  border-color: var(--primary, #6366f1);
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-container));
+}
+
+.payment-dropzone-icon {
+  color: var(--primary, #6366f1);
+  margin-bottom: 2px;
+}
+
+.payment-dropzone-text {
+  font-size: 13px;
+  color: var(--on-surface);
+}
+
+.payment-dropzone-sub {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+.payment-file-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, var(--border));
+  background: color-mix(in srgb, var(--success, #10b981) 6%, var(--surface-container));
+  border-radius: 10px;
+}
+
+.payment-file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.payment-file-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.payment-file-size {
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+.payment-file-remove {
+  background: transparent;
+  border: none;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.payment-file-remove:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--error, #ef4444);
+}
+
+.payment-existing-file-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  margin-top: 4px;
+}
+
+.payment-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Document Preview & Lightbox Styling (COM-304 & Proof Upload)
+   ───────────────────────────────────────────────────────────── */
+.payment-document-preview-box {
+  border: 1px solid color-mix(in srgb, var(--primary, #6366f1) 30%, var(--border));
+  background: color-mix(in srgb, var(--primary, #6366f1) 4%, var(--surface-container));
+  border-radius: 12px;
+  padding: 12px;
+  transition: border-color 0.2s ease;
+}
+
+.payment-document-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.payment-thumb-wrapper {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #000;
+  cursor: pointer;
+}
+
+.payment-thumb-wrapper.small {
+  width: 48px;
+  height: 48px;
+}
+
+.payment-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.payment-thumb-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.payment-thumb-wrapper:hover .payment-thumb-overlay {
+  opacity: 1;
+}
+
+.payment-pdf-badge-wrapper {
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, #ef4444 12%, var(--surface-container-high));
+  border: 1px dashed color-mix(in srgb, #ef4444 40%, var(--border));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.payment-pdf-badge-wrapper.small {
+  width: 48px;
+  height: 48px;
+}
+
+.payment-pdf-badge-wrapper .pdf-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #ef4444;
+  letter-spacing: 0.5px;
+}
+
+.payment-doc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payment-doc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.payment-doc-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.payment-doc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--success, #10b981);
+}
+
+.payment-doc-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--on-surface-variant);
+}
+
+.payment-doc-divider {
+  opacity: 0.5;
+}
+
+.payment-doc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.payment-doc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface-container-high, rgba(255, 255, 255, 0.08));
+  color: var(--on-surface);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.payment-doc-action-btn:hover {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-container-high));
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.payment-doc-action-btn.danger {
+  color: var(--on-surface-variant);
+}
+
+.payment-doc-action-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: var(--error, #ef4444);
+}
+
+.payment-existing-receipt-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Receipt Card on Invoice Details Page */
+.billing-receipt-preview-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--success, #10b981) 6%, var(--surface-container));
+  border: 1px solid color-mix(in srgb, var(--success, #10b981) 25%, var(--border));
+  margin-top: 16px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.billing-receipt-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.billing-receipt-thumb-box {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #000;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.billing-receipt-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.billing-receipt-thumb-hover {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.billing-receipt-thumb-box:hover .billing-receipt-thumb-hover {
+  opacity: 1;
+}
+
+.billing-receipt-pdf-box {
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #ef4444 12%, var(--surface-container-high));
+  border: 1px dashed color-mix(in srgb, #ef4444 40%, var(--border));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.billing-receipt-pdf-box .pdf-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #ef4444;
+}
+
+.billing-receipt-meta {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.billing-receipt-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 380px;
+}
+
+.billing-receipt-sub {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  margin-top: 2px;
+}
+
+.billing-receipt-pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.billing-receipt-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Lightbox Modal for Receipt Preview */
+.billing-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.15s ease-out;
+}
+
+.billing-lightbox-dialog {
+  background: var(--surface, #111827);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  max-width: 900px;
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+
+.billing-lightbox-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-container, #1f2937);
+}
+
+.billing-lightbox-body {
+  padding: 16px;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+  max-height: calc(90vh - 60px);
+}
+
+.billing-lightbox-img {
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+@media (max-width: 640px) {
+  .billing-receipt-preview-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .billing-receipt-actions {
+    width: 100%;
+  }
+
+  .billing-receipt-actions button {
+    flex: 1;
+    justify-content: center;
+  }
+}

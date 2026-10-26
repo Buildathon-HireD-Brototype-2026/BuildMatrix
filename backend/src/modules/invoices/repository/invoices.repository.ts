@@ -522,6 +522,60 @@ export class InvoicesRepository {
     return { ...res.rows[0], items: itemsRes.rows };
   }
 
+
+  async recordPaymentSubmission(
+    invoiceId: number,
+    paymentData: {
+      payment_reference: string;
+      payment_method: string;
+      bank_name: string;
+      payment_date: string;
+      paid_amount?: number;
+      payment_receipt_url?: string | null;
+      payment_receipt_name?: string | null;
+      payment_receipt_path?: string | null;
+      payment_notes?: string | null;
+    },
+  ): Promise<Invoice | null> {
+    const query = `
+      UPDATE invoices
+         SET payment_status = 'in_progress',
+             payment_reference = $1,
+             payment_method = $2,
+             bank_name = $3,
+             payment_date = $4,
+             paid_amount = COALESCE($5, total_amount),
+             payment_receipt_url = COALESCE($6, payment_receipt_url),
+             payment_receipt_name = COALESCE($7, payment_receipt_name),
+             payment_receipt_path = COALESCE($8, payment_receipt_path),
+             payment_notes = $9,
+             payment_submitted_at = CURRENT_TIMESTAMP,
+             updated_at = CURRENT_TIMESTAMP
+       WHERE id = $10
+       RETURNING *
+    `;
+    const res = await pool.query<Invoice>(query, [
+      paymentData.payment_reference,
+      paymentData.payment_method,
+      paymentData.bank_name,
+      paymentData.payment_date,
+      paymentData.paid_amount ?? null,
+      paymentData.payment_receipt_url ?? null,
+      paymentData.payment_receipt_name ?? null,
+      paymentData.payment_receipt_path ?? null,
+      paymentData.payment_notes ?? null,
+      invoiceId,
+    ]);
+
+    if (!res.rows[0]) return null;
+
+    const itemsRes = await pool.query<InvoiceItem>(
+      'SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY id ASC',
+      [res.rows[0].id],
+    );
+    return { ...res.rows[0], items: itemsRes.rows };
+  }
+
   async getSystemSetting(key: string): Promise<string | null> {
     try {
       const res = await pool.query<{ value: string }>(

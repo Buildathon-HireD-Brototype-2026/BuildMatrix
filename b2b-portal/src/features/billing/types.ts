@@ -91,7 +91,17 @@ export interface CompanyInvoice {
   tax_amount: number | string;
   discount: number | string;
   total_amount: number | string;
-  payment_status: 'unpaid' | 'partial' | 'paid' | 'overdue';
+  payment_status: 'unpaid' | 'pending' | 'payment_submitted' | 'in_progress' | 'partial' | 'paid' | 'overdue';
+  payment_reference?: string | null;
+  payment_method?: string | null;
+  bank_name?: string | null;
+  payment_date?: string | null;
+  paid_amount?: number | string | null;
+  payment_receipt_url?: string | null;
+  payment_receipt_name?: string | null;
+  payment_notes?: string | null;
+  payment_submitted_at?: string | null;
+  payment_verified_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -106,5 +116,21 @@ export interface CompanyInvoiceDetails extends CompanyInvoice {
     net_amount: number | string;
     total_trips: number;
   } | null;
+  company?: {
+    id?: number;
+    name?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+  };
 }
 
+export interface SubmitPaymentProofPayload {
+  utr_number: string;
+  payment_date: string;
+  bank_name: string;
+  payment_method: 'NEFT' | 'RTGS' | 'IMPS' | 'Net Banking' | 'Cheque';
+  paid_amount?: number | string;
+  payment_notes?: string;
+  receipt?: File | null;
+}
