@@ -59,6 +59,21 @@ function formatDuration(mins?: number | null): string | null {
   return `${m}m`;
 }
 
+function formatEta(dateStr?: string | Date | null): string | null {
+  if (!dateStr) return null;
+  try {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const hours = String(d.getHours()).padStart(2, '0');
+      const mins = String(d.getMinutes()).padStart(2, '0');
+      return `${hours}:${mins}`;
+    }
+  } catch {
+    // fallback
+  }
+  return null;
+}
+
 function getInitials(name?: string): string {
   if (!name) return 'DR';
   const parts = name.trim().split(/\s+/);
@@ -589,6 +604,7 @@ function TripCard({ trip }: { trip: CompanyTrip }) {
             <span className="order-spec-value">
               {trip.estimated_distance_km ? `${trip.estimated_distance_km} km` : '—'}
               {durationStr ? ` · ~${durationStr}` : ''}
+              {trip.eta && formatEta(trip.eta) ? ` · ETA ${formatEta(trip.eta)}` : ''}
             </span>
           </div>
         </div>

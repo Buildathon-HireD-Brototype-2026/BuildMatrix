@@ -5,7 +5,7 @@ import { PayrollRepository } from '../../payroll/repository/payroll.repository';
 import { WalletService } from '../../wallet/service/wallet.service';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 import { Trip } from '../model/trips.model';
-import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
+import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { pool } from '../../../shared/database/pool';
 import { OtpUtil } from '../../../shared/utils/otp.util';
@@ -260,6 +260,77 @@ export class TripsService {
     this.logger.log(
       `[Trip Amount Update] Trip ${trip.id} fare updated from ₹${trip.trip_amount} to ₹${newAmount}`,
     );
+    const enriched = await this.enrichTripUrls(updated);
+    return this.sanitizeTripForUser(enriched, user)!;
+  }
+
+  async updateTripEta(id: number | string, dto: UpdateTripEtaDto, user?: any): Promise<Trip> {
+    const trip = await this.getTripById(id, user);
+
+    if (trip.status === 'completed') {
+      throw new BadRequestException({
+        code: ERROR_CODES.TRIP_ALREADY_COMPLETED,
+        message: 'Cannot update ETA for a completed/closed trip.',
+      });
+    }
+
+    if (trip.status === 'cancelled') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Cannot update ETA for a cancelled trip.',
+      });
+    }
+
+    const hasEta = dto.eta != null && String(dto.eta).trim().length > 0;
+    const hasDuration = dto.estimated_duration_minutes != null && !isNaN(Number(dto.estimated_duration_minutes));
+
+    if (!hasEta && !hasDuration) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'At least one of ETA (ISO timestamp) or estimated duration in minutes must be provided.',
+      });
+    }
+
+    let parsedEta: Date | null = null;
+    if (hasEta) {
+      parsedEta = new Date(dto.eta!);
+      if (isNaN(parsedEta.getTime())) {
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: 'Invalid ETA format. Must be a valid ISO 8601 date string.',
+        });
+      }
+    }
+
+    let parsedDuration: number | null = null;
+    if (hasDuration) {
+      parsedDuration = Number(dto.estimated_duration_minutes);
+      if (parsedDuration < 1) {
+        throw new BadRequestException({
+          code: ERROR_CODES.BAD_REQUEST,
+          message: 'Estimated duration in minutes must be at least 1.',
+        });
+      }
+    }
+
+    const updated = await this.tripsRepository.updateTripEta(
+      trip.id,
+      parsedEta,
+      parsedDuration,
+      dto.notes,
+    );
+
+    if (!updated) {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Failed to update trip ETA.',
+      });
+    }
+
+    this.logger.log(
+      `[Trip ETA Override] Admin ${user?.id || user?.email || 'Unknown'} updated Trip #${trip.id} ETA to ${parsedEta ? parsedEta.toISOString() : 'unchanged'}, duration to ${parsedDuration != null ? `${parsedDuration}m` : 'unchanged'}`,
+    );
+
     const enriched = await this.enrichTripUrls(updated);
     return this.sanitizeTripForUser(enriched, user)!;
   }
