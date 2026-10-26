@@ -39,7 +39,7 @@ export const TripStatusBadge: React.FC<TripStatusBadgeProps> = ({ status }) => {
     return (
       <span className="company-trip-badge is-completed">
         <span className="pulse-dot" />
-        Closed
+        Completed
       </span>
     );
   }
