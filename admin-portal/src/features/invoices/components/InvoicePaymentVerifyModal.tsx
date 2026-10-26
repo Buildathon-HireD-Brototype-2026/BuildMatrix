@@ -195,7 +195,7 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
                   <span className="material-symbols-outlined text-[16px]">
                     {copiedUtr ? 'check' : 'content_copy'}
                   </span>
-                  {copiedUtr ? 'Copied' : 'Copy UTR'}
+                  {copiedUtr ? 'Copied' : 'Copy Txn ID'}
                 </button>
               )}
             </div>
@@ -203,7 +203,7 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div className="bg-surface-variant/40 p-3 rounded-lg border border-border/50">
                 <span className="text-[10px] font-semibold text-on-surface-variant block uppercase tracking-wider">
-                  UTR / Reference No
+                  Transaction ID / Number
                 </span>
                 <span className="font-mono font-bold text-on-surface text-xs block mt-0.5 break-all">
                   {invoice.payment_reference || 'N/A'}
@@ -324,7 +324,7 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
                 <span className="material-symbols-outlined text-[28px] opacity-60 mb-1 block">
                   receipt_long
                 </span>
-                No receipt attachment was uploaded with this submission. Verify payment via UTR in your bank feed.
+                No receipt attachment was uploaded with this submission. Verify payment via Transaction ID in your bank feed.
               </div>
             )}
           </div>
@@ -382,7 +382,7 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
                 </div>
                 <div>
                   <span className="font-bold text-xs block">Reject Payment Proof</span>
-                  <span className="text-[11px] opacity-80 block">Invalid UTR or slip</span>
+                  <span className="text-[11px] opacity-80 block">Invalid Transaction ID or slip</span>
                 </div>
               </button>
             </div>
@@ -399,8 +399,8 @@ export const InvoicePaymentVerifyModal: React.FC<InvoicePaymentVerifyModalProps>
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={
                   action === 'approve'
-                    ? 'e.g., Verified against HDFC corporate statement, UTR matched.'
-                    : 'e.g., UTR number does not match amount in bank account. Please resubmit correct advice slip.'
+                    ? 'e.g., Verified against HDFC corporate statement, Transaction ID matched.'
+                    : 'e.g., Transaction ID does not match amount in bank account. Please resubmit correct advice slip.'
                 }
                 rows={3}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"

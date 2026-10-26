@@ -167,7 +167,7 @@ export const TaxInvoicesPage: React.FC = () => {
                 Action Required: {metrics.pending_verification_count} Payment(s) Awaiting Bank Audit
               </p>
               <p className="text-amber-800 dark:text-amber-300/90 mt-0.5">
-                Corporate clients have uploaded bank transfer receipts (NEFT/RTGS/IMPS). Audit the UTR references and verify payments.
+                Corporate clients have uploaded bank transfer receipts (NEFT/RTGS/IMPS). Audit the transaction references and verify payments.
               </p>
             </div>
           </div>
@@ -197,7 +197,7 @@ export const TaxInvoicesPage: React.FC = () => {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by invoice number (INV-...), company name, or UTR reference..."
+              placeholder="Search by invoice number (INV-...), company name, or transaction ID..."
               leftIcon={<span className="material-symbols-outlined text-[18px]">search</span>}
               className="text-xs"
             />
@@ -301,7 +301,7 @@ export const TaxInvoicesPage: React.FC = () => {
                   <th className="py-3.5 px-4">Subtotal + GST</th>
                   <th className="py-3.5 px-4">Total Amount</th>
                   <th className="py-3.5 px-4">Payment Status</th>
-                  <th className="py-3.5 px-4">Remittance / UTR</th>
+                  <th className="py-3.5 px-4">Transaction ID / Number</th>
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -379,7 +379,7 @@ export const TaxInvoicesPage: React.FC = () => {
                         <InvoiceStatusBadge status={inv.payment_status} />
                       </td>
 
-                      {/* Remittance / UTR */}
+                      {/* Transaction ID / Number */}
                       <td className="py-3.5 px-4">
                         {inv.payment_reference ? (
                           <div>

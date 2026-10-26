@@ -407,7 +407,7 @@ export function InvoiceDetailsPage() {
 
           <div className="billing-payment-grid">
             <div className="billing-payment-item">
-              <span className="billing-payment-label">UTR / Reference No</span>
+              <span className="billing-payment-label">Transaction ID / Number</span>
               <span className="billing-payment-value font-mono" style={{ fontWeight: 700, color: 'var(--on-surface)' }}>
                 {invoice.payment_reference || '—'}
               </span>

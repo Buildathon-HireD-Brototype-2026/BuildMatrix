@@ -107,7 +107,7 @@ export function PaymentProofModal({
 
     const trimmedUtr = utrNumber.trim();
     if (!trimmedUtr) {
-      setError('Transaction UTR / Reference Number is required.');
+      setError('Transaction ID / Number is required.');
       return;
     }
     if (!paymentDate) {
@@ -207,7 +207,7 @@ export function PaymentProofModal({
             <div className="payment-form-row">
               <div className="payment-form-group">
                 <label htmlFor="utr_number" className="payment-form-label">
-                  UTR / Reference Number <span className="required-star">*</span>
+                  Transaction ID / Number <span className="required-star">*</span>
                 </label>
                 <input
                   id="utr_number"
