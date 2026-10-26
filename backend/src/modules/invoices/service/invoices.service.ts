@@ -303,11 +303,22 @@ export class InvoicesService {
       }
     }
     if (!filePath || !fs.existsSync(filePath)) {
+      const fallbackPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', receiptPath);
+      if (fs.existsSync(fallbackPath2)) {
+        filePath = fallbackPath2;
+      }
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
       const altName = (invoice as any).payment_receipt_name;
       if (altName && altName !== receiptPath) {
         const altPath = path.resolve(process.cwd(), 'uploads', 'invoices', altName);
         if (fs.existsSync(altPath)) {
           filePath = altPath;
+        } else {
+          const altPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', altName);
+          if (fs.existsSync(altPath2)) {
+            filePath = altPath2;
+          }
         }
       }
     }
@@ -884,11 +895,22 @@ export class InvoicesService {
       }
     }
     if (!filePath || !fs.existsSync(filePath)) {
+      const fallbackPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', receiptPath);
+      if (fs.existsSync(fallbackPath2)) {
+        filePath = fallbackPath2;
+      }
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
       const altName = (invoice as any).payment_receipt_name;
       if (altName && altName !== receiptPath) {
         const altPath = path.resolve(process.cwd(), 'uploads', 'invoices', altName);
         if (fs.existsSync(altPath)) {
           filePath = altPath;
+        } else {
+          const altPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', altName);
+          if (fs.existsSync(altPath2)) {
+            filePath = altPath2;
+          }
         }
       }
     }

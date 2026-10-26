@@ -931,6 +931,7 @@ export function InvoiceDetailsPage() {
               ...updated,
             },
           });
+          setRetryCount((c) => c + 1);
         }}
       />
 

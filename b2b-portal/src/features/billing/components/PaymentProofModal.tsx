@@ -78,6 +78,24 @@ export function PaymentProofModal({
     };
   }, [serverReceiptBlobUrl]);
 
+  // Synchronize form inputs whenever modal opens or invoice details change
+  useEffect(() => {
+    if (!isOpen) {
+      setFile(null);
+      setError(null);
+      return;
+    }
+    setUtrNumber(invoice.payment_reference || '');
+    setPaymentDate(
+      invoice.payment_date
+        ? String(invoice.payment_date).slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+    );
+    setPaymentNotes(isRejected ? '' : (invoice.payment_notes || ''));
+    setFile(null);
+    setError(null);
+  }, [isOpen, invoice.id, invoice.payment_reference, invoice.payment_date, invoice.payment_notes, isRejected]);
+
   if (!isOpen) return null;
 
   const handleFileSelect = (selectedFile?: File | null) => {
@@ -295,7 +313,10 @@ export function PaymentProofModal({
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg"
                 style={{ display: 'none' }}
-                onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                onChange={(e) => {
+                  handleFileSelect(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
                 disabled={submitting}
               />
 
@@ -522,12 +543,21 @@ export function PaymentProofModal({
                 {submitting ? (
                   <>
                     <Loader2 size={16} className="spin" />
-                    {isRejected ? 'Resubmitting Proof...' : 'Submitting Payment Proof...'}
+                    {isRejected
+                      ? 'Resubmitting Proof...'
+                      : isPaymentSubmitted
+                      ? 'Updating Payment Proof...'
+                      : 'Submitting Payment Proof...'}
                   </>
                 ) : isRejected ? (
                   <>
                     <RotateCcw size={16} />
                     Resubmit for Verification
+                  </>
+                ) : isPaymentSubmitted ? (
+                  <>
+                    <CheckCircle2 size={16} />
+                    Update Payment Proof
                   </>
                 ) : (
                   <>
@@ -582,11 +612,21 @@ export function PaymentProofModal({
               </div>
             </div>
             <div className="billing-lightbox-body">
-              <img
-                src={filePreview || serverReceiptBlobUrl || ''}
-                alt="Document Full Preview"
-                className="billing-lightbox-img"
-              />
+              {file?.type === 'application/pdf' ||
+              /\.pdf$/i.test(file?.name || invoice.payment_receipt_name || '') ? (
+                <iframe
+                  src={filePreview || serverReceiptBlobUrl || ''}
+                  title="Document Preview"
+                  className="billing-lightbox-img"
+                  style={{ width: '100%', minHeight: '480px', border: 'none' }}
+                />
+              ) : (
+                <img
+                  src={filePreview || serverReceiptBlobUrl || ''}
+                  alt="Document Full Preview"
+                  className="billing-lightbox-img"
+                />
+              )}
             </div>
           </div>
         </div>
