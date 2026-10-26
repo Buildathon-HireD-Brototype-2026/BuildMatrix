@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
   LoaderCircle,
+  Printer,
   Receipt,
   RefreshCw,
   RotateCcw,
@@ -322,28 +323,21 @@ export function InvoiceDetailsPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {/* Primary Action Button: Submit / Resubmit / Update Payment Proof */}
-          {!isPaid && (
+          {/* Header Action: If not paid and not rejected, show Submit / Update Payment Proof */}
+          {!isPaid && !isRejected && (
             <button
               onClick={() => setIsPaymentModalOpen(true)}
               className="company-orders-button"
               style={{
-                background: isRejected ? 'var(--error, #ef4444)' : 'var(--primary, #6366f1)',
+                background: 'var(--primary, #6366f1)',
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 600,
-                boxShadow: isRejected
-                  ? '0 2px 8px rgba(239, 68, 68, 0.3)'
-                  : '0 2px 8px rgba(99, 102, 241, 0.25)',
+                boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)',
               }}
               type="button"
             >
-              {isRejected ? (
-                <>
-                  <RotateCcw size={15} aria-hidden="true" />
-                  Resubmit Payment Proof
-                </>
-              ) : isPaymentSubmitted ? (
+              {isPaymentSubmitted ? (
                 <>
                   <CreditCard size={15} aria-hidden="true" />
                   Update Payment Proof
@@ -356,6 +350,17 @@ export function InvoiceDetailsPage() {
               )}
             </button>
           )}
+
+          {/* Print / Save Tax Invoice */}
+          <button
+            onClick={() => window.print()}
+            className="company-orders-button"
+            type="button"
+            title="Print or export tax invoice"
+          >
+            <Printer size={14} aria-hidden="true" />
+            Print / Save Invoice
+          </button>
 
           <button
             onClick={() => setRetryCount((c) => c + 1)}
@@ -441,31 +446,6 @@ export function InvoiceDetailsPage() {
             Resubmit Payment Proof
           </button>
         </section>
-      )}
-
-      {/* Linked Statement Card if available */}
-      {invoice.statement_id && (
-        <div className="billing-linked-banner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Receipt size={20} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--on-surface)' }}>
-                Linked Statement #{invoice.statement_id}
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
-                This invoice was generated from monthly settlement Statement #{invoice.statement_id}
-              </div>
-            </div>
-          </div>
-          <Link
-            to={`/billing/statements/${invoice.statement_id}`}
-            className="company-orders-button"
-            style={{ padding: '6px 14px', fontSize: '12px' }}
-          >
-            <ExternalLink size={13} />
-            View Associated Statement
-          </Link>
-        </div>
       )}
 
       {/* Offline Payment Confirmation & Reconciliation Card */}
@@ -689,14 +669,47 @@ export function InvoiceDetailsPage() {
         </section>
       )}
 
+      {/* Linked Statement Card if available */}
+      {invoice.statement_id && (
+        <div className="billing-linked-banner" style={{ marginTop: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Receipt size={20} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--on-surface)' }}>
+                Linked Monthly Settlement Statement #{invoice.statement_id}
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+                This tax invoice was generated from finalized monthly statement #{invoice.statement_id}
+              </div>
+            </div>
+          </div>
+          <Link
+            to={`/billing/statements/${invoice.statement_id}`}
+            className="company-orders-button"
+            style={{ padding: '6px 14px', fontSize: '12px' }}
+          >
+            <ExternalLink size={13} />
+            View Associated Statement
+          </Link>
+        </div>
+      )}
+
       {/* Financial Breakdown Cards */}
-      <div className="billing-summary-grid">
+      <div className="billing-summary-grid" style={{ marginTop: '24px' }}>
         <div className="billing-summary-box highlight">
           <span className="billing-summary-label">Total Payable</span>
           <span className="billing-summary-amount">{formatCurrency(invoice.total_amount)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-            Payment Status: <strong style={{ textTransform: 'capitalize' }}>
-              {formatPaymentStatus(invoice.payment_status)}
+            Payment Status:{' '}
+            <strong
+              style={{
+                color: isRejected ? '#ef4444' : isPaid ? '#10b981' : undefined,
+                fontWeight: 700,
+              }}
+            >
+              {isRejected
+                ? 'Declined (Action Required)'
+                : formatPaymentStatus(invoice.payment_status)}
             </strong>
           </span>
         </div>
@@ -705,7 +718,7 @@ export function InvoiceDetailsPage() {
           <span className="billing-summary-label">Subtotal</span>
           <span className="billing-summary-amount">{formatCurrency(invoice.subtotal)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-            {items.length} billable item{items.length === 1 ? '' : 's'}
+            {items.length} billable freight item{items.length === 1 ? '' : 's'}
           </span>
         </div>
 
@@ -713,7 +726,7 @@ export function InvoiceDetailsPage() {
           <span className="billing-summary-label">Expenses & Surcharges</span>
           <span className="billing-summary-amount">{formatCurrency(invoice.tax_amount)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-            Tolls, permits & accessorials
+            FASTag tolls, permits & GST surcharges
           </span>
         </div>
       </div>
@@ -721,67 +734,81 @@ export function InvoiceDetailsPage() {
       {/* Corporate Multi-Tenant Details */}
       <div className="billing-grid-cards">
         <div className="billing-card">
-          <div className="billing-card-header">
+          <div className="billing-card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Building2 size={18} style={{ color: 'var(--primary)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
                 Billed Corporate Account
               </h3>
             </div>
+            <span style={{ fontSize: '11px', color: 'var(--on-surface-variant)', fontWeight: 600 }}>
+              CLIENT ENTITY
+            </span>
           </div>
-          <div className="billing-meta-row">
-            <span className="billing-meta-label">Company Name</span>
-            <span className="billing-meta-value">{invoice.company?.name || `Company #${invoice.company_id}`}</span>
+
+          <div className="billing-meta-list">
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Company Name</span>
+              <span className="billing-meta-value">{invoice.company?.name || `Company #${invoice.company_id}`}</span>
+            </div>
+            {invoice.company?.email && (
+              <div className="billing-meta-row">
+                <span className="billing-meta-label">Billing Email</span>
+                <span className="billing-meta-value font-mono">{invoice.company.email}</span>
+              </div>
+            )}
+            {invoice.company?.phone && (
+              <div className="billing-meta-row">
+                <span className="billing-meta-label">Phone</span>
+                <span className="billing-meta-value font-mono">{invoice.company.phone}</span>
+              </div>
+            )}
+            {invoice.company?.address && (
+              <div className="billing-meta-row">
+                <span className="billing-meta-label">Billing Address</span>
+                <span className="billing-meta-value" style={{ maxWidth: '65%' }}>
+                  {invoice.company.address}
+                </span>
+              </div>
+            )}
           </div>
-          {invoice.company?.email && (
-            <div className="billing-meta-row">
-              <span className="billing-meta-label">Billing Email</span>
-              <span className="billing-meta-value">{invoice.company.email}</span>
-            </div>
-          )}
-          {invoice.company?.phone && (
-            <div className="billing-meta-row">
-              <span className="billing-meta-label">Phone</span>
-              <span className="billing-meta-value">{invoice.company.phone}</span>
-            </div>
-          )}
-          {invoice.company?.address && (
-            <div className="billing-meta-row">
-              <span className="billing-meta-label">Billing Address</span>
-              <span className="billing-meta-value">{invoice.company.address}</span>
-            </div>
-          )}
         </div>
 
         <div className="billing-card">
-          <div className="billing-card-header">
+          <div className="billing-card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Receipt size={18} style={{ color: 'var(--primary)' }} />
               <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
                 Settlement & Invoice Details
               </h3>
             </div>
+            <span style={{ fontSize: '11px', color: 'var(--on-surface-variant)', fontWeight: 600 }}>
+              INVOICE RECORD
+            </span>
           </div>
-          <div className="billing-meta-row">
-            <span className="billing-meta-label">Invoice Number</span>
-            <span className="billing-meta-value font-mono">{invoice.invoice_number}</span>
-          </div>
-          <div className="billing-meta-row">
-            <span className="billing-meta-label">Issue Date</span>
-            <span className="billing-meta-value">{formatDate(invoice.issue_date)}</span>
-          </div>
-          <div className="billing-meta-row">
-            <span className="billing-meta-label">Payment Due Date</span>
-            <span className="billing-meta-value">{formatDate(invoice.due_date)}</span>
-          </div>
-          {invoice.statement && (
+
+          <div className="billing-meta-list">
             <div className="billing-meta-row">
-              <span className="billing-meta-label">Settlement Period</span>
-              <span className="billing-meta-value">
-                {invoice.statement.month}/{invoice.statement.year} ({invoice.statement.total_trips || 0} Trips)
-              </span>
+              <span className="billing-meta-label">Invoice Number</span>
+              <span className="billing-meta-value font-mono highlight">{invoice.invoice_number}</span>
             </div>
-          )}
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Issue Date</span>
+              <span className="billing-meta-value">{formatDate(invoice.issue_date)}</span>
+            </div>
+            <div className="billing-meta-row">
+              <span className="billing-meta-label">Payment Due Date</span>
+              <span className="billing-meta-value">{formatDate(invoice.due_date)}</span>
+            </div>
+            {invoice.statement && (
+              <div className="billing-meta-row">
+                <span className="billing-meta-label">Settlement Period</span>
+                <span className="billing-meta-value">
+                  {invoice.statement.month}/{invoice.statement.year} ({invoice.statement.total_trips || 0} Trips)
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -792,7 +819,7 @@ export function InvoiceDetailsPage() {
         aria-label="Itemized Services"
         style={{ marginTop: '24px' }}
       >
-        <div className="billing-card-header">
+        <div className="billing-card-header" style={{ borderBottom: '1px solid var(--border)', paddingBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileSpreadsheet size={18} style={{ color: 'var(--primary)' }} />
             <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--on-surface)' }}>
@@ -809,11 +836,11 @@ export function InvoiceDetailsPage() {
             No itemized charges found for this invoice.
           </div>
         ) : (
-          <div className="table-responsive" style={{ overflowX: 'auto', marginTop: '12px' }}>
-            <table className="billing-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="billing-table-wrapper" style={{ marginTop: '16px' }}>
+            <table className="billing-table">
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', width: '40px' }}>#</th>
+                  <th style={{ textAlign: 'left', width: '50px' }}>#</th>
                   <th style={{ textAlign: 'left' }}>Description</th>
                   <th style={{ textAlign: 'center', width: '90px' }}>Quantity</th>
                   <th style={{ textAlign: 'right', width: '130px' }}>Rate</th>
@@ -823,9 +850,9 @@ export function InvoiceDetailsPage() {
               <tbody>
                 {items.map((item: InvoiceItem, idx: number) => (
                   <tr key={item.id || idx}>
-                    <td style={{ color: 'var(--on-surface-variant)', width: '40px' }}>{idx + 1}</td>
+                    <td style={{ color: 'var(--on-surface-variant)', width: '50px', fontWeight: 600 }}>{idx + 1}</td>
                     <td style={{ fontWeight: 600 }}>{item.description}</td>
-                    <td style={{ textAlign: 'center' }}>{item.quantity || 1}</td>
+                    <td style={{ textAlign: 'center' }}>{Number(item.quantity || 1).toFixed(2)}</td>
                     <td style={{ textAlign: 'right' }}>{formatCurrency(item.unit_price)}</td>
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>
                       {formatCurrency(item.amount || Number(item.quantity || 1) * Number(item.unit_price || 0))}
@@ -833,6 +860,37 @@ export function InvoiceDetailsPage() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={3} style={{ borderBottom: 'none' }}></td>
+                  <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--on-surface-variant)' }}>
+                    Subtotal:
+                  </td>
+                  <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--on-surface)' }}>
+                    {formatCurrency(invoice.subtotal)}
+                  </td>
+                </tr>
+                {Number(invoice.tax_amount || 0) > 0 && (
+                  <tr>
+                    <td colSpan={3} style={{ borderBottom: 'none' }}></td>
+                    <td style={{ textAlign: 'right', fontWeight: 600, color: 'var(--on-surface-variant)' }}>
+                      Route Expenses & GST:
+                    </td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--on-surface)' }}>
+                      {formatCurrency(invoice.tax_amount)}
+                    </td>
+                  </tr>
+                )}
+                <tr className="grand-total">
+                  <td colSpan={3} style={{ borderBottom: 'none' }}></td>
+                  <td style={{ textAlign: 'right', fontWeight: 800 }}>
+                    Total Payable:
+                  </td>
+                  <td style={{ textAlign: 'right', fontWeight: 800 }}>
+                    {formatCurrency(invoice.total_amount)}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
