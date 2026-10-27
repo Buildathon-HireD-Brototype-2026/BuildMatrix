@@ -74,6 +74,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       findInvoicesByCompanyId: jest.fn().mockResolvedValue([]),
       findInvoiceById: jest.fn().mockResolvedValue(null),
       findInvoiceByStatementId: jest.fn().mockResolvedValue(null),
+      getStatementExpensesCount: jest.fn().mockResolvedValue(2),
       getSystemSetting: jest.fn().mockResolvedValue('14'),
     } as any;
 
@@ -459,8 +460,11 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       // Verify itemized line items
       expect(lineItems).toHaveLength(2);
       expect(lineItems[0].description).toContain('Freight Dispatch Services');
+      expect(lineItems[0].quantity).toBe(5);
+      expect(lineItems[0].unit_price).toBe(10000.0);
       expect(lineItems[0].amount).toBe(50000.0);
       expect(lineItems[1].description).toContain('Route Expenses');
+      expect(lineItems[1].quantity).toBe(2);
       expect(lineItems[1].amount).toBe(2500.0);
 
       // Check returned result contains generated invoice

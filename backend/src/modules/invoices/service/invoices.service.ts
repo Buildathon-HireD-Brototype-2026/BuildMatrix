@@ -680,20 +680,34 @@ export class InvoicesService {
     const expensesAmount = Number(statement.total_expenses || 0);
     const totalAmount = Number(statement.net_amount || (subtotal + expensesAmount));
 
+    const tripsCount = Number(statement.total_trips || 0) || 1;
+    const tripUnitPrice = tripsCount > 0 ? Number((subtotal / tripsCount).toFixed(2)) : subtotal;
+
     const items: Partial<InvoiceItem>[] = [
       {
-        description: `${monthLabel} ${statement.year} Freight Dispatch Services (${statement.total_trips || 0} trips)`,
-        quantity: 1,
-        unit_price: subtotal,
+        description: `${monthLabel} ${statement.year} Freight Dispatch Services (${tripsCount} trip${tripsCount === 1 ? '' : 's'})`,
+        quantity: tripsCount,
+        unit_price: tripUnitPrice,
         amount: subtotal,
       },
     ];
 
     if (expensesAmount > 0) {
+      let expenseCount = 1;
+      try {
+        const countFromDb = await this.invoicesRepository.getStatementExpensesCount(statementId);
+        if (countFromDb && countFromDb > 0) {
+          expenseCount = countFromDb;
+        }
+      } catch {
+        // Fallback to 1 if count lookup fails
+      }
+
+      const expUnitPrice = Number((expensesAmount / expenseCount).toFixed(2));
       items.push({
-        description: `${monthLabel} ${statement.year} Reimbursed Route Expenses & Surcharges`,
-        quantity: 1,
-        unit_price: expensesAmount,
+        description: `${monthLabel} ${statement.year} Reimbursed Route Expenses & Surcharges (${expenseCount} expense claim${expenseCount === 1 ? '' : 's'})`,
+        quantity: expenseCount,
+        unit_price: expUnitPrice,
         amount: expensesAmount,
       });
     }

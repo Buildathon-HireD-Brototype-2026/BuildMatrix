@@ -532,7 +532,7 @@ export function InvoiceDetailsPage() {
           </div>
           <span className="billing-summary-amount">{formatCurrency(invoice.subtotal)}</span>
           <span style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '6px' }}>
-            {items.length} billable freight item{items.length === 1 ? '' : 's'}
+            {invoice.statement?.total_trips || Number(items[0]?.quantity || 1)} completed freight trip{Number(invoice.statement?.total_trips || items[0]?.quantity || 1) === 1 ? '' : 's'}
           </span>
         </div>
 
@@ -919,7 +919,10 @@ export function InvoiceDetailsPage() {
                     <td style={{ textAlign: 'center', color: 'var(--on-surface-variant)', fontWeight: 600 }}>{idx + 1}</td>
                     <td style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{item.description}</td>
                     <td style={{ textAlign: 'center', color: 'var(--on-surface-variant)' }}>
-                      {Number(item.quantity || 1).toFixed(2)}
+                      {Number(item.quantity || 1).toLocaleString('en-IN', {
+                        minimumFractionDigits: Number.isInteger(Number(item.quantity)) ? 0 : 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </td>
                     <td style={{ textAlign: 'right', color: 'var(--on-surface-variant)' }} className="font-mono">
                       {formatCurrency(item.unit_price)}
@@ -1073,7 +1076,12 @@ export function InvoiceDetailsPage() {
                   </div>
                 </td>
                 <td style={{ textAlign: 'center', fontSize: '8pt', color: '#64748b' }}>996511</td>
-                <td style={{ textAlign: 'center' }}>{Number(item.quantity || 1).toFixed(0)}</td>
+                <td style={{ textAlign: 'center' }}>
+                  {Number(item.quantity || 1).toLocaleString('en-IN', {
+                    minimumFractionDigits: Number.isInteger(Number(item.quantity)) ? 0 : 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
                 <td style={{ textAlign: 'right' }} className="print-mono">{formatCurrency(item.unit_price)}</td>
                 <td style={{ textAlign: 'right' }} className="print-mono print-bold">
                   {formatCurrency(item.amount || Number(item.quantity || 1) * Number(item.unit_price || 0))}

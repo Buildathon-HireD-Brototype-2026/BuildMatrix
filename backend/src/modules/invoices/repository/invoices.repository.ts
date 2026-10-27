@@ -178,6 +178,21 @@ export class InvoicesRepository {
     };
   }
 
+  async getStatementExpensesCount(statementId: number): Promise<number> {
+    try {
+      const res = await pool.query(
+        `SELECT COUNT(*)::int AS count
+           FROM trip_expenses te
+           JOIN statement_trips st ON te.trip_id = st.trip_id
+          WHERE st.statement_id = $1`,
+        [statementId],
+      );
+      return Number(res.rows[0]?.count || 0);
+    } catch {
+      return 0;
+    }
+  }
+
   async consolidateStatement(companyId: number, month: number, year: number, createdBy?: number): Promise<MonthlyStatement> {
     const client = await pool.connect();
     try {
