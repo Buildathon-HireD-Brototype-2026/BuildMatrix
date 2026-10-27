@@ -350,6 +350,49 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       await expect(authService.companyForgotPassword(dto as any)).rejects.toThrow(InternalServerErrorException);
       expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
     });
+
+    it('should return generic success and bypass metadata when OTP verification is disabled (bypass mode active)', async () => {
+      const dto = { email: 'partner@apexlogistics.com' };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      const result = await authService.companyForgotPassword(dto as any, settings);
+      expect(result.message).toBe('If an account exists for this email, you will receive an OTP or reset link.');
+      expect(result.bypass).toBe(true);
+      expect(result.demoOtp).toBe('123456');
+      expect(result.otpVerificationEnabled).toBe(false);
+      expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
+      expect(mockMailService.sendPasswordResetOtp).not.toHaveBeenCalled();
+    });
+
+    it('should return generic success and dispatch dynamic OTP via Nodemailer when in strict mode with settings', async () => {
+      const dto = { email: 'partner@apexlogistics.com' };
+      const settings = { otpVerificationEnabled: true, demoOtp: '123456' };
+
+      const result = await authService.companyForgotPassword(dto as any, settings);
+      expect(result.message).toBe('If an account exists for this email, you will receive an OTP or reset link.');
+      expect(result.otpVerificationEnabled).toBeUndefined();
+      expect(result.bypass).toBeUndefined();
+      expect(mockOtpsService.sendEmailOtp).toHaveBeenCalledWith(
+        'partner@apexlogistics.com',
+        'company_password_reset',
+      );
+      expect(mockMailService.sendPasswordResetOtp).toHaveBeenCalledWith(
+        'partner@apexlogistics.com',
+        '654321',
+        'Partner User',
+      );
+    });
+
+    it('should return generic success without bypass metadata when email is not registered in bypass mode (prevent enumeration)', async () => {
+      const dto = { email: 'unregistered@company.com' };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      const result = await authService.companyForgotPassword(dto as any, settings);
+      expect(result.message).toBe('If an account exists for this email, you will receive an OTP or reset link.');
+      expect(result.bypass).toBeUndefined();
+      expect(mockOtpsService.sendEmailOtp).not.toHaveBeenCalled();
+      expect(mockMailService.sendPasswordResetOtp).not.toHaveBeenCalled();
+    });
   });
 
   describe('Company Reset Password Flow', () => {
@@ -370,6 +413,69 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       );
       expect(mockAuthRepo.updatePassword).toHaveBeenCalled();
       expect(mockAuthRepo.revokeAllUserRefreshTokens).toHaveBeenCalledWith(mockPartner.id);
+    });
+
+    it('should successfully reset password with demo OTP when bypass mode is active', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      const result = await authService.companyResetPassword(dto as any, settings);
+      expect(result.message).toContain('Password has been reset successfully');
+      // OtpsService DB verification must be bypassed in bypass mode
+      expect(mockOtpsService.verifyEmailOtp).not.toHaveBeenCalled();
+      expect(mockAuthRepo.updatePassword).toHaveBeenCalled();
+      expect(mockAuthRepo.revokeAllUserRefreshTokens).toHaveBeenCalledWith(mockPartner.id);
+    });
+
+    it('should throw INVALID_OTP when code does not match configured demo OTP in bypass mode', async () => {
+      const dto = {
+        email: 'partner@apexlogistics.com',
+        otp: '999999',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '123456' };
+
+      await expect(authService.companyResetPassword(dto as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+      expect(mockAuthRepo.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('should accept custom configured demo OTP in bypass mode and reject previous default code', async () => {
+      const dtoWrong = {
+        email: 'partner@apexlogistics.com',
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const dtoCorrect = {
+        email: 'partner@apexlogistics.com',
+        otp: '852963',
+        newPassword: 'NewPassword123!',
+        confirmPassword: 'NewPassword123!',
+      };
+      const settings = { otpVerificationEnabled: false, demoOtp: '852963' };
+
+      // Old code 123456 should now be rejected
+      await expect(authService.companyResetPassword(dtoWrong as any, settings)).rejects.toThrow(
+        new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        }),
+      );
+
+      // Custom configured demo OTP 852963 should be accepted
+      const result = await authService.companyResetPassword(dtoCorrect as any, settings);
+      expect(result.message).toContain('Password has been reset successfully');
     });
 
     it('should return Invalid or expired OTP code when user does not exist to prevent account enumeration', async () => {

@@ -1,3 +1,4 @@
+import { manualOrderSchema, initialManualOrderValues } from './validation/order.schema';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { OrdersApi } from './services/ordersApi';
@@ -445,6 +446,92 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
       const display11 = getOrderScheduleDisplay(order11);
       assert.equal(display11.date, '29 Oct 2026');
       assert.equal(display11.time, '7:27 PM');
+    });
+  });
+
+  describe('Create Manual Order Validation & Vehicle Type Parity (Issue #95)', () => {
+    it('defaults initial form values to sedan instead of empty/no preference', () => {
+      assert.equal(initialManualOrderValues.vehicle_type, 'sedan');
+    });
+
+    it('accepts valid concrete vehicle types (sedan, suv, van, bus, truck)', () => {
+      const validTypes = ['sedan', 'suv', 'van', 'bus', 'truck'] as const;
+      const baseValidPayload = {
+        company_id: 1,
+        pickup_location: 'Point A, Technopark',
+        drop_location: 'Point B, Infopark',
+        requested_date: '2026-11-01',
+        requested_time: '14:30',
+        passenger_count: 2,
+      };
+
+      for (const vType of validTypes) {
+        const result = manualOrderSchema.safeParse({
+          ...baseValidPayload,
+          vehicle_type: vType,
+        });
+        assert.equal(result.success, true, `Expected ${vType} to be accepted`);
+        if (result.success) {
+          assert.equal(result.data.vehicle_type, vType);
+        }
+      }
+    });
+
+    it('rejects empty string ("") with custom validation message disallowing "No preference"', () => {
+      const payloadWithEmpty = {
+        company_id: 1,
+        pickup_location: 'Point A, Technopark',
+        drop_location: 'Point B, Infopark',
+        requested_date: '2026-11-01',
+        requested_time: '14:30',
+        passenger_count: 2,
+        vehicle_type: '',
+      };
+
+      const result = manualOrderSchema.safeParse(payloadWithEmpty);
+      assert.equal(result.success, false);
+      if (!result.success) {
+        const vehicleError = result.error.issues.find((issue) => issue.path.includes('vehicle_type'));
+        assert.ok(vehicleError, 'Expected validation error on vehicle_type field');
+        assert.equal(vehicleError.message, 'Please select a valid vehicle type.');
+      }
+    });
+
+    it('rejects unsupported vehicle types', () => {
+      const payloadWithInvalid = {
+        company_id: 1,
+        pickup_location: 'Point A, Technopark',
+        drop_location: 'Point B, Infopark',
+        requested_date: '2026-11-01',
+        requested_time: '14:30',
+        passenger_count: 2,
+        vehicle_type: 'hovercraft',
+      };
+
+      const result = manualOrderSchema.safeParse(payloadWithInvalid);
+      assert.equal(result.success, false);
+      if (!result.success) {
+        const vehicleError = result.error.issues.find((issue) => issue.path.includes('vehicle_type'));
+        assert.ok(vehicleError, 'Expected validation error on vehicle_type field');
+        assert.equal(vehicleError.message, 'Please select a valid vehicle type.');
+      }
+    });
+
+    it('defaults vehicle_type to sedan when omitted from input payload', () => {
+      const payloadWithoutVehicle = {
+        company_id: 1,
+        pickup_location: 'Point A, Technopark',
+        drop_location: 'Point B, Infopark',
+        requested_date: '2026-11-01',
+        requested_time: '14:30',
+        passenger_count: 2,
+      };
+
+      const result = manualOrderSchema.safeParse(payloadWithoutVehicle);
+      assert.equal(result.success, true);
+      if (result.success) {
+        assert.equal(result.data.vehicle_type, 'sedan');
+      }
     });
   });
 });

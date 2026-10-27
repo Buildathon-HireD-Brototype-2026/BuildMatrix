@@ -19,6 +19,8 @@ export class SettingsService {
   private cache: Record<string, string> = {
     driver_signup_otp_verification_enabled: 'true',
     driver_signup_demo_otp: '123456',
+    company_otp_verification_enabled: 'true',
+    company_demo_otp: '123456',
   };
 
   constructor(@Optional() private readonly auditService?: AuditService) {}
@@ -52,6 +54,30 @@ export class SettingsService {
     return {
       otpVerificationEnabled: enabledStr.toLowerCase() === 'true',
       demoOtp: demoOtp || '123456',
+    };
+  }
+
+  /**
+   * Get company auth / password reset OTP settings
+   * Supports dynamic Strict Mode vs. configurable Bypass Mode via env or DB settings
+   */
+  async getCompanyAuthSettings(): Promise<AuthSettingsResponse> {
+    const envEnabled = process.env.COMPANY_OTP_VERIFICATION_ENABLED;
+    const envDemoOtp = process.env.COMPANY_DEMO_OTP;
+
+    const dbEnabledStr = await this.getSetting('company_otp_verification_enabled', 'true');
+    const dbDemoOtp = await this.getSetting('company_demo_otp', '123456');
+
+    // Activated when COMPANY_OTP_VERIFICATION_ENABLED=false or system setting company_otp_verification_enabled = 'false'
+    const isEnvDisabled = envEnabled !== undefined && envEnabled.trim().toLowerCase() === 'false';
+    const isDbDisabled = dbEnabledStr.toLowerCase() === 'false';
+    const otpVerificationEnabled = !isEnvDisabled && !isDbDisabled;
+
+    const demoOtp = (envDemoOtp && envDemoOtp.trim()) || (dbDemoOtp && dbDemoOtp.trim()) || '123456';
+
+    return {
+      otpVerificationEnabled,
+      demoOtp,
     };
   }
 
@@ -114,6 +140,30 @@ export class SettingsService {
     }
 
     return this.getDriverAuthSettings();
+  }
+
+  /**
+   * Update company auth / password reset OTP settings (from admin portal)
+   */
+  async updateCompanyAuthSettings(
+    otpVerificationEnabled: boolean,
+    demoOtp?: string,
+  ): Promise<AuthSettingsResponse> {
+    await this.setSetting(
+      'company_otp_verification_enabled',
+      String(otpVerificationEnabled),
+      'Require OTP verification for company forgot and reset password flow',
+    );
+
+    if (demoOtp && demoOtp.trim()) {
+      await this.setSetting(
+        'company_demo_otp',
+        demoOtp.trim(),
+        'Configured demonstration/bypass OTP code for company password reset',
+      );
+    }
+
+    return this.getCompanyAuthSettings();
   }
 
   /**

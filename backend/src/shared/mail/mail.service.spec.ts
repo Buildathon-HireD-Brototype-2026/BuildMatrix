@@ -198,5 +198,52 @@ describe('MailService (PRD B-07 Partner Notification)', () => {
         }),
       );
     });
+
+    it('sends company password reset OTP email via Nodemailer in Strict Mode', async () => {
+      process.env.SMTP_HOST = 'smtp.example.com';
+      process.env.SMTP_PORT = '587';
+      process.env.SMTP_USER = 'user';
+      process.env.SMTP_PASS = 'pass';
+      process.env.SMTP_FROM = 'HireD Security <security@hired.com>';
+      service = new MailService();
+
+      const ok = await service.sendPasswordResetOtp('partner@apexlogistics.com', '654321', 'John Doe');
+      expect(ok).toBe(true);
+      expect(mockTransporter.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: 'HireD Security <security@hired.com>',
+          to: 'partner@apexlogistics.com',
+          subject: expect.stringContaining('Password Reset'),
+          html: expect.stringContaining('654321'),
+        }),
+      );
+    });
+
+    it('logs critical alert and returns false when Nodemailer fails to dispatch OTP email', async () => {
+      process.env.SMTP_HOST = 'smtp.example.com';
+      process.env.SMTP_USER = 'user';
+      process.env.SMTP_PASS = 'pass';
+      mockTransporter.sendMail.mockRejectedValueOnce(new Error('550 User unknown or quota exceeded'));
+      service = new MailService();
+
+      const ok = await service.sendPasswordResetOtp('invalid@apexlogistics.com', '654321', 'John Doe');
+      expect(ok).toBe(false);
+    });
+
+    it('reports accurate SMTP configuration parameters and missing list', () => {
+      delete process.env.SMTP_HOST;
+      delete process.env.SMTP_PORT;
+      delete process.env.SMTP_USER;
+      delete process.env.SMTP_PASS;
+      delete process.env.SMTP_FROM;
+      service = new MailService();
+
+      const status = service.getSmtpConfigStatus();
+      expect(status.configured).toBe(false);
+      expect(status.missing).toEqual(
+        expect.arrayContaining(['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']),
+      );
+      expect(service.isSmtpConfigured()).toBe(false);
+    });
   });
 });

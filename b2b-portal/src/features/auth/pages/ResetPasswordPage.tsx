@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Mail } from 'lucide-react';
+import { ArrowLeft, Check, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { AuthLayout } from '../../../components/layout/AuthLayout';
 import { Button } from '../../../components/common/Button';
 import { PasswordField } from '../../../components/common/PasswordField';
@@ -21,9 +21,18 @@ function getResendCooldownRemaining(): number {
 export function ResetPasswordPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [bypassDemoOtp, setBypassDemoOtp] = useState<string>(() => {
+    return (
+      (typeof location.state?.demoOtp === 'string' ? location.state.demoOtp.trim() : '') ||
+      (typeof window !== 'undefined' ? (sessionStorage.getItem('hired_bypass_demo_otp') || '').trim() : '')
+    );
+  });
   const [initialValues] = useState<ResetPasswordValues>(() => {
     const params = new URLSearchParams(location.search);
-    const code = params.get('otp')?.trim() || params.get('token')?.trim() || '';
+    const demoOtpFromNav =
+      (typeof location.state?.demoOtp === 'string' ? location.state.demoOtp.trim() : '') ||
+      (typeof window !== 'undefined' ? (sessionStorage.getItem('hired_bypass_demo_otp') || '').trim() : '');
+    const code = params.get('otp')?.trim() || params.get('token')?.trim() || demoOtpFromNav || '';
     const email =
       params.get('email')?.trim() ||
       (typeof location.state?.email === 'string' ? location.state.email.trim() : '') ||
@@ -107,14 +116,22 @@ export function ResetPasswordPage() {
     setError('');
     setResendStatus('');
     try {
-      await authService.forgotPassword(values.email);
+      const res = await authService.forgotPassword(values.email);
       const resendUntil = Date.now() + 60000;
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('hired_otp_resend_until', String(resendUntil));
       }
       setCooldown(60);
       setResendStatus('If an account exists for this email, you will receive an OTP or reset link.');
-      setField('verificationCode', '');
+      if (res?.bypass && res?.demoOtp) {
+        setBypassDemoOtp(res.demoOtp);
+        setField('verificationCode', res.demoOtp);
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('hired_bypass_demo_otp', res.demoOtp);
+        }
+      } else {
+        setField('verificationCode', '');
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -136,6 +153,7 @@ export function ResetPasswordPage() {
         sessionStorage.removeItem('hired_recovery_email');
         sessionStorage.removeItem('hired_from_forgot_password');
         sessionStorage.removeItem('hired_otp_resend_until');
+        sessionStorage.removeItem('hired_bypass_demo_otp');
       }
       setField('verificationCode', '');
       setField('newPassword', '');
@@ -147,6 +165,30 @@ export function ResetPasswordPage() {
       setBusy(false);
     }
   }
+
+  const passwordCriteria = [
+    { label: 'At least 8 characters', met: values.newPassword.length >= 8 },
+    { label: 'At least one uppercase letter (A-Z)', met: /[A-Z]/.test(values.newPassword) },
+    { label: 'At least one lowercase letter (a-z)', met: /[a-z]/.test(values.newPassword) },
+    { label: 'At least one number (0-9)', met: /\d/.test(values.newPassword) },
+    { label: 'At least one special character (!@#$%^&*)', met: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(values.newPassword) },
+  ];
+  const metCount = passwordCriteria.filter((c) => c.met).length;
+  const strengthPercent = (metCount / passwordCriteria.length) * 100;
+  const strengthLevel =
+    metCount <= 1 ? 'Weak' : metCount <= 3 ? 'Fair' : metCount === 4 ? 'Good' : 'Strong';
+  const strengthColor =
+    metCount <= 1 ? '#ef4444' : metCount <= 3 ? '#f59e0b' : metCount === 4 ? '#3b82f6' : '#10b981';
+
+  const passwordsMatch = Boolean(
+    values.newPassword && values.confirmPassword && values.newPassword === values.confirmPassword,
+  );
+  const passwordsMismatch = Boolean(
+    values.confirmPassword && values.newPassword && values.newPassword !== values.confirmPassword,
+  );
+  const otpValidFormat = Boolean(
+    values.verificationCode && /^\d{6}$/.test(values.verificationCode.trim()),
+  );
 
   return (
     <AuthLayout
@@ -173,6 +215,42 @@ export function ResetPasswordPage() {
             {error && (
               <div className="alert error" role="alert">
                 {error}
+              </div>
+            )}
+            {bypassDemoOtp && (
+              <div
+                className="bypass-assist-alert"
+                style={{
+                  marginBottom: '16px',
+                  padding: '10px 14px',
+                  background: '#ebf8ff',
+                  border: '1px solid #bee3f8',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  color: '#2b6cb0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span>Bypass Mode Active. Demo OTP: <strong>{bypassDemoOtp}</strong></span>
+                {values.verificationCode !== bypassDemoOtp && (
+                  <button
+                    type="button"
+                    onClick={() => setField('verificationCode', bypassDemoOtp)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#2b6cb0',
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      padding: 0,
+                    }}
+                  >
+                    Auto-fill
+                  </button>
+                )}
               </div>
             )}
             {values.email ? (
@@ -210,6 +288,19 @@ export function ResetPasswordPage() {
               required
               disabled={busy}
             />
+            {values.verificationCode && !errors.verificationCode && (
+              <div style={{ marginTop: '-8px', marginBottom: '4px', fontSize: '12px' }}>
+                {otpValidFormat ? (
+                  <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 500 }}>
+                    <Check size={14} /> 6-digit OTP code entered
+                  </span>
+                ) : (
+                  <span style={{ color: 'var(--on-surface-variant, #94a3b8)' }}>
+                    {values.verificationCode.replace(/\D/g, '').length} of 6 digits entered
+                  </span>
+                )}
+              </div>
+            )}
             <PasswordField
               label="New password"
               name="newPassword"
@@ -221,6 +312,80 @@ export function ResetPasswordPage() {
               required
               disabled={busy}
             />
+            {values.newPassword && (
+              <div
+                className="password-requirements-card"
+                style={{
+                  marginTop: '-8px',
+                  marginBottom: '4px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: 'rgba(15, 23, 42, 0.45)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--on-surface, #e2e8f0)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <ShieldCheck size={14} style={{ color: strengthColor }} />
+                    Password Strength: <span style={{ color: strengthColor }}>{strengthLevel}</span>
+                  </span>
+                  <span style={{ fontSize: '11px', color: 'var(--on-surface-variant, #94a3b8)' }}>
+                    {metCount}/{passwordCriteria.length} criteria met
+                  </span>
+                </div>
+                <div
+                  style={{
+                    height: '4px',
+                    width: '100%',
+                    background: 'rgba(255, 255, 255, 0.1)',
+                    borderRadius: '2px',
+                    overflow: 'hidden',
+                    marginBottom: '8px',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${strengthPercent}%`,
+                      background: strengthColor,
+                      transition: 'width 0.25s ease, background 0.25s ease',
+                    }}
+                  />
+                </div>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {passwordCriteria.map((item) => (
+                    <li
+                      key={item.label}
+                      style={{
+                        fontSize: '12px',
+                        color: item.met ? '#10b981' : 'var(--on-surface-variant, #94a3b8)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        transition: 'color 0.2s ease',
+                      }}
+                    >
+                      {item.met ? (
+                        <Check size={14} style={{ color: '#10b981', flexShrink: 0 }} />
+                      ) : (
+                        <span
+                          style={{
+                            width: '5px',
+                            height: '5px',
+                            borderRadius: '50%',
+                            background: 'currentColor',
+                            opacity: 0.6,
+                            margin: '0 4px',
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <span>{item.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <PasswordField
               label="Confirm password"
               name="confirmPassword"
@@ -232,6 +397,19 @@ export function ResetPasswordPage() {
               required
               disabled={busy}
             />
+            {values.confirmPassword && !errors.confirmPassword && (
+              <div style={{ marginTop: '-8px', marginBottom: '4px', fontSize: '12px' }}>
+                {passwordsMatch ? (
+                  <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 500 }}>
+                    <Check size={14} /> Passwords match
+                  </span>
+                ) : passwordsMismatch ? (
+                  <span style={{ color: '#ef4444', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    Passwords do not match
+                  </span>
+                ) : null}
+              </div>
+            )}
             <Button type="submit" busy={busy}>
               {busy ? 'Resetting password…' : 'Reset password'}
             </Button>
@@ -249,6 +427,16 @@ export function ResetPasswordPage() {
               ? `Resend OTP in ${cooldown}s`
               : 'Resend OTP'}
           </button>
+          <p
+            style={{
+              fontSize: '12px',
+              color: 'var(--on-surface-variant, #94a3b8)',
+              textAlign: 'center',
+              margin: '2px 0 12px',
+            }}
+          >
+            Resend cooldown is 1 minute. OTP is valid for 10 minutes.
+          </p>
           <Link to="/login" className="back-link">
             <ArrowLeft size={16} aria-hidden="true" />
             Back to login
