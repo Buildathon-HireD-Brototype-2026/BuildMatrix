@@ -20,7 +20,7 @@ export const initialManualOrderValues: ManualOrderFormValues = {
   drop_location: '',
   requested_date: '',
   requested_time: '',
-  vehicle_type: '',
+  vehicle_type: 'sedan',
   passenger_count: 1,
   contact_person: '',
   contact_phone: '',
@@ -95,10 +95,10 @@ export const manualOrderSchema = z
       .min(1, 'Choose a pickup time.')
       .refine((val) => !val || /^([01]\d|2[0-3]):[0-5]\d$/.test(val.slice(0, 5)), 'Enter a valid pickup time.'),
     vehicle_type: z
-      .enum(['sedan', 'suv', 'van', 'bus', 'truck'])
-      .or(z.literal(''))
-      .optional()
-      .default(''),
+      .enum(['sedan', 'suv', 'van', 'bus', 'truck'], {
+        message: 'Please select a valid vehicle type.',
+      })
+      .default('sedan'),
     passenger_count: z
       .union([
         z.number().int().min(1, 'At least 1 passenger is required.').max(100, 'Maximum passenger count is 100.'),

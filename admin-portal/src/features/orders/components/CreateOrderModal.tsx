@@ -198,7 +198,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
         requested_date: validData.requested_date,
         requested_time: validData.requested_time,
         scheduled_at: scheduledAtDate ? `${validData.requested_date}T${validData.requested_time.slice(0, 5)}:00` : undefined,
-        vehicle_type: validData.vehicle_type || undefined,
+        vehicle_type: validData.vehicle_type,
         passenger_count: validData.passenger_count,
         contact_person: validData.contact_person || undefined,
         contact_phone: validData.contact_phone || undefined,
@@ -547,15 +547,19 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 id="manual-order-vehicle"
                 value={values.vehicle_type}
                 onChange={(e) => setField('vehicle_type', e.target.value)}
-                className="w-full h-10 px-3 bg-surface-container-high rounded-lg text-on-surface font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                className={`w-full h-10 px-3 bg-surface-container-high rounded-lg text-on-surface font-body-sm text-body-sm transition-colors border ${
+                  fieldErrors.vehicle_type ? 'border-error' : 'border-border'
+                } focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary`}
               >
-                <option value="">No preference</option>
                 <option value="sedan">Sedan</option>
                 <option value="suv">SUV</option>
                 <option value="van">Van</option>
                 <option value="bus">Bus</option>
                 <option value="truck">Truck</option>
               </select>
+              {fieldErrors.vehicle_type && (
+                <span className="font-label-sm text-label-sm text-error">{fieldErrors.vehicle_type}</span>
+              )}
             </div>
 
             <Input
