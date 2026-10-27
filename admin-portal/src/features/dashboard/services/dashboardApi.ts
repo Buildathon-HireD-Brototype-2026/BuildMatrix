@@ -46,7 +46,7 @@ function generateRecentActivities(
   const events: Array<{ timestamp: number; event: ActivityEvent }> = [];
 
   // 1. Recent trips activities (starts, driver assignments, completions)
-  trips.slice(0, 8).forEach((t) => {
+  trips.slice(0, 10).forEach((t) => {
     const tripNum = t.trip_number || t.tripNumber || `#TRP-${t.id}`;
     const driver = t.driver_name || t.driverName;
     const company = t.company_name || t.companyName || 'Corporate Partner';
@@ -64,10 +64,17 @@ function generateRecentActivities(
           title: 'Trip in transit',
           description: `${tripNum} dispatched from ${origin} to ${dest}${driver ? ` by driver ${driver}` : ''}.`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'departure_board',
-          iconBgClass: 'bg-primary-container text-on-primary-container',
-          iconColorClass: '',
-          metaHighlight: 'Live Tracking',
+          iconBgClass: 'bg-primary-container text-on-primary-container border-primary/20',
+          iconColorClass: 'text-primary',
+          metaHighlight: 'LIVE TRACKING',
+          metaBadgeVariant: 'primary',
+          linkTo: `/admin/trips/${t.id}`,
+          actionLabel: 'Track Trip',
+          category: 'trip',
+          companyName: company,
+          referenceNumber: tripNum,
         },
       });
     } else if (status === 'completed' || status === 'closed') {
@@ -78,10 +85,17 @@ function generateRecentActivities(
           title: 'Trip closed with OTP',
           description: `${tripNum} safely delivered and closed at ${dest} for ${company}.`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'check_circle',
-          iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
-          iconColorClass: '',
-          metaHighlight: 'OTP Verified',
+          iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+          iconColorClass: 'text-emerald-500',
+          metaHighlight: 'OTP VERIFIED',
+          metaBadgeVariant: 'success',
+          linkTo: `/admin/trips/${t.id}`,
+          actionLabel: 'View Trip Details',
+          category: 'trip',
+          companyName: company,
+          referenceNumber: tripNum,
         },
       });
     } else if (status === 'assigned' && driver) {
@@ -89,19 +103,27 @@ function generateRecentActivities(
         timestamp,
         event: {
           id: `act-trip-assign-${t.id}`,
-          title: 'Driver assigned',
+          title: 'Driver assigned to trip',
           description: `${driver} assigned to ${tripNum} (${company}).`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'person_pin',
-          iconBgClass: 'bg-secondary-container text-on-secondary-container',
-          iconColorClass: '',
+          iconBgClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
+          iconColorClass: 'text-sky-500',
+          metaHighlight: 'ASSIGNED',
+          metaBadgeVariant: 'info',
+          linkTo: `/admin/trips/${t.id}`,
+          actionLabel: 'View Assignment',
+          category: 'driver',
+          companyName: company,
+          referenceNumber: tripNum,
         },
       });
     }
   });
 
   // 2. Recent orders activities
-  orders.slice(0, 6).forEach((o) => {
+  orders.slice(0, 10).forEach((o) => {
     const orderNum = o.order_number || `#ORD-${o.id}`;
     const company = o.company_name || 'B2B Client';
     const time = o.created_at || new Date().toISOString();
@@ -113,13 +135,41 @@ function generateRecentActivities(
         timestamp,
         event: {
           id: `act-ord-recv-${o.id}`,
-          title: 'New order received',
-          description: `${company} logged freight request ${orderNum} (${o.pickup_location} → ${o.drop_location}).`,
+          title: 'New freight order received',
+          description: `${company} logged order ${orderNum} (${o.pickup_location || 'Origin'} → ${o.drop_location || 'Destination'}).`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'add_box',
-          iconBgClass: 'bg-surface-container-high text-on-surface-variant',
-          iconColorClass: '',
-          metaHighlight: 'Awaiting Review',
+          iconBgClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+          iconColorClass: 'text-amber-500',
+          metaHighlight: 'AWAITING REVIEW',
+          metaBadgeVariant: 'warning',
+          linkTo: `/admin/orders/${o.id}`,
+          actionLabel: 'Review Order',
+          category: 'order',
+          companyName: company,
+          referenceNumber: orderNum,
+        },
+      });
+    } else if (status === 'accepted') {
+      events.push({
+        timestamp,
+        event: {
+          id: `act-ord-acc-${o.id}`,
+          title: 'Freight order accepted',
+          description: `Order ${orderNum} for ${company} approved for dispatch.`,
+          timeAgo: formatTimeAgo(time),
+          timestamp,
+          icon: 'task_alt',
+          iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+          iconColorClass: 'text-emerald-500',
+          metaHighlight: 'ACCEPTED',
+          metaBadgeVariant: 'success',
+          linkTo: `/admin/orders/${o.id}`,
+          actionLabel: 'View Order',
+          category: 'order',
+          companyName: company,
+          referenceNumber: orderNum,
         },
       });
     } else if (status === 'rejected') {
@@ -127,40 +177,74 @@ function generateRecentActivities(
         timestamp: new Date(o.rejected_at || time).getTime() || Date.now(),
         event: {
           id: `act-ord-rej-${o.id}`,
-          title: 'Order rejected',
+          title: 'Order declined',
           description: `${orderNum} for ${company} declined. Reason: ${o.rejection_reason || 'Capacity constraint'}.`,
           timeAgo: formatTimeAgo(o.rejected_at || time),
+          timestamp: new Date(o.rejected_at || time).getTime() || Date.now(),
           icon: 'cancel',
-          iconBgClass: 'bg-error-container text-on-error-container',
-          iconColorClass: '',
+          iconBgClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
+          iconColorClass: 'text-rose-500',
+          metaHighlight: 'DECLINED',
+          metaBadgeVariant: 'warning',
+          linkTo: `/admin/orders/${o.id}`,
+          actionLabel: 'Inspect Reason',
+          category: 'order',
+          companyName: company,
+          referenceNumber: orderNum,
         },
       });
     }
   });
 
   // 3. Statements activities
-  statements.slice(0, 4).forEach((s) => {
+  statements.slice(0, 10).forEach((s) => {
     const stmtNum = `#STM-${s.year}-${String(s.month).padStart(2, '0')}-${s.id}`;
     const company = s.company_name || 'Enterprise Client';
+    const rawAmt = Number(s.net_amount || s.total_amount || 0);
     const amountStr = new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
       maximumFractionDigits: 0,
-    }).format(Number(s.net_amount || s.total_amount || 0));
+    }).format(rawAmt);
     const time = s.updated_at || s.created_at || new Date().toISOString();
     const timestamp = new Date(time).getTime() || Date.now();
+    const status = (s.status || '').toLowerCase();
+
+    let title = 'Monthly statement generated';
+    let badgeText = 'DRAFT';
+    let badgeVariant: 'primary' | 'secondary' | 'success' | 'warning' | 'info' = 'warning';
+    let iconBg = 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+
+    if (status === 'verified') {
+      title = 'Statement verified by admin';
+      badgeText = 'VERIFIED';
+      badgeVariant = 'info';
+      iconBg = 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
+    } else if (status === 'published') {
+      title = 'Monthly statement published';
+      badgeText = 'PUBLISHED';
+      badgeVariant = 'success';
+      iconBg = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+    }
 
     events.push({
       timestamp,
       event: {
         id: `act-stmt-${s.id}`,
-        title: s.status === 'verified' ? 'Statement dual-verified' : 'Monthly statement generated',
+        title,
         description: `Statement ${stmtNum} for ${company} (${amountStr}) ready for settlement.`,
         timeAgo: formatTimeAgo(time),
-        icon: 'receipt',
-        iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
+        timestamp,
+        icon: 'receipt_long',
+        iconBgClass: iconBg,
         iconColorClass: '',
-        metaHighlight: s.status?.toUpperCase() || 'DRAFT',
+        metaHighlight: badgeText,
+        metaBadgeVariant: badgeVariant,
+        linkTo: `/admin/monthly-statements/${s.id}`,
+        actionLabel: 'View Statement',
+        category: 'statement',
+        companyName: company,
+        referenceNumber: stmtNum,
       },
     });
   });
@@ -169,29 +253,38 @@ function generateRecentActivities(
   events.sort((a, b) => b.timestamp - a.timestamp);
 
   if (events.length > 0) {
-    return events.slice(0, 6).map((item) => item.event);
+    return events.slice(0, 10).map((item) => item.event);
   }
 
   // Fallback defaults with proper INR if completely empty
   return [
     {
       id: 'act-1',
-      title: 'Monthly statement generated',
-      description: 'Statement #STM-2026-10 for Apex Logistics (₹42,180) automatically generated.',
+      title: 'Monthly statement published',
+      description: 'Statement #STM-2026-10 for Apex Logistics (₹42,180) ready for settlement.',
       timeAgo: '18 mins ago',
-      icon: 'receipt',
-      iconBgClass: 'bg-primary-container text-on-primary-container',
-      iconColorClass: '',
-      metaHighlight: '₹42,180',
+      icon: 'receipt_long',
+      iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+      iconColorClass: 'text-emerald-500',
+      metaHighlight: 'PUBLISHED',
+      metaBadgeVariant: 'success',
+      linkTo: '/admin/monthly-statements',
+      actionLabel: 'View Statement',
+      category: 'statement',
     },
     {
       id: 'act-2',
-      title: 'Driver assigned',
+      title: 'Driver assigned to trip',
       description: 'Rohith Kumar assigned to Order #ORD-8812.',
       timeAgo: '45 mins ago',
       icon: 'person_pin',
-      iconBgClass: 'bg-primary-container text-on-primary-container',
-      iconColorClass: '',
+      iconBgClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
+      iconColorClass: 'text-sky-500',
+      metaHighlight: 'ASSIGNED',
+      metaBadgeVariant: 'info',
+      linkTo: '/admin/trips',
+      actionLabel: 'View Assignment',
+      category: 'driver',
     },
     {
       id: 'act-3',
@@ -199,28 +292,41 @@ function generateRecentActivities(
       description: 'Trip #TRP-4092 dispatched from Kannur Port by driver Marcus Chen.',
       timeAgo: '58 mins ago',
       icon: 'departure_board',
-      iconBgClass: 'bg-secondary-container text-on-secondary-container',
-      iconColorClass: '',
-      metaHighlight: 'Live Tracking',
+      iconBgClass: 'bg-primary-container text-on-primary-container border-primary/20',
+      iconColorClass: 'text-primary',
+      metaHighlight: 'LIVE TRACKING',
+      metaBadgeVariant: 'primary',
+      linkTo: '/admin/trips',
+      actionLabel: 'Track Trip',
+      category: 'trip',
     },
     {
       id: 'act-4',
-      title: 'Trip completed with OTP',
+      title: 'Trip closed with OTP',
       description: 'Trip #TRP-4067 safely delivered at Kochi Distribution Center.',
       timeAgo: '1 hour ago',
       icon: 'check_circle',
-      iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
-      iconColorClass: '',
+      iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+      iconColorClass: 'text-emerald-500',
+      metaHighlight: 'OTP VERIFIED',
+      metaBadgeVariant: 'success',
+      linkTo: '/admin/trips',
+      actionLabel: 'View Trip Details',
+      category: 'trip',
     },
     {
       id: 'act-5',
-      title: 'New order created',
+      title: 'New freight order received',
       description: 'Apex Logistics logged freight request #ORD-8821 (Kannur → Kozhikode route).',
       timeAgo: '2 hours ago',
       icon: 'add_box',
-      iconBgClass: 'bg-surface-container-high text-on-surface-variant',
-      iconColorClass: '',
-      metaHighlight: 'Awaiting Review',
+      iconBgClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+      iconColorClass: 'text-amber-500',
+      metaHighlight: 'AWAITING REVIEW',
+      metaBadgeVariant: 'warning',
+      linkTo: '/admin/orders',
+      actionLabel: 'Review Order',
+      category: 'order',
     },
   ];
 }
