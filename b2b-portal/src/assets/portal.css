@@ -2851,3 +2851,58 @@
   ) !important;
   background-size: 400% 100% !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOBAL PRINT RESET (Eliminates portal web chrome in PDF / Paper exports)
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 11pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Completely suppress all web application navigation and peripheral chrome */
+  .portal-desktop-sidebar,
+  .portal-drawer,
+  .portal-navbar,
+  .portal-skip-link,
+  .portal-sidebar-content,
+  aside,
+  nav,
+  header {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .portal-shell {
+    min-height: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .portal-main-column {
+    margin-left: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .portal-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}

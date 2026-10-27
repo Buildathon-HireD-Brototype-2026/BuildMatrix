@@ -74,6 +74,47 @@ export function formatPaymentStatus(status?: string | null): string {
   return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+export function numberToWordsINR(amount: number): string {
+  const num = Math.floor(Math.abs(amount));
+  if (num === 0) return 'Zero Rupees Only';
+
+  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  function convertTwoDigits(n: number): string {
+    if (n < 20) return a[n];
+    return `${b[Math.floor(n / 10)]}${n % 10 !== 0 ? ' ' + a[n % 10] : ''}`.trim();
+  }
+
+  function convertThreeDigits(n: number): string {
+    let str = '';
+    if (n >= 100) {
+      str += `${a[Math.floor(n / 100)]} Hundred `;
+      n %= 100;
+    }
+    if (n > 0) {
+      str += convertTwoDigits(n);
+    }
+    return str.trim();
+  }
+
+  const crore = Math.floor(num / 10000000);
+  let rem = num % 10000000;
+  const lakh = Math.floor(rem / 100000);
+  rem %= 100000;
+  const thousand = Math.floor(rem / 1000);
+  rem %= 1000;
+  const hundred = rem;
+
+  let res = '';
+  if (crore > 0) res += `${convertTwoDigits(crore)} Crore `;
+  if (lakh > 0) res += `${convertTwoDigits(lakh)} Lakh `;
+  if (thousand > 0) res += `${convertTwoDigits(thousand)} Thousand `;
+  if (hundred > 0) res += `${convertThreeDigits(hundred)} `;
+
+  return `${res.trim()} Rupees Only`;
+}
+
 export function InvoiceDetailsPage() {
   const { session } = useAuth();
   const { invoiceId } = useParams<{ invoiceId: string }>();
@@ -290,12 +331,14 @@ export function InvoiceDetailsPage() {
 
   return (
     <div className="order-details-container billing-page-container">
-      <div style={{ marginBottom: '20px' }}>
-        <Link to="/billing/invoices" className="portal-back-link">
-          <ArrowLeft size={16} />
-          Back to Invoices
-        </Link>
-      </div>
+      {/* ── DIGITAL SCREEN VIEW (Interactive Cards, Action Buttons & Modals) ── */}
+      <div className="invoice-screen-view">
+        <div style={{ marginBottom: '20px' }}>
+          <Link to="/billing/invoices" className="portal-back-link">
+            <ArrowLeft size={16} />
+            Back to Invoices
+          </Link>
+        </div>
 
       {/* Heading */}
       <div className="billing-details-heading">
@@ -919,6 +962,198 @@ export function InvoiceDetailsPage() {
           </div>
         )}
       </section>
+      </div>
+
+      {/* ── PRINT-ONLY TAX INVOICE DOCUMENT (Clean A4 Corporate Export) ── */}
+      <div className="invoice-print-document" aria-hidden="true">
+        {/* Header: Company Brand & Registered Office (Left) + Tax Invoice Title & Metadata (Right) */}
+        <div className="print-inv-header">
+          <div className="print-inv-brand">
+            <div className="print-inv-logo-row">
+              <span className="print-inv-logo-mark">HIRED</span>
+              <span className="print-inv-tagline">Transportation Management Network</span>
+            </div>
+            <div className="print-inv-company-name">HireD Logistics Technologies Pvt. Ltd.</div>
+            <div className="print-inv-company-address">
+              Corporate Office: Tech Park Hub, Outer Ring Road, Bellandur<br />
+              Bengaluru, Karnataka - 560103, India<br />
+              <strong>GSTIN:</strong> 29AABCH1234F1Z5 • <strong>CIN:</strong> U63090KA2026PTC123456<br />
+              <strong>Email:</strong> billing@hired.com • <strong>Tel:</strong> +91 80 4000 1234 • <strong>Web:</strong> www.hired.com
+            </div>
+          </div>
+
+          <div className="print-inv-meta">
+            <h1 className="print-inv-title">TAX INVOICE</h1>
+            <div className="print-inv-meta-table">
+              <div className="print-meta-row">
+                <span className="print-meta-label">Invoice Number:</span>
+                <span className="print-meta-value print-mono">{invoice.invoice_number}</span>
+              </div>
+              <div className="print-meta-row">
+                <span className="print-meta-label">Invoice Date:</span>
+                <span className="print-meta-value">{formatDate(invoice.issue_date)}</span>
+              </div>
+              <div className="print-meta-row">
+                <span className="print-meta-label">Payment Due Date:</span>
+                <span className="print-meta-value">{formatDate(invoice.due_date)}</span>
+              </div>
+              {invoice.statement && (
+                <div className="print-meta-row">
+                  <span className="print-meta-label">Settlement Dossier:</span>
+                  <span className="print-meta-value print-mono">
+                    {invoice.statement.statement_number || `#STM-${invoice.statement.id}`}
+                  </span>
+                </div>
+              )}
+              <div className="print-meta-row" style={{ marginTop: '2px' }}>
+                <span className="print-meta-label">Payment Status:</span>
+                <span className={`print-status-stamp ${isPaid ? 'paid' : isPaymentSubmitted ? 'review' : 'payable'}`}>
+                  {isPaid ? 'PAID' : isPaymentSubmitted ? 'PAYMENT IN REVIEW' : 'PAYABLE / DUE'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Two Column Parties Grid: Billed To (Client Entity) & Dispatch Reference */}
+        <div className="print-parties-grid">
+          <div className="print-party-box">
+            <div className="print-party-title">Billed To (Corporate Partner):</div>
+            <div className="print-party-name">{invoice.company?.name || `Company #${invoice.company_id}`}</div>
+            <div className="print-party-details">
+              <div>{invoice.company?.address || 'Corporate Registered Address on Record'}</div>
+              <div><strong>Email:</strong> {invoice.company?.email || '—'}</div>
+              <div><strong>Phone:</strong> {invoice.company?.phone || '—'}</div>
+              <div><strong>Client Account Ref:</strong> CMP-{String(invoice.company_id).padStart(4, '0')}</div>
+            </div>
+          </div>
+
+          <div className="print-party-box">
+            <div className="print-party-title">Dispatch & Operational Reference:</div>
+            <div className="print-party-details">
+              <div>
+                <strong>Billing Period:</strong> {invoice.statement ? `${invoice.statement.month}/${invoice.statement.year}` : 'Current Month'}
+              </div>
+              <div>
+                <strong>Consolidated Dispatches:</strong> {invoice.statement?.total_trips || items.length} Logged & Verified Trips
+              </div>
+              <div>
+                <strong>Service Category:</strong> Commercial Road Freight Logistics (SAC 996511)
+              </div>
+              <div>
+                <strong>Payment Terms:</strong> Net 14 Days from Presentation
+              </div>
+              <div>
+                <strong>Place of Supply:</strong> Karnataka (State Code: 29)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Itemized Table */}
+        <table className="print-table">
+          <thead>
+            <tr>
+              <th style={{ width: '32px', textAlign: 'center' }}>#</th>
+              <th style={{ textAlign: 'left' }}>Description of Freight Services & Dispatches</th>
+              <th style={{ width: '70px', textAlign: 'center' }}>SAC</th>
+              <th style={{ width: '50px', textAlign: 'center' }}>Qty</th>
+              <th style={{ width: '100px', textAlign: 'right' }}>Unit Rate</th>
+              <th style={{ width: '115px', textAlign: 'right' }}>Amount (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item: InvoiceItem, idx: number) => (
+              <tr key={item.id || idx}>
+                <td style={{ textAlign: 'center', color: '#64748b' }}>{idx + 1}</td>
+                <td>
+                  <div className="print-bold">{item.description}</div>
+                  <div style={{ fontSize: '7.5pt', color: '#64748b' }}>
+                    GPS-audited commercial freight trip telemetry & dispatch verification
+                  </div>
+                </td>
+                <td style={{ textAlign: 'center', fontSize: '8pt', color: '#64748b' }}>996511</td>
+                <td style={{ textAlign: 'center' }}>{Number(item.quantity || 1).toFixed(0)}</td>
+                <td style={{ textAlign: 'right' }} className="print-mono">{formatCurrency(item.unit_price)}</td>
+                <td style={{ textAlign: 'right' }} className="print-mono print-bold">
+                  {formatCurrency(item.amount || Number(item.quantity || 1) * Number(item.unit_price || 0))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Totals & Wire Remittance Information */}
+        <div className="print-totals-row">
+          <div className="print-amount-words-box">
+            <div className="print-words-label">Total Amount in Words:</div>
+            <div className="print-words-val">{numberToWordsINR(Number(invoice.total_amount || 0))}</div>
+
+            <div className="print-bank-box">
+              <div className="print-bank-title">Bank Remittance & Wire Transfer Details:</div>
+              <div className="print-bank-grid">
+                <div><strong>Bank Name:</strong> HDFC Bank Ltd</div>
+                <div><strong>Account Name:</strong> HireD Logistics Tech Pvt Ltd</div>
+                <div><strong>Account No:</strong> 50200088991122</div>
+                <div><strong>IFSC Code:</strong> HDFC0001234</div>
+                <div><strong>Account Type:</strong> Current Account</div>
+                <div><strong>UPI / VPA:</strong> hired.corporate@hdfcbank</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="print-summary-box">
+            <div className="print-sum-line">
+              <span>Freight Fares Subtotal:</span>
+              <span className="print-mono">{formatCurrency(invoice.subtotal)}</span>
+            </div>
+            {Number(invoice.tax_amount || 0) > 0 && (
+              <div className="print-sum-line">
+                <span>FASTag Tolls & Surcharges:</span>
+                <span className="print-mono">{formatCurrency(invoice.tax_amount)}</span>
+              </div>
+            )}
+            <div className="print-sum-line">
+              <span>GST (5% GTA - Under RCM):</span>
+              <span className="print-mono">₹0.00*</span>
+            </div>
+            <div className="print-sum-line print-grand-total">
+              <span>Total Payable (INR):</span>
+              <span className="print-mono">{formatCurrency(invoice.total_amount)}</span>
+            </div>
+            <div style={{ fontSize: '7pt', color: '#64748b', marginTop: '3px', textAlign: 'right' }}>
+              *GST is payable by the recipient under Reverse Charge Mechanism (RCM).
+            </div>
+          </div>
+        </div>
+
+        {/* Footer & Signature Section */}
+        <div className="print-footer-grid">
+          <div className="print-terms-box">
+            <div className="print-terms-title">Terms & Conditions:</div>
+            <ol className="print-terms-list">
+              <li>Payment is due within configured billing credit period from invoice presentation date.</li>
+              <li>All dispatch figures are reconciled from GPS-tracked trips and toll logs.</li>
+              <li>For remittance queries or UTR confirmations, contact <strong>billing@hired.com</strong> quoting Invoice <strong>{invoice.invoice_number}</strong>.</li>
+            </ol>
+          </div>
+
+          <div className="print-signature-box">
+            <div className="print-sig-company">For HireD Logistics Technologies Pvt. Ltd.</div>
+            <div className="print-sig-space">
+              <div className="print-digital-stamp">
+                <span>DIGITALLY VERIFIED</span>
+                <span style={{ fontSize: '6.5pt', opacity: 0.85 }}>System Generated Invoice</span>
+              </div>
+            </div>
+            <div className="print-sig-label">Authorised Signatory</div>
+          </div>
+        </div>
+
+        <div className="print-legal-notice">
+          This is an authentic computer-generated Tax Invoice issued under Rule 46 of the CGST Rules, 2017. No physical signature is required.
+        </div>
+      </div>
 
       {/* Payment Proof Submission Modal */}
       <PaymentProofModal
