@@ -12,6 +12,7 @@ import { isAllowedExtension, isDangerousExtension, sanitizeOriginalFilename } fr
 import { SubmitPaymentProofDto, VerifyPaymentDto } from '../validation/invoices.dto';
 import { MailService } from '../../../shared/mail/mail.service';
 import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
+import { AuditService } from '../../../shared/audit/audit.service';
 
 @Injectable()
 export class InvoicesService {
@@ -21,6 +22,7 @@ export class InvoicesService {
     private readonly invoicesRepository: InvoicesRepository,
     @Optional() private readonly mailService?: MailService,
     @Optional() private readonly storageService?: StorageService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   requireCompanyId(companyId: unknown): number {
@@ -56,7 +58,7 @@ export class InvoicesService {
 
   async getCompanyStatement(statementId: number | string, rawCompanyId: unknown): Promise<any> {
     const companyId = this.requireCompanyId(rawCompanyId);
-    const details = await this.invoicesRepository.findStatementDetails(statementId);
+    const details = await this.invoicesRepository.findStatementDetails(Number(statementId));
     if (!details) {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
@@ -588,6 +590,24 @@ export class InvoicesService {
       `[Invoice Verification] Statement ${statementId} status updated to '${nextStatus}' by Admin User ${adminUserId} (Decision: ${dto.status})`,
     );
 
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminUserId,
+        action: dto.status === 'approved' ? 'STATEMENT_VERIFIED' : 'STATEMENT_REJECTED',
+        entityType: 'statement',
+        entityId: Number(statementId),
+        previousValue: { status: statement.status },
+        newValue: { status: nextStatus, decision: dto.status },
+        metadata: {
+          statement_number: statement.statement_number,
+          company_id: statement.company_id,
+          company_name: statement.company_name,
+          comments: dto.comments || null,
+          step: approvedVerifications.length === 0 ? 1 : 2,
+        },
+      });
+    }
+
     let invoice: Invoice | null = null;
     if (nextStatus === 'verified') {
       try {
@@ -975,6 +995,21 @@ export class InvoicesService {
     this.logger.log(
       `[INVOICE_PAYMENT_${dto.action.toUpperCase()}] Invoice ${invoice.invoice_number} (ID ${invoice.id}) payment proof was ${actionText} by Admin User ${adminId}. Notes: "${dto.notes || 'N/A'}"`,
     );
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminId,
+        action: dto.action === 'approve' ? 'INVOICE_PAYMENT_VERIFIED' : 'INVOICE_PAYMENT_REJECTED',
+        entityType: 'invoice',
+        entityId: Number(invoice.id),
+        previousValue: { payment_status: invoice.payment_status },
+        newValue: { payment_status: dto.action === 'approve' ? 'paid' : 'declined', decision: dto.action },
+        metadata: {
+          invoice_number: invoice.invoice_number,
+          notes: dto.notes || null,
+        },
+      });
+    }
 
     return updated || invoice;
   }

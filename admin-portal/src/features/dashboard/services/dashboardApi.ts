@@ -23,6 +23,7 @@ export interface AuditLogsResponse {
   statementCount: number;
   tripCount: number;
   orderCount: number;
+  companyCount?: number;
 }
 
 function formatTimeAgo(dateString?: string | null): string {
@@ -433,16 +434,189 @@ export function generateRecentActivities(
   return defaultEvents.slice(0, limit);
 }
 
+export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
+  const timestamp = entry.created_at ? new Date(entry.created_at).getTime() : Date.now();
+  const timeAgo = formatTimeAgo(entry.created_at);
+  const actor = entry.user_name || entry.user_email || (entry.user_id ? `Admin #${entry.user_id}` : 'Admin System');
+
+  let title = entry.action ? entry.action.replace(/_/g, ' ') : 'Audit Event';
+  let category: 'statement' | 'trip' | 'order' | 'driver' | 'company' = 'trip';
+  let icon = 'manage_search';
+  let iconBgClass = 'bg-surface-container-high border-border';
+  let iconColorClass = 'text-primary';
+  let metaHighlight = entry.action || 'AUDIT';
+  let metaBadgeVariant: 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'neutral' = 'neutral';
+  let linkTo: string | undefined = undefined;
+  let actionLabel = 'Inspect Record';
+  let referenceNumber = `#${(entry.entity_type || 'ENT').toUpperCase()}-${entry.entity_id}`;
+  let description = `${entry.action} on ${entry.entity_type} #${entry.entity_id}`;
+  let fullDescription: string | undefined = undefined;
+  let companyName = entry.metadata?.company_name;
+
+  switch (entry.action) {
+    case 'COMPANY_SPLIT_UPDATED': {
+      category = 'company';
+      title = 'Company Commission Split Adjusted';
+      icon = 'percent';
+      iconBgClass = 'bg-indigo-500/10 border-indigo-500/20';
+      iconColorClass = 'text-indigo-500';
+      metaHighlight = 'SPLIT ADJUSTED';
+      metaBadgeVariant = 'info';
+      linkTo = `/admin/companies/${entry.entity_id}`;
+      actionLabel = 'View Company';
+      referenceNumber = `#CMP-${entry.entity_id}`;
+      const prevDriver = entry.previous_value?.driver_share_percent ?? '—';
+      const prevPlatform = entry.previous_value?.platform_share_percent ?? '—';
+      const newDriver = entry.new_value?.driver_share_percent ?? '—';
+      const newPlatform = entry.new_value?.platform_share_percent ?? '—';
+      description = `Commission split modified from Driver: ${prevDriver}% / Platform: ${prevPlatform}% to Driver: ${newDriver}% / Platform: ${newPlatform}%.`;
+      fullDescription = `${actor} adjusted commission ratio for ${companyName || 'Company #' + entry.entity_id} to ${newDriver}% driver share and ${newPlatform}% platform share.`;
+      break;
+    }
+    case 'TRIP_AMOUNT_UPDATED': {
+      category = 'trip';
+      title = 'Trip Freight Amount Adjusted';
+      icon = 'currency_rupee';
+      iconBgClass = 'bg-amber-500/10 border-amber-500/20';
+      iconColorClass = 'text-amber-500';
+      metaHighlight = 'FARE OVERRIDE';
+      metaBadgeVariant = 'warning';
+      linkTo = `/admin/trips/${entry.entity_id}`;
+      actionLabel = 'Inspect Trip';
+      referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.entity_id}`;
+      const prevAmt = entry.previous_value?.trip_amount != null ? `₹${Number(entry.previous_value.trip_amount).toLocaleString('en-IN')}` : '—';
+      const newAmt = entry.new_value?.trip_amount != null ? `₹${Number(entry.new_value.trip_amount).toLocaleString('en-IN')}` : '—';
+      description = `Trip freight charge modified from ${prevAmt} to ${newAmt}.`;
+      fullDescription = `${actor} adjusted trip fare from ${prevAmt} to ${newAmt}.${entry.metadata?.notes ? ` Reason: ${entry.metadata.notes}` : ''}`;
+      break;
+    }
+    case 'DRIVER_ASSIGNED': {
+      category = 'driver';
+      title = 'Driver Assigned to Trip';
+      icon = 'person_add';
+      iconBgClass = 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = 'text-emerald-500';
+      metaHighlight = 'DRIVER ASSIGNED';
+      metaBadgeVariant = 'success';
+      linkTo = `/admin/trips/${entry.entity_id}`;
+      actionLabel = 'View Dispatch';
+      referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.entity_id}`;
+      const newDrv = entry.new_value?.driver_id != null ? `Driver #${entry.new_value.driver_id}` : 'Driver';
+      description = `Assigned ${newDrv} to dispatch.`;
+      fullDescription = `${actor} assigned ${newDrv} to ${referenceNumber}.${entry.metadata?.notes ? ` Notes: ${entry.metadata.notes}` : ''}`;
+      break;
+    }
+    case 'DRIVER_REASSIGNED': {
+      category = 'driver';
+      title = 'Driver Reassigned';
+      icon = 'swap_horiz';
+      iconBgClass = 'bg-sky-500/10 border-sky-500/20';
+      iconColorClass = 'text-sky-500';
+      metaHighlight = 'DRIVER REASSIGNED';
+      metaBadgeVariant = 'info';
+      linkTo = `/admin/trips/${entry.entity_id}`;
+      actionLabel = 'View Dispatch';
+      referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.entity_id}`;
+      const prevDrv = entry.previous_value?.driver_id != null ? `Driver #${entry.previous_value.driver_id}` : 'None';
+      const newDrv = entry.new_value?.driver_id != null ? `Driver #${entry.new_value.driver_id}` : 'Unassigned';
+      description = `Reassigned driver from ${prevDrv} to ${newDrv}.`;
+      fullDescription = `${actor} reassigned ${referenceNumber} from ${prevDrv} to ${newDrv}.${entry.metadata?.notes ? ` Notes: ${entry.metadata.notes}` : ''}`;
+      break;
+    }
+    case 'STATEMENT_VERIFIED':
+    case 'INVOICE_PAYMENT_VERIFIED': {
+      category = 'statement';
+      title = 'Statement Verification Approved';
+      icon = 'verified';
+      iconBgClass = 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = 'text-emerald-500';
+      metaHighlight = 'VERIFIED';
+      metaBadgeVariant = 'success';
+      linkTo = `/admin/monthly-statements/${entry.entity_id}`;
+      actionLabel = 'Review Statement';
+      referenceNumber = entry.metadata?.statement_number || `#STM-${entry.entity_id}`;
+      description = `Statement audit verification confirmed and approved.`;
+      fullDescription = `${actor} verified monthly statement ${referenceNumber}.${entry.metadata?.notes ? ` Notes: ${entry.metadata.notes}` : ''}`;
+      break;
+    }
+    case 'STATEMENT_REJECTED':
+    case 'INVOICE_PAYMENT_REJECTED': {
+      category = 'statement';
+      title = 'Statement Verification Rejected';
+      icon = 'cancel';
+      iconBgClass = 'bg-rose-500/10 border-rose-500/20';
+      iconColorClass = 'text-rose-500';
+      metaHighlight = 'REJECTED';
+      metaBadgeVariant = 'warning';
+      linkTo = `/admin/monthly-statements/${entry.entity_id}`;
+      actionLabel = 'Review Statement';
+      referenceNumber = entry.metadata?.statement_number || `#STM-${entry.entity_id}`;
+      description = `Statement verification rejected by compliance reviewer.`;
+      fullDescription = `${actor} rejected statement ${referenceNumber}.${entry.metadata?.reason || entry.metadata?.notes ? ` Reason: ${entry.metadata.reason || entry.metadata.notes}` : ''}`;
+      break;
+    }
+    default: {
+      if (entry.entity_type === 'statement') {
+        category = 'statement';
+        linkTo = `/admin/monthly-statements/${entry.entity_id}`;
+      } else if (entry.entity_type === 'trip') {
+        category = 'trip';
+        linkTo = `/admin/trips/${entry.entity_id}`;
+      } else if (entry.entity_type === 'company') {
+        category = 'company';
+        linkTo = `/admin/companies/${entry.entity_id}`;
+      } else if (entry.entity_type === 'order') {
+        category = 'order';
+        linkTo = `/admin/orders/${entry.entity_id}`;
+      }
+      break;
+    }
+  }
+
+  return {
+    id: `audit-db-${entry.id}`,
+    title,
+    description,
+    fullDescription: fullDescription || description,
+    timeAgo,
+    timestamp,
+    icon,
+    iconBgClass,
+    iconColorClass,
+    metaHighlight,
+    metaBadgeVariant,
+    linkTo,
+    actionLabel,
+    category,
+    companyName,
+    referenceNumber,
+    actor,
+    status: metaHighlight,
+    previousValue: entry.previous_value,
+    newValue: entry.new_value,
+  };
+}
+
 export const dashboardApi = {
   /**
-   * Retrieves aggregated operational audit logs across orders, dispatches, and statements.
+   * Retrieves aggregated operational audit logs across database audit trail, dispatches, orders, and statements.
    */
   async getAuditLogs(limit = 100): Promise<AuditLogsResponse> {
-    const [tripsRes, ordersRes, statementsRes] = await Promise.allSettled([
+    const [auditRes, tripsRes, ordersRes, statementsRes] = await Promise.allSettled([
+      apiClient.get<ApiResponse<any[]> | any[]>('/admin/audit-logs', { limit }),
       apiClient.get<ApiResponse<AdminTrip[]> | AdminTrip[]>('/admin/trips'),
       apiClient.get<ApiResponse<AdminOrder[]> | AdminOrder[]>('/admin/orders'),
       apiClient.get<ApiResponse<MonthlyStatement[]> | MonthlyStatement[]>('/admin/statements'),
     ]);
+
+    const auditRaw =
+      auditRes.status === 'fulfilled'
+        ? (auditRes.value && typeof auditRes.value === 'object' && 'data' in auditRes.value
+            ? (auditRes.value as any).data
+            : auditRes.value) || []
+        : [];
+    const auditEntries: any[] = Array.isArray(auditRaw) ? auditRaw : [];
+    const auditEvents = auditEntries.map(convertAuditLogEntryToEvent);
 
     const tripsRaw =
       tripsRes.status === 'fulfilled'
@@ -468,14 +642,20 @@ export const dashboardApi = {
         : [];
     const allStatements: any[] = Array.isArray(statementsRaw) ? statementsRaw : [];
 
-    const events = generateRecentActivities(allTrips, allOrders, allStatements, {
-      limit,
-      concise: false,
-    });
+    const hasRawOperationalData = allTrips.length > 0 || allOrders.length > 0 || allStatements.length > 0;
+    const opEvents = hasRawOperationalData
+      ? generateRecentActivities(allTrips, allOrders, allStatements, { limit, concise: false })
+      : (auditEvents.length > 0 ? [] : generateRecentActivities([], [], [], { limit, concise: false }));
+
+    // Merge: audit trail records take precedence and are interleaved by timestamp
+    const combinedEvents = [...auditEvents, ...opEvents];
+    combinedEvents.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    const events = combinedEvents.slice(0, limit);
 
     const statementCount = events.filter((e) => e.category === 'statement').length;
     const tripCount = events.filter((e) => e.category === 'trip' || e.category === 'driver').length;
     const orderCount = events.filter((e) => e.category === 'order').length;
+    const companyCount = events.filter((e) => e.category === 'company').length;
 
     return {
       events,
@@ -483,6 +663,7 @@ export const dashboardApi = {
       statementCount,
       tripCount,
       orderCount,
+      companyCount,
     };
   },
 

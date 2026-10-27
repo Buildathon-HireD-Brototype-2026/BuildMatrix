@@ -18,6 +18,7 @@ import { InvoicesModule } from './modules/invoices/invoices.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { GeoModule } from './modules/geo/geo.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { AuditModule } from './shared/audit/audit.module';
 import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware';
 
 @Module({
@@ -31,6 +32,7 @@ import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware
         limit: 100,
       },
     ]),
+    AuditModule,
     HealthModule,
     GeoModule,
     AuthModule,

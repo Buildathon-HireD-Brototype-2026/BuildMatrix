@@ -55,13 +55,15 @@ export interface ActivityEvent {
   metaBadgeVariant?: 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'neutral';
   linkTo?: string;
   actionLabel?: string;
-  category?: 'statement' | 'trip' | 'order' | 'driver';
+  category?: 'statement' | 'trip' | 'order' | 'driver' | 'company' | string;
   companyName?: string;
   referenceNumber?: string;
   actor?: string;
   routeDetails?: string;
   status?: string;
   amount?: number;
+  previousValue?: any;
+  newValue?: any;
 }
 
 export interface DashboardData {

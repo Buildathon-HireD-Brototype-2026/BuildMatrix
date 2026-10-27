@@ -1131,16 +1131,16 @@ export const ReportsPage: React.FC = () => {
   const activeTabMeta = TAB_CONFIGS.find((t) => t.id === activeTab) || TAB_CONFIGS[0];
 
   return (
-    <PageContainer>
+    <PageContainer maxWidthClass="w-full max-w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
           <h1 className="text-xl sm:text-2xl lg:text-[28px] font-headline-xl font-bold text-on-surface flex items-center gap-2">
             <span className="material-symbols-outlined text-[28px] text-primary">analytics</span>
-            Operational Reports & BI Telemetry
+            Reports
           </h1>
           <p className="font-body-md text-on-surface-variant text-xs sm:text-[14px]">
-            PRD Section 5.5 platform analytics: SLA tracking, billing discrepancy audits, and driver performance
+            Platform analytics, SLA tracking, billing discrepancy audits, and driver performance
           </p>
         </div>
         <div className="flex items-center gap-2">

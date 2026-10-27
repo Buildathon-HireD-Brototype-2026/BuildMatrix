@@ -169,8 +169,12 @@ export class CompaniesController {
   async updateCompany(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateCompanyDto,
+    @Req() req?: any,
   ) {
-    const data = await this.companiesService.updateCompany(id, dto);
+    const adminUserId = req?.user?.sub || req?.user?.id;
+    const data = adminUserId !== undefined
+      ? await this.companiesService.updateCompany(id, dto, adminUserId)
+      : await this.companiesService.updateCompany(id, dto);
     return ResponseUtil.success(data, MESSAGES.COMPANIES.UPDATED);
   }
 
@@ -203,8 +207,12 @@ export class CompaniesController {
   async updateSplit(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateCompanySplitDto,
+    @Req() req?: any,
   ) {
-    const data = await this.companiesService.updateSplit(id, dto);
+    const adminUserId = req?.user?.sub || req?.user?.id;
+    const data = adminUserId !== undefined
+      ? await this.companiesService.updateSplit(id, dto, adminUserId)
+      : await this.companiesService.updateSplit(id, dto);
     return ResponseUtil.success(data, MESSAGES.COMPANIES.SPLIT_UPDATED);
   }
 
