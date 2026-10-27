@@ -3,10 +3,7 @@ import {
   LoaderCircle,
   LogOut,
   Menu,
-  Moon,
-  Plus,
   Search,
-  Sun,
   Home,
   Building2,
   FileText,
@@ -14,7 +11,6 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
-import { useTheme } from '../../hooks/useTheme';
 import { B2BCommandPaletteModal } from './B2BCommandPaletteModal';
 
 interface NavbarProps {
@@ -27,7 +23,6 @@ interface NavbarProps {
 export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarProps) {
   const { session } = useAuth();
   const { pathname } = useLocation();
-  const { theme, toggleTheme } = useTheme();
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -154,29 +149,8 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
           </button>
         </div>
 
-        {/* Right Section: Quick Order CTA, Theme Toggle, Profile */}
+        {/* Right Section: Profile */}
         <div className="portal-navbar-actions">
-          {/* Quick Create Order CTA (Desktop & Tablet) */}
-          <Link
-            to="/orders/create"
-            className="portal-navbar-create-order"
-            title="Create new transport order"
-          >
-            <Plus size={15} strokeWidth={2.8} />
-            <span>New Order</span>
-          </Link>
-
-          {/* Top Navbar Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="portal-navbar-theme-btn"
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-          >
-            {theme === 'dark' ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} />}
-          </button>
-
           {/* Profile Dropdown */}
           <div className="portal-profile" ref={profileRef}>
             <button

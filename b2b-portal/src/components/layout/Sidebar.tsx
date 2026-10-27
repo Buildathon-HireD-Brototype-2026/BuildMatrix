@@ -1,6 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
 import {
-  ArrowUpRight,
   Building2,
   Files,
   LayoutDashboard,
@@ -25,26 +24,42 @@ interface SidebarProps {
   signingOut?: boolean;
 }
 
-interface FlatNavItem {
+interface NavItem {
   label: string;
   path: string;
   icon: React.ElementType;
-  accentIcon: string;
   badge?: string;
   end?: boolean;
 }
 
-const flatNav: FlatNavItem[] = [
-  { label: 'Dashboard', path: '/', icon: LayoutDashboard, accentIcon: 'nav-icon-dashboard', end: true },
-  { label: 'Orders', path: '/orders', icon: Package, accentIcon: 'nav-icon-orders' },
-  { label: 'Trips', path: '/trips', icon: Route, accentIcon: 'nav-icon-trips' },
-  { label: 'My Statements', path: '/billing/statements', icon: Receipt, accentIcon: 'nav-icon-billing' },
-  { label: 'My Invoices', path: '/billing/invoices', icon: ListChecks, accentIcon: 'nav-icon-invoices' },
-  { label: 'Company Profile', path: '/profile', icon: Building2, accentIcon: 'nav-icon-profile' },
-  { label: 'Company Documents', path: '/documents', icon: Files, accentIcon: 'nav-icon-docs' },
-];
+interface NavSection {
+  title?: string;
+  items: NavItem[];
+}
 
-const DIVIDERS_BEFORE = new Set(['My Statements', 'Company Profile']);
+const navSections: NavSection[] = [
+  {
+    items: [
+      { label: 'Dashboard', path: '/', icon: LayoutDashboard, end: true },
+      { label: 'Orders', path: '/orders', icon: Package },
+      { label: 'Trips', path: '/trips', icon: Route },
+    ],
+  },
+  {
+    title: 'Finance & Invoicing',
+    items: [
+      { label: 'My Statements', path: '/billing/statements', icon: Receipt },
+      { label: 'My Invoices', path: '/billing/invoices', icon: ListChecks },
+    ],
+  },
+  {
+    title: 'Account & Compliance',
+    items: [
+      { label: 'Company Profile', path: '/profile', icon: Building2 },
+      { label: 'Company Documents', path: '/documents', icon: Files },
+    ],
+  },
+];
 
 export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarProps) {
   const { theme, toggleTheme } = useTheme();
@@ -74,42 +89,36 @@ export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarP
           className="portal-sidebar-create-btn"
           aria-label="Create transport order"
         >
-          <span className="portal-sidebar-create-icon-badge" aria-hidden="true">
-            <Plus size={16} strokeWidth={2.8} />
-          </span>
-          <span className="portal-sidebar-create-text">
-            <span className="portal-sidebar-create-title">Create Order</span>
-            <span className="portal-sidebar-create-sub">Book Transport Dispatch</span>
-          </span>
-          <span className="portal-sidebar-create-arrow" aria-hidden="true">
-            <ArrowUpRight size={15} strokeWidth={2.4} />
-          </span>
+          <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+          <span>Create Order</span>
         </Link>
       </div>
 
       {/* ── Navigation ── */}
       <nav className="portal-navigation" aria-label="Company navigation">
-        {flatNav.map(({ label, path, icon: Icon, accentIcon, end, badge }) => (
-          <div key={path} className="portal-nav-flat-item">
-            {DIVIDERS_BEFORE.has(label) && (
-              <div className="portal-nav-divider" role="separator">
-                <span className="portal-nav-divider-label">
-                  {label === 'My Statements' ? 'Finance & Tax' : 'Account & Compliance'}
-                </span>
+        {navSections.map((section, sIdx) => (
+          <div key={section.title || `section-${sIdx}`} className="portal-nav-group">
+            {section.title && (
+              <div className="portal-nav-section-header" role="separator">
+                <span className="portal-nav-section-title">{section.title}</span>
+                <span className="portal-nav-section-line" aria-hidden="true" />
               </div>
             )}
-            <NavLink
-              to={path}
-              end={end}
-              onClick={onNavigate}
-              className={({ isActive }) => `portal-nav-flat-link${isActive ? ' is-active' : ''}`}
-            >
-              <span className={`portal-nav-flat-icon ${accentIcon}`} aria-hidden="true">
-                <Icon size={16} />
-              </span>
-              <span className="portal-nav-flat-label">{label}</span>
-              {badge && <span className="portal-nav-flat-badge">{badge}</span>}
-            </NavLink>
+            <div className="portal-nav-items">
+              {section.items.map(({ label, path, icon: Icon, end, badge }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  end={end}
+                  onClick={onNavigate}
+                  className={({ isActive }) => `portal-nav-link${isActive ? ' is-active' : ''}`}
+                >
+                  <Icon size={17} className="portal-nav-icon" aria-hidden="true" />
+                  <span className="portal-nav-label">{label}</span>
+                  {badge && <span className="portal-nav-badge">{badge}</span>}
+                </NavLink>
+              ))}
+            </div>
           </div>
         ))}
       </nav>
@@ -123,19 +132,21 @@ export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarP
               <span className="portal-status-beacon-ping" />
               <span className="portal-status-beacon-core" />
             </span>
-            <span className="portal-status-label">Fleet Radar Active</span>
+            <span className="portal-status-label">Fleet Radar</span>
           </div>
-          <span className="portal-status-meta">GPS Telemetry Live</span>
+          <span className="portal-status-tag">Active</span>
         </div>
 
         {/* Theme toggle */}
         <div className="portal-sidebar-theme-row">
-          <span className="portal-sidebar-theme-icon" aria-hidden="true">
-            {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} className="text-amber-400" />}
-          </span>
-          <span className="portal-sidebar-theme-label">
-            {theme === 'dark' ? 'Dark mode' : 'Light mode'}
-          </span>
+          <div className="portal-sidebar-theme-left">
+            <span className="portal-sidebar-theme-icon" aria-hidden="true">
+              {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} className="text-amber-400" />}
+            </span>
+            <span className="portal-sidebar-theme-label">
+              {theme === 'dark' ? 'Dark mode' : 'Light mode'}
+            </span>
+          </div>
           <button
             type="button"
             className="portal-theme-switch"
@@ -157,9 +168,9 @@ export function Sidebar({ onNavigate, onClose, onSignOut, signingOut }: SidebarP
             onClick={onSignOut}
           >
             {signingOut ? (
-              <LoaderCircle className="spinner" size={16} aria-hidden="true" />
+              <LoaderCircle className="spinner" size={15} aria-hidden="true" />
             ) : (
-              <LogOut size={16} aria-hidden="true" />
+              <LogOut size={15} aria-hidden="true" />
             )}
             <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
           </button>
