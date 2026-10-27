@@ -14,19 +14,19 @@ export const TaxInvoicesMetrics: React.FC<TaxInvoicesMetricsProps> = ({ metrics,
     })}`;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
       {/* Total Invoiced Value */}
       <div
         onClick={() => onFilterClick && onFilterClick('all')}
-        className={`bg-surface rounded-xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 transition-all ${
+        className={`bg-surface-container rounded-2xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 hover-lift transition-all select-none ${
           onFilterClick ? 'cursor-pointer hover:border-primary/50' : ''
         }`}
       >
-        <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
           <span className="material-symbols-outlined text-[24px]">receipt_long</span>
         </div>
         <div className="min-w-0">
-          <p className="font-label-sm text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          <p className="font-label-sm text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
             Total Invoiced
           </p>
           <p className="font-headline-md text-xl sm:text-2xl font-bold text-on-surface truncate font-mono mt-0.5">
@@ -41,21 +41,21 @@ export const TaxInvoicesMetrics: React.FC<TaxInvoicesMetricsProps> = ({ metrics,
       {/* Awaiting Payment Verification */}
       <div
         onClick={() => onFilterClick && onFilterClick('in_progress')}
-        className={`bg-surface rounded-xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 transition-all ${
+        className={`bg-surface-container rounded-2xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 hover-lift transition-all select-none ${
           onFilterClick ? 'cursor-pointer hover:border-amber-500' : ''
         } ${metrics.pending_verification_count > 0 ? 'ring-2 ring-amber-500/30' : ''}`}
       >
         <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs ${
             metrics.pending_verification_count > 0
-              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 animate-pulse'
-              : 'bg-surface-variant text-on-surface-variant'
+              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+              : 'bg-surface-container-high text-on-surface-variant border-border/60'
           }`}
         >
           <span className="material-symbols-outlined text-[24px]">verified_user</span>
         </div>
         <div className="min-w-0">
-          <p className="font-label-sm text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          <p className="font-label-sm text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
             Awaiting Verification
           </p>
           <p
@@ -76,18 +76,18 @@ export const TaxInvoicesMetrics: React.FC<TaxInvoicesMetricsProps> = ({ metrics,
       {/* Paid & Reconciled */}
       <div
         onClick={() => onFilterClick && onFilterClick('paid')}
-        className={`bg-surface rounded-xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 transition-all ${
-          onFilterClick ? 'cursor-pointer hover:border-teal-500' : ''
+        className={`bg-surface-container rounded-2xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 hover-lift transition-all select-none ${
+          onFilterClick ? 'cursor-pointer hover:border-emerald-500' : ''
         }`}
       >
-        <div className="w-12 h-12 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-xs">
           <span className="material-symbols-outlined text-[24px]">task_alt</span>
         </div>
         <div className="min-w-0">
-          <p className="font-label-sm text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          <p className="font-label-sm text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
             Paid & Settled
           </p>
-          <p className="font-headline-md text-xl sm:text-2xl font-bold text-teal-600 dark:text-teal-400 truncate mt-0.5">
+          <p className="font-headline-md text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
             {metrics.paid_count} Invoices
           </p>
           <p className="text-[11px] text-on-surface-variant font-medium mt-0.5">
@@ -99,15 +99,15 @@ export const TaxInvoicesMetrics: React.FC<TaxInvoicesMetricsProps> = ({ metrics,
       {/* Pending / Overdue */}
       <div
         onClick={() => onFilterClick && onFilterClick('pending')}
-        className={`bg-surface rounded-xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 transition-all ${
-          onFilterClick ? 'cursor-pointer hover:border-error/50' : ''
+        className={`bg-surface-container rounded-2xl p-4 sm:p-5 border border-border shadow-xs flex items-center gap-4 hover-lift transition-all select-none ${
+          onFilterClick ? 'cursor-pointer hover:border-rose-500/50' : ''
         }`}
       >
         <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+          className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs ${
             metrics.overdue_count > 0
-              ? 'bg-error-container text-on-error-container'
-              : 'bg-surface-variant text-on-surface-variant'
+              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
+              : 'bg-surface-container-high text-on-surface-variant border-border/60'
           }`}
         >
           <span className="material-symbols-outlined text-[24px]">
@@ -115,13 +115,13 @@ export const TaxInvoicesMetrics: React.FC<TaxInvoicesMetricsProps> = ({ metrics,
           </span>
         </div>
         <div className="min-w-0">
-          <p className="font-label-sm text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          <p className="font-label-sm text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
             Pending / Overdue
           </p>
           <p className="font-headline-md text-xl sm:text-2xl font-bold text-on-surface truncate mt-0.5">
             {metrics.pending_count} Pending
             {metrics.overdue_count > 0 && (
-              <span className="text-xs text-error font-semibold ml-1.5">
+              <span className="text-xs text-rose-600 dark:text-rose-400 font-semibold ml-1.5">
                 ({metrics.overdue_count} Overdue)
               </span>
             )}

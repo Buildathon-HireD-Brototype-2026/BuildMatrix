@@ -9,6 +9,7 @@ import {
   ActiveTripsTable,
   RecentActivityFeed,
   PendingOrdersQueueCard,
+  DashboardSkeleton,
   dashboardApi,
   AdminDashboardData,
 } from '../index';
@@ -45,8 +46,20 @@ export const DashboardPage: React.FC = () => {
   const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
   const currentPeriod = `${monthName} 1 – ${monthName} ${lastDay}, ${year}`;
 
+  // World-class Shimmering Skeleton on Initial Loading
+  if (isLoading) {
+    return <DashboardSkeleton currentPeriod={currentPeriod} />;
+  }
+
   return (
     <PageContainer maxWidthClass="w-full max-w-full">
+      {/* Active Sync Scanning Indicator */}
+      {isRefreshing && (
+        <div className="relative -mt-2 sm:-mt-4 mb-3 sm:mb-4 overflow-hidden rounded-full h-1 bg-surface-container-high/60">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary via-indigo-500 to-sky-400 admin-skeleton-shimmer" />
+        </div>
+      )}
+
       {/* Header & Dynamic Reporting Period Badge */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
         <div className="flex flex-col gap-1">
@@ -64,7 +77,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="w-full sm:w-auto inline-flex items-center gap-2 px-3.5 h-10 rounded-xl bg-surface-container text-on-surface-variant text-xs sm:text-[13px] font-medium border border-border shadow-sm shrink-0">
+          <div className="w-full sm:w-auto inline-flex items-center gap-2 px-3.5 h-10 rounded-xl bg-surface-container text-on-surface-variant text-xs sm:text-[13px] font-medium border border-border shadow-xs shrink-0">
             <span className="material-symbols-outlined text-[18px] text-primary">
               calendar_today
             </span>
@@ -82,7 +95,7 @@ export const DashboardPage: React.FC = () => {
           <Button
             variant="outline"
             size="md"
-            className="h-10 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border-border hover:bg-surface-container-high shadow-sm shrink-0"
+            className="h-10 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border-border hover:bg-surface-container-high shadow-xs shrink-0"
             leftIcon={
               <span
                 className={`material-symbols-outlined text-[18px] ${
@@ -93,7 +106,7 @@ export const DashboardPage: React.FC = () => {
               </span>
             }
             onClick={() => loadDashboard(true)}
-            disabled={isRefreshing || isLoading}
+            disabled={isRefreshing}
             title="Refresh live telemetry"
           >
             <span className="hidden sm:inline">{isRefreshing ? 'Syncing...' : 'Sync Radar'}</span>
@@ -106,7 +119,7 @@ export const DashboardPage: React.FC = () => {
         {/* KPI 1: Active In-Transit Trips */}
         <KpiCard
           title="Active In-Transit Trips"
-          value={isLoading ? '—' : data?.activeTripsCount ?? 0}
+          value={data?.activeTripsCount ?? 0}
           subtitle="Real-time ongoing fleet dispatches"
           icon="local_shipping"
           iconContainerClass="bg-primary-container text-on-primary-container"
@@ -121,7 +134,7 @@ export const DashboardPage: React.FC = () => {
         {/* KPI 2: Pending Orders Inbox */}
         <KpiCard
           title="Pending Orders Inbox"
-          value={isLoading ? '—' : data?.pendingOrdersCount ?? 0}
+          value={data?.pendingOrdersCount ?? 0}
           subtitle="Awaiting dispatcher review & fare"
           icon="assignment"
           iconContainerClass="bg-secondary-container text-on-secondary-container"
@@ -137,7 +150,7 @@ export const DashboardPage: React.FC = () => {
         {/* KPI 3: Available On-Duty Drivers */}
         <KpiCard
           title="Available On-Duty Drivers"
-          value={isLoading ? '—' : data?.availableDriversCount ?? 0}
+          value={data?.availableDriversCount ?? 0}
           subtitle="Ready for immediate assignment"
           icon="airline_seat_recline_normal"
           iconContainerClass="bg-tertiary-container text-on-tertiary-container"
@@ -153,7 +166,7 @@ export const DashboardPage: React.FC = () => {
         {/* KPI 4: Open Monthly Statements (INR ₹) */}
         <KpiCard
           title="Open Monthly Statements"
-          value={isLoading ? '—' : formatCurrency(data?.openStatementsAmount ?? 0)}
+          value={formatCurrency(data?.openStatementsAmount ?? 0)}
           subtitle="Current billing cycle unverified / draft"
           icon="receipt_long"
           iconContainerClass="bg-surface-container-high text-primary"
