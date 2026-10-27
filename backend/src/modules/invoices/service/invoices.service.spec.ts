@@ -445,7 +445,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       const [invoicePayload, lineItems] = (repository.createInvoice as jest.Mock).mock.calls[0];
       expect(invoicePayload.company_id).toBe(1);
       expect(invoicePayload.statement_id).toBe(101);
-      expect(invoicePayload.invoice_number).toMatch(/^INV-2026-\d{4}/);
+      expect(invoicePayload.invoice_number).toMatch(/^INV-2026-[A-Z0-9]{6}/);
       expect(invoicePayload.subtotal).toBe(50000.0);
       expect(invoicePayload.tax_amount).toBe(2500.0);
       expect(invoicePayload.total_amount).toBe(52500.0);

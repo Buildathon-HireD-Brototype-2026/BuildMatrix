@@ -11,6 +11,7 @@ import { MAX_FILE_SIZE } from '../../../config/upload.config';
 import { isAllowedExtension, isDangerousExtension, sanitizeOriginalFilename } from '../../../shared/utils/file-validation.util';
 import { SubmitPaymentProofDto, VerifyPaymentDto } from '../validation/invoices.dto';
 import { MailService } from '../../../shared/mail/mail.service';
+import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
 
 @Injectable()
 export class InvoicesService {
@@ -37,7 +38,7 @@ export class InvoicesService {
     return this.invoicesRepository.findAll();
   }
 
-  async getStatementById(id: number): Promise<MonthlyStatement> {
+  async getStatementById(id: number | string): Promise<MonthlyStatement> {
     const statement = await this.invoicesRepository.findById(id);
     if (!statement) {
       throw new NotFoundException({
@@ -55,15 +56,7 @@ export class InvoicesService {
 
   async getCompanyStatement(statementId: number | string, rawCompanyId: unknown): Promise<any> {
     const companyId = this.requireCompanyId(rawCompanyId);
-    const id = Number(statementId);
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: MESSAGES.INVOICES.NOT_FOUND,
-      });
-    }
-
-    const details = await this.invoicesRepository.findStatementDetails(id);
+    const details = await this.invoicesRepository.findStatementDetails(statementId);
     if (!details) {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
@@ -136,6 +129,7 @@ export class InvoicesService {
         if (stmt) {
           statement = {
             id: stmt.id,
+            statement_number: stmt.statement_number,
             month: stmt.month,
             year: stmt.year,
             status: stmt.status,
@@ -632,18 +626,16 @@ export class InvoicesService {
   }
 
   async generateUniqueInvoiceNumber(statement: MonthlyStatement): Promise<string> {
-    const baseNumber = `INV-${statement.year}-${String(statement.id).padStart(4, '0')}`;
-    const existing = await this.invoicesRepository.findInvoiceById(baseNumber);
-    if (!existing) {
-      return baseNumber;
+    const year = statement.year || new Date().getFullYear();
+    for (let attempts = 0; attempts < 10; attempts++) {
+      const code = generateReferenceCode('', 6);
+      const invoiceNumber = `INV-${year}-${code}`;
+      const existing = await this.invoicesRepository.findInvoiceById(invoiceNumber);
+      if (!existing) {
+        return invoiceNumber;
+      }
     }
-    const withMonth = `INV-${statement.year}${String(statement.month).padStart(2, '0')}-${String(statement.id).padStart(4, '0')}`;
-    const existingWithMonth = await this.invoicesRepository.findInvoiceById(withMonth);
-    if (!existingWithMonth) {
-      return withMonth;
-    }
-    const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `${baseNumber}-${randomSuffix}`;
+    return `INV-${year}-${Date.now().toString(36).toUpperCase()}`;
   }
 
   async autoGenerateInvoiceForStatement(statementId: number): Promise<Invoice | null> {
@@ -738,15 +730,8 @@ export class InvoicesService {
   }
 
   async publishStatement(statementId: number | string, adminUserId?: number): Promise<MonthlyStatement> {
-    const id = Number(statementId);
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: MESSAGES.INVOICES.NOT_FOUND,
-      });
-    }
-
-    const statement = await this.getStatementById(id);
+    const statement = await this.getStatementById(statementId);
+    const id = statement.id;
 
     // Rejection rule: Already published
     if (statement.status === 'published' || statement.status === 'sent') {

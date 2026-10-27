@@ -89,11 +89,17 @@ export class InvoicesController {
 
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `inline; filename="${originalFilename}"`);
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.sendFile(filePath);
   }
 
   @Get('tax-invoices/:invoiceId')
-  async getTaxInvoice(@Param('invoiceId') invoiceId: string) {
+  async getTaxInvoice(@Param('invoiceId') invoiceId: string, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     const data = await this.invoicesService.getTaxInvoiceById(invoiceId);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,

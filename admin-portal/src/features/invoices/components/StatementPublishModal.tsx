@@ -43,7 +43,7 @@ export const StatementPublishModal: React.FC<StatementPublishModalProps> = ({
     })}`;
 
   const periodLabel = `${MONTH_NAMES[statement.month] || statement.month} ${statement.year}`;
-  const refCode = `#STM-${String(statement.id).padStart(4, '0')}`;
+  const refCode = statement.statement_number || `#STM-${String(statement.id).padStart(4, '0')}`;
 
   const handlePublish = async () => {
     try {

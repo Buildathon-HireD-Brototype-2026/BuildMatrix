@@ -79,6 +79,7 @@ export function InvoiceDetailsPage() {
   const { invoiceId } = useParams<{ invoiceId: string }>();
   const [state, setState] = useState<InvoiceDetailsState>({ status: 'loading' });
   const [retryCount, setRetryCount] = useState(0);
+  const [lastUpdated, setLastUpdated] = useState<number>(() => Date.now());
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
   const [isReceiptLightboxOpen, setIsReceiptLightboxOpen] = useState(false);
@@ -98,7 +99,7 @@ export function InvoiceDetailsPage() {
     const controller = new AbortController();
     let isMounted = true;
 
-    setState({ status: 'loading' });
+    setState((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }));
 
     companyInvoicesService
       .getById(invoiceId, controller.signal)
@@ -264,11 +265,11 @@ export function InvoiceDetailsPage() {
 
   const handleViewReceipt = async () => {
     try {
-      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id);
+      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id, lastUpdated);
       setReceiptBlobUrl(blobUrl);
       setIsReceiptLightboxOpen(true);
     } catch {
-      window.open(companyInvoicesService.getReceiptUrl(invoice.id), '_blank');
+      window.open(companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated), '_blank');
     }
   };
 
@@ -278,9 +279,10 @@ export function InvoiceDetailsPage() {
       await companyInvoicesService.downloadReceipt(
         invoice.id,
         invoice.payment_receipt_name || `receipt-${invoice.invoice_number}.pdf`,
+        lastUpdated,
       );
     } catch {
-      window.open(companyInvoicesService.getReceiptUrl(invoice.id), '_blank');
+      window.open(companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated), '_blank');
     } finally {
       setIsDownloadingReceipt(false);
     }
@@ -394,10 +396,10 @@ export function InvoiceDetailsPage() {
             </div>
             <div>
               <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--on-surface)' }}>
-                Linked Monthly Settlement Statement #{invoice.statement_id}
+                Linked Monthly Settlement Statement {invoice.statement?.statement_number || `#${invoice.statement_id}`}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '2px' }}>
-                This formal tax invoice was generated from finalized monthly statement #{invoice.statement_id}
+                This formal tax invoice was generated from finalized monthly statement {invoice.statement?.statement_number || `#${invoice.statement_id}`}
               </div>
             </div>
           </div>
@@ -770,7 +772,7 @@ export function InvoiceDetailsPage() {
                     onKeyDown={(e) => (e.key === 'Enter' ? handleViewReceipt() : null)}
                   >
                     <img
-                      src={companyInvoicesService.getReceiptUrl(invoice.id)}
+                      src={companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated)}
                       alt="Bank Transaction Receipt"
                       className="billing-receipt-thumb-img"
                       onError={(e) => {
@@ -922,8 +924,11 @@ export function InvoiceDetailsPage() {
       <PaymentProofModal
         invoice={invoice}
         isOpen={isPaymentModalOpen}
+        lastUpdated={lastUpdated}
         onClose={() => setIsPaymentModalOpen(false)}
         onSuccess={(updated) => {
+          const freshTimestamp = Date.now();
+          setLastUpdated(freshTimestamp);
           setState({
             status: 'ready',
             invoice: {

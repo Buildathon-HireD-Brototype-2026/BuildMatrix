@@ -396,7 +396,7 @@ export function InvoicesPage() {
                         gap: '4px',
                       }}
                     >
-                      Linked to Statement #{inv.statement_id}
+                      Linked to {inv.statement_number ? `Statement ${inv.statement_number}` : `Statement #${inv.statement_id}`}
                     </Link>
                   )}
                   <Link

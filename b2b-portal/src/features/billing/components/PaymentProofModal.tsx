@@ -22,6 +22,7 @@ interface PaymentProofModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (updatedInvoice: CompanyInvoiceDetails) => void;
+  lastUpdated?: number;
 }
 
 export function PaymentProofModal({
@@ -29,6 +30,7 @@ export function PaymentProofModal({
   isOpen,
   onClose,
   onSuccess,
+  lastUpdated,
 }: PaymentProofModalProps) {
   const isRejected =
     (invoice.payment_status === 'pending' || invoice.payment_status === 'unpaid') &&
@@ -169,11 +171,11 @@ export function PaymentProofModal({
 
   const handleViewServerReceipt = async () => {
     try {
-      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id);
+      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id, lastUpdated);
       setServerReceiptBlobUrl(blobUrl);
       setLightboxOpen(true);
     } catch {
-      window.open(companyInvoicesService.getReceiptUrl(invoice.id), '_blank');
+      window.open(companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated), '_blank');
     }
   };
 
@@ -429,7 +431,7 @@ export function PaymentProofModal({
                           tabIndex={0}
                         >
                           <img
-                            src={companyInvoicesService.getReceiptUrl(invoice.id)}
+                            src={companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated)}
                             alt="Current Receipt"
                             className="payment-preview-img"
                             onError={(e) => {

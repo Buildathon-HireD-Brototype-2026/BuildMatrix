@@ -248,7 +248,7 @@ export function StatementDetailsPage() {
         <div>
           <div className="billing-details-title-row">
             <h1 className="billing-details-title">
-              Statement #{statement.id}
+              {statement.statement_number ? `Statement ${statement.statement_number}` : `Statement #${statement.id}`}
             </h1>
             <span className={`billing-badge billing-badge-${statement.status}`}>
               <CheckCircle2 size={13} />

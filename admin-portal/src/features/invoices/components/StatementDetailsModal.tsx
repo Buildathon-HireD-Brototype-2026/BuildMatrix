@@ -71,7 +71,7 @@ export const StatementDetailsModal: React.FC<StatementDetailsModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={details ? `Statement Dossier • ${MONTH_NAMES[details.month]} ${details.year}` : 'Statement Dossier'}
-      subtitle={details ? `Ref: #STM-${String(details.id).padStart(4, '0')} • ${details.company_name}` : ''}
+      subtitle={details ? `Ref: ${details.statement_number || `#STM-${String(details.id).padStart(4, '0')}`} • ${details.company_name}` : ''}
       titleIcon={
         <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
           <span className="material-symbols-outlined text-[20px]">receipt_long</span>
@@ -108,7 +108,7 @@ export const StatementDetailsModal: React.FC<StatementDetailsModalProps> = ({
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md">
-                  #STM-{String(details.id).padStart(4, '0')}
+                  {details.statement_number || `#STM-${String(details.id).padStart(4, '0')}`}
                 </span>
                 <h3 className="font-headline-sm text-lg sm:text-xl font-bold text-on-surface">
                   {details.company_name}

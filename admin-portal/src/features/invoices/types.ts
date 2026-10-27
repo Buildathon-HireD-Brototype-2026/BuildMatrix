@@ -9,6 +9,7 @@ export type StatementStatus =
 
 export interface MonthlyStatement {
   id: number;
+  statement_number?: string;
   company_id: number;
   company_name?: string;
   company_email?: string;
@@ -147,6 +148,7 @@ export interface TaxInvoice {
   id: number;
   invoice_number: string;
   statement_id?: number | null;
+  statement_number?: string;
   company_id: number;
   company_name?: string;
   company_email?: string;

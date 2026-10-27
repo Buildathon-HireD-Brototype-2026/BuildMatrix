@@ -370,7 +370,7 @@ export const InvoicesPage: React.FC = () => {
                           {MONTH_NAMES[stmt.month] || 'Statement Period'} {stmt.year || ''}
                         </div>
                         <div className="font-mono text-[11px] text-on-surface-variant mt-0.5">
-                          #STM-{stmt.id ? String(stmt.id).padStart(4, '0') : '0000'}
+                          {stmt.statement_number || `#STM-${stmt.id ? String(stmt.id).padStart(4, '0') : '0000'}`}
                         </div>
                       </td>
 

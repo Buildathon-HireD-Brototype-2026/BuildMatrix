@@ -352,7 +352,7 @@ export const TaxInvoicesPage: React.FC = () => {
                       <td className="py-3.5 px-4">
                         {inv.statement_id ? (
                           <span className="font-mono text-[11px] bg-surface-variant/60 text-on-surface px-2 py-0.5 rounded-md font-medium">
-                            #STM-{String(inv.statement_id).padStart(4, '0')}
+                            {inv.statement_number || `#STM-${String(inv.statement_id).padStart(4, '0')}`}
                           </span>
                         ) : (
                           <span className="text-[11px] text-on-surface-variant italic">Direct</span>

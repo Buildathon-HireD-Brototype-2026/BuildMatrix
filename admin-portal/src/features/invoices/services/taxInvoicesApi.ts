@@ -15,6 +15,7 @@ export class TaxInvoicesApi {
       id: Number(inv?.id ?? inv?._id ?? 0),
       invoice_number: inv?.invoice_number || inv?.invoiceNumber || `INV-${String(inv?.id || '').padStart(6, '0')}`,
       statement_id: inv?.statement_id ? Number(inv.statement_id) : null,
+      statement_number: inv?.statement_number || undefined,
       company_id: Number(inv?.company_id ?? 1),
       company_name: inv?.company_name || (inv?.company_id ? `Company #${inv.company_id}` : 'Corporate Partner'),
       company_email: inv?.company_email,
@@ -151,7 +152,7 @@ export class TaxInvoicesApi {
    */
   async getReceiptBlobUrl(invoiceId: string | number): Promise<{ url: string; contentType: string }> {
     const token = apiClient.getAuthToken();
-    const endpoint = `/api/v1/admin/invoices/tax-invoices/${invoiceId}/receipt`;
+    const endpoint = `/api/v1/admin/invoices/tax-invoices/${invoiceId}/receipt?_t=${Date.now()}`;
 
     const res = await fetch(endpoint, {
       headers: {
