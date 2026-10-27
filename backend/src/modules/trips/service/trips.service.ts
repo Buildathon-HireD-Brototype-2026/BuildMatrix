@@ -666,6 +666,27 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
     }
 
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'closed' with OTP verification`);
+
+    if (this.auditService && completed?.driver_id) {
+      await this.auditService.log({
+        userId: user?.id || user?.sub || null,
+        action: 'WALLET_TRIP_PAYOUT',
+        entityType: 'wallet',
+        entityId: Number(completed.driver_id),
+        previousValue: null,
+        newValue: {
+          amount: Number(driverShareAmount),
+          rate: appliedDriverRate,
+          platform_share: Number(platformShareAmount),
+        },
+        metadata: {
+          trip_id: Number(completed.id),
+          trip_number: completed.trip_number,
+          driver_id: Number(completed.driver_id),
+        },
+      });
+    }
+
     const enriched = await this.enrichTripUrls(completed);
     return this.sanitizeTripForUser(enriched, user)!;
   }
@@ -727,7 +748,7 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
     return this.getTripById(trip.id, user);
   }
 
-  async cancelTrip(id: number | string, reason?: string): Promise<Trip> {
+  async cancelTrip(id: number | string, reason?: string, user?: any): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'closed' || trip.status === 'completed') {
       throw new BadRequestException({
@@ -738,6 +759,22 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
 
     const cancelled = await this.tripsRepository.cancelTrip(trip.id, reason);
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'cancelled'`);
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: user?.id || user?.sub || null,
+        action: 'TRIP_CANCELLED',
+        entityType: 'trip',
+        entityId: Number(trip.id),
+        previousValue: { status: trip.status },
+        newValue: { status: 'cancelled' },
+        metadata: {
+          trip_number: trip.trip_number,
+          cancellation_reason: reason || null,
+        },
+      });
+    }
+
     return cancelled!;
   }
 

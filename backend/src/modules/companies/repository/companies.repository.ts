@@ -106,9 +106,12 @@ export class CompaniesRepository {
       fields.push(`driver_share_percent = $${idx++}`);
       values.push(data.driver_share_percent);
     }
-    if (data.company_share_percent !== undefined) {
+    const platformShare = data.platform_share_percent ?? data.company_share_percent;
+    if (platformShare !== undefined) {
+      fields.push(`platform_share_percent = $${idx++}`);
+      values.push(platformShare);
       fields.push(`company_share_percent = $${idx++}`);
-      values.push(data.company_share_percent);
+      values.push(platformShare);
     }
 
     if (fields.length === 0) {

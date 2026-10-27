@@ -213,8 +213,16 @@ export const router = createBrowserRouter([
             element: <LazyRoute component={DriversPage} />,
           },
           {
+            path: 'drivers/:id',
+            element: <LazyRoute component={DriversPage} />,
+          },
+          {
             path: 'drivers/:driverId/wallet',
             element: <LazyRoute component={WalletPage} />,
+          },
+          {
+            path: 'driver-wallet',
+            element: <Navigate to="/admin/wallet" replace />,
           },
           {
             path: 'kyc',

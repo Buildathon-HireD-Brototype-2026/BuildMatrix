@@ -39,15 +39,14 @@ export const createCompanySchema = z
       .regex(/[A-Za-z]/, 'Password must contain at least one letter.')
       .regex(/\d/, 'Password must contain at least one number.'),
     driver_share_percent: z
-      .number({ message: 'Driver share must be a valid number.' })
+      .number({ message: 'Driver share percentage is mandatory when adding a company.' })
       .min(0, 'Driver share must be at least 0%.')
-      .max(100, 'Driver share cannot exceed 100%.')
-      .default(30),
+      .max(100, 'Driver share cannot exceed 100%.'),
     platform_share_percent: z
-      .number({ message: 'Platform share must be a valid number.' })
+      .number({ message: 'Platform share percentage is mandatory when adding a company.' })
       .min(0, 'Platform share must be at least 0%.')
       .max(100, 'Platform share cannot exceed 100%.')
-      .default(70),
+      .optional(),
     company_share_percent: z
       .number({ message: 'Platform share must be a valid number.' })
       .min(0, 'Platform share must be at least 0%.')
@@ -56,8 +55,21 @@ export const createCompanySchema = z
   })
   .refine(
     (data) => {
-      const pShare = data.platform_share_percent ?? data.company_share_percent ?? 0;
-      const sum = (data.driver_share_percent ?? 0) + pShare;
+      const pShare = data.platform_share_percent ?? data.company_share_percent;
+      return pShare !== undefined && pShare !== null;
+    },
+    {
+      message: 'Platform share percentage is mandatory when adding a company.',
+      path: ['platform_share_percent'],
+    }
+  )
+  .refine(
+    (data) => {
+      const pShare = data.platform_share_percent ?? data.company_share_percent;
+      if (pShare === undefined || pShare === null || data.driver_share_percent === undefined || data.driver_share_percent === null) {
+        return true; // Already caught by individual field requirements
+      }
+      const sum = data.driver_share_percent + pShare;
       return Math.round(sum) === 100;
     },
     {

@@ -2,6 +2,7 @@ import {
   IsString, IsNotEmpty, IsEmail, IsOptional,
   IsNumber, Min, Max, IsIn, IsArray, IsBoolean,
   IsEnum, IsInt, Matches, MaxLength, MinLength,
+  ValidateIf,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { CompanyStatus } from "../model/companies.model";
@@ -55,17 +56,17 @@ export class CreateCompanyDto {
   @IsIn(["onboarding", "under_review", "verified", "active", "inactive", "suspended"])
   status?: CompanyStatus;
 
-  @ApiPropertyOptional({
-    description: "Driver revenue share percentage (0-100). Must sum to 100 with company_share_percent.",
+  @ApiProperty({
+    description: "Driver revenue share percentage (0-100). Must sum to 100 with platform_share_percent.",
     example: 30,
     minimum: 0,
     maximum: 100,
   })
-  @IsOptional()
+  @IsNotEmpty({ message: "driver_share_percent is mandatory when adding a company." })
   @IsNumber()
   @Min(0)
   @Max(100)
-  driver_share_percent?: number;
+  driver_share_percent: number;
 
   @ApiPropertyOptional({
     description: "Platform revenue share percentage (0-100). Must sum to 100 with driver_share_percent.",
@@ -73,7 +74,8 @@ export class CreateCompanyDto {
     minimum: 0,
     maximum: 100,
   })
-  @IsOptional()
+  @ValidateIf((o) => o.company_share_percent === undefined || o.platform_share_percent !== undefined)
+  @IsNotEmpty({ message: "platform_share_percent is mandatory when adding a company." })
   @IsNumber()
   @Min(0)
   @Max(100)
