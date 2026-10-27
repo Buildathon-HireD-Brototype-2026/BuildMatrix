@@ -15,7 +15,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="flex flex-col gap-1.5 w-full">
         {label && (
-          <label htmlFor={inputId} className="font-label-md text-label-md text-on-surface-variant">
+          <label htmlFor={inputId} className="font-label-md text-xs sm:text-[13px] font-semibold text-on-surface-variant">
             {label}
           </label>
         )}
@@ -28,10 +28,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             id={inputId}
             ref={ref}
-            className={`w-full h-10 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary ${
+            className={`w-full h-10 bg-surface-container rounded-xl text-on-surface placeholder:text-outline font-body-sm text-xs sm:text-sm transition-all border border-border shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 ${
               leftIcon ? 'pl-9' : 'px-3.5'
             } ${rightIcon ? 'pr-9' : 'px-3.5'} ${
-              error ? 'border-error focus:border-error focus:ring-error' : ''
+              error ? 'border-error focus:border-error focus:ring-error/20' : ''
             } ${className}`}
             {...props}
           />
@@ -42,9 +42,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <span className="font-label-sm text-label-sm text-error">{error}</span>
+          <span className="font-label-sm text-[11px] font-medium text-error flex items-center gap-1">
+            <span className="material-symbols-outlined text-[13px]">error</span>
+            {error}
+          </span>
         ) : helperText ? (
-          <span className="font-label-sm text-label-sm text-on-surface-variant">{helperText}</span>
+          <span className="font-label-sm text-[11px] text-on-surface-variant">{helperText}</span>
         ) : null}
       </div>
     );
