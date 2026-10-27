@@ -1,15 +1,19 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { WalletRepository } from '../repository/wallet.repository';
 import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto, AdminDebitWalletDto, AdminAdjustWalletDto } from '../validation/wallet.dto';
 import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { AuditService } from '../../../shared/audit/audit.service';
 
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
 
-  constructor(private readonly walletRepository: WalletRepository) {}
+  constructor(
+    private readonly walletRepository: WalletRepository,
+    @Optional() private readonly auditService?: AuditService,
+  ) {}
 
   async resolveDriverId(userIdOrDriverId: number | string): Promise<number | null> {
     const numericId = Number(userIdOrDriverId);
@@ -162,6 +166,35 @@ export class WalletService {
     this.logger.log(
       `[Wallet Audit] Admin #${adminUser.id} (${adminUser.name || 'Admin'}) issued manual ${type} of ₹${amount} to Driver #${driverId} (Category: ${dto.category}, Ref: ${referenceId})`,
     );
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminUser.id ? Number(adminUser.id) : null,
+        action: 'WALLET_MANUAL_ADJUSTMENT',
+        entityType: 'wallet',
+        entityId: Number(wallet.id),
+        previousValue: {
+          balance: Number(wallet.balance) || 0,
+        },
+        newValue: {
+          balance: Number(transaction?.balance_after ?? 0),
+          amount,
+          type,
+          category: dto.category,
+        },
+        metadata: {
+          driver_id: driverId,
+          driver_name: wallet.driver_name || null,
+          reference_id: referenceId,
+          reason: dto.reason,
+          category: dto.category,
+          trip_id: tripId || null,
+          admin_name: adminUser.name || null,
+          admin_email: adminUser.email || null,
+        },
+        ipAddress: auditMeta?.ipAddress || null,
+      });
+    }
 
     return transaction;
   }

@@ -24,6 +24,9 @@ export interface AuditLogsResponse {
   tripCount: number;
   orderCount: number;
   companyCount?: number;
+  walletCount?: number;
+  driverCount?: number;
+  systemCount?: number;
 }
 
 function formatTimeAgo(dateString?: string | null): string {
@@ -440,7 +443,7 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
   const actor = entry.user_name || entry.user_email || (entry.user_id ? `Admin #${entry.user_id}` : 'Admin System');
 
   let title = entry.action ? entry.action.replace(/_/g, ' ') : 'Audit Event';
-  let category: 'statement' | 'trip' | 'order' | 'driver' | 'company' = 'trip';
+  let category: 'statement' | 'trip' | 'order' | 'driver' | 'company' | 'wallet' | 'system' = 'trip';
   let icon = 'manage_search';
   let iconBgClass = 'bg-surface-container-high border-border';
   let iconColorClass = 'text-primary';
@@ -555,6 +558,155 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       fullDescription = `${actor} rejected statement ${referenceNumber}.${entry.metadata?.reason || entry.metadata?.notes ? ` Reason: ${entry.metadata.reason || entry.metadata.notes}` : ''}`;
       break;
     }
+    case 'WALLET_MANUAL_ADJUSTMENT': {
+      category = 'wallet';
+      const isDebit = entry.new_value?.type === 'debit';
+      title = isDebit ? 'Manual Wallet Debit' : 'Manual Wallet Credit';
+      icon = 'account_balance_wallet';
+      iconBgClass = isDebit ? 'bg-amber-500/10 border-amber-500/20' : 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = isDebit ? 'text-amber-500' : 'text-emerald-500';
+      metaHighlight = isDebit ? 'WALLET DEBIT' : 'WALLET CREDIT';
+      metaBadgeVariant = isDebit ? 'warning' : 'success';
+      const targetDriverId = entry.metadata?.driver_id ?? (entry.entity_type === 'driver' ? entry.entity_id : undefined);
+      linkTo = targetDriverId ? `/admin/wallet?driverId=${targetDriverId}` : '/admin/wallet';
+      actionLabel = 'Inspect Wallet';
+      referenceNumber = entry.metadata?.reference_id || `#WLT-${entry.entity_id}`;
+      const driverLabel = entry.metadata?.driver_name
+        ? `${entry.metadata.driver_name} (ID #${entry.metadata?.driver_id})`
+        : `Driver #${entry.metadata?.driver_id || entry.entity_id}`;
+      const amt = Number(entry.new_value?.amount || 0).toLocaleString('en-IN');
+      description = `Manual ${entry.new_value?.type || 'adjustment'} of ₹${amt} applied to ${driverLabel}. Category: ${entry.new_value?.category || 'Adjustment'}.`;
+      fullDescription = `${actor} issued manual ${entry.new_value?.type || 'adjustment'} of ₹${amt} to ${driverLabel}.${entry.metadata?.reason ? ` Reason: ${entry.metadata.reason}` : ''} (Balance: ₹${Number(entry.previous_value?.balance || 0).toLocaleString('en-IN')} → ₹${Number(entry.new_value?.balance || 0).toLocaleString('en-IN')}).`;
+      break;
+    }
+    case 'WALLET_TRIP_PAYOUT': {
+      category = 'wallet';
+      title = 'Trip Earnings Credited';
+      icon = 'payments';
+      iconBgClass = 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = 'text-emerald-500';
+      metaHighlight = 'TRIP PAYOUT';
+      metaBadgeVariant = 'success';
+      const targetDriverId = entry.metadata?.driver_id ?? (entry.entity_type === 'driver' ? entry.entity_id : undefined);
+      linkTo = targetDriverId ? `/admin/wallet?driverId=${targetDriverId}` : '/admin/wallet';
+      actionLabel = 'Inspect Wallet';
+      referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.metadata?.trip_id || entry.entity_id}`;
+      const payoutAmt = Number(entry.new_value?.amount || 0).toLocaleString('en-IN');
+      description = `Credited ₹${payoutAmt} earnings to Driver #${entry.metadata?.driver_id || entry.entity_id} for ${referenceNumber}.`;
+      fullDescription = `Automated trip payout of ₹${payoutAmt} (${entry.new_value?.rate || 0}% driver share) credited to Driver #${entry.metadata?.driver_id || entry.entity_id} for ${referenceNumber}.`;
+      break;
+    }
+    case 'DRIVER_KYC_VERIFIED': {
+      category = 'driver';
+      title = 'Driver KYC Approved';
+      icon = 'verified_user';
+      iconBgClass = 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = 'text-emerald-500';
+      metaHighlight = 'KYC APPROVED';
+      metaBadgeVariant = 'success';
+      linkTo = `/admin/drivers/${entry.entity_id}`;
+      actionLabel = 'View Dossier';
+      referenceNumber = `#DRV-${entry.entity_id}`;
+      const dName = entry.metadata?.driver_name || `Driver #${entry.entity_id}`;
+      description = `Approved onboarding & KYC compliance documents for ${dName}.`;
+      fullDescription = `${actor} approved KYC compliance documents and activated driver profile for ${dName}.`;
+      break;
+    }
+    case 'DRIVER_KYC_REJECTED': {
+      category = 'driver';
+      title = 'Driver KYC Rejected';
+      icon = 'person_off';
+      iconBgClass = 'bg-rose-500/10 border-rose-500/20';
+      iconColorClass = 'text-rose-500';
+      metaHighlight = 'KYC REJECTED';
+      metaBadgeVariant = 'warning';
+      linkTo = `/admin/drivers/${entry.entity_id}`;
+      actionLabel = 'View Dossier';
+      referenceNumber = `#DRV-${entry.entity_id}`;
+      const dName = entry.metadata?.driver_name || `Driver #${entry.entity_id}`;
+      description = `Rejected KYC verification for ${dName}.`;
+      fullDescription = `${actor} rejected KYC verification for ${dName}.${entry.metadata?.rejection_reason ? ` Reason: ${entry.metadata.rejection_reason}` : ''}`;
+      break;
+    }
+    case 'DRIVER_STATUS_CHANGED': {
+      category = 'driver';
+      const isBlocked = entry.new_value?.status === 'blocked';
+      title = isBlocked ? 'Driver Suspended / Blocked' : 'Driver Activated';
+      icon = isBlocked ? 'block' : 'check_circle';
+      iconBgClass = isBlocked ? 'bg-rose-500/10 border-rose-500/20' : 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = isBlocked ? 'text-rose-500' : 'text-emerald-500';
+      metaHighlight = isBlocked ? 'BLOCKED' : 'ACTIVE';
+      metaBadgeVariant = isBlocked ? 'warning' : 'success';
+      linkTo = `/admin/drivers/${entry.entity_id}`;
+      actionLabel = 'Inspect Driver';
+      referenceNumber = `#DRV-${entry.entity_id}`;
+      const dName = entry.metadata?.driver_name || `Driver #${entry.entity_id}`;
+      description = `Driver account status updated to ${entry.new_value?.status}.`;
+      fullDescription = `${actor} updated status of ${dName} to ${entry.new_value?.status}.${entry.metadata?.reason ? ` Reason: ${entry.metadata.reason}` : ''}`;
+      break;
+    }
+    case 'ORDER_REJECTED': {
+      category = 'order';
+      title = 'Order Rejected';
+      icon = 'cancel';
+      iconBgClass = 'bg-rose-500/10 border-rose-500/20';
+      iconColorClass = 'text-rose-500';
+      metaHighlight = 'ORDER REJECTED';
+      metaBadgeVariant = 'warning';
+      linkTo = `/admin/orders/${entry.entity_id}`;
+      actionLabel = 'Inspect Order';
+      referenceNumber = `#ORD-${entry.entity_id}`;
+      description = `Order rejected by dispatch compliance.`;
+      fullDescription = `${actor} rejected order ${referenceNumber}.${entry.metadata?.rejection_reason ? ` Reason: ${entry.metadata.rejection_reason}` : ''}`;
+      break;
+    }
+    case 'TRIP_CANCELLED': {
+      category = 'trip';
+      title = 'Trip Cancelled';
+      icon = 'cancel';
+      iconBgClass = 'bg-rose-500/10 border-rose-500/20';
+      iconColorClass = 'text-rose-500';
+      metaHighlight = 'TRIP CANCELLED';
+      metaBadgeVariant = 'warning';
+      linkTo = `/admin/trips/${entry.entity_id}`;
+      actionLabel = 'Inspect Trip';
+      referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.entity_id}`;
+      description = `Trip dispatch cancelled.`;
+      fullDescription = `${actor} cancelled trip ${referenceNumber}.${entry.metadata?.cancellation_reason ? ` Reason: ${entry.metadata.cancellation_reason}` : ''}`;
+      break;
+    }
+    case 'COMPANY_STATUS_CHANGED': {
+      category = 'company';
+      const isSuspended = entry.new_value?.status === 'suspended' || entry.new_value?.status === 'inactive';
+      title = isSuspended ? 'Partner Company Suspended' : 'Partner Company Activated';
+      icon = isSuspended ? 'domain_disabled' : 'domain_verification';
+      iconBgClass = isSuspended ? 'bg-rose-500/10 border-rose-500/20' : 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = isSuspended ? 'text-rose-500' : 'text-emerald-500';
+      metaHighlight = isSuspended ? 'SUSPENDED' : 'ACTIVE';
+      metaBadgeVariant = isSuspended ? 'warning' : 'success';
+      linkTo = `/admin/companies/${entry.entity_id}`;
+      actionLabel = 'View Company';
+      referenceNumber = `#CMP-${entry.entity_id}`;
+      const cName = entry.metadata?.company_name || `Company #${entry.entity_id}`;
+      description = `Partner account status changed to ${entry.new_value?.status}.`;
+      fullDescription = `${actor} changed account status of ${cName} to ${entry.new_value?.status}.`;
+      break;
+    }
+    case 'SYSTEM_SETTINGS_UPDATED': {
+      category = 'system';
+      title = 'System Setting Modified';
+      icon = 'tune';
+      iconBgClass = 'bg-indigo-500/10 border-indigo-500/20';
+      iconColorClass = 'text-indigo-500';
+      metaHighlight = 'SYSTEM CONFIG';
+      metaBadgeVariant = 'info';
+      linkTo = '/admin/settings';
+      actionLabel = 'Review Settings';
+      referenceNumber = `CFG-${entry.metadata?.key || 'SETTING'}`;
+      description = `Updated setting '${entry.metadata?.key}'.`;
+      fullDescription = `${actor} updated system configuration parameter '${entry.metadata?.key}'.`;
+      break;
+    }
     default: {
       if (entry.entity_type === 'statement') {
         category = 'statement';
@@ -568,6 +720,16 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       } else if (entry.entity_type === 'order') {
         category = 'order';
         linkTo = `/admin/orders/${entry.entity_id}`;
+      } else if (entry.entity_type === 'wallet') {
+        category = 'wallet';
+        const targetDriverId = entry.metadata?.driver_id ?? (entry.entity_type === 'driver' ? entry.entity_id : undefined);
+        linkTo = targetDriverId ? `/admin/wallet?driverId=${targetDriverId}` : '/admin/wallet';
+      } else if (entry.entity_type === 'driver') {
+        category = 'driver';
+        linkTo = `/admin/drivers/${entry.entity_id}`;
+      } else if (entry.entity_type === 'settings') {
+        category = 'system';
+        linkTo = '/admin/settings';
       }
       break;
     }
@@ -656,6 +818,9 @@ export const dashboardApi = {
     const tripCount = events.filter((e) => e.category === 'trip' || e.category === 'driver').length;
     const orderCount = events.filter((e) => e.category === 'order').length;
     const companyCount = events.filter((e) => e.category === 'company').length;
+    const walletCount = events.filter((e) => e.category === 'wallet').length;
+    const driverCount = events.filter((e) => e.category === 'driver').length;
+    const systemCount = events.filter((e) => e.category === 'system').length;
 
     return {
       events,
@@ -664,6 +829,9 @@ export const dashboardApi = {
       tripCount,
       orderCount,
       companyCount,
+      walletCount,
+      driverCount,
+      systemCount,
     };
   },
 

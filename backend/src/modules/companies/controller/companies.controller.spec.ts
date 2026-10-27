@@ -106,6 +106,8 @@ describe('CompaniesController (BEA-003)', () => {
         contact_name: 'Capt. Verghese',
         email: 'verghese@maritime.com',
         phone: '+91 9845012345',
+        driver_share_percent: 30,
+        platform_share_percent: 70,
       };
       const res = await controller.createCompany(dto);
       expect(res.success).toBe(true);

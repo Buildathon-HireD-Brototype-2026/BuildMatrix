@@ -29,6 +29,7 @@ import {
 } from '../../../shared/utils/file-validation.util';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
 import { PushNotificationService } from '../../../shared/notifications/push.service';
+import { AuditService } from '../../../shared/audit/audit.service';
 
 @Injectable()
 export class DriversService {
@@ -38,6 +39,7 @@ export class DriversService {
     private readonly r2StorageService: R2StorageService,
     @Optional() private readonly geoService?: GeoService,
     @Optional() private readonly pushService?: PushNotificationService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   async getAllDrivers(status?: string, search?: string): Promise<any[]> {
@@ -569,6 +571,21 @@ export class DriversService {
     }
     const result = await this.driversRepository.adminApproveKyc(driverId, adminId);
 
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminId ? Number(adminId) : null,
+        action: 'DRIVER_KYC_VERIFIED',
+        entityType: 'driver',
+        entityId: Number(driverId),
+        previousValue: { kyc_status: dossier.kyc_status, status: dossier.status },
+        newValue: { kyc_status: 'approved', status: 'active' },
+        metadata: {
+          driver_name: dossier.name,
+          phone: dossier.phone,
+        },
+      });
+    }
+
     // Fire push notification (non-blocking)
     if (this.pushService && dossier.expo_push_token) {
       this.pushService
@@ -598,6 +615,23 @@ export class DriversService {
       dto.rejected_fields || [],
     );
 
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminId ? Number(adminId) : null,
+        action: 'DRIVER_KYC_REJECTED',
+        entityType: 'driver',
+        entityId: Number(driverId),
+        previousValue: { kyc_status: dossier.kyc_status },
+        newValue: { kyc_status: 'rejected', rejection_reason: finalReason },
+        metadata: {
+          driver_name: dossier.name,
+          phone: dossier.phone,
+          rejection_reason: finalReason,
+          rejected_fields: dto.rejected_fields || [],
+        },
+      });
+    }
+
     // Fire push notification (non-blocking)
     if (this.pushService && dossier.expo_push_token) {
       this.pushService
@@ -611,7 +645,7 @@ export class DriversService {
   /**
    * Admin: Block driver and immediately revoke active sessions
    */
-  async blockDriver(driverId: number, reason?: string) {
+  async blockDriver(driverId: number, reason?: string, adminId?: number) {
     const driver = await this.driversRepository.findById(driverId);
     if (!driver) {
       throw new NotFoundException({
@@ -619,13 +653,31 @@ export class DriversService {
         message: 'Driver profile not found',
       });
     }
-    return this.driversRepository.updateDriverStatus(driverId, 'blocked', reason);
+    const updated = await this.driversRepository.updateDriverStatus(driverId, 'blocked', reason);
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminId ? Number(adminId) : null,
+        action: 'DRIVER_STATUS_CHANGED',
+        entityType: 'driver',
+        entityId: Number(driverId),
+        previousValue: { status: driver.status },
+        newValue: { status: 'blocked', reason },
+        metadata: {
+          driver_name: (driver as any).name || null,
+          phone: (driver as any).phone || null,
+          reason,
+        },
+      });
+    }
+
+    return updated;
   }
 
   /**
    * Admin: Allow / unblock driver
    */
-  async allowDriver(driverId: number) {
+  async allowDriver(driverId: number, adminId?: number) {
     const driver = await this.driversRepository.findById(driverId);
     if (!driver) {
       throw new NotFoundException({
@@ -633,7 +685,24 @@ export class DriversService {
         message: 'Driver profile not found',
       });
     }
-    return this.driversRepository.updateDriverStatus(driverId, 'active');
+    const updated = await this.driversRepository.updateDriverStatus(driverId, 'active');
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminId ? Number(adminId) : null,
+        action: 'DRIVER_STATUS_CHANGED',
+        entityType: 'driver',
+        entityId: Number(driverId),
+        previousValue: { status: driver.status },
+        newValue: { status: 'active' },
+        metadata: {
+          driver_name: (driver as any).name || null,
+          phone: (driver as any).phone || null,
+        },
+      });
+    }
+
+    return updated;
   }
 
   /**

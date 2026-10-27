@@ -398,6 +398,8 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       await companiesService.createCompany({
         name: 'Apex Logistics Ltd',
         email: 'partner@apexlogistics.com',
+        driver_share_percent: 75,
+        platform_share_percent: 25,
         status: 'active',
       });
 
@@ -426,6 +428,8 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       await companiesService.createCompany({
         name: 'Apex Logistics Ltd',
         email: 'partner@apexlogistics.com',
+        driver_share_percent: 75,
+        platform_share_percent: 25,
         status: 'active',
       });
 
@@ -459,6 +463,8 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       await companiesService.createCompany({
         name: 'Apex Logistics Ltd',
         email: 'partner@apexlogistics.com',
+        driver_share_percent: 75,
+        platform_share_percent: 25,
         status: 'active',
       });
 

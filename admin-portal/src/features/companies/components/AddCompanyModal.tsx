@@ -131,8 +131,8 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
     e.preventDefault();
     setGeneralError(null);
 
-    const dShare = Number(driverShare);
-    const cShare = Number(companyShare);
+    const dShare = driverShare === '' || isNaN(Number(driverShare)) ? undefined : Number(driverShare);
+    const cShare = companyShare === '' || isNaN(Number(companyShare)) ? undefined : Number(companyShare);
 
     const formattedPhone = phoneDigits ? `+91 ${phoneDigits}` : '';
 
@@ -143,9 +143,9 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
       password: password.trim(),
       phone: formattedPhone,
       address: address.trim() || undefined,
-      driver_share_percent: isNaN(dShare) ? 0 : dShare,
-      platform_share_percent: isNaN(cShare) ? 0 : cShare,
-      company_share_percent: isNaN(cShare) ? 0 : cShare,
+      driver_share_percent: dShare,
+      platform_share_percent: cShare,
+      company_share_percent: cShare,
     };
 
     const validationResult = createCompanySchema.safeParse(payload);
@@ -472,7 +472,7 @@ export const AddCompanyModal: React.FC<AddCompanyModalProps> = ({
               max={100}
               value={companyShare}
               onChange={(e) => handleCompanyShareChange(e.target.value)}
-              error={fieldErrors.company_share_percent}
+              error={fieldErrors.platform_share_percent || fieldErrors.company_share_percent}
               leftIcon={<span className="material-symbols-outlined text-[18px]">domain</span>}
             />
           </div>

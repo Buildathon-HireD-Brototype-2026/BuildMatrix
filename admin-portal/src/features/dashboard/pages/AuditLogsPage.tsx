@@ -6,11 +6,14 @@ import { Button } from '../../../components/common/Button';
 import { Pagination } from '../../../components/common/Pagination';
 import { dashboardApi, AuditLogsResponse } from '../services/dashboardApi';
 
-type CategoryFilter = 'all' | 'company' | 'statement' | 'trip' | 'order';
+type CategoryFilter = 'all' | 'wallet' | 'company' | 'statement' | 'trip' | 'order' | 'driver' | 'system';
 
 function formatAuditValue(val: any): string {
   if (val === null || val === undefined) return 'None';
   if (typeof val === 'object') {
+    if ('balance' in val) {
+      return `₹${Number(val.balance).toLocaleString('en-IN')}`;
+    }
     if ('driver_share_percent' in val || 'platform_share_percent' in val) {
       return `Driver: ${val.driver_share_percent ?? 0}% | Platform: ${val.platform_share_percent ?? 0}%`;
     }
@@ -22,6 +25,9 @@ function formatAuditValue(val: any): string {
     }
     if ('status' in val) {
       return String(val.status);
+    }
+    if ('kyc_status' in val) {
+      return String(val.kyc_status);
     }
     return JSON.stringify(val);
   }
@@ -60,10 +66,13 @@ export const AuditLogsPage: React.FC = () => {
 
     return data.events.filter((item) => {
       // Category filter
+      if (activeCategory === 'wallet' && item.category !== 'wallet') return false;
       if (activeCategory === 'company' && item.category !== 'company') return false;
       if (activeCategory === 'statement' && item.category !== 'statement') return false;
       if (activeCategory === 'trip' && item.category !== 'trip' && item.category !== 'driver') return false;
+      if (activeCategory === 'driver' && item.category !== 'driver') return false;
       if (activeCategory === 'order' && item.category !== 'order') return false;
+      if (activeCategory === 'system' && item.category !== 'system') return false;
 
       // Status filter
       if (statusFilter !== 'all') {
@@ -224,7 +233,7 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 my-5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 my-5">
         <div className="p-4 rounded-2xl bg-surface-container border border-border flex items-center justify-between shadow-2xs">
           <div>
             <p className="text-xs text-on-surface-variant font-medium">Total Audit Events</p>
@@ -234,6 +243,18 @@ export const AuditLogsPage: React.FC = () => {
           </div>
           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
             <span className="material-symbols-outlined text-[20px]">manage_search</span>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-surface-container border border-border flex items-center justify-between shadow-2xs">
+          <div>
+            <p className="text-xs text-on-surface-variant font-medium">Wallet Adjustments</p>
+            <p className="text-xl sm:text-2xl font-bold text-on-surface font-telemetry-num mt-1">
+              {data?.walletCount ?? 0}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center">
+            <span className="material-symbols-outlined text-[20px]">account_balance_wallet</span>
           </div>
         </div>
 
@@ -295,7 +316,7 @@ export const AuditLogsPage: React.FC = () => {
           </span>
           <input
             type="text"
-            placeholder="Search by Reference ID (ORD-..., TRP-..., STM-...), Company, Driver, or Action..."
+            placeholder="Search by Reference ID (ORD-..., TRP-..., STM-..., WLT-...), Company, Driver, or Action..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-8 py-2 rounded-xl bg-surface-container-high border border-border text-on-surface placeholder:text-outline text-xs sm:text-[13px] focus:outline-none focus:border-primary transition-colors"
@@ -315,6 +336,7 @@ export const AuditLogsPage: React.FC = () => {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
           {[
             { id: 'all', label: 'All', count: data?.totalCount ?? 0 },
+            { id: 'wallet', label: 'Wallet', count: data?.walletCount ?? 0 },
             { id: 'company', label: 'Company Splits', count: data?.companyCount ?? 0 },
             { id: 'statement', label: 'Statements', count: data?.statementCount ?? 0 },
             { id: 'trip', label: 'Trips & Fleet', count: data?.tripCount ?? 0 },
@@ -352,12 +374,15 @@ export const AuditLogsPage: React.FC = () => {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-3 py-2 rounded-xl bg-surface-container-high border border-border text-on-surface text-xs font-semibold focus:outline-none focus:border-primary cursor-pointer"
           >
-            <option value="all">All Statuses</option>
+            <option value="all">All Types</option>
+            <option value="wallet">Wallet Adjustments</option>
             <option value="split">Split Adjusted</option>
             <option value="override">Fare Override</option>
             <option value="assigned">Assigned / Reassigned</option>
+            <option value="kyc">Driver KYC</option>
             <option value="verified">Verified</option>
             <option value="rejected">Rejected</option>
+            <option value="cancelled">Cancelled</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
             <option value="otp">OTP Verified</option>

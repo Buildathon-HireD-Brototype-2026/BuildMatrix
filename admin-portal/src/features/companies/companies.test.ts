@@ -141,4 +141,97 @@ describe('Company Validation & Password Generation Tests (Issue #53)', () => {
       assert.equal(result.success, false);
     });
   });
+
+  describe('Mandatory Company Payout Split Validation (Issue #64)', () => {
+    it('accepts valid 30% Driver / 70% Platform split', () => {
+      const result = createCompanySchema.safeParse({
+        ...baseValidPayload,
+        driver_share_percent: 30,
+        platform_share_percent: 70,
+      });
+      assert.equal(result.success, true);
+    });
+
+    it('accepts valid 25% Driver / 75% Platform split using company_share_percent alias', () => {
+      const { platform_share_percent, ...withoutPlatform } = baseValidPayload;
+      const result = createCompanySchema.safeParse({
+        ...withoutPlatform,
+        driver_share_percent: 25,
+        company_share_percent: 75,
+      });
+      assert.equal(result.success, true);
+    });
+
+    it('rejects missing driver_share_percent', () => {
+      const { driver_share_percent, ...withoutDriver } = baseValidPayload;
+      const result = createCompanySchema.safeParse(withoutDriver);
+      assert.equal(result.success, false);
+      if (!result.success) {
+        const hasDriverErr = result.error.issues.some(
+          (issue) => issue.path.includes('driver_share_percent')
+        );
+        assert.equal(hasDriverErr, true);
+      }
+    });
+
+    it('rejects missing platform_share_percent and company_share_percent', () => {
+      const { platform_share_percent, company_share_percent, ...withoutPlatform } = baseValidPayload as any;
+      const result = createCompanySchema.safeParse(withoutPlatform);
+      assert.equal(result.success, false);
+      if (!result.success) {
+        const hasPlatformErr = result.error.issues.some(
+          (issue) => issue.path.includes('platform_share_percent')
+        );
+        assert.equal(hasPlatformErr, true);
+      }
+    });
+
+    it('rejects split summing to less than 100 (e.g. 30/60 = 90)', () => {
+      const result = createCompanySchema.safeParse({
+        ...baseValidPayload,
+        driver_share_percent: 30,
+        platform_share_percent: 60,
+      });
+      assert.equal(result.success, false);
+      if (!result.success) {
+        const hasSplitErr = result.error.issues.some(
+          (issue) => issue.path.includes('split') && issue.message.includes('100%')
+        );
+        assert.equal(hasSplitErr, true);
+      }
+    });
+
+    it('rejects split summing to more than 100 (e.g. 50/60 = 110)', () => {
+      const result = createCompanySchema.safeParse({
+        ...baseValidPayload,
+        driver_share_percent: 50,
+        platform_share_percent: 60,
+      });
+      assert.equal(result.success, false);
+      if (!result.success) {
+        const hasSplitErr = result.error.issues.some(
+          (issue) => issue.path.includes('split') && issue.message.includes('100%')
+        );
+        assert.equal(hasSplitErr, true);
+      }
+    });
+
+    it('rejects negative driver share percentage', () => {
+      const result = createCompanySchema.safeParse({
+        ...baseValidPayload,
+        driver_share_percent: -10,
+        platform_share_percent: 110,
+      });
+      assert.equal(result.success, false);
+    });
+
+    it('rejects driver share percentage exceeding 100', () => {
+      const result = createCompanySchema.safeParse({
+        ...baseValidPayload,
+        driver_share_percent: 105,
+        platform_share_percent: -5,
+      });
+      assert.equal(result.success, false);
+    });
+  });
 });

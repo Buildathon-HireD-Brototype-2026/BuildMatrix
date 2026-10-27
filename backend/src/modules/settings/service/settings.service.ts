@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
+import { AuditService } from '../../../shared/audit/audit.service';
 
 export interface SystemSetting {
   key: string;
@@ -21,6 +22,8 @@ export class SettingsService {
     company_otp_verification_enabled: 'true',
     company_demo_otp: '123456',
   };
+
+  constructor(@Optional() private readonly auditService?: AuditService) {}
 
   /**
    * Fetch a setting value by key, with fallback default
@@ -81,7 +84,8 @@ export class SettingsService {
   /**
    * Update or set a system setting
    */
-  async setSetting(key: string, value: string, description?: string): Promise<SystemSetting> {
+  async setSetting(key: string, value: string, description?: string, adminUserId?: number): Promise<SystemSetting> {
+    const prev = this.cache[key];
     this.cache[key] = value;
     try {
       const query = `
@@ -94,6 +98,19 @@ export class SettingsService {
         RETURNING *;
       `;
       const res = await pool.query(query, [key, value, description || null]);
+
+      if (this.auditService && prev !== undefined && prev !== value) {
+        await this.auditService.log({
+          userId: adminUserId || null,
+          action: 'SYSTEM_SETTINGS_UPDATED',
+          entityType: 'settings',
+          entityId: 0,
+          previousValue: { [key]: prev },
+          newValue: { [key]: value },
+          metadata: { key, description },
+        });
+      }
+
       return res.rows[0] || { key, value };
     } catch (err) {
       console.warn(`[SettingsService] Could not persist setting '${key}' to DB:`, err);
