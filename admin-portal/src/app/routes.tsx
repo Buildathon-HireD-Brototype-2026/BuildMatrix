@@ -11,6 +11,9 @@ const LoginPage = React.lazy(() =>
 const DashboardPage = React.lazy(() =>
   import('../features/dashboard/pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
+const AuditLogsPage = React.lazy(() =>
+  import('../features/dashboard').then((m) => ({ default: m.AuditLogsPage }))
+);
 const CompaniesPage = React.lazy(() =>
   import('../features/companies').then((m) => ({ default: m.CompaniesPage }))
 );
@@ -192,6 +195,10 @@ export const router = createBrowserRouter([
           {
             path: 'dashboard',
             element: <LazyRoute component={DashboardPage} />,
+          },
+          {
+            path: 'audit-logs',
+            element: <LazyRoute component={AuditLogsPage} />,
           },
           {
             path: 'companies',

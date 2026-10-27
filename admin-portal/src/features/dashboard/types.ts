@@ -45,6 +45,7 @@ export interface ActivityEvent {
   id: string;
   title: string;
   description: string;
+  fullDescription?: string;
   timeAgo: string;
   timestamp?: number;
   icon: string;
@@ -57,6 +58,10 @@ export interface ActivityEvent {
   category?: 'statement' | 'trip' | 'order' | 'driver';
   companyName?: string;
   referenceNumber?: string;
+  actor?: string;
+  routeDetails?: string;
+  status?: string;
+  amount?: number;
 }
 
 export interface DashboardData {

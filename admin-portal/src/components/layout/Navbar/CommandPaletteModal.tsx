@@ -131,6 +131,15 @@ const COMMAND_ITEMS: CommandItem[] = [
     keywords: ['wallet', 'balance', 'credit', 'debit', 'transaction', 'recharge'],
   },
   {
+    id: 'audit-logs',
+    title: 'Operations Audit Log',
+    subtitle: 'Immutable event stream, dispatch transitions & administrative logs',
+    path: ADMIN_ROUTES.AUDIT_LOGS,
+    category: 'System',
+    icon: 'manage_search',
+    keywords: ['audit', 'logs', 'history', 'trail', 'telemetry', 'events', 'operations'],
+  },
+  {
     id: 'reports',
     title: 'Executive Reports & Analytics',
     subtitle: 'Comprehensive financial, operations & tax performance reports',
