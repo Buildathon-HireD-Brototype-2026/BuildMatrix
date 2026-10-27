@@ -738,6 +738,97 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       expect(mockPayrollRepo.createRecordWithClient).not.toHaveBeenCalled();
       expect(mockWalletService.creditWalletWithClient).not.toHaveBeenCalled();
     });
+
+    it('should reject invalid OTP when OTP does not match closing_otp and bypass is disabled', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+        closing_otp: '999999',
+      });
+
+      (mockOtpsService.verifyOtp as jest.Mock).mockRejectedValueOnce(
+        new BadRequestException('Invalid OTP code'),
+      );
+
+      const origEnv = process.env.ALLOW_OTP_BYPASS;
+      delete process.env.ALLOW_OTP_BYPASS;
+
+      try {
+        await expect(
+          service.closeTrip(101, {
+            otp: '123456',
+          }),
+        ).rejects.toThrow(BadRequestException);
+      } finally {
+        if (origEnv !== undefined) process.env.ALLOW_OTP_BYPASS = origEnv;
+      }
+    });
+
+    it('should reject 123456 bypass OTP in production environment even if allow_otp_bypass is true', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+        closing_otp: '999999',
+      });
+
+      (mockOtpsService.verifyOtp as jest.Mock).mockRejectedValueOnce(
+        new BadRequestException('Invalid OTP code'),
+      );
+
+      const origNodeEnv = process.env.NODE_ENV;
+      const origBypass = process.env.ALLOW_OTP_BYPASS;
+      process.env.NODE_ENV = 'production';
+      process.env.ALLOW_OTP_BYPASS = 'true';
+
+      try {
+        await expect(
+          service.closeTrip(101, {
+            otp: '123456',
+          }),
+        ).rejects.toThrow(BadRequestException);
+      } finally {
+        process.env.NODE_ENV = origNodeEnv;
+        if (origBypass !== undefined) {
+          process.env.ALLOW_OTP_BYPASS = origBypass;
+        } else {
+          delete process.env.ALLOW_OTP_BYPASS;
+        }
+      }
+    });
+
+    it('should permit 123456 bypass OTP in non-production when allow_otp_bypass is explicitly enabled', async () => {
+      jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+        ...mockTrip,
+        driver_id: 7,
+        status: 'ongoing',
+        closing_otp: '999999',
+      });
+
+      (mockOtpsService.verifyOtp as jest.Mock).mockRejectedValueOnce(
+        new BadRequestException('Invalid OTP code'),
+      );
+
+      const origNodeEnv = process.env.NODE_ENV;
+      const origBypass = process.env.ALLOW_OTP_BYPASS;
+      process.env.NODE_ENV = 'development';
+      process.env.ALLOW_OTP_BYPASS = 'true';
+
+      try {
+        const res = await service.closeTrip(101, {
+          otp: '123456',
+        });
+        expect(res.status).toBe('closed');
+      } finally {
+        process.env.NODE_ENV = origNodeEnv;
+        if (origBypass !== undefined) {
+          process.env.ALLOW_OTP_BYPASS = origBypass;
+        } else {
+          delete process.env.ALLOW_OTP_BYPASS;
+        }
+      }
+    });
   });
 
   describe('Trip Expenses with Mandatory Bill/Receipt Proof', () => {
