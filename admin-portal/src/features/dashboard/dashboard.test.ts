@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { dashboardApi } from './services/dashboardApi';
 import { apiClient } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatters';
+import { DashboardSkeleton } from './components/DashboardSkeleton';
 
 describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
   describe('Currency Localization & INR Formatting', () => {
@@ -193,6 +194,111 @@ describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
       } finally {
         apiClient.get = originalGet;
       }
+    });
+  });
+
+  describe('Operations Audit Log & Activity Stream (Issue #74)', () => {
+    it('fetches aggregated audit logs and provides category event counts', async () => {
+      const originalGet = apiClient.get;
+      apiClient.get = (async (endpoint: string) => {
+        if (endpoint === '/admin/trips') {
+          return {
+            data: [
+              {
+                id: 501,
+                trip_number: '#TRP-501',
+                company_name: 'Apex Logistics',
+                pickup_location: 'Kozhikode Port',
+                drop_location: 'Kannur DC',
+                driver_name: 'Rohith K',
+                status: 'ongoing',
+              },
+            ],
+          };
+        }
+        if (endpoint === '/admin/orders') {
+          return {
+            data: [
+              {
+                id: 601,
+                order_number: '#ORD-601',
+                company_name: 'ZappyVerse',
+                pickup_location: 'Kakkanchery',
+                drop_location: 'Kozhikode',
+                status: 'received',
+              },
+            ],
+          };
+        }
+        if (endpoint === '/admin/statements') {
+          return {
+            data: [
+              {
+                id: 701,
+                company_name: 'BROTCO',
+                month: 10,
+                year: 2026,
+                net_amount: 15000,
+                status: 'published',
+              },
+            ],
+          };
+        }
+        return { data: [] };
+      }) as any;
+
+      try {
+        const auditLogs = await dashboardApi.getAuditLogs();
+        assert.ok(auditLogs.events.length > 0);
+        assert.strictEqual(auditLogs.totalCount, 3);
+        assert.strictEqual(auditLogs.statementCount, 1);
+        assert.strictEqual(auditLogs.tripCount, 1);
+        assert.strictEqual(auditLogs.orderCount, 1);
+
+        // Verify individual events
+        const orderEvt = auditLogs.events.find((e) => e.category === 'order');
+        assert.ok(orderEvt);
+        assert.strictEqual(orderEvt.referenceNumber, '#ORD-601');
+        assert.strictEqual(orderEvt.linkTo, '/admin/orders/601');
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+
+    it('limits dashboard recent activities to 5 events for a clean compact preview', async () => {
+      const originalGet = apiClient.get;
+      apiClient.get = (async (endpoint: string) => {
+        if (endpoint === '/admin/trips') {
+          return {
+            data: Array.from({ length: 10 }, (_, i) => ({
+              id: 100 + i,
+              trip_number: `#TRP-${100 + i}`,
+              status: 'ongoing',
+            })),
+          };
+        }
+        return { data: [] };
+      }) as any;
+
+      try {
+        const data = await dashboardApi.getDashboardData();
+        // Should limit dashboard activities to at most 5
+        assert.ok(data.recentActivities.length <= 5);
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+  });
+
+  describe('Dashboard Loading Experience & Skeleton Fallback', () => {
+    it('exports DashboardSkeleton component function', () => {
+      assert.strictEqual(typeof DashboardSkeleton, 'function');
+    });
+
+    it('instantiates DashboardSkeleton element without error', () => {
+      const el = DashboardSkeleton({ currentPeriod: 'Oct 1 – Oct 31, 2026' });
+      assert.ok(el, 'Expected React element to be created');
+      assert.ok(typeof el === 'object', 'Expected element object');
     });
   });
 });

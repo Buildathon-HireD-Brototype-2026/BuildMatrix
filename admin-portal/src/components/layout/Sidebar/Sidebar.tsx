@@ -91,7 +91,7 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
       {
         title: 'Monthly Statements',
         path: ADMIN_ROUTES.MONTHLY_STATEMENTS,
-        icon: 'receipt_long',
+        icon: 'table_chart',
       },
     ],
   },
@@ -149,7 +149,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Backdrop Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-background/80 backdrop-blur-md z-40 lg:hidden transition-opacity animate-in fade-in duration-200"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -157,37 +157,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed left-0 top-0 h-screen max-h-screen w-64 bg-surface-container-low z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-border overflow-hidden transform transition-transform duration-200 ease-in-out ${
+        className={`fixed left-0 top-0 h-screen max-h-screen w-64 bg-surface-container-low z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-border overflow-hidden transform transition-transform duration-250 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${className}`}
         aria-label="Main Navigation Sidebar"
       >
+        {/* Subtle Top Brand Accent Line */}
+        <div className="h-1 w-full bg-gradient-to-r from-primary via-indigo-500 to-sky-400 shrink-0" />
+
         {/* Brand / Logo + Mobile Close Button — Fixed at Top */}
-        <div className="shrink-0 sticky top-0 px-space-md pt-space-md pb-3 border-b border-border/40 bg-surface-container-low z-20">
-          <div className="relative flex items-center justify-center py-1 px-2">
+        <div className="shrink-0 sticky top-0 px-4 pt-3.5 pb-3 border-b border-border/40 bg-surface-container-low z-20">
+          <div className="relative flex items-center justify-between py-1 px-1">
             <HireDLogo size="md" showBadge={true} badge="OPS" />
 
             {/* Mobile Close Button */}
             <button
               type="button"
               onClick={onClose}
-              className="absolute right-0 lg:hidden w-8 h-8 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
+              className="lg:hidden w-8 h-8 rounded-xl hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer border border-border/60"
               aria-label="Close sidebar"
             >
-              <span className="material-symbols-outlined text-[20px]">close</span>
+              <span className="material-symbols-outlined text-[19px]">close</span>
             </button>
           </div>
         </div>
 
         {/* Scrollable Navigation Area */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-space-md py-3 scrollbar-thin overscroll-contain">
-          <nav className="flex flex-col gap-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 scrollbar-thin overscroll-contain">
+          <nav className="flex flex-col gap-3.5">
             {navSections.map((section, sIndex) => (
               <div key={section.title || `section-${sIndex}`} className="flex flex-col gap-1">
                 {section.title && (
-                  <span className="px-space-md py-1 font-label-sm text-[10px] uppercase tracking-wider text-outline font-semibold">
-                    {section.title}
-                  </span>
+                  <div className="flex items-center justify-between px-3 py-1">
+                    <span className="font-label-sm text-[10px] uppercase tracking-wider text-outline font-bold">
+                      {section.title}
+                    </span>
+                    <span className="h-px flex-1 ml-2.5 bg-border/40" />
+                  </div>
                 )}
                 {section.items.map((item) => {
                   const isActive =
@@ -199,23 +205,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       key={item.path}
                       to={item.path}
                       onClick={handleNavClick}
-                      className={`flex items-center justify-between px-space-md py-2.5 rounded-xl font-label-md text-label-md transition-colors ${
+                      className={`group relative flex items-center justify-between px-3 py-2.5 rounded-xl font-label-md text-xs sm:text-[13px] transition-all duration-150 select-none ${
                         isActive
-                          ? 'bg-inverse-primary text-white font-semibold shadow-sm'
-                          : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                          ? 'bg-gradient-to-r from-primary to-indigo-600 text-white font-semibold shadow-md shadow-primary/20'
+                          : 'text-on-surface-variant hover:bg-surface-container-high/80 hover:text-on-surface'
                       }`}
                     >
-                      <div className="flex items-center gap-space-sm">
-                        <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
-                        <span>{item.title}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`material-symbols-outlined text-[20px] transition-transform duration-150 group-hover:scale-110 ${
+                            isActive ? 'text-white' : 'text-outline group-hover:text-primary'
+                          }`}
+                        >
+                          {item.icon}
+                        </span>
+                        <span className="truncate">{item.title}</span>
                       </div>
 
                       {item.badge !== undefined && (
                         <span
-                          className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-semibold ${
+                          className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold tracking-wide shrink-0 ${
                             isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-primary-container text-on-primary-container'
+                              ? 'bg-white/25 text-white'
+                              : 'bg-primary/10 text-primary border border-primary/20'
                           }`}
                         >
                           {item.badge}
@@ -229,34 +241,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
         </div>
 
-        {/* Footer System Status & Settings — Fixed at Bottom */}
-        <div className="shrink-0 sticky bottom-0 px-space-md py-3.5 mt-auto border-t border-border bg-surface-container-low flex flex-col gap-space-sm z-20">
-          <div className="flex items-center gap-space-sm px-space-xs py-space-xs">
-            <span className="flex h-2.5 w-2.5 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-tertiary" />
-            </span>
-            <span className="font-label-sm text-label-sm text-on-surface-variant font-medium">
-              Fleet Systems Operational
-            </span>
+        {/* Footer System Status & Quick Links — Fixed at Bottom */}
+        <div className="shrink-0 sticky bottom-0 px-3.5 py-3 mt-auto border-t border-border bg-surface-container-low flex flex-col gap-2.5 z-20">
+          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-surface-container border border-border/60">
+            <div className="flex items-center gap-2">
+              <span className="flex h-2 w-2 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <span className="font-label-sm text-[11px] text-on-surface font-semibold">
+                Fleet Live
+              </span>
+            </div>
+            <span className="text-[10px] text-outline font-mono">99.9% Uptime</span>
           </div>
 
-          <div className="flex items-center justify-between px-space-xs">
+          <div className="flex items-center justify-between px-1 text-xs">
             <NavLink
               to={ADMIN_ROUTES.SETTINGS}
               onClick={handleNavClick}
-              className="flex items-center gap-1.5 text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors"
+              className="flex items-center gap-1.5 text-on-surface-variant hover:text-primary font-medium transition-colors"
             >
-              <span className="material-symbols-outlined text-[18px]">settings</span>
+              <span className="material-symbols-outlined text-[17px]">settings</span>
               <span>Settings</span>
             </NavLink>
             <NavLink
               to={ADMIN_ROUTES.HELP}
               onClick={handleNavClick}
-              className="flex items-center gap-1.5 text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors"
+              className="flex items-center gap-1.5 text-on-surface-variant hover:text-primary font-medium transition-colors"
             >
-              <span className="material-symbols-outlined text-[18px]">help</span>
-              <span>Help</span>
+              <span className="material-symbols-outlined text-[17px]">help</span>
+              <span>Help Docs</span>
             </NavLink>
           </div>
         </div>

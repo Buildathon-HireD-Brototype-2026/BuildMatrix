@@ -172,7 +172,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
 
   const refCode = useMemo(() => {
     if (!details) return '';
-    return `#STM-${String(details.id).padStart(4, '0')}`;
+    return details.statement_number || `#STM-${String(details.id).padStart(4, '0')}`;
   }, [details]);
 
   const isPublished = details?.status === 'published';

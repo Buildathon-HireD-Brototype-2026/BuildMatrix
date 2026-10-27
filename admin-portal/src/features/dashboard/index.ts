@@ -6,4 +6,6 @@ export * from './components/TripStatusCard';
 export * from './components/ActiveTripsTable';
 export * from './components/RecentActivityFeed';
 export * from './components/PendingOrdersQueueCard';
+export * from './components/DashboardSkeleton';
 export * from './pages/DashboardPage';
+export * from './pages/AuditLogsPage';

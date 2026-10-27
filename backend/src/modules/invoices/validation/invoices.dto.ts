@@ -161,3 +161,13 @@ export class SubmitPaymentProofDto {
   @IsString()
   payment_notes?: string;
 }
+
+
+export class VerifyPaymentDto {
+  @IsEnum(['approve', 'reject'], { message: 'action must be either approve or reject' })
+  action: 'approve' | 'reject';
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}

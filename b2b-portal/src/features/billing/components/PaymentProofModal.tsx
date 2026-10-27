@@ -11,6 +11,7 @@ import {
   Eye,
   ExternalLink,
   Download,
+  RotateCcw,
 } from 'lucide-react';
 import { companyInvoicesService } from '../services/companyInvoices.service';
 import type { CompanyInvoiceDetails } from '../types';
@@ -21,6 +22,7 @@ interface PaymentProofModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (updatedInvoice: CompanyInvoiceDetails) => void;
+  lastUpdated?: number;
 }
 
 export function PaymentProofModal({
@@ -28,14 +30,24 @@ export function PaymentProofModal({
   isOpen,
   onClose,
   onSuccess,
+  lastUpdated,
 }: PaymentProofModalProps) {
+  const isRejected =
+    (invoice.payment_status === 'pending' || invoice.payment_status === 'unpaid') &&
+    Boolean(invoice.payment_notes && invoice.payment_reference);
+  const isPaymentSubmitted =
+    invoice.payment_status === 'payment_submitted' || invoice.payment_status === 'in_progress';
+
   const [utrNumber, setUtrNumber] = useState(invoice.payment_reference || '');
   const [paymentDate, setPaymentDate] = useState(
     invoice.payment_date
       ? String(invoice.payment_date).slice(0, 10)
       : new Date().toISOString().slice(0, 10),
   );
-  const [paymentNotes, setPaymentNotes] = useState(invoice.payment_notes || '');
+  // Do not prefill client remarks with admin's rejection notes
+  const [paymentNotes, setPaymentNotes] = useState(
+    isRejected ? '' : (invoice.payment_notes || ''),
+  );
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -67,6 +79,24 @@ export function PaymentProofModal({
       }
     };
   }, [serverReceiptBlobUrl]);
+
+  // Synchronize form inputs whenever modal opens or invoice details change
+  useEffect(() => {
+    if (!isOpen) {
+      setFile(null);
+      setError(null);
+      return;
+    }
+    setUtrNumber(invoice.payment_reference || '');
+    setPaymentDate(
+      invoice.payment_date
+        ? String(invoice.payment_date).slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+    );
+    setPaymentNotes(isRejected ? '' : (invoice.payment_notes || ''));
+    setFile(null);
+    setError(null);
+  }, [isOpen, invoice.id, invoice.payment_reference, invoice.payment_date, invoice.payment_notes, isRejected]);
 
   if (!isOpen) return null;
 
@@ -107,7 +137,7 @@ export function PaymentProofModal({
 
     const trimmedUtr = utrNumber.trim();
     if (!trimmedUtr) {
-      setError('Transaction UTR / Reference Number is required.');
+      setError('Transaction ID / Number is required.');
       return;
     }
     if (!paymentDate) {
@@ -141,11 +171,11 @@ export function PaymentProofModal({
 
   const handleViewServerReceipt = async () => {
     try {
-      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id);
+      const blobUrl = await companyInvoicesService.viewReceiptBlob(invoice.id, lastUpdated);
       setServerReceiptBlobUrl(blobUrl);
       setLightboxOpen(true);
     } catch {
-      window.open(companyInvoicesService.getReceiptUrl(invoice.id), '_blank');
+      window.open(companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated), '_blank');
     }
   };
 
@@ -179,10 +209,16 @@ export function PaymentProofModal({
           <div className="payment-modal-header">
             <div>
               <h2 id="modal-title" className="payment-modal-title">
-                Submit Payment Proof
+                {isRejected
+                  ? 'Resubmit Payment Proof'
+                  : isPaymentSubmitted
+                  ? 'Update Payment Proof'
+                  : 'Submit Payment Proof'}
               </h2>
               <p className="payment-modal-subtitle">
-                Record corporate offline transfer for Invoice <strong>{invoice.invoice_number}</strong> (Payable: <strong>{totalFormatted}</strong>)
+                {isRejected
+                  ? `Correct and resubmit bank remittance for Invoice ${invoice.invoice_number} (Payable: ${totalFormatted})`
+                  : `Record corporate offline transfer for Invoice ${invoice.invoice_number} (Payable: ${totalFormatted})`}
               </p>
             </div>
             <button
@@ -196,6 +232,34 @@ export function PaymentProofModal({
             </button>
           </div>
 
+          {isRejected && (
+            <div
+              style={{
+                margin: '14px 24px 0 24px',
+                background: 'color-mix(in srgb, #ef4444 10%, var(--surface))',
+                border: '1px solid color-mix(in srgb, #ef4444 35%, var(--border))',
+                borderRadius: '10px',
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+              }}
+            >
+              <AlertCircle size={20} style={{ color: '#ef4444', flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#ef4444' }}>
+                  Previous Submission Declined by Finance Administrator
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--on-surface)', marginTop: '4px' }}>
+                  <strong>Admin Reason: </strong>"{invoice.payment_notes}"
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
+                  Please verify that your Transaction ID / Number matches the bank counterfoil and upload a clearer receipt if requested.
+                </div>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className="payment-modal-error" role="alert">
               <AlertCircle size={18} style={{ flexShrink: 0 }} />
@@ -207,7 +271,7 @@ export function PaymentProofModal({
             <div className="payment-form-row">
               <div className="payment-form-group">
                 <label htmlFor="utr_number" className="payment-form-label">
-                  UTR / Reference Number <span className="required-star">*</span>
+                  Transaction ID / Number <span className="required-star">*</span>
                 </label>
                 <input
                   id="utr_number"
@@ -251,7 +315,10 @@ export function PaymentProofModal({
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg"
                 style={{ display: 'none' }}
-                onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                onChange={(e) => {
+                  handleFileSelect(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
                 disabled={submitting}
               />
 
@@ -364,7 +431,7 @@ export function PaymentProofModal({
                           tabIndex={0}
                         >
                           <img
-                            src={companyInvoicesService.getReceiptUrl(invoice.id)}
+                            src={companyInvoicesService.getReceiptUrl(invoice.id, lastUpdated)}
                             alt="Current Receipt"
                             className="payment-preview-img"
                             onError={(e) => {
@@ -468,13 +535,31 @@ export function PaymentProofModal({
               <button
                 type="submit"
                 className="company-orders-button"
-                style={{ background: 'var(--primary, #6366f1)', color: '#ffffff' }}
+                style={{
+                  background: isRejected ? '#ef4444' : 'var(--primary, #6366f1)',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                }}
                 disabled={submitting}
               >
                 {submitting ? (
                   <>
                     <Loader2 size={16} className="spin" />
-                    Submitting Payment Proof...
+                    {isRejected
+                      ? 'Resubmitting Proof...'
+                      : isPaymentSubmitted
+                      ? 'Updating Payment Proof...'
+                      : 'Submitting Payment Proof...'}
+                  </>
+                ) : isRejected ? (
+                  <>
+                    <RotateCcw size={16} />
+                    Resubmit for Verification
+                  </>
+                ) : isPaymentSubmitted ? (
+                  <>
+                    <CheckCircle2 size={16} />
+                    Update Payment Proof
                   </>
                 ) : (
                   <>
@@ -529,11 +614,21 @@ export function PaymentProofModal({
               </div>
             </div>
             <div className="billing-lightbox-body">
-              <img
-                src={filePreview || serverReceiptBlobUrl || ''}
-                alt="Document Full Preview"
-                className="billing-lightbox-img"
-              />
+              {file?.type === 'application/pdf' ||
+              /\.pdf$/i.test(file?.name || invoice.payment_receipt_name || '') ? (
+                <iframe
+                  src={filePreview || serverReceiptBlobUrl || ''}
+                  title="Document Preview"
+                  className="billing-lightbox-img"
+                  style={{ width: '100%', minHeight: '480px', border: 'none' }}
+                />
+              ) : (
+                <img
+                  src={filePreview || serverReceiptBlobUrl || ''}
+                  alt="Document Full Preview"
+                  className="billing-lightbox-img"
+                />
+              )}
             </div>
           </div>
         </div>

@@ -9,8 +9,9 @@ import * as crypto from 'crypto';
 import { StorageService } from '../../../shared/storage/storage.service';
 import { MAX_FILE_SIZE } from '../../../config/upload.config';
 import { isAllowedExtension, isDangerousExtension, sanitizeOriginalFilename } from '../../../shared/utils/file-validation.util';
-import { SubmitPaymentProofDto } from '../validation/invoices.dto';
+import { SubmitPaymentProofDto, VerifyPaymentDto } from '../validation/invoices.dto';
 import { MailService } from '../../../shared/mail/mail.service';
+import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
 
 @Injectable()
 export class InvoicesService {
@@ -37,7 +38,7 @@ export class InvoicesService {
     return this.invoicesRepository.findAll();
   }
 
-  async getStatementById(id: number): Promise<MonthlyStatement> {
+  async getStatementById(id: number | string): Promise<MonthlyStatement> {
     const statement = await this.invoicesRepository.findById(id);
     if (!statement) {
       throw new NotFoundException({
@@ -55,15 +56,7 @@ export class InvoicesService {
 
   async getCompanyStatement(statementId: number | string, rawCompanyId: unknown): Promise<any> {
     const companyId = this.requireCompanyId(rawCompanyId);
-    const id = Number(statementId);
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: MESSAGES.INVOICES.NOT_FOUND,
-      });
-    }
-
-    const details = await this.invoicesRepository.findStatementDetails(id);
+    const details = await this.invoicesRepository.findStatementDetails(statementId);
     if (!details) {
       throw new NotFoundException({
         code: ERROR_CODES.NOT_FOUND,
@@ -136,6 +129,7 @@ export class InvoicesService {
         if (stmt) {
           statement = {
             id: stmt.id,
+            statement_number: stmt.statement_number,
             month: stmt.month,
             year: stmt.year,
             status: stmt.status,
@@ -303,11 +297,22 @@ export class InvoicesService {
       }
     }
     if (!filePath || !fs.existsSync(filePath)) {
+      const fallbackPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', receiptPath);
+      if (fs.existsSync(fallbackPath2)) {
+        filePath = fallbackPath2;
+      }
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
       const altName = (invoice as any).payment_receipt_name;
       if (altName && altName !== receiptPath) {
         const altPath = path.resolve(process.cwd(), 'uploads', 'invoices', altName);
         if (fs.existsSync(altPath)) {
           filePath = altPath;
+        } else {
+          const altPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', altName);
+          if (fs.existsSync(altPath2)) {
+            filePath = altPath2;
+          }
         }
       }
     }
@@ -621,18 +626,16 @@ export class InvoicesService {
   }
 
   async generateUniqueInvoiceNumber(statement: MonthlyStatement): Promise<string> {
-    const baseNumber = `INV-${statement.year}-${String(statement.id).padStart(4, '0')}`;
-    const existing = await this.invoicesRepository.findInvoiceById(baseNumber);
-    if (!existing) {
-      return baseNumber;
+    const year = statement.year || new Date().getFullYear();
+    for (let attempts = 0; attempts < 10; attempts++) {
+      const code = generateReferenceCode('', 6);
+      const invoiceNumber = `INV-${year}-${code}`;
+      const existing = await this.invoicesRepository.findInvoiceById(invoiceNumber);
+      if (!existing) {
+        return invoiceNumber;
+      }
     }
-    const withMonth = `INV-${statement.year}${String(statement.month).padStart(2, '0')}-${String(statement.id).padStart(4, '0')}`;
-    const existingWithMonth = await this.invoicesRepository.findInvoiceById(withMonth);
-    if (!existingWithMonth) {
-      return withMonth;
-    }
-    const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `${baseNumber}-${randomSuffix}`;
+    return `INV-${year}-${Date.now().toString(36).toUpperCase()}`;
   }
 
   async autoGenerateInvoiceForStatement(statementId: number): Promise<Invoice | null> {
@@ -677,20 +680,34 @@ export class InvoicesService {
     const expensesAmount = Number(statement.total_expenses || 0);
     const totalAmount = Number(statement.net_amount || (subtotal + expensesAmount));
 
+    const tripsCount = Number(statement.total_trips || 0) || 1;
+    const tripUnitPrice = tripsCount > 0 ? Number((subtotal / tripsCount).toFixed(2)) : subtotal;
+
     const items: Partial<InvoiceItem>[] = [
       {
-        description: `${monthLabel} ${statement.year} Freight Dispatch Services (${statement.total_trips || 0} trips)`,
-        quantity: 1,
-        unit_price: subtotal,
+        description: `${monthLabel} ${statement.year} Freight Dispatch Services (${tripsCount} trip${tripsCount === 1 ? '' : 's'})`,
+        quantity: tripsCount,
+        unit_price: tripUnitPrice,
         amount: subtotal,
       },
     ];
 
     if (expensesAmount > 0) {
+      let expenseCount = 1;
+      try {
+        const countFromDb = await this.invoicesRepository.getStatementExpensesCount(statementId);
+        if (countFromDb && countFromDb > 0) {
+          expenseCount = countFromDb;
+        }
+      } catch {
+        // Fallback to 1 if count lookup fails
+      }
+
+      const expUnitPrice = Number((expensesAmount / expenseCount).toFixed(2));
       items.push({
-        description: `${monthLabel} ${statement.year} Reimbursed Route Expenses & Surcharges`,
-        quantity: 1,
-        unit_price: expensesAmount,
+        description: `${monthLabel} ${statement.year} Reimbursed Route Expenses & Surcharges (${expenseCount} expense claim${expenseCount === 1 ? '' : 's'})`,
+        quantity: expenseCount,
+        unit_price: expUnitPrice,
         amount: expensesAmount,
       });
     }
@@ -727,15 +744,8 @@ export class InvoicesService {
   }
 
   async publishStatement(statementId: number | string, adminUserId?: number): Promise<MonthlyStatement> {
-    const id = Number(statementId);
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      throw new NotFoundException({
-        code: ERROR_CODES.NOT_FOUND,
-        message: MESSAGES.INVOICES.NOT_FOUND,
-      });
-    }
-
-    const statement = await this.getStatementById(id);
+    const statement = await this.getStatementById(statementId);
+    const id = statement.id;
 
     // Rejection rule: Already published
     if (statement.status === 'published' || statement.status === 'sent') {
@@ -795,4 +805,178 @@ export class InvoicesService {
 
     return result;
   }
+
+  async getAllTaxInvoices(filters?: { status?: string; search?: string }): Promise<{
+    invoices: Invoice[];
+    metrics: {
+      total_invoiced_amount: number;
+      total_invoices_count: number;
+      pending_verification_count: number;
+      paid_count: number;
+      pending_count: number;
+      overdue_count: number;
+    };
+  }> {
+    const invoices = await this.invoicesRepository.findAllInvoices(filters);
+
+    let totalInvoiced = 0;
+    let pendingVerification = 0;
+    let paid = 0;
+    let pending = 0;
+    let overdue = 0;
+
+    for (const inv of invoices) {
+      totalInvoiced += Number(inv.total_amount || 0);
+      const st = (inv.payment_status || '').toLowerCase();
+      if (st === 'payment_submitted' || st === 'in_progress') {
+        pendingVerification++;
+      } else if (st === 'paid') {
+        paid++;
+      } else if (st === 'overdue') {
+        overdue++;
+      } else {
+        pending++;
+      }
+    }
+
+    return {
+      invoices,
+      metrics: {
+        total_invoiced_amount: totalInvoiced,
+        total_invoices_count: invoices.length,
+        pending_verification_count: pendingVerification,
+        paid_count: paid,
+        pending_count: pending,
+        overdue_count: overdue,
+      },
+    };
+  }
+
+  async getTaxInvoiceById(invoiceId: string | number): Promise<Invoice> {
+    const invoice = await this.invoicesRepository.findInvoiceById(invoiceId);
+    if (!invoice) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+    return invoice;
+  }
+
+  async getPaymentReceiptFileForAdmin(
+    invoiceId: string | number,
+  ): Promise<{ filePath: string; mimeType: string; originalFilename: string }> {
+    const invoice = await this.invoicesRepository.findInvoiceById(invoiceId);
+    if (!invoice) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    const receiptPath = (invoice as any).payment_receipt_path || (invoice as any).payment_receipt_name;
+    const originalFilename = (invoice as any).payment_receipt_name || receiptPath || 'receipt';
+    if (!receiptPath) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'No payment receipt on file for this invoice',
+      });
+    }
+
+    let filePath: string | null = null;
+    if (this.storageService) {
+      filePath = this.storageService.getFilePath(receiptPath);
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
+      const fallbackPath = path.resolve(process.cwd(), 'uploads', 'invoices', receiptPath);
+      if (fs.existsSync(fallbackPath)) {
+        filePath = fallbackPath;
+      }
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
+      const fallbackPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', receiptPath);
+      if (fs.existsSync(fallbackPath2)) {
+        filePath = fallbackPath2;
+      }
+    }
+    if (!filePath || !fs.existsSync(filePath)) {
+      const altName = (invoice as any).payment_receipt_name;
+      if (altName && altName !== receiptPath) {
+        const altPath = path.resolve(process.cwd(), 'uploads', 'invoices', altName);
+        if (fs.existsSync(altPath)) {
+          filePath = altPath;
+        } else {
+          const altPath2 = path.resolve(process.cwd(), 'uploads', 'driver-documents', altName);
+          if (fs.existsSync(altPath2)) {
+            filePath = altPath2;
+          }
+        }
+      }
+    }
+
+    if (!filePath || !fs.existsSync(filePath)) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Receipt file not found on disk',
+      });
+    }
+
+    const ext = path.extname(originalFilename || receiptPath).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+    };
+
+    return {
+      filePath,
+      mimeType: mimeMap[ext] || 'application/octet-stream',
+      originalFilename,
+    };
+  }
+
+  async verifyInvoicePayment(
+    invoiceId: string | number,
+    adminId: number,
+    dto: VerifyPaymentDto,
+  ): Promise<Invoice> {
+    const invoice = await this.invoicesRepository.findInvoiceById(invoiceId);
+    if (!invoice) {
+      throw new NotFoundException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Invoice not found',
+      });
+    }
+
+    if (dto.action === 'reject' && (!dto.notes || !dto.notes.trim())) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Rejection reason is required when rejecting payment proof.',
+      });
+    }
+
+    if (invoice.payment_status === 'paid' && dto.action === 'approve') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Invoice is already marked as paid.',
+      });
+    }
+
+    const updated = await this.invoicesRepository.verifyInvoicePayment(
+      Number(invoice.id),
+      adminId,
+      dto.action,
+      dto.notes?.trim(),
+    );
+
+    const actionText = dto.action === 'approve' ? 'approved' : 'rejected';
+    this.logger.log(
+      `[INVOICE_PAYMENT_${dto.action.toUpperCase()}] Invoice ${invoice.invoice_number} (ID ${invoice.id}) payment proof was ${actionText} by Admin User ${adminId}. Notes: "${dto.notes || 'N/A'}"`,
+    );
+
+    return updated || invoice;
+  }
+
 }

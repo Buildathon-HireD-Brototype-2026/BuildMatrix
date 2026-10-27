@@ -17,6 +17,14 @@ export interface AdminDashboardData {
   recentActivities: ActivityEvent[];
 }
 
+export interface AuditLogsResponse {
+  events: ActivityEvent[];
+  totalCount: number;
+  statementCount: number;
+  tripCount: number;
+  orderCount: number;
+}
+
 function formatTimeAgo(dateString?: string | null): string {
   if (!dateString) return 'Just now';
   const now = new Date();
@@ -38,20 +46,52 @@ function formatTimeAgo(dateString?: string | null): string {
   return `${diffDays} days ago`;
 }
 
-function generateRecentActivities(
+/**
+ * Extracts a concise city/area identifier from verbose postal addresses.
+ * E.g.: "mujahid mosque, kakkanchery, Kondotty, Malappuram, Kerala, 673653, India" -> "Kakkanchery"
+ */
+function cleanLocationName(loc?: string): string {
+  if (!loc) return '';
+  const parts = loc.split(',').map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 1) return parts[0] || '';
+
+  // Filter out postal pin codes (5-6 digits) and country
+  const filtered = parts.filter(
+    (p) => !/^\d{5,6}$/.test(p) && p.toLowerCase() !== 'india'
+  );
+
+  if (filtered.length === 0) return parts[0];
+  if (filtered.length <= 2) return filtered.join(', ');
+
+  // Return the most recognizable locality/city
+  return filtered[1] || filtered[0];
+}
+
+function formatRouteSummary(origin?: string, dest?: string): string {
+  const o = cleanLocationName(origin);
+  const d = cleanLocationName(dest);
+  if (o && d) return `${o} → ${d}`;
+  return o || d || 'Transit Route';
+}
+
+export function generateRecentActivities(
   trips: AdminTrip[],
   orders: AdminOrder[],
   statements: MonthlyStatement[],
+  options?: { limit?: number; concise?: boolean }
 ): ActivityEvent[] {
+  const limit = options?.limit ?? 5;
+  const isConcise = options?.concise !== false;
   const events: Array<{ timestamp: number; event: ActivityEvent }> = [];
 
   // 1. Recent trips activities (starts, driver assignments, completions)
-  trips.slice(0, 8).forEach((t) => {
+  trips.forEach((t) => {
     const tripNum = t.trip_number || t.tripNumber || `#TRP-${t.id}`;
     const driver = t.driver_name || t.driverName;
     const company = t.company_name || t.companyName || 'Corporate Partner';
     const origin = t.pickup_location || t.origin || 'Pickup Hub';
     const dest = t.drop_location || t.destination || 'Destination Hub';
+    const shortRoute = formatRouteSummary(origin, dest);
     const time = t.updated_at || t.start_time || t.created_at || new Date().toISOString();
     const timestamp = new Date(time).getTime() || Date.now();
 
@@ -62,12 +102,25 @@ function generateRecentActivities(
         event: {
           id: `act-trip-start-${t.id}`,
           title: 'Trip in transit',
-          description: `${tripNum} dispatched from ${origin} to ${dest}${driver ? ` by driver ${driver}` : ''}.`,
+          description: isConcise
+            ? `${tripNum} dispatched (${shortRoute})${driver ? ` • ${driver}` : ''}.`
+            : `${tripNum} dispatched from ${origin} to ${dest}${driver ? ` by driver ${driver}` : ''}.`,
+          fullDescription: `${tripNum} dispatched from ${origin} to ${dest}${driver ? ` by driver ${driver}` : ''}. Client: ${company}.`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'departure_board',
-          iconBgClass: 'bg-primary-container text-on-primary-container',
-          iconColorClass: '',
-          metaHighlight: 'Live Tracking',
+          iconBgClass: 'bg-primary-container text-on-primary-container border-primary/20',
+          iconColorClass: 'text-primary',
+          metaHighlight: 'LIVE TRACKING',
+          metaBadgeVariant: 'primary',
+          linkTo: `/admin/trips/${t.id}`,
+          actionLabel: 'Track Trip',
+          category: 'trip',
+          companyName: company,
+          referenceNumber: tripNum,
+          actor: driver || 'Fleet Dispatcher',
+          routeDetails: `${origin} → ${dest}`,
+          status: 'ongoing',
         },
       });
     } else if (status === 'completed' || status === 'closed') {
@@ -76,12 +129,25 @@ function generateRecentActivities(
         event: {
           id: `act-trip-done-${t.id}`,
           title: 'Trip closed with OTP',
-          description: `${tripNum} safely delivered and closed at ${dest} for ${company}.`,
+          description: isConcise
+            ? `${tripNum} delivered & closed with OTP (${shortRoute}).`
+            : `${tripNum} safely delivered and closed at ${dest} for ${company}.`,
+          fullDescription: `${tripNum} safely delivered and closed at ${dest} for ${company}. OTP verification confirmed.`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'check_circle',
-          iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
-          iconColorClass: '',
-          metaHighlight: 'OTP Verified',
+          iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+          iconColorClass: 'text-emerald-500',
+          metaHighlight: 'OTP VERIFIED',
+          metaBadgeVariant: 'success',
+          linkTo: `/admin/trips/${t.id}`,
+          actionLabel: 'View Trip Details',
+          category: 'trip',
+          companyName: company,
+          referenceNumber: tripNum,
+          actor: driver || 'Assigned Driver',
+          routeDetails: `${origin} → ${dest}`,
+          status: 'closed',
         },
       });
     } else if (status === 'assigned' && driver) {
@@ -89,37 +155,91 @@ function generateRecentActivities(
         timestamp,
         event: {
           id: `act-trip-assign-${t.id}`,
-          title: 'Driver assigned',
+          title: 'Driver assigned to trip',
           description: `${driver} assigned to ${tripNum} (${company}).`,
+          fullDescription: `${driver} assigned to ${tripNum} for ${company}. Route: ${origin} → ${dest}.`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'person_pin',
-          iconBgClass: 'bg-secondary-container text-on-secondary-container',
-          iconColorClass: '',
+          iconBgClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
+          iconColorClass: 'text-sky-500',
+          metaHighlight: 'ASSIGNED',
+          metaBadgeVariant: 'info',
+          linkTo: `/admin/trips/${t.id}`,
+          actionLabel: 'View Assignment',
+          category: 'driver',
+          companyName: company,
+          referenceNumber: tripNum,
+          actor: driver,
+          routeDetails: `${origin} → ${dest}`,
+          status: 'assigned',
         },
       });
     }
   });
 
   // 2. Recent orders activities
-  orders.slice(0, 6).forEach((o) => {
+  orders.forEach((o) => {
     const orderNum = o.order_number || `#ORD-${o.id}`;
     const company = o.company_name || 'B2B Client';
+    const origin = o.pickup_location || 'Origin Hub';
+    const dest = o.drop_location || 'Destination Hub';
+    const shortRoute = formatRouteSummary(origin, dest);
     const time = o.created_at || new Date().toISOString();
     const timestamp = new Date(time).getTime() || Date.now();
     const status = (o.status || '').toLowerCase();
 
-    if (status === 'received') {
+    if (status === 'received' || status === 'pending') {
       events.push({
         timestamp,
         event: {
           id: `act-ord-recv-${o.id}`,
-          title: 'New order received',
-          description: `${company} logged freight request ${orderNum} (${o.pickup_location} → ${o.drop_location}).`,
+          title: 'New freight order received',
+          description: isConcise
+            ? `${company} logged order ${orderNum} (${shortRoute}).`
+            : `${company} logged order ${orderNum} (${origin} → ${dest}).`,
+          fullDescription: `${company} logged freight order ${orderNum} for transport from ${origin} to ${dest}.`,
           timeAgo: formatTimeAgo(time),
+          timestamp,
           icon: 'add_box',
-          iconBgClass: 'bg-surface-container-high text-on-surface-variant',
-          iconColorClass: '',
-          metaHighlight: 'Awaiting Review',
+          iconBgClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+          iconColorClass: 'text-amber-500',
+          metaHighlight: 'AWAITING REVIEW',
+          metaBadgeVariant: 'warning',
+          linkTo: `/admin/orders/${o.id}`,
+          actionLabel: 'Review Order',
+          category: 'order',
+          companyName: company,
+          referenceNumber: orderNum,
+          actor: company,
+          routeDetails: `${origin} → ${dest}`,
+          status: 'received',
+          amount: o.estimated_amount ? Number(o.estimated_amount) : undefined,
+        },
+      });
+    } else if (status === 'accepted') {
+      events.push({
+        timestamp,
+        event: {
+          id: `act-ord-acc-${o.id}`,
+          title: 'Freight order accepted',
+          description: `Order ${orderNum} for ${company} approved for dispatch.`,
+          fullDescription: `Order ${orderNum} for ${company} was reviewed and approved for immediate carrier dispatch.`,
+          timeAgo: formatTimeAgo(time),
+          timestamp,
+          icon: 'task_alt',
+          iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+          iconColorClass: 'text-emerald-500',
+          metaHighlight: 'ACCEPTED',
+          metaBadgeVariant: 'success',
+          linkTo: `/admin/orders/${o.id}`,
+          actionLabel: 'View Order',
+          category: 'order',
+          companyName: company,
+          referenceNumber: orderNum,
+          actor: 'Admin Dispatcher',
+          routeDetails: `${origin} → ${dest}`,
+          status: 'accepted',
         },
       });
     } else if (status === 'rejected') {
@@ -127,40 +247,81 @@ function generateRecentActivities(
         timestamp: new Date(o.rejected_at || time).getTime() || Date.now(),
         event: {
           id: `act-ord-rej-${o.id}`,
-          title: 'Order rejected',
+          title: 'Order declined',
           description: `${orderNum} for ${company} declined. Reason: ${o.rejection_reason || 'Capacity constraint'}.`,
+          fullDescription: `Order ${orderNum} for ${company} was rejected. Reason: ${o.rejection_reason || 'Capacity constraint'}.`,
           timeAgo: formatTimeAgo(o.rejected_at || time),
+          timestamp: new Date(o.rejected_at || time).getTime() || Date.now(),
           icon: 'cancel',
-          iconBgClass: 'bg-error-container text-on-error-container',
-          iconColorClass: '',
+          iconBgClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
+          iconColorClass: 'text-rose-500',
+          metaHighlight: 'DECLINED',
+          metaBadgeVariant: 'warning',
+          linkTo: `/admin/orders/${o.id}`,
+          actionLabel: 'Inspect Reason',
+          category: 'order',
+          companyName: company,
+          referenceNumber: orderNum,
+          actor: 'Admin Dispatcher',
+          status: 'rejected',
         },
       });
     }
   });
 
   // 3. Statements activities
-  statements.slice(0, 4).forEach((s) => {
+  statements.forEach((s) => {
     const stmtNum = `#STM-${s.year}-${String(s.month).padStart(2, '0')}-${s.id}`;
     const company = s.company_name || 'Enterprise Client';
+    const rawAmt = Number(s.net_amount || s.total_amount || 0);
     const amountStr = new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
       maximumFractionDigits: 0,
-    }).format(Number(s.net_amount || s.total_amount || 0));
+    }).format(rawAmt);
     const time = s.updated_at || s.created_at || new Date().toISOString();
     const timestamp = new Date(time).getTime() || Date.now();
+    const status = (s.status || '').toLowerCase();
+
+    let title = 'Monthly statement generated';
+    let badgeText = 'DRAFT';
+    let badgeVariant: 'primary' | 'secondary' | 'success' | 'warning' | 'info' = 'warning';
+    let iconBg = 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+
+    if (status === 'verified') {
+      title = 'Statement verified by admin';
+      badgeText = 'VERIFIED';
+      badgeVariant = 'info';
+      iconBg = 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30';
+    } else if (status === 'published') {
+      title = 'Monthly statement published';
+      badgeText = 'PUBLISHED';
+      badgeVariant = 'success';
+      iconBg = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+    }
 
     events.push({
       timestamp,
       event: {
         id: `act-stmt-${s.id}`,
-        title: s.status === 'verified' ? 'Statement dual-verified' : 'Monthly statement generated',
+        title,
         description: `Statement ${stmtNum} for ${company} (${amountStr}) ready for settlement.`,
+        fullDescription: `Monthly billing statement ${stmtNum} consolidated for ${company} with Net INR total of ${amountStr}.`,
         timeAgo: formatTimeAgo(time),
-        icon: 'receipt',
-        iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
+        timestamp,
+        icon: 'receipt_long',
+        iconBgClass: iconBg,
         iconColorClass: '',
-        metaHighlight: s.status?.toUpperCase() || 'DRAFT',
+        metaHighlight: badgeText,
+        metaBadgeVariant: badgeVariant,
+        linkTo: `/admin/monthly-statements/${s.id}`,
+        actionLabel: 'View Statement',
+        category: 'statement',
+        companyName: company,
+        referenceNumber: stmtNum,
+        actor: 'Accounting Engine',
+        status,
+        amount: rawAmt,
       },
     });
   });
@@ -169,64 +330,166 @@ function generateRecentActivities(
   events.sort((a, b) => b.timestamp - a.timestamp);
 
   if (events.length > 0) {
-    return events.slice(0, 6).map((item) => item.event);
+    return events.slice(0, limit).map((item) => item.event);
   }
 
   // Fallback defaults with proper INR if completely empty
-  return [
+  const defaultEvents: ActivityEvent[] = [
     {
       id: 'act-1',
-      title: 'Monthly statement generated',
-      description: 'Statement #STM-2026-10 for Apex Logistics (₹42,180) automatically generated.',
+      title: 'Monthly statement published',
+      description: 'Statement #STM-2026-10 for Apex Logistics (₹42,180) ready for settlement.',
       timeAgo: '18 mins ago',
-      icon: 'receipt',
-      iconBgClass: 'bg-primary-container text-on-primary-container',
-      iconColorClass: '',
-      metaHighlight: '₹42,180',
+      timestamp: Date.now() - 18 * 60000,
+      icon: 'receipt_long',
+      iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+      iconColorClass: 'text-emerald-500',
+      metaHighlight: 'PUBLISHED',
+      metaBadgeVariant: 'success',
+      linkTo: '/admin/monthly-statements',
+      actionLabel: 'View Statement',
+      category: 'statement',
+      companyName: 'Apex Logistics',
+      referenceNumber: '#STM-2026-10',
+      status: 'published',
+      amount: 42180,
     },
     {
       id: 'act-2',
-      title: 'Driver assigned',
-      description: 'Rohith Kumar assigned to Order #ORD-8812.',
+      title: 'Driver assigned to trip',
+      description: 'Rohith Kumar assigned to Order #ORD-8812 (Apex Logistics).',
       timeAgo: '45 mins ago',
+      timestamp: Date.now() - 45 * 60000,
       icon: 'person_pin',
-      iconBgClass: 'bg-primary-container text-on-primary-container',
-      iconColorClass: '',
+      iconBgClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
+      iconColorClass: 'text-sky-500',
+      metaHighlight: 'ASSIGNED',
+      metaBadgeVariant: 'info',
+      linkTo: '/admin/trips',
+      actionLabel: 'View Assignment',
+      category: 'driver',
+      companyName: 'Apex Logistics',
+      referenceNumber: '#ORD-8812',
+      actor: 'Rohith Kumar',
+      status: 'assigned',
     },
     {
       id: 'act-3',
       title: 'Trip in transit',
-      description: 'Trip #TRP-4092 dispatched from Kannur Port by driver Marcus Chen.',
+      description: 'Trip #TRP-4092 dispatched (Kannur Port → Kozhikode) by driver Marcus Chen.',
       timeAgo: '58 mins ago',
+      timestamp: Date.now() - 58 * 60000,
       icon: 'departure_board',
-      iconBgClass: 'bg-secondary-container text-on-secondary-container',
-      iconColorClass: '',
-      metaHighlight: 'Live Tracking',
+      iconBgClass: 'bg-primary-container text-on-primary-container border-primary/20',
+      iconColorClass: 'text-primary',
+      metaHighlight: 'LIVE TRACKING',
+      metaBadgeVariant: 'primary',
+      linkTo: '/admin/trips',
+      actionLabel: 'Track Trip',
+      category: 'trip',
+      companyName: 'Apex Logistics',
+      referenceNumber: '#TRP-4092',
+      actor: 'Marcus Chen',
+      status: 'ongoing',
     },
     {
       id: 'act-4',
-      title: 'Trip completed with OTP',
+      title: 'Trip closed with OTP',
       description: 'Trip #TRP-4067 safely delivered at Kochi Distribution Center.',
       timeAgo: '1 hour ago',
+      timestamp: Date.now() - 60 * 60000,
       icon: 'check_circle',
-      iconBgClass: 'bg-tertiary-container text-on-tertiary-container',
-      iconColorClass: '',
+      iconBgClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+      iconColorClass: 'text-emerald-500',
+      metaHighlight: 'OTP VERIFIED',
+      metaBadgeVariant: 'success',
+      linkTo: '/admin/trips',
+      actionLabel: 'View Trip Details',
+      category: 'trip',
+      companyName: 'Swift Haulage',
+      referenceNumber: '#TRP-4067',
+      status: 'closed',
     },
     {
       id: 'act-5',
-      title: 'New order created',
-      description: 'Apex Logistics logged freight request #ORD-8821 (Kannur → Kozhikode route).',
+      title: 'New freight order received',
+      description: 'Apex Logistics logged freight request #ORD-8821 (Kannur → Kozhikode).',
       timeAgo: '2 hours ago',
+      timestamp: Date.now() - 120 * 60000,
       icon: 'add_box',
-      iconBgClass: 'bg-surface-container-high text-on-surface-variant',
-      iconColorClass: '',
-      metaHighlight: 'Awaiting Review',
+      iconBgClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+      iconColorClass: 'text-amber-500',
+      metaHighlight: 'AWAITING REVIEW',
+      metaBadgeVariant: 'warning',
+      linkTo: '/admin/orders',
+      actionLabel: 'Review Order',
+      category: 'order',
+      companyName: 'Apex Logistics',
+      referenceNumber: '#ORD-8821',
+      status: 'received',
     },
   ];
+
+  return defaultEvents.slice(0, limit);
 }
 
 export const dashboardApi = {
-  getDashboardData: async (): Promise<AdminDashboardData> => {
+  /**
+   * Retrieves aggregated operational audit logs across orders, dispatches, and statements.
+   */
+  async getAuditLogs(limit = 100): Promise<AuditLogsResponse> {
+    const [tripsRes, ordersRes, statementsRes] = await Promise.allSettled([
+      apiClient.get<ApiResponse<AdminTrip[]> | AdminTrip[]>('/admin/trips'),
+      apiClient.get<ApiResponse<AdminOrder[]> | AdminOrder[]>('/admin/orders'),
+      apiClient.get<ApiResponse<MonthlyStatement[]> | MonthlyStatement[]>('/admin/statements'),
+    ]);
+
+    const tripsRaw =
+      tripsRes.status === 'fulfilled'
+        ? (tripsRes.value && typeof tripsRes.value === 'object' && 'data' in tripsRes.value
+            ? tripsRes.value.data
+            : tripsRes.value) || []
+        : [];
+    const allTrips: AdminTrip[] = Array.isArray(tripsRaw) ? tripsRaw : [];
+
+    const ordersRaw =
+      ordersRes.status === 'fulfilled'
+        ? (ordersRes.value && typeof ordersRes.value === 'object' && 'data' in ordersRes.value
+            ? ordersRes.value.data
+            : ordersRes.value) || []
+        : [];
+    const allOrders: AdminOrder[] = Array.isArray(ordersRaw) ? ordersRaw : [];
+
+    const statementsRaw =
+      statementsRes.status === 'fulfilled'
+        ? (statementsRes.value && typeof statementsRes.value === 'object' && 'data' in statementsRes.value
+            ? statementsRes.value.data
+            : statementsRes.value) || []
+        : [];
+    const allStatements: any[] = Array.isArray(statementsRaw) ? statementsRaw : [];
+
+    const events = generateRecentActivities(allTrips, allOrders, allStatements, {
+      limit,
+      concise: false,
+    });
+
+    const statementCount = events.filter((e) => e.category === 'statement').length;
+    const tripCount = events.filter((e) => e.category === 'trip' || e.category === 'driver').length;
+    const orderCount = events.filter((e) => e.category === 'order').length;
+
+    return {
+      events,
+      totalCount: events.length,
+      statementCount,
+      tripCount,
+      orderCount,
+    };
+  },
+
+  /**
+   * Aggregates real-time metrics, dispatches, orders inbox, and statement settlement.
+   */
+  async getDashboardData(): Promise<AdminDashboardData> {
     const [metricsRes, tripsRes, ordersRes, statementsRes] = await Promise.allSettled([
       apiClient.get<ApiResponse<any> | any>('/reports/metrics'),
       apiClient.get<ApiResponse<AdminTrip[]> | AdminTrip[]>('/admin/trips'),
@@ -317,28 +580,33 @@ export const dashboardApi = {
       pendingPercent: calcPercent(receivedCount),
       scheduledCount: acceptedCount,
       scheduledPercent: calcPercent(acceptedCount),
-      inProgressCount: rejectedCount,
-      inProgressPercent: calcPercent(rejectedCount),
-      completedCount: cancelledCount,
-      completedPercent: calcPercent(cancelledCount),
+      inProgressCount: 0,
+      inProgressPercent: 0,
+      completedCount: 0,
+      completedPercent: 0,
     };
 
-    // Compute trip status breakdown
-    const totalTripsCount = allTrips.length;
+    // Calculate trip status summary
     const ongoingTripsCount = ongoingTrips.length;
-    const assignedTripsCount = allTrips.filter((t) => (t.status || '').toLowerCase() === 'assigned').length;
+    const assignedTripsCount = allTrips.filter(
+      (t) => (t.status || '').toLowerCase() === 'assigned'
+    ).length;
     const completedTripsCount = allTrips.filter((t) => {
       const s = (t.status || '').toLowerCase();
       return s === 'completed' || s === 'closed';
     }).length;
     const delayedTripsCount = allTrips.filter((t) => {
-      const s = (t.status || '').toUpperCase();
-      return s === 'DELAYED' || s === 'CANCELLED';
+      const s = (t.status || '').toLowerCase();
+      return s === 'delayed' || s === 'cancelled' || s === 'failed';
     }).length;
-    const unassignedTripsCount = allTrips.filter((t) => (t.status || '').toLowerCase() === 'unassigned').length;
+    const unassignedTripsCount = allTrips.filter((t) => {
+      const s = (t.status || '').toLowerCase();
+      return !s || s === 'created' || s === 'unassigned';
+    }).length;
 
+    const recordedTripsCount = allTrips.length;
     const calcTripPercent = (count: number) =>
-      totalTripsCount > 0 ? Math.round((count / totalTripsCount) * 100) : 0;
+      recordedTripsCount > 0 ? Math.round((count / recordedTripsCount) * 100) : 0;
 
     const tripStatusSummary: TripStatusSummaryItem[] = [
       {
@@ -378,8 +646,11 @@ export const dashboardApi = {
       },
     ];
 
-    // Build operational activity feed from real system events
-    const recentActivities = generateRecentActivities(allTrips, allOrders, allStatements);
+    // Build operational activity feed from real system events - keep dashboard view compact (5 items max)
+    const recentActivities = generateRecentActivities(allTrips, allOrders, allStatements, {
+      limit: 5,
+      concise: true,
+    });
 
     return {
       activeTripsCount:
