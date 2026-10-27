@@ -9,6 +9,7 @@ export type StatementStatus =
 
 export interface MonthlyStatement {
   id: number;
+  statement_number?: string;
   company_id: number;
   company_name?: string;
   company_email?: string;
@@ -121,4 +122,70 @@ export interface ConsolidateStatementDto {
   company_id?: number;
   month?: number;
   year?: number;
+}
+
+export type InvoicePaymentStatus =
+  | 'pending'
+  | 'in_progress'
+  | 'payment_submitted'
+  | 'paid'
+  | 'overdue'
+  | 'cancelled';
+
+export interface TaxInvoiceItem {
+  id: number;
+  invoice_id: number;
+  description: string;
+  trip_number?: string;
+  quantity: number;
+  unit_price: number | string;
+  tax_rate?: number | string;
+  tax_amount?: number | string;
+  total_amount: number | string;
+}
+
+export interface TaxInvoice {
+  id: number;
+  invoice_number: string;
+  statement_id?: number | null;
+  statement_number?: string;
+  company_id: number;
+  company_name?: string;
+  company_email?: string;
+  company_phone?: string;
+  company_address?: string;
+  statement_month?: number;
+  statement_year?: number;
+  statement_total_trips?: number;
+  subtotal_amount: number | string;
+  tax_amount: number | string;
+  total_amount: number | string;
+  payment_status: InvoicePaymentStatus;
+  payment_due_date?: string | null;
+  payment_reference?: string | null;
+  payment_bank_name?: string | null;
+  payment_date?: string | null;
+  payment_receipt_path?: string | null;
+  payment_verified_by?: number | null;
+  payment_verified_at?: string | null;
+  verified_by_name?: string | null;
+  payment_notes?: string | null;
+  paid_amount?: number | string | null;
+  items?: TaxInvoiceItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxInvoiceMetrics {
+  total_invoiced_amount: number;
+  total_invoices_count: number;
+  pending_verification_count: number;
+  paid_count: number;
+  pending_count: number;
+  overdue_count: number;
+}
+
+export interface VerifyPaymentPayload {
+  action: 'approve' | 'reject';
+  notes?: string;
 }

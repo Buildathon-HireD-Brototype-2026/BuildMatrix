@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   TrendingUp,
+  XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -37,6 +38,7 @@ export function formatPaymentStatus(status?: string | null): string {
   if (s === 'unpaid') return 'Unpaid';
   if (s === 'overdue') return 'Overdue';
   if (s === 'partial') return 'Partial';
+  if (s === 'rejected' || s === 'declined') return 'Payment Proof Declined';
   return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -324,13 +326,30 @@ export function InvoicesPage() {
                     </div>
                   </div>
 
-                  <span className={`billing-badge billing-badge-${inv.payment_status}`}>
-                    {inv.payment_status === 'paid' && <CheckCircle2 size={13} />}
-                    {(inv.payment_status === 'in_progress' || inv.payment_status === 'payment_submitted') && (
-                      <Clock size={13} />
-                    )}
-                    {formatPaymentStatus(inv.payment_status)}
-                  </span>
+                  {(() => {
+                    const isInvRejected =
+                      (inv.payment_status === 'pending' || inv.payment_status === 'unpaid') &&
+                      Boolean((inv as any).payment_notes && (inv as any).payment_reference);
+
+                    return (
+                      <span
+                        className={`billing-badge ${
+                          isInvRejected
+                            ? 'billing-badge-rejected'
+                            : `billing-badge-${inv.payment_status}`
+                        }`}
+                      >
+                        {inv.payment_status === 'paid' && <CheckCircle2 size={13} />}
+                        {(inv.payment_status === 'in_progress' || inv.payment_status === 'payment_submitted') && (
+                          <Clock size={13} />
+                        )}
+                        {isInvRejected && <XCircle size={13} />}
+                        {isInvRejected
+                          ? 'Payment Declined'
+                          : formatPaymentStatus(inv.payment_status)}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="billing-card-body">
@@ -344,7 +363,12 @@ export function InvoicesPage() {
                   <div className="billing-meta-item">
                     <span className="billing-meta-label">Payment Status</span>
                     <span className="billing-meta-value">
-                      {formatPaymentStatus(inv.payment_status)}
+                      {(inv.payment_status === 'pending' || inv.payment_status === 'unpaid') &&
+                      Boolean((inv as any).payment_notes && (inv as any).payment_reference) ? (
+                        <span style={{ color: '#ef4444', fontWeight: 600 }}>Payment Proof Declined</span>
+                      ) : (
+                        formatPaymentStatus(inv.payment_status)
+                      )}
                     </span>
                   </div>
 
@@ -372,7 +396,7 @@ export function InvoicesPage() {
                         gap: '4px',
                       }}
                     >
-                      Linked to Statement #{inv.statement_id}
+                      Linked to {inv.statement_number ? `Statement ${inv.statement_number}` : `Statement #${inv.statement_id}`}
                     </Link>
                   )}
                   <Link

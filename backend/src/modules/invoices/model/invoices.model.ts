@@ -2,6 +2,7 @@ import { StatementStatus } from '../types/invoices.types';
 
 export interface MonthlyStatement {
   id: number;
+  statement_number?: string;
   company_id: number;
   company_name?: string;
   company_email?: string;
@@ -96,6 +97,7 @@ export interface Invoice {
   id: number;
   company_id: number;
   statement_id?: number | null;
+  statement_number?: string;
   invoice_number: string;
   customer_id?: number | null;
   issue_date: Date | string;

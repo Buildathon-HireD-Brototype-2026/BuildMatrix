@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { StatementsApi } from './services/statementsApi';
-import { MonthlyStatement, StatementDetails, VerificationDetailsResponse } from './types';
+import { TaxInvoicesApi } from './services/taxInvoicesApi';
+import { MonthlyStatement, StatementDetails, VerificationDetailsResponse, TaxInvoice, TaxInvoiceMetrics } from './types';
 
 describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () => {
   describe('ADM-305: Financial Calculation & Revenue Share Accounting', () => {
@@ -364,4 +365,205 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
       }
     });
   });
+
+  describe('ADM-307: Dedicated Tax Invoices Ledger & Offline Payment Reconciliation (Issue #77)', () => {
+    it('normalizes raw invoice payloads and computes GST total sums properly', () => {
+      const api = new TaxInvoicesApi();
+      const normalized = api.normalizeInvoice({
+        id: 10,
+        invoice_number: 'INV-000010',
+        subtotal_amount: '10000.00',
+        tax_amount: '1800.00',
+        total_amount: '11800.00',
+        payment_status: 'in_progress',
+        payment_reference: 'UTR99887766',
+        payment_bank_name: 'HDFC Bank',
+        payment_date: '2026-10-26T10:00:00Z',
+        payment_receipt_path: 'uploads/receipt-10.pdf',
+      });
+
+      assert.equal(normalized.id, 10);
+      assert.equal(normalized.invoice_number, 'INV-000010');
+      assert.equal(normalized.subtotal_amount, 10000);
+      assert.equal(normalized.tax_amount, 1800);
+      assert.equal(normalized.total_amount, 11800);
+      assert.equal(normalized.payment_status, 'in_progress');
+      assert.equal(normalized.payment_reference, 'UTR99887766');
+    });
+
+    it('fetches tax invoices and computes metrics via TaxInvoicesApi.getAllTaxInvoices', async () => {
+      const originalFetch = globalThis.fetch;
+      const mockInvoices = [
+        {
+          id: 1,
+          invoice_number: 'INV-000001',
+          company_id: 1,
+          company_name: 'Apex Logistics Ltd',
+          subtotal_amount: 50000,
+          tax_amount: 9000,
+          total_amount: 59000,
+          payment_status: 'in_progress',
+          payment_reference: 'UTR12345678',
+        },
+        {
+          id: 2,
+          invoice_number: 'INV-000002',
+          company_id: 2,
+          company_name: 'Global Freight Corp',
+          subtotal_amount: 30000,
+          tax_amount: 5400,
+          total_amount: 35400,
+          payment_status: 'paid',
+          payment_reference: 'UTR87654321',
+        },
+      ];
+
+      globalThis.fetch = async (input) => {
+        const url = String(input);
+        assert.ok(url.includes('/tax-invoices'));
+        return new Response(
+          JSON.stringify({
+            data: {
+              invoices: mockInvoices,
+              metrics: {
+                total_invoiced_amount: 94400,
+                total_invoices_count: 2,
+                pending_verification_count: 1,
+                paid_count: 1,
+                pending_count: 0,
+                overdue_count: 0,
+              },
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new TaxInvoicesApi();
+        const res = await api.getAllTaxInvoices();
+        assert.equal(res.invoices.length, 2);
+        assert.equal(res.metrics.pending_verification_count, 1);
+        assert.equal(res.metrics.paid_count, 1);
+        assert.equal(res.metrics.total_invoiced_amount, 94400);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('fetches individual tax invoice details by ID', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input) => {
+        const url = String(input);
+        assert.ok(url.includes('/tax-invoices/1'));
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 1,
+              invoice_number: 'INV-000001',
+              company_id: 1,
+              company_name: 'Apex Logistics Ltd',
+              subtotal_amount: 50000,
+              tax_amount: 9000,
+              total_amount: 59000,
+              payment_status: 'in_progress',
+              payment_reference: 'UTR12345678',
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new TaxInvoicesApi();
+        const inv = await api.getTaxInvoiceById(1);
+        assert.equal(inv.id, 1);
+        assert.equal(inv.payment_status, 'in_progress');
+        assert.equal(inv.company_name, 'Apex Logistics Ltd');
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('verifies invoice payment approval and transitions status to paid', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const url = String(input);
+        assert.ok(url.includes('/verify-payment'));
+        const body = JSON.parse(String(init?.body || '{}'));
+        assert.equal(body.action, 'approve');
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 1,
+              invoice_number: 'INV-000001',
+              payment_status: 'paid',
+              payment_verified_by: 1,
+              payment_verified_at: '2026-10-26T12:00:00Z',
+              payment_notes: 'Bank credit confirmed',
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new TaxInvoicesApi();
+        const res = await api.verifyPayment(1, { action: 'approve', notes: 'Bank credit confirmed' });
+        assert.equal(res.payment_status, 'paid');
+        assert.equal(res.payment_verified_by, 1);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('rejects invoice payment with mandatory reason notes and transitions back to pending', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input, init) => {
+        const url = String(input);
+        assert.ok(url.includes('/verify-payment'));
+        const body = JSON.parse(String(init?.body || '{}'));
+        assert.equal(body.action, 'reject');
+        assert.ok(body.notes.includes('Invalid UTR'));
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 1,
+              invoice_number: 'INV-000001',
+              payment_status: 'pending',
+              payment_notes: 'Invalid UTR reference: not found on bank statement',
+            },
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new TaxInvoicesApi();
+        const res = await api.verifyPayment(1, {
+          action: 'reject',
+          notes: 'Invalid UTR reference: not found on bank statement',
+        });
+        assert.equal(res.payment_status, 'pending');
+        assert.ok(res.payment_notes?.includes('Invalid UTR'));
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
 });

@@ -277,7 +277,7 @@ export function StatementsPage() {
                     </div>
                     <div>
                       <h2 id={`stmt-title-${stmt.id}`} className="billing-card-title">
-                        Statement #{stmt.id}
+                        {stmt.statement_number ? `Statement ${stmt.statement_number}` : `Statement #${stmt.id}`}
                       </h2>
                       <div className="billing-card-period">
                         {MONTH_NAMES[stmt.month]} {stmt.year}
@@ -319,10 +319,10 @@ export function StatementsPage() {
                   <Link
                     to={`/billing/statements/${stmt.id}`}
                     className="company-orders-button"
-                    aria-label={`View details for Statement #${stmt.id}`}
+                    aria-label={`View details for ${stmt.statement_number ? `Statement ${stmt.statement_number}` : `Statement #${stmt.id}`}`}
                   >
                     <FileText size={14} />
-                    View details for Statement #{stmt.id}
+                    View details for {stmt.statement_number ? `Statement ${stmt.statement_number}` : `Statement #${stmt.id}`}
                   </Link>
                 </div>
               </article>

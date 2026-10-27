@@ -9,3 +9,8 @@ export * from './components/StatementVerificationModal';
 export * from './components/StatementDossierModal';
 export * from './components/StatementPublishModal';
 export * from './components/ConsolidateStatementModal';
+export * from './pages/TaxInvoicesPage';
+export * from './services/taxInvoicesApi';
+export * from './components/InvoiceStatusBadge';
+export * from './components/TaxInvoicesMetrics';
+export * from './components/InvoicePaymentVerifyModal';

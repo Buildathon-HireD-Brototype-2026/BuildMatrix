@@ -168,7 +168,7 @@ export const StatementVerificationModal: React.FC<StatementVerificationModalProp
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">
-                  #STM-{String(auditData.statement.id).padStart(4, '0')}
+                  {auditData.statement.statement_number || `#STM-${String(auditData.statement.id).padStart(4, '0')}`}
                 </span>
                 <span className="font-headline-sm text-base font-bold text-on-surface">
                   {auditData.statement.company_name || `Company #${auditData.statement.company_id}`}

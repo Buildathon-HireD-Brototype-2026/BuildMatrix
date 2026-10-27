@@ -75,7 +75,10 @@ export class CompanyInvoicesController {
   }
 
   @Get(':invoiceId')
-  async getInvoice(@Param('invoiceId') invoiceId: string, @Req() req: any) {
+  async getInvoice(@Param('invoiceId') invoiceId: string, @Req() req: any, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     const data = await this.invoicesService.getCompanyInvoice(invoiceId, req.user?.company_id);
     return {
       message: MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -123,6 +126,9 @@ export class CompanyInvoicesController {
 
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `inline; filename="${originalFilename}"`);
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.sendFile(filePath);
   }
 }

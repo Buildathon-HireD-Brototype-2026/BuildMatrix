@@ -91,7 +91,7 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
       {
         title: 'Monthly Statements',
         path: ADMIN_ROUTES.MONTHLY_STATEMENTS,
-        icon: 'receipt_long',
+        icon: 'table_chart',
       },
     ],
   },

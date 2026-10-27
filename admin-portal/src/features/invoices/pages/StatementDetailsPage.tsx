@@ -109,7 +109,7 @@ export const StatementDetailsPage: React.FC = () => {
           <span className="text-on-surface-variant text-xs">/</span>
 
           <span className="font-mono text-xs font-semibold text-on-surface">
-            #STM-{statementId ? String(statementId).padStart(4, '0') : ''}
+            {details?.statement_number || `#STM-${statementId ? String(statementId).padStart(4, '0') : ''}`}
           </span>
         </div>
 
@@ -177,7 +177,7 @@ export const StatementDetailsPage: React.FC = () => {
             <div className="space-y-1.5">
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="font-mono text-sm font-bold text-primary bg-primary/10 px-3 py-1 rounded-md">
-                  #STM-{String(details.id).padStart(4, '0')}
+                  {details.statement_number || `#STM-${String(details.id).padStart(4, '0')}`}
                 </span>
                 <h1 className="text-xl sm:text-2xl font-bold text-on-surface">
                   {details.company_name}

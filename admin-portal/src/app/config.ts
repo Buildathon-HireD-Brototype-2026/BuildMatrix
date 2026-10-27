@@ -126,7 +126,7 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
       {
         title: 'Monthly Statements',
         path: ROUTES.ADMIN.MONTHLY_STATEMENTS,
-        icon: 'receipt_long',
+        icon: 'table_chart',
       },
     ],
   },

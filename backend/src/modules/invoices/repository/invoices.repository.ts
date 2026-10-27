@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 import { MonthlyStatement, StatementVerification, Statement, Invoice, InvoiceItem } from '../model/invoices.model';
+import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
 
 @Injectable()
 export class InvoicesRepository {
@@ -35,7 +36,8 @@ export class InvoicesRepository {
     return res.rows;
   }
 
-  async findStatementDetails(id: number): Promise<any | null> {
+  async findStatementDetails(id: number | string): Promise<any | null> {
+    const isNum = typeof id === 'number' || (!isNaN(Number(id)) && /^\d+$/.test(String(id)));
     const stmtRes = await pool.query(
       `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name, c.phone AS company_phone, c.address AS company_address,
               c.driver_share_percent AS company_driver_share_percent,
@@ -44,12 +46,13 @@ export class InvoicesRepository {
          FROM monthly_statements ms
          JOIN companies c ON ms.company_id = c.id
          LEFT JOIN users u ON ms.created_by = u.id
-        WHERE ms.id = $1`,
+        WHERE ${isNum ? 'ms.id = $1' : 'ms.statement_number = $1'}`,
       [id],
     );
     if (!stmtRes.rows[0]) return null;
 
-    const verifications = await this.findVerifications(id);
+    const actualId = stmtRes.rows[0].id;
+    const verifications = await this.findVerifications(actualId);
 
     const tripsRes = await pool.query(
       `SELECT st.trip_amount AS statement_trip_amount,
@@ -69,7 +72,7 @@ export class InvoicesRepository {
          LEFT JOIN users u_driver ON d.user_id = u_driver.id
         WHERE st.statement_id = $1
         ORDER BY t.id ASC`,
-      [id],
+      [actualId],
     );
 
     const rawStmt = stmtRes.rows[0];
@@ -175,6 +178,21 @@ export class InvoicesRepository {
     };
   }
 
+  async getStatementExpensesCount(statementId: number): Promise<number> {
+    try {
+      const res = await pool.query(
+        `SELECT COUNT(*)::int AS count
+           FROM trip_expenses te
+           JOIN statement_trips st ON te.trip_id = st.trip_id
+          WHERE st.statement_id = $1`,
+        [statementId],
+      );
+      return Number(res.rows[0]?.count || 0);
+    } catch {
+      return 0;
+    }
+  }
+
   async consolidateStatement(companyId: number, month: number, year: number, createdBy?: number): Promise<MonthlyStatement> {
     const client = await pool.connect();
     try {
@@ -256,11 +274,12 @@ export class InvoicesRepository {
         // Reset verifications so approval cycle starts fresh upon re-generating
         await client.query('DELETE FROM statement_verifications WHERE statement_id = $1', [statement.id]);
       } else {
+        const statementNumber = `STM-${year}-${generateReferenceCode('', 6).replace(/^-/, '')}`;
         const insertRes = await client.query<MonthlyStatement>(
-          `INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, total_driver_share, total_platform_share, status, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10)
+          `INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, total_driver_share, total_platform_share, status, created_by, statement_number)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11)
            RETURNING *`,
-          [companyId, month, year, totalTrips, totalAmount, totalExpenses, netAmount, totalDriverShare, totalPlatformShare, createdBy || 1],
+          [companyId, month, year, totalTrips, totalAmount, totalExpenses, netAmount, totalDriverShare, totalPlatformShare, createdBy || 1, statementNumber],
         );
         statement = insertRes.rows[0];
       }
@@ -292,14 +311,15 @@ export class InvoicesRepository {
     }
   }
 
-  async findById(id: number): Promise<MonthlyStatement | null> {
+  async findById(id: number | string): Promise<MonthlyStatement | null> {
+    const isNum = typeof id === 'number' || (!isNaN(Number(id)) && /^\d+$/.test(String(id)));
     const res = await pool.query<MonthlyStatement>(
       `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
               u.name AS creator_name, u.email AS creator_email
          FROM monthly_statements ms
          JOIN companies c ON ms.company_id = c.id
          LEFT JOIN users u ON ms.created_by = u.id
-        WHERE ms.id = $1`,
+        WHERE ${isNum ? 'ms.id = $1' : 'ms.statement_number = $1'}`,
       [id],
     );
     return res.rows[0] || null;
@@ -318,9 +338,10 @@ export class InvoicesRepository {
   }
 
   async createStatement(data: Partial<MonthlyStatement>): Promise<MonthlyStatement> {
+    const statementNumber = data.statement_number || `STM-${data.year || new Date().getFullYear()}-${generateReferenceCode('', 6).replace(/^-/, '')}`;
     const query = `
-      INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, total_driver_share, total_platform_share, status, created_by)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10)
+      INSERT INTO monthly_statements (company_id, month, year, total_trips, total_amount, total_expenses, net_amount, total_driver_share, total_platform_share, status, created_by, statement_number)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11)
       RETURNING *
     `;
     const res = await pool.query<MonthlyStatement>(query, [
@@ -334,6 +355,7 @@ export class InvoicesRepository {
       data.total_driver_share || 0.00,
       data.total_platform_share || 0.00,
       data.created_by || 1,
+      statementNumber,
     ]);
     return res.rows[0];
   }
@@ -470,9 +492,11 @@ export class InvoicesRepository {
   async findInvoicesByCompanyId(companyId: number): Promise<Invoice[]> {
     const res = await pool.query<Invoice>(
       `SELECT i.*, 
-              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+              s.statement_number
          FROM invoices i
          LEFT JOIN companies c ON i.company_id = c.id
+         LEFT JOIN monthly_statements s ON i.statement_id = s.id
         WHERE i.company_id = $1
         ORDER BY i.issue_date DESC, i.id DESC`,
       [companyId],
@@ -484,14 +508,18 @@ export class InvoicesRepository {
     const isNum = typeof id === 'number' || (!isNaN(Number(id)) && /^\d+$/.test(String(id)));
     const query = isNum
       ? `SELECT i.*, 
-                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+                s.statement_number
            FROM invoices i
            LEFT JOIN companies c ON i.company_id = c.id
+           LEFT JOIN monthly_statements s ON i.statement_id = s.id
           WHERE i.id = $1`
       : `SELECT i.*, 
-                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+                c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+                s.statement_number
            FROM invoices i
            LEFT JOIN companies c ON i.company_id = c.id
+           LEFT JOIN monthly_statements s ON i.statement_id = s.id
           WHERE i.invoice_number = $1`;
     const res = await pool.query<Invoice>(query, [id]);
     if (!res.rows[0]) return null;
@@ -506,9 +534,11 @@ export class InvoicesRepository {
   async findInvoiceByStatementId(statementId: number): Promise<Invoice | null> {
     const res = await pool.query<Invoice>(
       `SELECT i.*, 
-              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+              s.statement_number
          FROM invoices i
          LEFT JOIN companies c ON i.company_id = c.id
+         LEFT JOIN monthly_statements s ON i.statement_id = s.id
         WHERE i.statement_id = $1
         LIMIT 1`,
       [statementId],
@@ -550,6 +580,8 @@ export class InvoicesRepository {
              payment_receipt_path = COALESCE($8, payment_receipt_path),
              payment_notes = $9,
              payment_submitted_at = CURRENT_TIMESTAMP,
+             payment_verified_by = NULL,
+             payment_verified_at = NULL,
              updated_at = CURRENT_TIMESTAMP
        WHERE id = $10
        RETURNING *
@@ -574,6 +606,112 @@ export class InvoicesRepository {
       [res.rows[0].id],
     );
     return { ...res.rows[0], items: itemsRes.rows };
+  }
+
+async findAllInvoices(filters?: { status?: string; search?: string }): Promise<Invoice[]> {
+    let query = `
+      SELECT i.*, 
+             c.name AS company_name, c.email AS company_email, c.phone AS company_phone, c.address AS company_address,
+             s.month AS statement_month, s.year AS statement_year, s.total_trips AS statement_total_trips, s.statement_number,
+             u.name AS verified_by_name
+        FROM invoices i
+        LEFT JOIN companies c ON i.company_id = c.id
+        LEFT JOIN monthly_statements s ON i.statement_id = s.id
+        LEFT JOIN users u ON i.payment_verified_by = u.id
+       WHERE 1=1
+    `;
+    const params: any[] = [];
+
+    if (filters?.status && filters.status !== 'all') {
+      if (filters.status === 'in_progress' || filters.status === 'payment_submitted') {
+        params.push('in_progress', 'payment_submitted');
+        const p2 = params.length;
+        const p1 = p2 - 1;
+        query += ' AND i.payment_status IN ($' + p1 + ', $' + p2 + ')';
+      } else {
+        params.push(filters.status);
+        query += ' AND i.payment_status = $' + params.length;
+      }
+    }
+
+    if (filters?.search && filters.search.trim()) {
+      const term = '%' + filters.search.trim().toLowerCase() + '%';
+      params.push(term);
+      const pIdx = params.length;
+      query += ' AND (LOWER(i.invoice_number) LIKE $' + pIdx + ' OR LOWER(COALESCE(c.name, \'\')) LIKE $' + pIdx + ' OR LOWER(COALESCE(i.payment_reference, \'\')) LIKE $' + pIdx + ')';
+    }
+
+    query += ` ORDER BY i.id DESC`;
+
+    const res = await pool.query<Invoice>(query, params);
+    if (res.rows.length === 0) return [];
+
+    const invoiceIds = res.rows.map((r) => r.id);
+    const itemsRes = await pool.query<InvoiceItem>(
+      'SELECT * FROM invoice_items WHERE invoice_id = ANY($1::int[]) ORDER BY id ASC',
+      [invoiceIds],
+    );
+
+    const itemsByInvoiceId = new Map<number, InvoiceItem[]>();
+    for (const item of itemsRes.rows) {
+      const existing = itemsByInvoiceId.get(item.invoice_id) || [];
+      existing.push(item);
+      itemsByInvoiceId.set(item.invoice_id, existing);
+    }
+
+    return res.rows.map((row) => ({
+      ...row,
+      items: itemsByInvoiceId.get(row.id) || [],
+      statement: row.statement_id
+        ? {
+            id: Number(row.statement_id),
+            month: (row as any).statement_month,
+            year: (row as any).statement_year,
+            total_trips: (row as any).statement_total_trips,
+          }
+        : undefined,
+    }));
+  }
+
+  async verifyInvoicePayment(
+    invoiceId: number,
+    adminId: number,
+    action: 'approve' | 'reject',
+    notes?: string,
+  ): Promise<Invoice | null> {
+    let query: string;
+    let params: any[];
+
+    if (action === 'approve') {
+      query = `
+        UPDATE invoices
+           SET payment_status = 'paid',
+               payment_verified_by = $1,
+               payment_verified_at = CURRENT_TIMESTAMP,
+               payment_notes = COALESCE($2, payment_notes),
+               paid_amount = COALESCE(paid_amount, total_amount),
+               updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING *
+      `;
+      params = [adminId, notes || null, invoiceId];
+    } else {
+      query = `
+        UPDATE invoices
+           SET payment_status = 'pending',
+               payment_verified_by = $1,
+               payment_verified_at = CURRENT_TIMESTAMP,
+               payment_notes = $2,
+               updated_at = CURRENT_TIMESTAMP
+         WHERE id = $3
+         RETURNING *
+      `;
+      params = [adminId, notes || null, invoiceId];
+    }
+
+    const res = await pool.query<Invoice>(query, params);
+    if (!res.rows[0]) return null;
+    return this.findInvoiceById(invoiceId);
   }
 
   async getSystemSetting(key: string): Promise<string | null> {

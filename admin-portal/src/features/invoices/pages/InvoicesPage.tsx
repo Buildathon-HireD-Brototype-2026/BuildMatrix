@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ADMIN_ROUTES } from '../../../utils/constants';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -28,6 +30,7 @@ const MONTH_NAMES = [
 ];
 
 export const InvoicesPage: React.FC = () => {
+  const navigate = useNavigate();
   const [statements, setStatements] = useState<MonthlyStatement[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +47,15 @@ export const InvoicesPage: React.FC = () => {
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const pendingAuditCount = useMemo(() => {
+    return statements.filter(
+      (s) =>
+        s.status === 'draft' ||
+        s.status === 'pending_verification' ||
+        s.status === 'pending_second_verification'
+    ).length;
+  }, [statements]);
 
   const fetchStatements = async () => {
     try {
@@ -164,6 +176,15 @@ export const InvoicesPage: React.FC = () => {
           </Button>
 
           <Button
+            variant="secondary"
+            size="md"
+            onClick={() => navigate(ADMIN_ROUTES.INVOICES)}
+            leftIcon={<span className="material-symbols-outlined text-[18px]">receipt_long</span>}
+          >
+            Tax Invoices
+          </Button>
+
+          <Button
             variant="primary"
             size="md"
             onClick={() => setIsConsolidateOpen(true)}
@@ -173,6 +194,35 @@ export const InvoicesPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      
+      {/* Pending Dual-Admin Verifications Urgent Banner */}
+      {pendingAuditCount > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-xs mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[20px]">assignment_turned_in</span>
+            </div>
+            <div>
+              <p className="font-bold text-sm text-amber-900 dark:text-amber-200">
+                Action Required: {pendingAuditCount} Statement(s) Awaiting Dual-Admin Verification
+              </p>
+              <p className="text-amber-800 dark:text-amber-300/90 mt-0.5">
+                Two-person verification workflow required before monthly billing is published to partner portals.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setSelectedStatus('pending_verification')}
+            className="bg-amber-600 hover:bg-amber-700 text-white font-semibold whitespace-nowrap shrink-0"
+            leftIcon={<span className="material-symbols-outlined text-[16px]">verified_user</span>}
+          >
+            Filter Awaiting Sign-off ({pendingAuditCount})
+          </Button>
+        </div>
+      )}
 
       {/* KPI Metrics */}
       <StatementsMetrics statements={statements} />
@@ -200,7 +250,7 @@ export const InvoicesPage: React.FC = () => {
             >
               <option value="all">All Verification Statuses</option>
               <option value="draft">Draft (Pending Review)</option>
-              <option value="pending_verification">Pending Verification</option>
+              <option value="pending_verification">Pending Verification ({pendingAuditCount})</option>
               <option value="verified">Verified (Pending Publication)</option>
               <option value="published">Published</option>
               <option value="sent">Settled & Published</option>
@@ -320,7 +370,7 @@ export const InvoicesPage: React.FC = () => {
                           {MONTH_NAMES[stmt.month] || 'Statement Period'} {stmt.year || ''}
                         </div>
                         <div className="font-mono text-[11px] text-on-surface-variant mt-0.5">
-                          #STM-{stmt.id ? String(stmt.id).padStart(4, '0') : '0000'}
+                          {stmt.statement_number || `#STM-${stmt.id ? String(stmt.id).padStart(4, '0') : '0000'}`}
                         </div>
                       </td>
 
