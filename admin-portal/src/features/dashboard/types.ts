@@ -46,10 +46,17 @@ export interface ActivityEvent {
   title: string;
   description: string;
   timeAgo: string;
+  timestamp?: number;
   icon: string;
   iconBgClass: string;
   iconColorClass: string;
   metaHighlight?: string;
+  metaBadgeVariant?: 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'neutral';
+  linkTo?: string;
+  actionLabel?: string;
+  category?: 'statement' | 'trip' | 'order' | 'driver';
+  companyName?: string;
+  referenceNumber?: string;
 }
 
 export interface DashboardData {
