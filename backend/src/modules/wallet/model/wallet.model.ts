@@ -23,10 +23,20 @@ export interface WalletTransaction {
   trip_number?: string | null;
   transaction_type: 'credit' | 'debit';
   amount: number;
+  previous_balance?: number | null;
   balance_after?: number | null;
   reference_id?: string | null;
   description?: string;
   created_at: Date;
+  // Administrative audit provenance fields
+  is_manual_adjustment?: boolean;
+  created_by?: number | null;
+  created_by_name?: string | null;
+  created_by_email?: string | null;
+  adjustment_category?: string | null;
+  audit_notes?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
 }
 
 export interface DriverWalletListItem {

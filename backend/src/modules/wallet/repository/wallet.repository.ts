@@ -3,6 +3,15 @@ import { PoolClient } from 'pg';
 import { pool } from '../../../shared/database/pool';
 import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
 
+export interface TransactionAuditOptions {
+  isManual?: boolean;
+  createdBy?: number | null;
+  category?: string | null;
+  auditNotes?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
+
 @Injectable()
 export class WalletRepository {
   async findByDriverId(driverId: number, client?: PoolClient): Promise<Wallet | null> {
@@ -68,9 +77,12 @@ export class WalletRepository {
 
   async findTransactions(walletId: number): Promise<WalletTransaction[]> {
     const res = await pool.query<WalletTransaction>(
-      `SELECT wt.*, t.trip_number
+      `SELECT wt.*, t.trip_number,
+              u.name AS created_by_name,
+              u.email AS created_by_email
          FROM wallet_transactions wt
          LEFT JOIN trips t ON wt.trip_id = t.id
+         LEFT JOIN users u ON wt.created_by = u.id
         WHERE wt.wallet_id = $1
         ORDER BY wt.id DESC`,
       [walletId],
@@ -86,7 +98,15 @@ export class WalletRepository {
     tripId?: number,
     referenceId?: string,
     externalClient?: PoolClient,
+    auditOpts?: TransactionAuditOptions,
   ): Promise<WalletTransaction> {
+    const isManual = Boolean(auditOpts?.isManual);
+    const createdBy = auditOpts?.createdBy || null;
+    const category = auditOpts?.category || null;
+    const auditNotes = auditOpts?.auditNotes || null;
+    const ipAddress = auditOpts?.ipAddress || null;
+    const userAgent = auditOpts?.userAgent || null;
+
     if (externalClient) {
       // Execute within caller's provided managed transaction
       if (tripId && type === 'credit') {
@@ -121,10 +141,14 @@ export class WalletRepository {
         [newBalance, walletId],
       );
 
-      // Record transaction with balance_after
+      // Record transaction with balance_after and previous_balance
       const txQuery = `
-        INSERT INTO wallet_transactions (wallet_id, trip_id, transaction_type, amount, balance_after, reference_id, description)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        INSERT INTO wallet_transactions (
+          wallet_id, trip_id, transaction_type, amount, previous_balance, balance_after,
+          reference_id, description, is_manual_adjustment, created_by,
+          adjustment_category, audit_notes, ip_address, user_agent
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         RETURNING *
       `;
       const txRes = await externalClient.query<WalletTransaction>(txQuery, [
@@ -132,12 +156,28 @@ export class WalletRepository {
         tripId || null,
         type,
         amount,
+        currentBalance,
         newBalance,
         referenceId || null,
         description || null,
+        isManual,
+        createdBy,
+        category,
+        auditNotes,
+        ipAddress,
+        userAgent,
       ]);
 
-      return txRes.rows[0];
+      const inserted = txRes.rows[0];
+      if (createdBy && inserted) {
+        const userRes = await externalClient.query('SELECT name, email FROM users WHERE id = $1', [createdBy]);
+        if (userRes.rows[0]) {
+          inserted.created_by_name = userRes.rows[0].name;
+          inserted.created_by_email = userRes.rows[0].email;
+        }
+      }
+
+      return inserted;
     }
 
     const client = await pool.connect();
@@ -178,10 +218,14 @@ export class WalletRepository {
         [newBalance, walletId],
       );
 
-      // Record transaction with balance_after
+      // Record transaction with balance_after and previous_balance
       const txQuery = `
-        INSERT INTO wallet_transactions (wallet_id, trip_id, transaction_type, amount, balance_after, reference_id, description)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        INSERT INTO wallet_transactions (
+          wallet_id, trip_id, transaction_type, amount, previous_balance, balance_after,
+          reference_id, description, is_manual_adjustment, created_by,
+          adjustment_category, audit_notes, ip_address, user_agent
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         RETURNING *
       `;
       const txRes = await client.query<WalletTransaction>(txQuery, [
@@ -189,13 +233,29 @@ export class WalletRepository {
         tripId || null,
         type,
         amount,
+        currentBalance,
         newBalance,
         referenceId || null,
         description || null,
+        isManual,
+        createdBy,
+        category,
+        auditNotes,
+        ipAddress,
+        userAgent,
       ]);
 
+      const inserted = txRes.rows[0];
+      if (createdBy && inserted) {
+        const userRes = await client.query('SELECT name, email FROM users WHERE id = $1', [createdBy]);
+        if (userRes.rows[0]) {
+          inserted.created_by_name = userRes.rows[0].name;
+          inserted.created_by_email = userRes.rows[0].email;
+        }
+      }
+
       await client.query('COMMIT');
-      return txRes.rows[0];
+      return inserted;
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -212,8 +272,9 @@ export class WalletRepository {
     description?: string,
     tripId?: number,
     referenceId?: string,
+    auditOpts?: TransactionAuditOptions,
   ): Promise<WalletTransaction> {
-    return this.addTransaction(walletId, type, amount, description, tripId, referenceId, client);
+    return this.addTransaction(walletId, type, amount, description, tripId, referenceId, client, auditOpts);
   }
 
   async findAllDriverWallets(status?: string, search?: string): Promise<DriverWalletListItem[]> {

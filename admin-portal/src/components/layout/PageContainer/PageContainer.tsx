@@ -9,7 +9,7 @@ export interface PageContainerProps {
 export const PageContainer: React.FC<PageContainerProps> = ({
   children,
   className = '',
-  maxWidthClass = 'max-w-[1400px]',
+  maxWidthClass = 'w-full max-w-full',
 }) => {
   return (
     <div

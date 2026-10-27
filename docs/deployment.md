@@ -35,9 +35,9 @@ flowchart TD
     end
 
     subgraph Hosting Infrastructure
-        AdminSPA["Vercel / Cloudflare Pages<br/>Admin Control Portal (React 19)"]
-        B2BSPA["Vercel / Cloudflare Pages<br/>B2B Corporate Portal (React 19)"]
-        BackendAPI["AWS ECS / Railway / Render Container<br/>NestJS Modular Monolith API (Port 5000)<br/>Node.js 20 LTS Runtime"]
+        AdminSPA["Static SPA Web Server / Nginx<br/>Admin Control Portal (React 19)"]
+        B2BSPA["Static SPA Web Server / Nginx<br/>B2B Corporate Portal (React 19)"]
+        BackendAPI["AWS ECS / Docker Container<br/>NestJS Modular Monolith API (Port 5000)<br/>Node.js 20 LTS Runtime"]
     end
 
     subgraph Data & Persistence Layer
@@ -66,7 +66,7 @@ flowchart TD
 ### 2.1 Backend Modular Monolith API Server
 - **Runtime**: Node.js `20.x` LTS.
 - **Framework**: NestJS 10 with fast modular dependency injection.
-- **Hosting Targets**: Docker container deployed to Railway, Render, or AWS ECS.
+- **Hosting Targets**: Docker container / AWS ECS.
 - **Port**: Bound to internal port `5000` (exposed publicly via reverse proxy over HTTPS port 443 with TLS 1.3).
 - **Process Manager**: Docker containerized Node process: `node dist/main.js`.
 - **Scaling Policy**: Horizontal container scaling behind an application load balancer with stateless JWT verification.
@@ -83,7 +83,7 @@ flowchart TD
 - **Security Posture**: Direct public URL access is permanently disabled. Driver KYC identity proofs, driving licenses, and trip selfies are accessed solely via short-lived AWS SDK presigned URLs (15-minute TTL).
 
 ### 2.4 Web Frontends (Admin & B2B Portals)
-- **Platform**: Vercel or Cloudflare Pages.
+- **Platform**: Nginx / Static Web Server.
 - **Build Output**: Static Single-Page Applications (SPAs) compiled to `dist/`.
 - **Routing**: Single-page rewrite rules configured to route all paths to `/index.html`.
 - **Environment**: Public variables embedded at build time (`VITE_API_BASE_URL`).

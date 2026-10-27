@@ -6,6 +6,7 @@ import {
   ConflictException,
   InternalServerErrorException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { CompaniesRepository } from '../repository/companies.repository';
 import { Company, CompanyDocument } from '../model/companies.model';
@@ -19,6 +20,7 @@ import {
 } from '../validation/companies.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { StorageService } from '../../../shared/storage/storage.service';
+import { AuditService } from '../../../shared/audit/audit.service';
 import {
   isAllowedExtension,
   isAllowedMimeType,
@@ -37,6 +39,7 @@ export class CompaniesService {
   constructor(
     private readonly companiesRepository: CompaniesRepository,
     private readonly storageService: StorageService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   async getAllCompanies(query?: QueryCompanyDto): Promise<Company[]> {
@@ -105,7 +108,9 @@ export class CompaniesService {
     return company;
   }
 
-  async updateSplit(id: number, dto: UpdateCompanySplitDto): Promise<Company> {
+  async updateSplit(id: number, dto: UpdateCompanySplitDto, adminUserId?: number): Promise<Company> {
+    const existing = await this.getCompanyById(id);
+
     const platformShare = dto.platform_share_percent ?? dto.company_share_percent;
     if (platformShare === undefined || dto.driver_share_percent + platformShare !== 100) {
       throw new BadRequestException({
@@ -127,11 +132,31 @@ export class CompaniesService {
       });
     }
 
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminUserId || null,
+        action: 'COMPANY_SPLIT_UPDATED',
+        entityType: 'company',
+        entityId: Number(id),
+        previousValue: {
+          driver_share_percent: Number(existing.driver_share_percent),
+          platform_share_percent: Number(existing.platform_share_percent ?? existing.company_share_percent ?? 70),
+        },
+        newValue: {
+          driver_share_percent: Number(updated.driver_share_percent),
+          platform_share_percent: Number(updated.platform_share_percent ?? updated.company_share_percent ?? platformShare),
+        },
+        metadata: {
+          company_name: updated.name,
+        },
+      });
+    }
+
     return updated;
   }
 
-  async updateCompany(id: number, dto: UpdateCompanyDto): Promise<Company> {
-    await this.getCompanyById(id);
+  async updateCompany(id: number, dto: UpdateCompanyDto, adminUserId?: number): Promise<Company> {
+    const existing = await this.getCompanyById(id);
 
     if (dto.email) {
       const normalizedEmail = dto.email.trim().toLowerCase();
@@ -163,6 +188,37 @@ export class CompaniesService {
         code: ERROR_CODES.NOT_FOUND,
         message: MESSAGES.COMPANIES.NOT_FOUND,
       });
+    }
+
+    // Audit split changes if updated through updateCompany
+    if (
+      this.auditService &&
+      (dto.driver_share_percent !== undefined || updatePlatformShare !== undefined)
+    ) {
+      const oldDriver = Number(existing.driver_share_percent);
+      const oldPlatform = Number(existing.platform_share_percent ?? existing.company_share_percent ?? 70);
+      const newDriver = Number(updated.driver_share_percent);
+      const newPlatform = Number(updated.platform_share_percent ?? updated.company_share_percent ?? 70);
+
+      if (oldDriver !== newDriver || oldPlatform !== newPlatform) {
+        await this.auditService.log({
+          userId: adminUserId || null,
+          action: 'COMPANY_SPLIT_UPDATED',
+          entityType: 'company',
+          entityId: Number(id),
+          previousValue: {
+            driver_share_percent: oldDriver,
+            platform_share_percent: oldPlatform,
+          },
+          newValue: {
+            driver_share_percent: newDriver,
+            platform_share_percent: newPlatform,
+          },
+          metadata: {
+            company_name: updated.name,
+          },
+        });
+      }
     }
 
     if (dto.status === 'suspended' || dto.status === 'inactive') {
