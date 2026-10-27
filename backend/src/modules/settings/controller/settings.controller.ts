@@ -34,6 +34,18 @@ export class SettingsController {
   }
 
   /**
+   * Public endpoint for company portal to get current forgot/reset password OTP configuration
+   * GET /api/v1/company/auth-settings
+   */
+  @Get('company/auth-settings')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get company authentication settings (GET /api/v1/company/auth-settings)' })
+  async getCompanyAuthSettings() {
+    const data = await this.settingsService.getCompanyAuthSettings();
+    return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
+  }
+
+  /**
    * Admin endpoint to inspect current settings
    * GET /api/v1/admin/settings
    */
@@ -45,12 +57,16 @@ export class SettingsController {
   @ApiOperation({ summary: 'Admin get all platform settings (GET /api/v1/admin/settings)' })
   async getAdminSettings() {
     const driverAuth = await this.settingsService.getDriverAuthSettings();
+    const companyAuth = await this.settingsService.getCompanyAuthSettings();
     const all = await this.settingsService.getAllSettings();
     return ResponseUtil.success(
       {
         driver_signup_otp_verification_enabled: driverAuth.otpVerificationEnabled,
         driver_signup_demo_otp: driverAuth.demoOtp,
         driverAuth,
+        company_otp_verification_enabled: companyAuth.otpVerificationEnabled,
+        company_demo_otp: companyAuth.demoOtp,
+        companyAuth,
         all,
       },
       MESSAGES.SUCCESS.DATA_RETRIEVED,
@@ -80,6 +96,32 @@ export class SettingsController {
         ...updated,
       },
       'Driver authentication settings updated successfully',
+    );
+  }
+
+  /**
+   * Admin endpoint to update company auth OTP settings
+   * PATCH /api/v1/admin/settings/company-auth
+   */
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  @Patch('admin/settings/company-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin update company auth OTP settings (PATCH /api/v1/admin/settings/company-auth)' })
+  async updateCompanyAuthSettings(@Body() dto: UpdateAuthSettingsDto) {
+    const isEnabled = dto.otpVerificationEnabled !== undefined ? dto.otpVerificationEnabled : true;
+    const updated = await this.settingsService.updateCompanyAuthSettings(
+      isEnabled,
+      dto.demoOtp,
+    );
+    return ResponseUtil.success(
+      {
+        company_otp_verification_enabled: updated.otpVerificationEnabled,
+        company_demo_otp: updated.demoOtp,
+        ...updated,
+      },
+      'Company authentication settings updated successfully',
     );
   }
 }

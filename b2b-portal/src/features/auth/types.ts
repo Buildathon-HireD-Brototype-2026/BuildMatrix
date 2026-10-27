@@ -33,6 +33,13 @@ export interface ResetPasswordRequest {
   confirmPassword: string;
 }
 
+export interface ForgotPasswordResponse {
+  message?: string;
+  bypass?: boolean;
+  demoOtp?: string;
+  otpVerificationEnabled?: boolean;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;

@@ -31,20 +31,73 @@ export class MailService {
     const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587;
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
+    const from = process.env.SMTP_FROM;
+
+    const missing: string[] = [];
+    if (!host) missing.push('SMTP_HOST');
+    if (!process.env.SMTP_PORT) missing.push('SMTP_PORT (using default: 587)');
+    if (!user) missing.push('SMTP_USER');
+    if (!pass) missing.push('SMTP_PASS');
+    if (!from) missing.push('SMTP_FROM (using default: HireD Support <noreply@hired.com>)');
 
     if (host && user && pass) {
-      this.transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: { user, pass },
-      });
-      this.logger.log(`[MailService] Initialized SMTP transporter for host: ${host}`);
+      try {
+        this.transporter = nodemailer.createTransport({
+          host,
+          port,
+          secure: port === 465,
+          auth: { user, pass },
+        });
+        this.logger.log(`[MailService] Initialized SMTP transporter for host: ${host}:${port}`);
+      } catch (err: any) {
+        this.logger.error(`[MailService] Failed to initialize SMTP transporter: ${err?.message}`, err?.stack);
+        this.transporter = null;
+      }
     } else {
       this.logger.warn(
-        `[MailService] SMTP credentials not configured (SMTP_HOST / SMTP_USER / SMTP_PASS). Operating in Console Logger Fallback Mode.`,
+        `[MailService] [SMTP CONFIGURATION ALERT] Incomplete SMTP credentials. Missing: [${missing.join(', ')}]. Nodemailer real email delivery will be inactive unless configured.`,
       );
+      this.transporter = null;
     }
+  }
+
+  /**
+   * Re-initialize transporter (e.g., when environment variables are injected or updated dynamically)
+   */
+  public reinitTransporter(): void {
+    this.initTransporter();
+  }
+
+  /**
+   * Check whether live SMTP credentials are fully configured
+   */
+  public isSmtpConfigured(): boolean {
+    return Boolean(
+      process.env.SMTP_HOST &&
+      process.env.SMTP_USER &&
+      process.env.SMTP_PASS &&
+      this.transporter,
+    );
+  }
+
+  /**
+   * Get SMTP configuration status report
+   */
+  public getSmtpConfigStatus(): { configured: boolean; missing: string[]; host?: string; port?: number; from?: string } {
+    const missing: string[] = [];
+    if (!process.env.SMTP_HOST) missing.push('SMTP_HOST');
+    if (!process.env.SMTP_PORT) missing.push('SMTP_PORT');
+    if (!process.env.SMTP_USER) missing.push('SMTP_USER');
+    if (!process.env.SMTP_PASS) missing.push('SMTP_PASS');
+    if (!process.env.SMTP_FROM) missing.push('SMTP_FROM');
+
+    return {
+      configured: this.isSmtpConfigured(),
+      missing,
+      host: process.env.SMTP_HOST,
+      port: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587,
+      from: process.env.SMTP_FROM || 'HireD Support <noreply@hired.com>',
+    };
   }
 
   async sendPasswordResetOtp(toEmail: string, otpCode: string, recipientName?: string): Promise<boolean> {
@@ -70,21 +123,27 @@ export class MailService {
 
     if (this.transporter) {
       try {
-        await this.transporter.sendMail({
+        const info = await this.transporter.sendMail({
           from: fromName,
           to: toEmail,
           subject,
           text: textContent,
           html: htmlContent,
         });
-        this.logger.log(`[MailService] OTP email sent successfully to ${toEmail}`);
+        this.logger.log(`[MailService] OTP email sent successfully to ${toEmail} (messageId: ${info?.messageId || 'unknown'})`);
         return true;
       } catch (error: any) {
-        this.logger.error(`[MailService] Failed to send email to ${toEmail}: ${error.message}`, error.stack);
+        this.logger.error(
+          `[MailService] [CRITICAL ALERT] SMTP rejected delivery of OTP email to ${toEmail}: ${error.message}`,
+          error.stack,
+        );
         this.logConsoleOtp(toEmail, otpCode);
         return false;
       }
     } else {
+      this.logger.warn(
+        `[MailService] [SMTP FALLBACK ALERT] Live SMTP transporter not available. Console OTP logged for local testing.`,
+      );
       this.logConsoleOtp(toEmail, otpCode);
       return true;
     }

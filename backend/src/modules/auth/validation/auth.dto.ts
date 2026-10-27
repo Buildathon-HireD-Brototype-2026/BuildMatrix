@@ -198,6 +198,7 @@ export class CompanyResetPasswordDto {
 
   @IsOptional()
   @IsString()
+  @Matches(/^\d{6}$/, { message: 'OTP must be a 6-digit number' })
   otp?: string;
 
   @IsOptional()

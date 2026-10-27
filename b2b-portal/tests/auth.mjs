@@ -53,7 +53,7 @@ try {
   assert.equal(forgotPasswordSchema.safeParse({ email: '' }).success, false);
   assert.equal(forgotPasswordSchema.safeParse({ email: `${'x'.repeat(255)}@example.com` }).success, false);
 
-  const reset = { email: '  company@example.com ', verificationMethod: 'otp', verificationCode: ' 012345 ', newPassword: ' Password with spaces ', confirmPassword: ' Password with spaces ' };
+  const reset = { email: '  company@example.com ', verificationMethod: 'otp', verificationCode: ' 012345 ', newPassword: ' Password123! with spaces ', confirmPassword: ' Password123! with spaces ' };
   let resets = 0;
   for (const method of ['otp', 'token']) {
     const verificationCode = method === 'otp' ? '012345' : 'opaque-reset-token';
@@ -76,6 +76,8 @@ try {
     { verificationCode: 'a'.repeat(2049) }, { verificationMethod: 'unknown' },
     { newPassword: '1234567', confirmPassword: '1234567' }, { newPassword: ' '.repeat(8), confirmPassword: ' '.repeat(8) },
     { newPassword: 'a'.repeat(101), confirmPassword: 'a'.repeat(101) }, { confirmPassword: 'mismatch' },
+    { newPassword: 'NoNumberOrSpecial!', confirmPassword: 'NoNumberOrSpecial!' },
+    { newPassword: 'NoSpecial123', confirmPassword: 'NoSpecial123' },
   ]) {
     assert.equal(resetPasswordSchema.safeParse({ ...reset, ...invalid }).success, false);
     await assert.rejects(() => authService.resetPassword({ ...reset, ...invalid }));
