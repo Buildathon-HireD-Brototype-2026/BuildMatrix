@@ -105,6 +105,7 @@ export class CompanyAuthController {
     private readonly authService: AuthService,
     private readonly companiesService: CompaniesService,
     private readonly reportsService: ReportsService,
+    private readonly settingsService: SettingsService,
   ) {}
 
   @Throttle({ default: { limit: 15, ttl: 60000 } })
@@ -124,7 +125,23 @@ export class CompanyAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request company password reset OTP (POST /api/v1/company/forgot-password)' })
   async forgotPassword(@Body() dto: CompanyForgotPasswordDto) {
-    const data = await this.authService.companyForgotPassword(dto);
+    // Check admin / system OTP bypass setting (matches driver pattern)
+    const settings = await this.settingsService.getCompanyAuthSettings();
+
+    if (!settings.otpVerificationEnabled) {
+      return ResponseUtil.success(
+        {
+          message: 'OTP verification is bypassed by admin.',
+          bypass: true,
+          demoOtp: settings.demoOtp,
+          otpVerificationEnabled: false,
+        },
+        'If an account exists for this email, you will receive an OTP or reset link.',
+      );
+    }
+
+    // Strict mode: service generates and stores dynamic OTP, sends email via Nodemailer
+    const data = await this.authService.companyForgotPassword(dto, settings);
     return ResponseUtil.success(data, data.message);
   }
 
@@ -132,7 +149,10 @@ export class CompanyAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset company password with OTP (POST /api/v1/company/reset-password)' })
   async resetPassword(@Body() dto: CompanyResetPasswordDto) {
-    const data = await this.authService.companyResetPassword(dto);
+    // Check admin / system OTP bypass setting (matches driver pattern)
+    const settings = await this.settingsService.getCompanyAuthSettings();
+
+    const data = await this.authService.companyResetPassword(dto, settings);
     return ResponseUtil.success(data, data.message);
   }
 

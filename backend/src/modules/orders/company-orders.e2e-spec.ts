@@ -13,6 +13,7 @@ import { ReportsService } from '../reports/service/reports.service';
 import { OtpsService } from '../otps/service/otps.service';
 import { TripsRepository } from '../trips/repository/trips.repository';
 import { MailService } from '../../shared/mail/mail.service';
+import { SettingsService } from '../settings/service/settings.service';
 import { PasswordUtil } from '../../shared/utils/password.util';
 import { HttpExceptionFilter } from '../../shared/filters/http-exception.filter';
 import { TransformInterceptor } from '../../shared/interceptors/transform.interceptor';
@@ -115,6 +116,15 @@ describe('Company portal order creation (COM-201 / COM-202)', () => {
         { provide: ReportsService, useValue: {} },
         { provide: OtpsService, useValue: {} },
         { provide: MailService, useValue: {} },
+        {
+          provide: SettingsService,
+          useValue: {
+            getCompanyAuthSettings: jest.fn().mockResolvedValue({
+              otpVerificationEnabled: true,
+              demoOtp: '123456',
+            }),
+          },
+        },
       ],
     }).compile();
 

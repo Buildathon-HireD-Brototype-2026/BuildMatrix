@@ -515,7 +515,10 @@ export class AuthService {
     };
   }
 
-  async companyForgotPassword(dto: CompanyForgotPasswordDto): Promise<{ message: string }> {
+  async companyForgotPassword(
+    dto: CompanyForgotPasswordDto,
+    settings?: { otpVerificationEnabled: boolean; demoOtp?: string },
+  ): Promise<{ message: string; bypass?: boolean; demoOtp?: string; otpVerificationEnabled?: boolean }> {
     const email = dto.email.trim().toLowerCase();
 
     let company: Company | null = null;
@@ -543,24 +546,40 @@ export class AuthService {
     // Check whether the entered email belongs to a registered company
     const isRegisteredCompany = Boolean(company || (user && user.role === 'partner'));
 
+    const genericResponse = {
+      message: 'If an account exists for this email, you will receive an OTP or reset link.',
+    };
+
     if (isRegisteredCompany) {
+      // Check admin/environment OTP bypass setting
+      if (settings && !settings.otpVerificationEnabled) {
+        this.logger.log(`[Forgot Password] OTP verification bypassed for company email: ${email}`);
+        return {
+          ...genericResponse,
+          bypass: true,
+          demoOtp: settings.demoOtp,
+          otpVerificationEnabled: false,
+        };
+      }
+
       // Determine recipient name for the password reset email
       const recipientName = user?.name || company?.contact_name || company?.name || 'Company Partner';
 
-      // Continue with the password reset process only for registered companies
+      // Strict mode: generate dynamic OTP and send via Nodemailer
       const { otpCode } = await this.otpsService.sendEmailOtp(email, 'company_password_reset');
       await this.mailService.sendPasswordResetOtp(email, otpCode, recipientName);
-      this.logger.log(`[Forgot Password] OTP generated & sent for company user: ${email}`);
+      this.logger.log(`[Forgot Password] Dynamic OTP generated & sent for company user: ${email}`);
+      return genericResponse;
     } else {
       this.logger.warn(`[Forgot Password] No registered company found for email: ${email}`);
+      return genericResponse;
     }
-
-    return {
-      message: 'If an account exists for this email, you will receive an OTP or reset link.',
-    };
   }
 
-  async companyResetPassword(dto: CompanyResetPasswordDto): Promise<{ message: string }> {
+  async companyResetPassword(
+    dto: CompanyResetPasswordDto,
+    settings?: { otpVerificationEnabled: boolean; demoOtp?: string },
+  ): Promise<{ message: string }> {
     const email = (dto.email || '').trim().toLowerCase();
     if (!email) {
       throw new BadRequestException({
@@ -571,6 +590,13 @@ export class AuthService {
 
     const verificationCode = (dto.otp || dto.token || '').trim();
     if (!verificationCode) {
+      throw new BadRequestException({
+        code: ERROR_CODES.INVALID_OTP,
+        message: 'Invalid or expired OTP code.',
+      });
+    }
+
+    if (!dto.token && !/^\d{6}$/.test(verificationCode)) {
       throw new BadRequestException({
         code: ERROR_CODES.INVALID_OTP,
         message: 'Invalid or expired OTP code.',
@@ -598,6 +624,34 @@ export class AuthService {
       });
     }
 
+    if (!/[A-Z]/.test(dto.newPassword)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password must contain at least one uppercase letter (A-Z)',
+      });
+    }
+
+    if (!/[a-z]/.test(dto.newPassword)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password must contain at least one lowercase letter (a-z)',
+      });
+    }
+
+    if (!/\d/.test(dto.newPassword)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password must contain at least one number (0-9)',
+      });
+    }
+
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(dto.newPassword)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Password must contain at least one special character',
+      });
+    }
+
     if (!dto.confirmPassword) {
       throw new BadRequestException({
         code: ERROR_CODES.VALIDATION_ERROR,
@@ -621,14 +675,27 @@ export class AuthService {
       });
     }
 
-    // Verify OTP for company password reset
-    try {
-      await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
-    } catch (err: any) {
-      throw new BadRequestException({
-        code: ERROR_CODES.INVALID_OTP,
-        message: 'Invalid or expired OTP code.',
-      });
+    // OTP verification (Bypass Mode vs Strict Mode)
+    if (settings && !settings.otpVerificationEnabled) {
+      // Bypass mode: accept configured demo OTP
+      const allowedCode = (settings.demoOtp || '123456').trim();
+      if (verificationCode !== allowedCode) {
+        throw new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        });
+      }
+      this.logger.warn(`[Reset Password] Bypass OTP accepted for company user: ${email}`);
+    } else {
+      // Strict mode: verify against dynamic OTP in OtpsService
+      try {
+        await this.otpsService.verifyEmailOtp(email, verificationCode, 'company_password_reset');
+      } catch (err: any) {
+        throw new BadRequestException({
+          code: ERROR_CODES.INVALID_OTP,
+          message: 'Invalid or expired OTP code.',
+        });
+      }
     }
 
     // Hash new password with Argon2

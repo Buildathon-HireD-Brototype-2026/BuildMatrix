@@ -26,6 +26,20 @@ export const resetPasswordSchema = z.object({
   if (!values.newPassword.trim()) {
     context.addIssue({ code: 'custom', path: ['newPassword'], message: 'Your password cannot contain only spaces.' });
   }
+  if (values.newPassword.length >= 8) {
+    if (!/[A-Z]/.test(values.newPassword)) {
+      context.addIssue({ code: 'custom', path: ['newPassword'], message: 'Include at least one uppercase letter (A-Z).' });
+    }
+    if (!/[a-z]/.test(values.newPassword)) {
+      context.addIssue({ code: 'custom', path: ['newPassword'], message: 'Include at least one lowercase letter (a-z).' });
+    }
+    if (!/\d/.test(values.newPassword)) {
+      context.addIssue({ code: 'custom', path: ['newPassword'], message: 'Include at least one number (0-9).' });
+    }
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(values.newPassword)) {
+      context.addIssue({ code: 'custom', path: ['newPassword'], message: 'Include at least one special character (e.g. !@#$%^&*).' });
+    }
+  }
   if (values.newPassword !== values.confirmPassword) {
     context.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'Passwords do not match.' });
   }

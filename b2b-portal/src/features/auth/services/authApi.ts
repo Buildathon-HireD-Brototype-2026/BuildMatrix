@@ -1,6 +1,6 @@
 import { api, setAccessToken } from '../../../services/api';
 import { storage, STORAGE_KEYS } from '../../../services/storage';
-import type { ApiResponse, CompanyUser, Credentials, ResetPasswordRequest, Session } from '../types';
+import type { ApiResponse, CompanyUser, Credentials, ForgotPasswordResponse, ResetPasswordRequest, Session } from '../types';
 import { forgotPasswordSchema, loginSchema, resetPasswordSchema, type ResetPasswordValues } from '../auth.schema';
 
 export class AuthApi {
@@ -50,9 +50,10 @@ export class AuthApi {
    * Request password reset instructions.
    * Endpoint: POST /api/v1/company/forgot-password
    */
-  async forgotPassword(email: string): Promise<void> {
-    const { data } = await api.post<ApiResponse<null>>('/company/forgot-password', forgotPasswordSchema.parse({ email }));
+  async forgotPassword(email: string): Promise<ForgotPasswordResponse | undefined> {
+    const { data } = await api.post<ApiResponse<ForgotPasswordResponse>>('/company/forgot-password', forgotPasswordSchema.parse({ email }));
     if (data?.success !== true) throw new Error('Unable to request password reset instructions. Please try again.');
+    return data?.data || undefined;
   }
 
   /**
