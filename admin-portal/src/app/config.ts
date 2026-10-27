@@ -32,6 +32,7 @@ export const ROUTES = {
     INVOICES: '/admin/invoices',
     MONTHLY_STATEMENTS: '/admin/monthly-statements',
     STATEMENT_DETAILS: (id: string | number) => `/admin/monthly-statements/${id}`,
+    AUDIT_LOGS: '/admin/audit-logs',
     REPORTS: '/admin/reports',
     USERS: '/admin/users',
     SETTINGS: '/admin/settings',
@@ -131,8 +132,13 @@ export const ADMIN_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Analytics',
+    title: 'Analytics & Audit',
     items: [
+      {
+        title: 'Audit Logs',
+        path: ROUTES.ADMIN.AUDIT_LOGS,
+        icon: 'manage_search',
+      },
       {
         title: 'Reports',
         path: ROUTES.ADMIN.REPORTS,
