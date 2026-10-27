@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { dashboardApi } from './services/dashboardApi';
 import { apiClient } from '../../services/apiClient';
 import { formatCurrency } from '../../utils/formatters';
+import { DashboardSkeleton } from './components/DashboardSkeleton';
 
 describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
   describe('Currency Localization & INR Formatting', () => {
@@ -193,6 +194,18 @@ describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
       } finally {
         apiClient.get = originalGet;
       }
+    });
+  });
+
+  describe('Dashboard Loading Experience & Skeleton Fallback', () => {
+    it('exports DashboardSkeleton component function', () => {
+      assert.strictEqual(typeof DashboardSkeleton, 'function');
+    });
+
+    it('instantiates DashboardSkeleton element without error', () => {
+      const el = DashboardSkeleton({ currentPeriod: 'Oct 1 – Oct 31, 2026' });
+      assert.ok(el, 'Expected React element to be created');
+      assert.ok(typeof el === 'object', 'Expected element object');
     });
   });
 });
