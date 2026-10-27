@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Param, Query, Body, UseGuards, ParseIntPipe, Req, NotFoundException } from '@nestjs/common';
 import { WalletService } from '../service/wallet.service';
-import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto } from '../validation/wallet.dto';
+import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto, AdminDebitWalletDto, AdminAdjustWalletDto } from '../validation/wallet.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
@@ -112,13 +112,13 @@ export class WalletController {
 
   /**
    * Endpoint: POST /api/v1/admin/wallet/credit
-   * Allows administrators to issue governed manual credits or adjustments with immutable audit logging.
+   * Allows administrators to issue governed manual credits with immutable audit logging.
    */
-  @Post([WALLET_ROUTES.CREDIT, 'adjust', 'credit/manual'])
+  @Post([WALLET_ROUTES.CREDIT, 'credit/manual'])
   @UseGuards(RolesGuard)
   @Roles('admin', 'manager')
   async creditWallet(
-    @Body() dto: AdminCreditWalletDto | CreditWalletDto,
+    @Body() dto: AdminCreditWalletDto | AdminAdjustWalletDto | CreditWalletDto,
     @Req() req: any,
   ) {
     const adminUser = {
@@ -132,7 +132,11 @@ export class WalletController {
     };
 
     if ('category' in dto && 'reason' in dto && dto.category && dto.reason) {
-      const data = await this.walletService.creditWalletWithAudit(dto as AdminCreditWalletDto, adminUser, auditMeta);
+      const data = await this.walletService.adjustWalletWithAudit(
+        { ...(dto as any), type: 'credit' },
+        adminUser,
+        auditMeta,
+      );
       return {
         message: 'Driver wallet successfully credited and audit log recorded.',
         data,
@@ -146,13 +150,70 @@ export class WalletController {
     };
   }
 
-  @Post(WALLET_ROUTES.DEBIT)
+  /**
+   * Endpoint: POST /api/v1/admin/wallet/debit
+   * Allows administrators to issue governed manual debits / deductions with immutable audit logging.
+   */
+  @Post([WALLET_ROUTES.DEBIT, 'debit/manual'])
   @UseGuards(RolesGuard)
   @Roles('admin', 'manager')
-  async debitWallet(@Body() dto: DebitWalletDto) {
-    const data = await this.walletService.debitWallet(dto);
+  async debitWallet(
+    @Body() dto: AdminDebitWalletDto | AdminAdjustWalletDto | DebitWalletDto,
+    @Req() req: any,
+  ) {
+    const adminUser = {
+      id: Number(req.user?.id || req.user?.sub || 1),
+      name: req.user?.name || req.user?.email || 'Administrator',
+      email: req.user?.email || 'admin@hired.com',
+    };
+    const auditMeta = {
+      ipAddress: req.ip || req.headers?.['x-forwarded-for'] || req.connection?.remoteAddress,
+      userAgent: req.headers?.['user-agent'],
+    };
+
+    if ('category' in dto && 'reason' in dto && dto.category && dto.reason) {
+      const data = await this.walletService.adjustWalletWithAudit(
+        { ...(dto as any), type: 'debit' },
+        adminUser,
+        auditMeta,
+      );
+      return {
+        message: 'Driver wallet successfully debited and audit log recorded.',
+        data,
+      };
+    }
+
+    const data = await this.walletService.debitWallet(dto as DebitWalletDto);
     return {
       message: MESSAGES.WALLET.DEBITED,
+      data,
+    };
+  }
+
+  /**
+   * Endpoint: POST /api/v1/admin/wallet/adjust
+   * Unified endpoint for governed manual credit and debit balance adjustments.
+   */
+  @Post('adjust')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'manager')
+  async adjustWallet(
+    @Body() dto: AdminAdjustWalletDto,
+    @Req() req: any,
+  ) {
+    const adminUser = {
+      id: Number(req.user?.id || req.user?.sub || 1),
+      name: req.user?.name || req.user?.email || 'Administrator',
+      email: req.user?.email || 'admin@hired.com',
+    };
+    const auditMeta = {
+      ipAddress: req.ip || req.headers?.['x-forwarded-for'] || req.connection?.remoteAddress,
+      userAgent: req.headers?.['user-agent'],
+    };
+
+    const data = await this.walletService.adjustWalletWithAudit(dto, adminUser, auditMeta);
+    return {
+      message: `Driver wallet successfully ${dto.type === 'debit' ? 'debited' : 'credited'} and audit log recorded.`,
       data,
     };
   }

@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { DriverWalletSummary, WalletTransaction, WalletFilterType, ADJUSTMENT_CATEGORIES } from './types';
+import {
+  DriverWalletSummary,
+  WalletTransaction,
+  WalletFilterType,
+  ADJUSTMENT_CATEGORIES,
+  CREDIT_ADJUSTMENT_CATEGORIES,
+  DEBIT_ADJUSTMENT_CATEGORIES,
+} from './types';
 import { WalletApi } from './services/walletApi';
 
 describe('Admin Driver Wallet & Payout History Unit Tests (ADM-304 & #98)', () => {
@@ -209,30 +216,65 @@ describe('Admin Driver Wallet & Payout History Unit Tests (ADM-304 & #98)', () =
     });
   });
 
-  describe('Manual Credit Validation & Business Rules (#98)', () => {
-    it('validates supported adjustment categories', () => {
-      const categoryIds = ADJUSTMENT_CATEGORIES.map((c) => c.id);
-      assert.ok(categoryIds.includes('Bonus & Incentive'));
-      assert.ok(categoryIds.includes('Toll / Fuel Reimbursement'));
-      assert.ok(categoryIds.includes('Trip Fare Adjustment'));
-      assert.ok(categoryIds.includes('Platform Settlement Correction'));
-      assert.strictEqual(ADJUSTMENT_CATEGORIES.length, 5);
+  describe('Manual Credit & Debit Adjustment Business Rules (#98)', () => {
+    it('validates supported credit and debit adjustment categories', () => {
+      const creditCategoryIds = CREDIT_ADJUSTMENT_CATEGORIES.map((c) => c.id);
+      assert.ok(creditCategoryIds.includes('Bonus & Incentive'));
+      assert.ok(creditCategoryIds.includes('Toll / Fuel Reimbursement'));
+      assert.ok(creditCategoryIds.includes('Trip Fare Adjustment'));
+      assert.ok(creditCategoryIds.includes('Platform Settlement Correction'));
+      assert.strictEqual(CREDIT_ADJUSTMENT_CATEGORIES.length, 5);
+
+      const debitCategoryIds = DEBIT_ADJUSTMENT_CATEGORIES.map((c) => c.id);
+      assert.ok(debitCategoryIds.includes('Penalty / Disciplinary Fine'));
+      assert.ok(debitCategoryIds.includes('Advance Fuel Recovery'));
+      assert.ok(debitCategoryIds.includes('Overpayment Reversal / Correction'));
+      assert.ok(debitCategoryIds.includes('Damage / Toll Liability Deduction'));
+      assert.ok(debitCategoryIds.includes('Platform Settlement Deduction'));
+      assert.strictEqual(DEBIT_ADJUSTMENT_CATEGORIES.length, 6);
     });
 
-    it('enforces min and max limits on manual credit amounts (₹1 to ₹50,000)', () => {
+    it('enforces min and max limits on manual adjustment amounts (₹1 to ₹50,000)', () => {
       const validateAmount = (amount: number) => {
         if (isNaN(amount) || amount <= 0) return 'Amount must be greater than zero';
-        if (amount < 1) return 'Minimum credit amount is ₹1';
+        if (amount < 1) return 'Minimum amount is ₹1';
         if (amount > 50000) return 'Maximum adjustment limit is ₹50,000 per transaction';
         return null;
       };
 
       assert.strictEqual(validateAmount(0), 'Amount must be greater than zero');
       assert.strictEqual(validateAmount(-100), 'Amount must be greater than zero');
-      assert.strictEqual(validateAmount(0.5), 'Minimum credit amount is ₹1');
+      assert.strictEqual(validateAmount(0.5), 'Minimum amount is ₹1');
       assert.strictEqual(validateAmount(60000), 'Maximum adjustment limit is ₹50,000 per transaction');
       assert.strictEqual(validateAmount(500), null);
       assert.strictEqual(validateAmount(50000), null);
+    });
+
+    it('sanitizes user input when negative numbers are typed (e.g. -500 into 500)', () => {
+      const sanitizeInput = (val: string) => {
+        if (val.startsWith('-')) {
+          return { mode: 'debit', cleanAmount: val.replace(/-/g, '') };
+        }
+        return { mode: 'credit', cleanAmount: val };
+      };
+
+      const result = sanitizeInput('-500');
+      assert.strictEqual(result.mode, 'debit');
+      assert.strictEqual(result.cleanAmount, '500');
+
+      const positiveResult = sanitizeInput('750');
+      assert.strictEqual(positiveResult.mode, 'credit');
+      assert.strictEqual(positiveResult.cleanAmount, '750');
+    });
+
+    it('prevents overdraft when debit amount exceeds current driver balance', () => {
+      const currentBalance = 900.0;
+      const isOverdraft = (debitAmount: number) => debitAmount > currentBalance;
+
+      assert.strictEqual(isOverdraft(500), false);
+      assert.strictEqual(isOverdraft(900), false);
+      assert.strictEqual(isOverdraft(900.01), true);
+      assert.strictEqual(isOverdraft(1500), true);
     });
 
     it('validates mandatory audit reason length (10 - 500 chars)', () => {
@@ -250,12 +292,16 @@ describe('Admin Driver Wallet & Payout History Unit Tests (ADM-304 & #98)', () =
       assert.strictEqual(validateReason('a'.repeat(501)), 'Reason cannot exceed 500 characters');
     });
 
-    it('accurately computes projected balance for two-step preview confirmation', () => {
-      const currentBalance = 1250.75;
+    it('accurately computes projected balance for both credit and debit operations', () => {
+      const currentBalance = 900.0;
       const creditAmount = 500;
-      const projectedBalance = Math.round((currentBalance + creditAmount) * 100) / 100;
+      const debitAmount = 500;
 
-      assert.strictEqual(projectedBalance, 1750.75);
+      const projectedCredit = Math.round((currentBalance + creditAmount) * 100) / 100;
+      const projectedDebit = Math.round((currentBalance - debitAmount) * 100) / 100;
+
+      assert.strictEqual(projectedCredit, 1400.0);
+      assert.strictEqual(projectedDebit, 400.0);
     });
   });
 

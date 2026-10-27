@@ -40,6 +40,7 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
 
   // Modal states
   const [isCreditModalOpen, setIsCreditModalOpen] = useState<boolean>(false);
+  const [modalInitialMode, setModalInitialMode] = useState<'credit' | 'debit'>('credit');
   const [inspectAuditTx, setInspectAuditTx] = useState<WalletTransaction | null>(null);
 
   const loadWalletData = useCallback(async () => {
@@ -72,15 +73,21 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
     }
   }, [isOpen, driverId, loadWalletData]);
 
-  const handleCreditSuccess = (newTx: WalletTransaction) => {
+  const handleAdjustmentSuccess = (newTx: WalletTransaction) => {
     setTransactions((prev) => [newTx, ...prev]);
+    const isDebitTx = newTx.transaction_type === 'debit';
+    const delta = Number(newTx.amount);
+
     setWallet((prev) => {
       if (!prev) return prev;
-      const newBal = Math.round((Number(prev.balance) + Number(newTx.amount)) * 100) / 100;
+      const newBal = isDebitTx
+        ? Math.round((Number(prev.balance) - delta) * 100) / 100
+        : Math.round((Number(prev.balance) + delta) * 100) / 100;
       return {
         ...prev,
         balance: newBal,
-        total_credits: Math.round(((prev.total_credits || 0) + Number(newTx.amount)) * 100) / 100,
+        total_credits: isDebitTx ? prev.total_credits : Math.round(((prev.total_credits || 0) + delta) * 100) / 100,
+        total_debits: isDebitTx ? Math.round(((prev.total_debits || 0) + delta) * 100) / 100 : prev.total_debits,
         transactions_count: (prev.transactions_count || 0) + 1,
       };
     });
@@ -177,14 +184,29 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => setIsCreditModalOpen(true)}
+                onClick={() => {
+                  setModalInitialMode('credit');
+                  setIsCreditModalOpen(true);
+                }}
                 leftIcon={<span className="material-symbols-outlined text-[16px]">add_circle</span>}
               >
-                Credit Wallet
+                + Credit
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setModalInitialMode('debit');
+                  setIsCreditModalOpen(true);
+                }}
+                leftIcon={<span className="material-symbols-outlined text-[16px] text-rose-500">remove_circle</span>}
+                className="border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"
+              >
+                - Debit
               </Button>
               <Button
                 variant="outline"
@@ -468,7 +490,7 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
         </div>
       </Modal>
 
-      {/* Credit Wallet Modal Sub-modal */}
+      {/* Credit / Debit Adjustment Modal Sub-modal */}
       {isCreditModalOpen && driverId && (
         <CreditWalletModal
           isOpen={isCreditModalOpen}
@@ -478,7 +500,8 @@ export const DriverWalletModal: React.FC<DriverWalletModalProps> = ({
           driverPhone={wallet?.driver_phone || driverPhone}
           driverLicense={wallet?.license_number || licenseNumber}
           currentBalance={wallet?.balance || 0}
-          onSuccess={handleCreditSuccess}
+          initialMode={modalInitialMode}
+          onSuccess={handleAdjustmentSuccess}
         />
       )}
 

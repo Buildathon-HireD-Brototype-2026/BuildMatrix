@@ -270,6 +270,71 @@ describe('WalletService', () => {
     });
   });
 
+  describe('debitWalletWithAudit', () => {
+    it('should successfully issue manual debit with full audit logging and admin attribution', async () => {
+      mockWalletRepository.findByDriverId = jest.fn().mockResolvedValue({
+        ...mockWallet,
+        balance: 1500,
+      });
+
+      const adminUser = { id: 99, name: 'Finance Admin', email: 'finance@hired.com' };
+      const auditMeta = { ipAddress: '192.168.1.55', userAgent: 'Mozilla/5.0 FinanceConsole' };
+
+      const tx = await service.debitWalletWithAudit(
+        {
+          driver_id: 4,
+          amount: 300,
+          category: 'Penalty / Disciplinary Fine',
+          reason: 'Excessive trip cancellation without advance notice',
+          reference_id: 'TXN-ADM-DEBIT-001',
+        },
+        adminUser,
+        auditMeta,
+      );
+
+      expect(mockWalletRepository.findByDriverId).toHaveBeenCalledWith(4);
+      expect(mockWalletRepository.addTransaction).toHaveBeenCalledWith(
+        4,
+        'debit',
+        300,
+        expect.stringContaining('Penalty / Disciplinary Fine'),
+        undefined,
+        'TXN-ADM-DEBIT-001',
+        undefined,
+        expect.objectContaining({
+          isManual: true,
+          createdBy: 99,
+          category: 'Penalty / Disciplinary Fine',
+          auditNotes: 'Excessive trip cancellation without advance notice',
+          ipAddress: '192.168.1.55',
+          userAgent: 'Mozilla/5.0 FinanceConsole',
+        }),
+      );
+      expect(tx.amount).toBe(300);
+      expect(tx.created_by_name).toBe('Finance Admin');
+      expect(tx.created_by_email).toBe('finance@hired.com');
+    });
+
+    it('should reject manual debit if target driver wallet balance is insufficient', async () => {
+      mockWalletRepository.findByDriverId = jest.fn().mockResolvedValue({
+        ...mockWallet,
+        balance: 200,
+      });
+
+      await expect(
+        service.debitWalletWithAudit(
+          {
+            driver_id: 4,
+            amount: 500,
+            category: 'Advance Fuel Recovery',
+            reason: 'Recovery of advance fuel allowance',
+          },
+          { id: 1, name: 'Admin', email: 'admin@hired.com' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('debitWallet', () => {
     it('should throw BadRequestException if balance is insufficient', async () => {
       mockWalletRepository.findByDriverId = jest.fn().mockResolvedValue({

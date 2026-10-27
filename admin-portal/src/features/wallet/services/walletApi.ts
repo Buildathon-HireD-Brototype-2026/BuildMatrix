@@ -5,6 +5,7 @@ import {
   WalletTransaction,
   DriverWalletListItem,
   AdminCreditWalletPayload,
+  AdminAdjustWalletPayload,
 } from '../types';
 
 export interface DriverOption {
@@ -108,13 +109,35 @@ export class WalletApi {
   }
 
   /**
-   * Submits an administrative manual credit / adjustment to a driver's wallet.
+   * Submits an administrative manual credit or debit adjustment to a driver's wallet.
    * Records caller provenance, adjustment category, and audit reason in the immutable ledger.
    */
+  async adjustDriverWallet(payload: AdminAdjustWalletPayload): Promise<WalletTransaction> {
+    const endpoint = payload.type === 'debit' ? '/admin/wallet/debit' : '/admin/wallet/credit';
+    try {
+      const res = await apiClient.post<ApiResponse<any> | any>(endpoint, payload);
+      const raw = res && typeof res === 'object' && 'data' in res && res.data ? res.data : res;
+      return this.normalizeTransaction(raw);
+    } catch (err: any) {
+      // Fallback to /admin/wallet/adjust
+      const res = await apiClient.post<ApiResponse<any> | any>('/admin/wallet/adjust', payload);
+      const raw = res && typeof res === 'object' && 'data' in res && res.data ? res.data : res;
+      return this.normalizeTransaction(raw);
+    }
+  }
+
+  /**
+   * Submits an administrative manual credit adjustment to a driver's wallet.
+   */
   async creditDriverWallet(payload: AdminCreditWalletPayload): Promise<WalletTransaction> {
-    const res = await apiClient.post<ApiResponse<any> | any>('/admin/wallet/credit', payload);
-    const raw = res && typeof res === 'object' && 'data' in res && res.data ? res.data : res;
-    return this.normalizeTransaction(raw);
+    return this.adjustDriverWallet({ ...payload, type: 'credit' });
+  }
+
+  /**
+   * Submits an administrative manual debit / deduction to a driver's wallet.
+   */
+  async debitDriverWallet(payload: AdminAdjustWalletPayload): Promise<WalletTransaction> {
+    return this.adjustDriverWallet({ ...payload, type: 'debit' });
   }
 
   /**

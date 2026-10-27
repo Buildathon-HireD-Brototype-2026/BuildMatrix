@@ -47,8 +47,9 @@ export const WalletPage: React.FC = () => {
   const [txSearchQuery, setTxSearchQuery] = useState<string>('');
   const [txCurrentPage, setTxCurrentPage] = useState<number>(1);
 
-  // Manual Credit Modal & Audit Dossier Modal state
+  // Manual Credit / Debit Modal & Audit Dossier Modal state
   const [isCreditModalOpen, setIsCreditModalOpen] = useState<boolean>(false);
+  const [creditModalInitialMode, setCreditModalInitialMode] = useState<'credit' | 'debit'>('credit');
   const [creditTargetDriver, setCreditTargetDriver] = useState<{
     id: number;
     name: string;
@@ -157,19 +158,25 @@ export const WalletPage: React.FC = () => {
     }
   };
 
-  // Callback on successful wallet credit
-  const handleCreditSuccess = (newTx: WalletTransaction) => {
+  // Callback on successful wallet credit or debit
+  const handleAdjustmentSuccess = (newTx: WalletTransaction) => {
     // 1. Prepend transaction to ledger
     setTransactions((prev) => [newTx, ...prev]);
 
-    // 2. Increment active wallet KPI balance
+    // 2. Adjust active wallet KPI balance according to transaction direction
+    const isDebitTx = newTx.transaction_type === 'debit';
+    const delta = Number(newTx.amount);
+
     setWallet((prev) => {
       if (!prev) return prev;
-      const newBal = Math.round((Number(prev.balance) + Number(newTx.amount)) * 100) / 100;
+      const newBal = isDebitTx
+        ? Math.round((Number(prev.balance) - delta) * 100) / 100
+        : Math.round((Number(prev.balance) + delta) * 100) / 100;
       return {
         ...prev,
         balance: newBal,
-        total_credits: Math.round(((prev.total_credits || 0) + Number(newTx.amount)) * 100) / 100,
+        total_credits: isDebitTx ? prev.total_credits : Math.round(((prev.total_credits || 0) + delta) * 100) / 100,
+        total_debits: isDebitTx ? Math.round(((prev.total_debits || 0) + delta) * 100) / 100 : prev.total_debits,
         transactions_count: (prev.transactions_count || 0) + 1,
       };
     });
@@ -178,19 +185,31 @@ export const WalletPage: React.FC = () => {
     loadDriverWallets();
 
     // 4. Show success toast notification
-    setToastMessage(`Successfully credited ${formatCurrency(newTx.amount)} to Driver #${newTx.wallet_id || selectedDriverId}`);
+    const actionVerb = isDebitTx ? 'debited' : 'credited';
+    setToastMessage(`Successfully ${actionVerb} ${formatCurrency(newTx.amount)} on Driver #${newTx.wallet_id || selectedDriverId}`);
     setTimeout(() => setToastMessage(null), 5000);
   };
 
-  // Open credit modal for a specific driver
-  const openCreditModalForDriver = (d: { id: number; name: string; phone?: string | null; license_number?: string | null; balance: number }) => {
+  // Open adjustment modal for a specific driver
+  const openAdjustmentModalForDriver = (
+    d: {
+      id: number;
+      name: string;
+      phone?: string | null;
+      license?: string | null;
+      license_number?: string | null;
+      balance: number;
+    },
+    mode: 'credit' | 'debit' = 'credit',
+  ) => {
     setCreditTargetDriver({
       id: d.id,
       name: d.name,
       phone: d.phone,
-      license: d.license_number,
+      license: d.license || d.license_number,
       balance: d.balance,
     });
+    setCreditModalInitialMode(mode);
     setIsCreditModalOpen(true);
   };
 
@@ -533,22 +552,31 @@ export const WalletPage: React.FC = () => {
 
                         {/* Actions */}
                         <td className="py-3 px-4 text-center">
-                          <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1.5 flex-wrap" onClick={(e) => e.stopPropagation()}>
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => openCreditModalForDriver(driver)}
+                              onClick={() => openAdjustmentModalForDriver(driver, 'credit')}
                               leftIcon={<span className="material-symbols-outlined text-[15px] text-emerald-600">add_circle</span>}
-                              className="text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10 text-xs"
+                              className="text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10 text-xs px-2"
                             >
                               Credit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openAdjustmentModalForDriver(driver, 'debit')}
+                              leftIcon={<span className="material-symbols-outlined text-[15px] text-rose-500">remove_circle</span>}
+                              className="text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/10 text-xs px-2"
+                            >
+                              Debit
                             </Button>
                             <Button
                               variant="primary"
                               size="sm"
                               onClick={() => handleSelectDriver(driver.id)}
                               leftIcon={<span className="material-symbols-outlined text-[15px]">account_balance_wallet</span>}
-                              className="text-xs"
+                              className="text-xs px-2.5"
                             >
                               View
                             </Button>
@@ -608,24 +636,48 @@ export const WalletPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              {/* + Credit Wallet Primary Button */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* + Credit Wallet Action */}
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  setCreditTargetDriver({
-                    id: selectedDriverId,
-                    name: selectedDriverProfile?.name || wallet?.driver_name || `Driver #${selectedDriverId}`,
-                    phone: selectedDriverProfile?.phone || wallet?.driver_phone,
-                    license: selectedDriverProfile?.license_number || wallet?.license_number,
-                    balance: wallet?.balance || 0,
-                  });
-                  setIsCreditModalOpen(true);
+                  openAdjustmentModalForDriver(
+                    {
+                      id: selectedDriverId,
+                      name: selectedDriverProfile?.name || wallet?.driver_name || `Driver #${selectedDriverId}`,
+                      phone: selectedDriverProfile?.phone || wallet?.driver_phone,
+                      license: selectedDriverProfile?.license_number || wallet?.license_number,
+                      balance: wallet?.balance || 0,
+                    },
+                    'credit',
+                  );
                 }}
                 leftIcon={<span className="material-symbols-outlined text-[16px]">add_circle</span>}
               >
-                Credit Wallet
+                + Credit Wallet
+              </Button>
+
+              {/* - Debit Wallet Action */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  openAdjustmentModalForDriver(
+                    {
+                      id: selectedDriverId,
+                      name: selectedDriverProfile?.name || wallet?.driver_name || `Driver #${selectedDriverId}`,
+                      phone: selectedDriverProfile?.phone || wallet?.driver_phone,
+                      license: selectedDriverProfile?.license_number || wallet?.license_number,
+                      balance: wallet?.balance || 0,
+                    },
+                    'debit',
+                  );
+                }}
+                leftIcon={<span className="material-symbols-outlined text-[16px] text-rose-500">remove_circle</span>}
+                className="border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/10"
+              >
+                - Debit Wallet
               </Button>
 
               <Button
@@ -993,7 +1045,7 @@ export const WalletPage: React.FC = () => {
         </div>
       )}
 
-      {/* Manual Credit Modal */}
+      {/* Manual Credit / Debit Adjustment Modal */}
       {isCreditModalOpen && creditTargetDriver && (
         <CreditWalletModal
           isOpen={isCreditModalOpen}
@@ -1006,7 +1058,8 @@ export const WalletPage: React.FC = () => {
           driverPhone={creditTargetDriver.phone}
           driverLicense={creditTargetDriver.license}
           currentBalance={creditTargetDriver.balance}
-          onSuccess={handleCreditSuccess}
+          initialMode={creditModalInitialMode}
+          onSuccess={handleAdjustmentSuccess}
         />
       )}
 
