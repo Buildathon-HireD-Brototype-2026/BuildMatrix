@@ -265,6 +265,77 @@ describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
       }
     });
 
+    it('queries /admin/audit-logs and converts persistent audit entries into events with diffs', async () => {
+      const originalGet = apiClient.get;
+      apiClient.get = (async (endpoint: string) => {
+        if (endpoint === '/admin/audit-logs') {
+          return {
+            success: true,
+            data: [
+              {
+                id: 10,
+                user_id: 1,
+                user_name: 'Admin Verifier 1',
+                user_email: 'admin1@hired.com',
+                action: 'COMPANY_SPLIT_UPDATED',
+                entity_type: 'company',
+                entity_id: 7,
+                previous_value: { driver_share_percent: 30, platform_share_percent: 70 },
+                new_value: { driver_share_percent: 35, platform_share_percent: 65 },
+                metadata: { company_name: 'Zappy Logistics' },
+                created_at: new Date().toISOString(),
+              },
+              {
+                id: 11,
+                user_id: 1,
+                user_name: 'Admin Verifier 1',
+                action: 'TRIP_AMOUNT_UPDATED',
+                entity_type: 'trip',
+                entity_id: 42,
+                previous_value: { trip_amount: 5000 },
+                new_value: { trip_amount: 5500 },
+                metadata: { trip_number: 'TRP-1042', notes: 'Fuel surcharge' },
+                created_at: new Date().toISOString(),
+              },
+            ],
+          };
+        }
+        return { data: [] };
+      }) as any;
+
+      try {
+        const auditLogs = await dashboardApi.getAuditLogs();
+        assert.strictEqual(auditLogs.totalCount, 2);
+        assert.strictEqual(auditLogs.companyCount, 1);
+        assert.strictEqual(auditLogs.tripCount, 1);
+
+        const splitEvent = auditLogs.events.find((e) => e.category === 'company');
+        assert.ok(splitEvent);
+        assert.strictEqual(splitEvent.referenceNumber, '#CMP-7');
+        assert.strictEqual(splitEvent.metaHighlight, 'SPLIT ADJUSTED');
+        assert.deepStrictEqual(splitEvent.previousValue, { driver_share_percent: 30, platform_share_percent: 70 });
+        assert.deepStrictEqual(splitEvent.newValue, { driver_share_percent: 35, platform_share_percent: 65 });
+
+        const tripEvent = auditLogs.events.find((e) => e.category === 'trip');
+        assert.ok(tripEvent);
+        assert.strictEqual(tripEvent.referenceNumber, 'TRP-1042');
+        assert.strictEqual(tripEvent.metaHighlight, 'FARE OVERRIDE');
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+
+    it('verifies that sidebar navigation includes Audit Logs under Analytics & Audit', async () => {
+      const { ADMIN_NAV_SECTIONS } = await import('../../utils/constants');
+      const analyticsSection = ADMIN_NAV_SECTIONS.find((s) => s.title === 'Analytics & Audit');
+      assert.ok(analyticsSection, 'Expected "Analytics & Audit" section in navigation');
+      
+      const auditLogItem = analyticsSection.items.find((item) => item.path === '/admin/audit-logs');
+      assert.ok(auditLogItem, 'Expected "Audit Logs" item in Analytics & Audit navigation');
+      assert.strictEqual(auditLogItem.title, 'Audit Logs');
+      assert.strictEqual(auditLogItem.icon, 'manage_search');
+    });
+
     it('limits dashboard recent activities to 5 events for a clean compact preview', async () => {
       const originalGet = apiClient.get;
       apiClient.get = (async (endpoint: string) => {

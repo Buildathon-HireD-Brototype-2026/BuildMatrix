@@ -4,6 +4,7 @@ import { OtpsService } from '../../otps/service/otps.service';
 import { PayrollRepository } from '../../payroll/repository/payroll.repository';
 import { WalletService } from '../../wallet/service/wallet.service';
 import { R2StorageService } from '../../../shared/storage/r2-storage.service';
+import { AuditService } from '../../../shared/audit/audit.service';
 import { Trip } from '../model/trips.model';
 import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
@@ -21,6 +22,7 @@ export class TripsService {
     @Optional() private readonly walletService?: WalletService,
     @Optional() private readonly r2StorageService?: R2StorageService,
     @Optional() private readonly payrollRepository?: PayrollRepository,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   async ensureClosingOtp(trip: Trip | null): Promise<Trip | null> {
@@ -185,7 +187,7 @@ export class TripsService {
     return trip;
   }
 
-  async assignDriver(id: number | string, dto: AssignDriverDto): Promise<Trip> {
+  async assignDriver(id: number | string, dto: AssignDriverDto, user?: any): Promise<Trip> {
     const trip = await this.getTripById(id);
     if (trip.status === 'closed' || trip.status === 'completed' || trip.status === 'cancelled') {
       throw new BadRequestException({
@@ -227,6 +229,27 @@ export class TripsService {
     this.logger.log(
       `[Driver Assignment] Driver ${dto.driver_id} assigned/reassigned to Trip ${trip.id}`,
     );
+
+    const isReassignment = !!trip.driver_id;
+    const action = isReassignment ? 'DRIVER_REASSIGNED' : 'DRIVER_ASSIGNED';
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: user?.id || user?.sub || null,
+        action,
+        entityType: 'trip',
+        entityId: Number(trip.id),
+        previousValue: { driver_id: trip.driver_id ? Number(trip.driver_id) : null },
+        newValue: { driver_id: Number(dto.driver_id) },
+        metadata: {
+          trip_number: trip.trip_number,
+          reassignment_reason: dto.reassignment_reason || null,
+          notes: dto.notes || null,
+          trip_status: trip.status,
+        },
+      });
+    }
+
     return updated!;
   }
 
@@ -261,6 +284,22 @@ export class TripsService {
     this.logger.log(
       `[Trip Amount Update] Trip ${trip.id} fare updated from ₹${trip.trip_amount} to ₹${newAmount}`,
     );
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: user?.id || user?.sub || null,
+        action: 'TRIP_AMOUNT_UPDATED',
+        entityType: 'trip',
+        entityId: Number(trip.id),
+        previousValue: { trip_amount: Number(trip.trip_amount) },
+        newValue: { trip_amount: newAmount },
+        metadata: {
+          trip_number: trip.trip_number,
+          notes: dto.notes || null,
+        },
+      });
+    }
+
     const enriched = await this.enrichTripUrls(updated);
     return this.sanitizeTripForUser(enriched, user)!;
   }

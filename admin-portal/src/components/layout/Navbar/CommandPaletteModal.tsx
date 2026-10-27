@@ -132,12 +132,12 @@ const COMMAND_ITEMS: CommandItem[] = [
   },
   {
     id: 'audit-logs',
-    title: 'Operations Audit Log',
+    title: 'Audit Log',
     subtitle: 'Immutable event stream, dispatch transitions & administrative logs',
     path: ADMIN_ROUTES.AUDIT_LOGS,
     category: 'System',
     icon: 'manage_search',
-    keywords: ['audit', 'logs', 'history', 'trail', 'telemetry', 'events', 'operations'],
+    keywords: ['audit', 'logs', 'history', 'trail', 'telemetry', 'events'],
   },
   {
     id: 'reports',

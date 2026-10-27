@@ -6,9 +6,10 @@ import { InvoicesService } from './service/invoices.service';
 import { InvoicesRepository } from './repository/invoices.repository';
 import { MailModule } from '../../shared/mail/mail.module';
 import { StorageModule } from '../../shared/storage/storage.module';
+import { AuditModule } from '../../shared/audit/audit.module';
 
 @Module({
-  imports: [MailModule, StorageModule],
+  imports: [MailModule, StorageModule, AuditModule],
   controllers: [InvoicesController, CompanyStatementsController, CompanyInvoicesController],
   providers: [InvoicesService, InvoicesRepository],
   exports: [InvoicesService, InvoicesRepository],

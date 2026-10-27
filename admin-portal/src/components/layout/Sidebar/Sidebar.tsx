@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ADMIN_ROUTES } from '../../../utils/constants';
+import { ADMIN_ROUTES, ADMIN_NAV_SECTIONS } from '../../../utils/constants';
 import { NavSection } from '../../../types/navigation.types';
 import { HireDLogo } from '../../../assets/logo/HireDLogo';
 
@@ -96,8 +96,13 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Analytics',
+    title: 'Analytics & Audit',
     items: [
+      {
+        title: 'Audit Logs',
+        path: ADMIN_ROUTES.AUDIT_LOGS,
+        icon: 'manage_search',
+      },
       {
         title: 'Reports',
         path: ADMIN_ROUTES.REPORTS,
@@ -108,7 +113,7 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  navSections = DEFAULT_NAV_SECTIONS,
+  navSections = ADMIN_NAV_SECTIONS || DEFAULT_NAV_SECTIONS,
   isOpen = false,
   onClose,
   className = '',

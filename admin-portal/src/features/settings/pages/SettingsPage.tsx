@@ -316,21 +316,12 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {/* Card Footer with Last Updated */}
-              <div className="px-6 py-4 bg-surface-container-low border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-on-surface-variant">
+              <div className="px-6 py-3.5 bg-surface-container-low border-t border-border flex items-center justify-between text-xs text-on-surface-variant">
                 <span>
                   {lastUpdated
                     ? `Last updated: ${new Date(lastUpdated).toLocaleString()}`
                     : 'System defaults in effect'}
                 </span>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  leftIcon={<Save className="w-3.5 h-3.5" />}
-                  onClick={handleSave}
-                  isLoading={saving}
-                >
-                  Apply Settings
-                </Button>
               </div>
             </div>
           </div>

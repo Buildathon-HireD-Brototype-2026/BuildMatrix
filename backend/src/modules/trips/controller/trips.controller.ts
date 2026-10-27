@@ -72,8 +72,11 @@ export class TripsController {
   async assignDriver(
     @Param('id') id: string,
     @Body() dto: AssignDriverDto,
+    @Req() req?: any,
   ) {
-    const data = await this.tripsService.assignDriver(id, dto);
+    const data = req?.user
+      ? await this.tripsService.assignDriver(id, dto, req.user)
+      : await this.tripsService.assignDriver(id, dto);
     return {
       message: 'Driver assigned successfully',
       data,
