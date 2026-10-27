@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { WalletRepository } from '../repository/wallet.repository';
-import { CreditWalletDto, DebitWalletDto } from '../validation/wallet.dto';
+import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto, AdminDebitWalletDto, AdminAdjustWalletDto } from '../validation/wallet.dto';
 import { Wallet, WalletTransaction, DriverWalletListItem } from '../model/wallet.model';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 
@@ -91,6 +91,101 @@ export class WalletService {
       `[Payout Processing] Credited ₹${amount} to Driver ${driverId} wallet (Trip ID: ${tripId || 'N/A'})`,
     );
     return transaction;
+  }
+
+  /**
+   * Issues an administrative manual wallet credit or debit adjustment with full governance audit logging.
+   */
+  async adjustWalletWithAudit(
+    dto: AdminAdjustWalletDto,
+    adminUser: { id: number; name?: string; email?: string },
+    auditMeta?: { ipAddress?: string; userAgent?: string },
+  ): Promise<WalletTransaction> {
+    const driverId = Number(dto.driver_id);
+    const amount = Number(dto.amount);
+    const type: 'credit' | 'debit' = dto.type === 'debit' ? 'debit' : 'credit';
+    const tripId = dto.trip_id !== undefined && dto.trip_id !== null ? Number(dto.trip_id) : undefined;
+
+    const wallet = await this.walletRepository.findByDriverId(driverId);
+    if (!wallet) {
+      throw new BadRequestException({
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'Driver wallet not found.',
+      });
+    }
+
+    if (type === 'debit') {
+      const currentBalance = Number(wallet.balance) || 0;
+      if (currentBalance < amount) {
+        this.logger.warn(
+          `[Adjustment Rejected] Insufficient funds for Driver ${driverId} debit of ₹${amount} (current balance: ₹${currentBalance})`,
+        );
+        throw new BadRequestException({
+          code: ERROR_CODES.INSUFFICIENT_WALLETS,
+          message: `Insufficient wallet balance. Cannot debit ₹${amount.toFixed(2)} from current balance of ₹${currentBalance.toFixed(2)}.`,
+        });
+      }
+    }
+
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const randomSuffix = Math.random().toString(36).substring(2, 7).toUpperCase();
+    const referenceId =
+      dto.reference_id?.trim() || `TXN-ADM-${dateStr}-${randomSuffix}`;
+
+    const description = `Admin manual ${type} (${dto.category}): ${dto.reason.slice(0, 80)}`;
+
+    const transaction = await this.walletRepository.addTransaction(
+      wallet.id,
+      type,
+      amount,
+      description,
+      tripId,
+      referenceId,
+      undefined,
+      {
+        isManual: true,
+        createdBy: Number(adminUser.id),
+        category: dto.category,
+        auditNotes: dto.reason,
+        ipAddress: auditMeta?.ipAddress,
+        userAgent: auditMeta?.userAgent,
+      },
+    );
+
+    if (transaction && !transaction.created_by_name && adminUser.name) {
+      transaction.created_by_name = adminUser.name;
+    }
+    if (transaction && !transaction.created_by_email && adminUser.email) {
+      transaction.created_by_email = adminUser.email;
+    }
+
+    this.logger.log(
+      `[Wallet Audit] Admin #${adminUser.id} (${adminUser.name || 'Admin'}) issued manual ${type} of ₹${amount} to Driver #${driverId} (Category: ${dto.category}, Ref: ${referenceId})`,
+    );
+
+    return transaction;
+  }
+
+  /**
+   * Issues an administrative manual wallet credit with full governance audit logging.
+   */
+  async creditWalletWithAudit(
+    dto: AdminCreditWalletDto,
+    adminUser: { id: number; name?: string; email?: string },
+    auditMeta?: { ipAddress?: string; userAgent?: string },
+  ): Promise<WalletTransaction> {
+    return this.adjustWalletWithAudit({ ...dto, type: 'credit' }, adminUser, auditMeta);
+  }
+
+  /**
+   * Issues an administrative manual wallet debit / deduction with full governance audit logging.
+   */
+  async debitWalletWithAudit(
+    dto: AdminDebitWalletDto,
+    adminUser: { id: number; name?: string; email?: string },
+    auditMeta?: { ipAddress?: string; userAgent?: string },
+  ): Promise<WalletTransaction> {
+    return this.adjustWalletWithAudit({ ...dto, type: 'debit' }, adminUser, auditMeta);
   }
 
   async creditWalletWithClient(client: PoolClient, dto: CreditWalletDto): Promise<WalletTransaction> {
