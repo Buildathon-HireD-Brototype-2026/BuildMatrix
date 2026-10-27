@@ -128,26 +128,71 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
   });
 
   describe('createCompany', () => {
-    it('should successfully create a company', async () => {
+    it('should successfully create a company with mandatory payout split', async () => {
       const dto = {
         name: 'Blue Dart Logistics',
         contact_name: 'Rajesh Nair',
         email: 'rajesh@bluedart.com',
         phone: '+91 9988776655',
         address: 'Kakkanad SEZ, Kochi',
+        driver_share_percent: 30,
+        platform_share_percent: 70,
       };
       const result = await service.createCompany(dto);
       expect(result.name).toBe('Blue Dart Logistics');
       expect(mockRepo.create).toHaveBeenCalledWith({
         status: 'onboarding',
         ...dto,
+        driver_share_percent: 30,
+        platform_share_percent: 70,
+        company_share_percent: 70,
       });
+    });
+
+    it('should successfully create a company using legacy company_share_percent alias', async () => {
+      const dto = {
+        name: 'Legacy Split Corp',
+        contact_name: 'Legacy Admin',
+        email: 'legacy@split.com',
+        phone: '+91 9888877777',
+        driver_share_percent: 25,
+        company_share_percent: 75,
+      };
+      const result = await service.createCompany(dto);
+      expect(result.name).toBe('Legacy Split Corp');
+      expect(mockRepo.create).toHaveBeenCalledWith({
+        status: 'onboarding',
+        ...dto,
+        driver_share_percent: 25,
+        platform_share_percent: 75,
+        company_share_percent: 75,
+      });
+    });
+
+    it('should throw BadRequestException if driver_share_percent is missing', async () => {
+      const dto = {
+        name: 'Missing Driver Split Corp',
+        email: 'missing_driver@test.com',
+        platform_share_percent: 70,
+      } as any;
+      await expect(service.createCompany(dto)).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if platform_share_percent is missing', async () => {
+      const dto = {
+        name: 'Missing Platform Split Corp',
+        email: 'missing_platform@test.com',
+        driver_share_percent: 30,
+      } as any;
+      await expect(service.createCompany(dto)).rejects.toThrow(BadRequestException);
     });
 
     it('should throw ConflictException if company email already exists', async () => {
       const dto = {
         name: 'Duplicate Company',
         email: 'contact@apollofreight.com',
+        driver_share_percent: 30,
+        platform_share_percent: 70,
       };
       await expect(service.createCompany(dto)).rejects.toThrow(ConflictException);
     });
@@ -169,6 +214,8 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
         email: 'partner@techlogistics.com',
         phone: '+91 9123456789',
         password: 'SecurePassword123!',
+        driver_share_percent: 30,
+        platform_share_percent: 70,
       };
       const result = await service.createCompany(dto);
       expect(result.name).toBe('TechLogistics');
@@ -187,6 +234,8 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
         name: 'Existing User Corp',
         email: 'existing@user.com',
         password: 'SecurePassword123!',
+        driver_share_percent: 30,
+        platform_share_percent: 70,
       };
       await expect(service.createCompany(dto)).rejects.toThrow(ConflictException);
     });

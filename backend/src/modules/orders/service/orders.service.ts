@@ -24,6 +24,7 @@ import {
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { pool } from '../../../shared/database/pool';
 import { OtpUtil } from '../../../shared/utils/otp.util';
+import { AuditService } from '../../../shared/audit/audit.service';
 
 /** Statuses a company is permitted to edit before dispatch picks it up */
 const EDITABLE_STATUSES: string[] = ['received'];
@@ -40,6 +41,7 @@ export class OrdersService {
     private readonly tripsRepository: TripsRepository,
     private readonly companiesRepository: CompaniesRepository,
     @Optional() private readonly mailService?: MailService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────
@@ -198,6 +200,23 @@ export class OrdersService {
       dto.rejection_reason,
       rejectedBy,
     );
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: rejectedBy ? Number(rejectedBy) : null,
+        action: 'ORDER_REJECTED',
+        entityType: 'order',
+        entityId: Number(order.id),
+        previousValue: { status: order.status },
+        newValue: { status: 'rejected', rejection_reason: dto.rejection_reason },
+        metadata: {
+          company_id: order.company_id,
+          pickup_location: order.pickup_location,
+          drop_location: order.drop_location,
+          rejection_reason: dto.rejection_reason,
+        },
+      });
+    }
 
     // Send email notification to the company (non-blocking)
     try {

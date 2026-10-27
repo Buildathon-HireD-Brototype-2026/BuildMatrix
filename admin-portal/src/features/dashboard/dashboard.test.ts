@@ -325,6 +325,64 @@ describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
       }
     });
 
+    it('converts WALLET_MANUAL_ADJUSTMENT and DRIVER_KYC_VERIFIED audit entries into events with wallet and driver categories', async () => {
+      const originalGet = apiClient.get;
+      apiClient.get = (async (endpoint: string) => {
+        if (endpoint === '/admin/audit-logs') {
+          return {
+            success: true,
+            data: [
+              {
+                id: 20,
+                user_id: 1,
+                user_name: 'Admin Verifier 1',
+                action: 'WALLET_MANUAL_ADJUSTMENT',
+                entity_type: 'wallet',
+                entity_id: 4,
+                previous_value: { balance: 1200 },
+                new_value: { balance: 1700, amount: 500, type: 'credit', category: 'Bonus & Incentive' },
+                metadata: { driver_id: 4, driver_name: 'Sidharth T', reference_id: 'TXN-ADM-20261027-ABCDE', reason: 'Diwali festive bonus' },
+                created_at: new Date().toISOString(),
+              },
+              {
+                id: 21,
+                user_id: 1,
+                user_name: 'Admin Verifier 1',
+                action: 'DRIVER_KYC_VERIFIED',
+                entity_type: 'driver',
+                entity_id: 4,
+                previous_value: { kyc_status: 'under_review' },
+                new_value: { kyc_status: 'approved', status: 'active' },
+                metadata: { driver_name: 'Sidharth T', phone: '+91 8848096746' },
+                created_at: new Date().toISOString(),
+              },
+            ],
+          };
+        }
+        return { data: [] };
+      }) as any;
+
+      try {
+        const auditLogs = await dashboardApi.getAuditLogs();
+        assert.strictEqual(auditLogs.totalCount, 2);
+        assert.strictEqual(auditLogs.walletCount, 1);
+        assert.strictEqual(auditLogs.driverCount, 1);
+
+        const walletEvent = auditLogs.events.find((e) => e.category === 'wallet');
+        assert.ok(walletEvent);
+        assert.strictEqual(walletEvent.metaHighlight, 'WALLET CREDIT');
+        assert.strictEqual(walletEvent.linkTo, '/admin/wallet?driverId=4');
+        assert.strictEqual(walletEvent.referenceNumber, 'TXN-ADM-20261027-ABCDE');
+
+        const kycEvent = auditLogs.events.find((e) => e.category === 'driver');
+        assert.ok(kycEvent);
+        assert.strictEqual(kycEvent.metaHighlight, 'KYC APPROVED');
+        assert.strictEqual(kycEvent.linkTo, '/admin/drivers/4');
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+
     it('verifies that sidebar navigation includes Audit Logs under Analytics & Audit', async () => {
       const { ADMIN_NAV_SECTIONS } = await import('../../utils/constants');
       const analyticsSection = ADMIN_NAV_SECTIONS.find((s) => s.title === 'Analytics & Audit');
