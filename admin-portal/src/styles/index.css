@@ -388,6 +388,61 @@
   animation: shimmerPulse 1.8s infinite ease-in-out;
 }
 
+/* Hardware-Accelerated 60fps Executive Shimmer Sheen */
+.admin-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-container-high);
+}
+
+.admin-skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 35%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.08) 65%,
+    transparent 100%
+  );
+  animation: adminSkeletonWave 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .admin-skeleton-shimmer::after,
+.light .admin-skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(15, 23, 42, 0.04) 35%,
+    rgba(15, 23, 42, 0.12) 50%,
+    rgba(15, 23, 42, 0.04) 65%,
+    transparent 100%
+  );
+}
+
+@keyframes adminSkeletonWave {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.admin-skeleton-pulse {
+  animation: adminPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes adminPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
 /* Radar Beacon Pulsing */
 @keyframes radarPing {
   0% {

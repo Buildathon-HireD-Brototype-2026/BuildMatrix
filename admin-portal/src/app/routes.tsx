@@ -70,8 +70,34 @@ const SettingsPage = React.lazy(() =>
 );
 
 const PageLoader: React.FC = () => (
-  <div className="min-h-[50vh] flex items-center justify-center">
-    <span className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
+  <div
+    className="min-h-[55vh] flex flex-col items-center justify-center p-6 text-center select-none"
+    role="status"
+    aria-label="Loading console"
+  >
+    <div className="relative mb-5 flex items-center justify-center">
+      {/* Outer pulsing ring */}
+      <div className="absolute w-16 h-16 rounded-2xl bg-primary/20 animate-ping opacity-60" />
+      {/* Inner glass brand container */}
+      <div className="relative w-14 h-14 rounded-2xl bg-surface-container border border-primary/30 flex items-center justify-center shadow-lg shadow-primary/10">
+        <span className="material-symbols-outlined text-[26px] text-primary animate-pulse">
+          local_shipping
+        </span>
+      </div>
+    </div>
+    <div className="flex flex-col items-center gap-1">
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-semibold tracking-wide text-on-surface">HireD Logistics Console</span>
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+          OPS
+        </span>
+      </div>
+      <p className="text-xs text-on-surface-variant">Connecting live fleet telemetry…</p>
+    </div>
+    {/* Micro progress indicator */}
+    <div className="w-44 h-1 rounded-full bg-surface-container-high mt-4 overflow-hidden relative">
+      <div className="absolute inset-0 bg-gradient-to-r from-primary via-indigo-500 to-sky-400 admin-skeleton-shimmer" />
+    </div>
   </div>
 );
 
