@@ -1,7 +1,9 @@
 import { Controller, Get, Post, Param, Query, Body, UseGuards, ParseIntPipe, Req, NotFoundException } from '@nestjs/common';
 import { WalletService } from '../service/wallet.service';
-import { CreditWalletDto, DebitWalletDto } from '../validation/wallet.dto';
+import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto } from '../validation/wallet.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { WALLET_ROUTES } from '../routes/wallet.routes';
 
@@ -108,9 +110,36 @@ export class WalletController {
     };
   }
 
-  @Post(WALLET_ROUTES.CREDIT)
-  async creditWallet(@Body() dto: CreditWalletDto) {
-    const data = await this.walletService.creditWallet(dto);
+  /**
+   * Endpoint: POST /api/v1/admin/wallet/credit
+   * Allows administrators to issue governed manual credits or adjustments with immutable audit logging.
+   */
+  @Post([WALLET_ROUTES.CREDIT, 'adjust', 'credit/manual'])
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'manager')
+  async creditWallet(
+    @Body() dto: AdminCreditWalletDto | CreditWalletDto,
+    @Req() req: any,
+  ) {
+    const adminUser = {
+      id: Number(req.user?.id || req.user?.sub || 1),
+      name: req.user?.name || req.user?.email || 'Administrator',
+      email: req.user?.email || 'admin@hired.com',
+    };
+    const auditMeta = {
+      ipAddress: req.ip || req.headers?.['x-forwarded-for'] || req.connection?.remoteAddress,
+      userAgent: req.headers?.['user-agent'],
+    };
+
+    if ('category' in dto && 'reason' in dto && dto.category && dto.reason) {
+      const data = await this.walletService.creditWalletWithAudit(dto as AdminCreditWalletDto, adminUser, auditMeta);
+      return {
+        message: 'Driver wallet successfully credited and audit log recorded.',
+        data,
+      };
+    }
+
+    const data = await this.walletService.creditWallet(dto as CreditWalletDto);
     return {
       message: MESSAGES.WALLET.CREDITED,
       data,
@@ -118,6 +147,8 @@ export class WalletController {
   }
 
   @Post(WALLET_ROUTES.DEBIT)
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'manager')
   async debitWallet(@Body() dto: DebitWalletDto) {
     const data = await this.walletService.debitWallet(dto);
     return {

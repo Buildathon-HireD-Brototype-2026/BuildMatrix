@@ -25,13 +25,32 @@ export interface WalletTransaction {
   trip_number?: string | null;
   transaction_type: TransactionType;
   amount: number;
+  previous_balance?: number | null;
   balance_after?: number | null;
   reference_id?: string | null;
   description?: string | null;
   created_at: string;
+  // Audit provenance fields
+  is_manual_adjustment?: boolean;
+  created_by?: number | null;
+  created_by_name?: string | null;
+  created_by_email?: string | null;
+  adjustment_category?: string | null;
+  audit_notes?: string | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
 }
 
-export type WalletFilterType = 'all' | 'credit' | 'debit';
+export type WalletFilterType = 'all' | 'credit' | 'debit' | 'manual';
+
+export interface AdminCreditWalletPayload {
+  driver_id: number;
+  amount: number;
+  category: string;
+  reason: string;
+  trip_id?: number;
+  reference_id?: string;
+}
 
 export interface WalletAccount {
   id: string;
@@ -59,3 +78,11 @@ export interface DriverWalletListItem {
   total_debits: number;
   transactions_count: number;
 }
+
+export const ADJUSTMENT_CATEGORIES = [
+  { id: 'Bonus & Incentive', label: 'Bonus & Incentive', icon: 'military_tech', desc: 'Driver performance awards and milestone bonuses' },
+  { id: 'Toll / Fuel Reimbursement', label: 'Toll / Fuel Reimbursement', icon: 'local_gas_station', desc: 'Reimbursing driver out-of-pocket highway transit expenses' },
+  { id: 'Trip Fare Adjustment', label: 'Trip Fare Adjustment', icon: 'payments', desc: 'Correction for overtime, detention fees, or route rerouting' },
+  { id: 'Platform Settlement Correction', label: 'Platform Settlement Correction', icon: 'tune', desc: 'Accounting reconciliation or system margin error compensation' },
+  { id: 'Goodwill Credit / Tip', label: 'Goodwill Credit / Tip', icon: 'volunteer_activism', desc: 'Customer direct tip or goodwill platform credit' },
+] as const;

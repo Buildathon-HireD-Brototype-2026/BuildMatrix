@@ -213,6 +213,63 @@ describe('WalletService', () => {
     });
   });
 
+  describe('creditWalletWithAudit', () => {
+    it('should successfully issue manual credit with full audit logging and admin attribution', async () => {
+      const adminUser = { id: 99, name: 'Operations Lead', email: 'lead@hired.com' };
+      const auditMeta = { ipAddress: '192.168.1.50', userAgent: 'Mozilla/5.0 AdminConsole' };
+
+      const tx = await service.creditWalletWithAudit(
+        {
+          driver_id: 4,
+          amount: 750,
+          category: 'Toll / Fuel Reimbursement',
+          reason: 'Reimbursing driver for expressway toll charges approved by lead',
+          reference_id: 'TXN-ADM-20261027-101',
+        },
+        adminUser,
+        auditMeta,
+      );
+
+      expect(mockWalletRepository.findByDriverId).toHaveBeenCalledWith(4);
+      expect(mockWalletRepository.addTransaction).toHaveBeenCalledWith(
+        4,
+        'credit',
+        750,
+        expect.stringContaining('Toll / Fuel Reimbursement'),
+        undefined,
+        'TXN-ADM-20261027-101',
+        undefined,
+        expect.objectContaining({
+          isManual: true,
+          createdBy: 99,
+          category: 'Toll / Fuel Reimbursement',
+          auditNotes: 'Reimbursing driver for expressway toll charges approved by lead',
+          ipAddress: '192.168.1.50',
+          userAgent: 'Mozilla/5.0 AdminConsole',
+        }),
+      );
+      expect(tx.amount).toBe(750);
+      expect(tx.created_by_name).toBe('Operations Lead');
+      expect(tx.created_by_email).toBe('lead@hired.com');
+    });
+
+    it('should throw BadRequestException if target driver wallet does not exist', async () => {
+      mockWalletRepository.findByDriverId = jest.fn().mockResolvedValue(null);
+
+      await expect(
+        service.creditWalletWithAudit(
+          {
+            driver_id: 9999,
+            amount: 500,
+            category: 'Bonus',
+            reason: 'Performance incentive bonus',
+          },
+          { id: 1, name: 'Admin', email: 'admin@hired.com' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('debitWallet', () => {
     it('should throw BadRequestException if balance is insufficient', async () => {
       mockWalletRepository.findByDriverId = jest.fn().mockResolvedValue({

@@ -1,6 +1,11 @@
 import { apiClient } from '../../../services/apiClient';
 import { ApiResponse } from '../../../types/common';
-import { DriverWalletSummary, WalletTransaction, DriverWalletListItem } from '../types';
+import {
+  DriverWalletSummary,
+  WalletTransaction,
+  DriverWalletListItem,
+  AdminCreditWalletPayload,
+} from '../types';
 
 export interface DriverOption {
   id: number;
@@ -103,6 +108,16 @@ export class WalletApi {
   }
 
   /**
+   * Submits an administrative manual credit / adjustment to a driver's wallet.
+   * Records caller provenance, adjustment category, and audit reason in the immutable ledger.
+   */
+  async creditDriverWallet(payload: AdminCreditWalletPayload): Promise<WalletTransaction> {
+    const res = await apiClient.post<ApiResponse<any> | any>('/admin/wallet/credit', payload);
+    const raw = res && typeof res === 'object' && 'data' in res && res.data ? res.data : res;
+    return this.normalizeTransaction(raw);
+  }
+
+  /**
    * Fetches registered drivers list to populate driver selectors
    */
   async getDriversList(): Promise<DriverOption[]> {
@@ -163,11 +178,24 @@ export class WalletApi {
     };
   }
 
-  private normalizeTransaction(raw: any): WalletTransaction {
+  public normalizeTransaction(raw: any): WalletTransaction {
     const rawType = String(raw.transaction_type || raw.type || 'credit').toLowerCase();
     const type = rawType.includes('debit') ? 'debit' : 'credit';
     const amount = Number(raw.amount) || 0;
     const balanceAfter = raw.balance_after !== undefined && raw.balance_after !== null ? Number(raw.balance_after) : null;
+    const previousBalance = raw.previous_balance !== undefined && raw.previous_balance !== null
+      ? Number(raw.previous_balance)
+      : balanceAfter !== null
+      ? type === 'credit' ? balanceAfter - amount : balanceAfter + amount
+      : null;
+
+    const isManual = Boolean(
+      raw.is_manual_adjustment ||
+      raw.isManual ||
+      raw.created_by ||
+      raw.adjustment_category ||
+      raw.audit_notes
+    );
 
     return {
       id: Number(raw.id),
@@ -176,10 +204,20 @@ export class WalletApi {
       trip_number: raw.trip_number || (raw.trip_id ? `TRP-${raw.trip_id}` : null),
       transaction_type: type,
       amount,
-      balance_after: balanceAfter,
+      previous_balance: previousBalance !== null ? Math.round(previousBalance * 100) / 100 : null,
+      balance_after: balanceAfter !== null ? Math.round(balanceAfter * 100) / 100 : null,
       reference_id: raw.reference_id || raw.reference || null,
       description: raw.description || (type === 'credit' ? 'Trip earnings disbursement' : 'Payout withdrawal'),
       created_at: raw.created_at || new Date().toISOString(),
+      // Governance audit provenance
+      is_manual_adjustment: isManual,
+      created_by: raw.created_by ? Number(raw.created_by) : null,
+      created_by_name: raw.created_by_name || raw.creator_name || null,
+      created_by_email: raw.created_by_email || raw.creator_email || null,
+      adjustment_category: raw.adjustment_category || raw.category || (isManual ? 'Administrative Adjustment' : null),
+      audit_notes: raw.audit_notes || raw.reason || null,
+      ip_address: raw.ip_address || null,
+      user_agent: raw.user_agent || null,
     };
   }
 }
