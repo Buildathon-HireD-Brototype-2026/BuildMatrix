@@ -70,6 +70,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
 
   // Close Trip Modal & State
   const [isExpenseConfirmModalVisible, setIsExpenseConfirmModalVisible] = useState<boolean>(false);
+  const [isZeroExpensesConfirmed, setIsZeroExpensesConfirmed] = useState<boolean>(false);
   const [isCloseModalVisible, setIsCloseModalVisible] = useState<boolean>(false);
   const [closeOtp, setCloseOtp] = useState<string>("");
   const [isClosing, setIsClosing] = useState<boolean>(false);
@@ -237,6 +238,17 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
   const handleCloseTrip = async () => {
     if (!trip || isClosing) return;
 
+    const hasExpenses = Boolean(trip?.expenses && trip.expenses.length > 0);
+    if (!hasExpenses && !isZeroExpensesConfirmed) {
+      Alert.alert(
+        "Expenses Required",
+        "Trip expenses must be logged or confirmed before closing the trip. Please review route expenses."
+      );
+      setIsCloseModalVisible(false);
+      setIsExpenseConfirmModalVisible(true);
+      return;
+    }
+
     if (!closeOtp || closeOtp.trim().length !== 6) {
       Alert.alert(
         "Invalid OTP",
@@ -249,6 +261,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
     try {
       const res = await closeTrip(trip.trip_number || trip.id, {
         otp: closeOtp.trim(),
+        expenses_confirmed: true,
       });
       if (res && res.data) {
         setTrip(res.data);
@@ -257,6 +270,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
       }
       setIsCloseModalVisible(false);
       setCloseOtp("");
+      setIsZeroExpensesConfirmed(false);
       Alert.alert(
         "Trip Completed!",
         "The trip has been successfully closed. Your driver earnings have been credited to your wallet!"
@@ -2070,6 +2084,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                     {/* Secondary Option: Confirm Zero & Enter OTP */}
                     <Pressable
                       onPress={() => {
+                        setIsZeroExpensesConfirmed(true);
                         setIsExpenseConfirmModalVisible(false);
                         setIsCloseModalVisible(true);
                       }}
