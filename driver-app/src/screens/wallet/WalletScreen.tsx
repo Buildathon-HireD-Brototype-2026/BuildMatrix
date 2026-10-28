@@ -586,9 +586,11 @@ export default function WalletScreen() {
                           style={[styles.txTitle, { color: theme.textPrimary }]}
                           numberOfLines={1}
                         >
-                          {tx.trip_number
+                          {tx.description
+                            ? tx.description
+                            : tx.trip_number
                             ? `Trip Payout • #${tx.trip_number}`
-                            : tx.description || `Transaction #${tx.id}`}
+                            : `Transaction #${tx.id}`}
                         </Text>
                         <Text
                           style={[styles.txDate, { color: theme.textSecondary }]}

@@ -187,6 +187,17 @@ describe('ExpensesService', () => {
         expect.objectContaining({
           userId: 1,
           action: 'EXPENSE_REIMBURSED_TO_WALLET',
+          entityType: 'wallet',
+          newValue: expect.objectContaining({
+            status: 'reimbursed',
+            amount: 250,
+          }),
+        }),
+      );
+      expect(auditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 1,
+          action: 'EXPENSE_REIMBURSED_TO_WALLET',
           entityType: 'trip_expense',
           entityId: 10,
           previousValue: { status: 'pending' },

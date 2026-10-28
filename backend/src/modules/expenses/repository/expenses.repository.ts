@@ -202,6 +202,11 @@ export class ExpensesRepository {
         auditMeta?.userAgent || null,
       ]);
       const transaction = txRes.rows[0];
+      if (transaction) {
+        transaction.created_by_name = adminUser.name || 'Administrator';
+        transaction.created_by_email = adminUser.email;
+        transaction.trip_number = trip.trip_number;
+      }
 
       // 6. Update trip_expenses to reimbursed
       await client.query(

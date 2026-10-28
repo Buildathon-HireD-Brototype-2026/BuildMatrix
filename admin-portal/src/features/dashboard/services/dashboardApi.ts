@@ -579,6 +579,27 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       fullDescription = `${actor} issued manual ${entry.new_value?.type || 'adjustment'} of ₹${amt} to ${driverLabel}.${entry.metadata?.reason ? ` Reason: ${entry.metadata.reason}` : ''} (Balance: ₹${Number(entry.previous_value?.balance || 0).toLocaleString('en-IN')} → ₹${Number(entry.new_value?.balance || 0).toLocaleString('en-IN')}).`;
       break;
     }
+    case 'EXPENSE_REIMBURSED_TO_WALLET': {
+      category = 'wallet';
+      title = 'Route Expense Reimbursed';
+      icon = 'account_balance_wallet';
+      iconBgClass = 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = 'text-emerald-500';
+      metaHighlight = 'EXPENSE REIMBURSED';
+      metaBadgeVariant = 'success';
+      const targetDriverId = entry.metadata?.driver_id ?? entry.new_value?.driver_id;
+      linkTo = targetDriverId ? `/admin/wallet?driverId=${targetDriverId}` : '/admin/wallet';
+      actionLabel = 'Inspect Wallet';
+      referenceNumber = entry.metadata?.reference_id || `#EXP-${entry.entity_id}`;
+      const driverLabel = entry.metadata?.driver_name
+        ? `${entry.metadata.driver_name} (ID #${targetDriverId})`
+        : `Driver #${targetDriverId || 'Unassigned'}`;
+      const amt = Number(entry.new_value?.amount || entry.metadata?.amount || 0).toLocaleString('en-IN');
+      const categoryType = (entry.metadata?.expense_type || 'expense').toUpperCase();
+      description = `Reimbursed ₹${amt} ${categoryType} claim to ${driverLabel}.`;
+      fullDescription = `${actor} approved and reimbursed ₹${amt} for ${categoryType} claim on Trip #${entry.metadata?.trip_number || entry.metadata?.trip_id} directly to ${driverLabel}'s wallet. (Balance: ₹${Number(entry.previous_value?.balance || 0).toLocaleString('en-IN')} → ₹${Number(entry.new_value?.balance || 0).toLocaleString('en-IN')}).`;
+      break;
+    }
     case 'WALLET_TRIP_PAYOUT': {
       category = 'wallet';
       title = 'Trip Earnings Credited';
