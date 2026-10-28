@@ -83,16 +83,33 @@ export class SettingsService {
    * Supports dynamic Strict Mode vs. configurable Bypass Mode via env or DB settings
    */
   async getCompanyAuthSettings(): Promise<AuthSettingsResponse> {
-    const envEnabled = process.env.COMPANY_OTP_VERIFICATION_ENABLED;
-    const envDemoOtp = process.env.COMPANY_DEMO_OTP;
+    const envCompanyEnabled = process.env.COMPANY_OTP_VERIFICATION_ENABLED;
+    const envGlobalBypass =
+      process.env.AUTH_BYPASS_MODE === 'true' ||
+      process.env.BYPASS_MODE === 'true' ||
+      process.env.DEV_OTP_BYPASS === 'true';
+    const envDemoOtp = process.env.COMPANY_DEMO_OTP || process.env.DEMO_OTP;
 
-    const dbEnabledStr = await this.getSetting('company_otp_verification_enabled', 'true');
-    const dbDemoOtp = await this.getSetting('company_demo_otp', '123456');
+    const dbCompanyEnabledStr = await this.getSetting('company_otp_verification_enabled', '');
+    const dbDriverEnabledStr = await this.getSetting('driver_signup_otp_verification_enabled', 'true');
+    const dbDemoOtp =
+      (await this.getSetting('company_demo_otp', '')) ||
+      (await this.getSetting('driver_signup_demo_otp', '123456'));
 
-    // Activated when COMPANY_OTP_VERIFICATION_ENABLED=false or system setting company_otp_verification_enabled = 'false'
-    const isEnvDisabled = envEnabled !== undefined && envEnabled.trim().toLowerCase() === 'false';
-    const isDbDisabled = dbEnabledStr.toLowerCase() === 'false';
-    const otpVerificationEnabled = !isEnvDisabled && !isDbDisabled;
+    let otpVerificationEnabled = true;
+    if (envGlobalBypass) {
+      otpVerificationEnabled = false;
+    } else if (envCompanyEnabled !== undefined) {
+      otpVerificationEnabled = envCompanyEnabled.trim().toLowerCase() === 'true';
+    } else if (dbCompanyEnabledStr === 'false' || dbDriverEnabledStr.toLowerCase() === 'false') {
+      // If either platform driver setting or company setting is in bypass mode, activate bypass mode
+      otpVerificationEnabled = false;
+    } else if (dbCompanyEnabledStr === 'true') {
+      otpVerificationEnabled = true;
+    } else {
+      // By default, follow the platform-wide driver/admin bypass setting
+      otpVerificationEnabled = dbDriverEnabledStr.toLowerCase() === 'true';
+    }
 
     const demoOtp = (envDemoOtp && envDemoOtp.trim()) || (dbDemoOtp && dbDemoOtp.trim()) || '123456';
 
@@ -211,6 +228,21 @@ export class SettingsService {
         'driver_signup_demo_otp',
         demoOtp.trim(),
         'Configured demonstration/bypass OTP code',
+      );
+    }
+
+    // Keep company setting synchronized with global platform verification mode
+    await this.setSetting(
+      'company_otp_verification_enabled',
+      String(otpVerificationEnabled),
+      'Require OTP verification for company forgot and reset password flow',
+    );
+
+    if (demoOtp && demoOtp.trim()) {
+      await this.setSetting(
+        'company_demo_otp',
+        demoOtp.trim(),
+        'Configured demonstration/bypass OTP code for company password reset',
       );
     }
 

@@ -19,6 +19,10 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import * as path from 'path';
+import * as fs from 'fs';
+import * as crypto from 'crypto';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -48,6 +52,61 @@ import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { AUTH_ROUTES } from '../routes/auth.routes';
 import { ResponseUtil } from '../../../shared/utils/response.util';
 import { CookieUtil } from '../../../shared/utils/cookie.util';
+import { MAX_FILE_SIZE, ALLOWED_MIME_TYPES } from '../../../config/upload.config';
+import { isDangerousExtension, isAllowedExtension } from '../../../shared/utils/file-validation.util';
+
+// Multer configuration: store to temp directory with safe UUID names
+const multerOptions = {
+  storage: diskStorage({
+    destination: (_req, _file, cb) => {
+      const tmpDir = path.resolve(process.cwd(), 'uploads', 'tmp');
+      if (!fs.existsSync(tmpDir)) {
+        fs.mkdirSync(tmpDir, { recursive: true });
+      }
+      cb(null, tmpDir);
+    },
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      cb(null, `${crypto.randomUUID()}${ext}`);
+    },
+  }),
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+  },
+  fileFilter: (_req: any, file: any, cb: any) => {
+    if (isDangerousExtension(file.originalname)) {
+      return cb(
+        new BadRequestException({
+          code: ERROR_CODES.DANGEROUS_FILE,
+          message: MESSAGES.DRIVERS.DANGEROUS_FILE_DETECTED,
+        }),
+        false,
+      );
+    }
+
+    if (!isAllowedExtension(file.originalname)) {
+      return cb(
+        new BadRequestException({
+          code: ERROR_CODES.UNSUPPORTED_FILE_TYPE,
+          message: MESSAGES.DRIVERS.UNSUPPORTED_FILE_TYPE,
+        }),
+        false,
+      );
+    }
+
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      return cb(
+        new BadRequestException({
+          code: ERROR_CODES.UNSUPPORTED_FILE_TYPE,
+          message: MESSAGES.DRIVERS.UNSUPPORTED_FILE_TYPE,
+        }),
+        false,
+      );
+    }
+
+    cb(null, true);
+  },
+};
 
 @ApiTags('Admin Auth')
 @Controller(AUTH_ROUTES.ADMIN_ROOT)
@@ -107,6 +166,23 @@ export class CompanyAuthController {
     private readonly reportsService: ReportsService,
     private readonly settingsService: SettingsService,
   ) {}
+
+  @Get(AUTH_ROUTES.AUTH_SETTINGS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get company authentication settings (bypass vs strict mode) (GET /api/v1/company/auth-settings)' })
+  async getAuthSettings() {
+    const settings = await this.settingsService.getCompanyAuthSettings();
+    return ResponseUtil.success(
+      {
+        otpVerificationEnabled: settings.otpVerificationEnabled,
+        demoOtp: settings.demoOtp,
+        bypassMode: !settings.otpVerificationEnabled,
+        strictMode: settings.otpVerificationEnabled,
+        bypass: !settings.otpVerificationEnabled,
+      },
+      'Company auth settings retrieved',
+    );
+  }
 
   @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
@@ -230,7 +306,7 @@ export class CompanyAuthController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard)
   @Post(AUTH_ROUTES.DOCUMENTS)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', multerOptions))
   @ApiOperation({ summary: 'Upload company compliance document (POST /api/v1/company/documents)' })
   async uploadDocument(
     @Req() req: any,
@@ -308,6 +384,23 @@ export class DriverAuthController {
     private readonly driversService: DriversService,
     private readonly settingsService: SettingsService,
   ) {}
+
+  @Get(AUTH_ROUTES.AUTH_SETTINGS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get driver authentication settings (bypass vs strict mode) (GET /api/v1/driver/auth-settings)' })
+  async getAuthSettings() {
+    const settings = await this.settingsService.getDriverAuthSettings();
+    return ResponseUtil.success(
+      {
+        otpVerificationEnabled: settings.otpVerificationEnabled,
+        demoOtp: settings.demoOtp,
+        bypassMode: !settings.otpVerificationEnabled,
+        strictMode: settings.otpVerificationEnabled,
+        bypass: !settings.otpVerificationEnabled,
+      },
+      'Driver auth settings retrieved',
+    );
+  }
 
   @Get(AUTH_ROUTES.CHECK_PHONE)
   @HttpCode(HttpStatus.OK)

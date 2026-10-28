@@ -9,6 +9,7 @@ export const AUTH_ROUTES = {
   PROFILE: 'profile',
   FORGOT_PASSWORD: 'forgot-password',
   RESET_PASSWORD: 'reset-password',
+  AUTH_SETTINGS: 'auth-settings',
   DASHBOARD: 'dashboard',
   DOCUMENTS: 'documents',
   DOCUMENT_BY_ID: 'documents/:documentId',

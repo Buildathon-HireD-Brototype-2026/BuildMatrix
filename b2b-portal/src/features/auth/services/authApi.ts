@@ -102,14 +102,54 @@ export class AuthApi {
 
   /**
    * Retrieve company auth settings (Strict Mode vs Bypass Mode).
-   * Endpoint: GET /api/v1/company/auth-settings
+   * Endpoint: GET /api/v1/company/auth-settings with fallback to /public/auth-settings
    */
-  async getAuthSettings(): Promise<{ otpVerificationEnabled: boolean; demoOtp?: string }> {
+  async getAuthSettings(): Promise<{
+    otpVerificationEnabled: boolean;
+    demoOtp?: string;
+    bypassMode?: boolean;
+    bypass?: boolean;
+    strictMode?: boolean;
+  }> {
     try {
-      const { data } = await api.get<ApiResponse<{ otpVerificationEnabled: boolean; demoOtp?: string }>>('/company/auth-settings');
-      return data?.data || { otpVerificationEnabled: true };
+      const { data } = await api.get<ApiResponse<{
+        otpVerificationEnabled: boolean;
+        demoOtp?: string;
+        bypassMode?: boolean;
+        bypass?: boolean;
+        strictMode?: boolean;
+      }>>('/company/auth-settings');
+      if (data?.data) {
+        const isBypass = data.data.bypassMode ?? !data.data.otpVerificationEnabled;
+        return {
+          otpVerificationEnabled: data.data.otpVerificationEnabled,
+          demoOtp: data.data.demoOtp,
+          bypassMode: isBypass,
+          bypass: data.data.bypass ?? isBypass,
+          strictMode: data.data.strictMode ?? data.data.otpVerificationEnabled,
+        };
+      }
+      return { otpVerificationEnabled: true, bypassMode: false, bypass: false, strictMode: true };
     } catch {
-      return { otpVerificationEnabled: true };
+      // Fallback: try public platform auth settings
+      try {
+        const { data: pubData } = await api.get<ApiResponse<{
+          strictMode?: boolean;
+          bypassMode?: boolean;
+        }>>('/public/auth-settings');
+        if (pubData?.data) {
+          const isBypass = Boolean(pubData.data.bypassMode);
+          return {
+            otpVerificationEnabled: !isBypass,
+            bypassMode: isBypass,
+            bypass: isBypass,
+            strictMode: !isBypass,
+          };
+        }
+      } catch {
+        // network error / offline
+      }
+      return { otpVerificationEnabled: true, bypassMode: false, bypass: false, strictMode: true };
     }
   }
 }
