@@ -53,6 +53,12 @@ export const ExpenseDetailsPage: React.FC = () => {
   const [isNotFound, setIsNotFound] = useState(false);
   const [imageError, setImageError] = useState(false);
 
+  // Reimbursement Modal State
+  const [isReimburseModalOpen, setIsReimburseModalOpen] = useState(false);
+  const [isReimbursing, setIsReimbursing] = useState(false);
+  const [reimburseSuccessMsg, setReimburseSuccessMsg] = useState<string | null>(null);
+  const [reimburseError, setReimburseError] = useState<string | null>(null);
+
   const loadExpense = useCallback(async () => {
     if (!id || !id.trim()) {
       setIsNotFound(true);
@@ -88,6 +94,33 @@ export const ExpenseDetailsPage: React.FC = () => {
   useEffect(() => {
     loadExpense();
   }, [loadExpense]);
+
+  const handleReimburseConfirm = async () => {
+    if (!expense) return;
+    setIsReimbursing(true);
+    setReimburseError(null);
+    try {
+      const res = await expensesApi.reimburse(expense.id);
+      const updatedExpense = res.expense || {
+        ...expense,
+        status: 'reimbursed' as const,
+        reimbursed_at: new Date().toISOString(),
+        wallet_transaction_id: res.transaction?.id,
+      };
+      setExpense(updatedExpense);
+      setIsReimburseModalOpen(false);
+      setReimburseSuccessMsg(
+        `Successfully credited ₹${Number(expense.amount).toFixed(2)} to ${expense.driver_name || 'Driver'}'s wallet!`
+      );
+    } catch (err: any) {
+      console.error('Failed to reimburse expense claim:', err);
+      setReimburseError(
+        err?.response?.data?.message || err?.message || 'Failed to process driver wallet reimbursement.'
+      );
+    } finally {
+      setIsReimbursing(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -154,6 +187,7 @@ export const ExpenseDetailsPage: React.FC = () => {
         expense.receipt_url.startsWith('blob:') ||
         expense.receipt_url.startsWith('data:'))
   );
+  const isReimbursed = expense.status === 'reimbursed';
 
   return (
     <PageContainer>
@@ -169,17 +203,19 @@ export const ExpenseDetailsPage: React.FC = () => {
             <span className="font-mono font-semibold text-on-surface">#EXP-{expense.id}</span>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadExpense}
-            leftIcon={<span className="material-symbols-outlined text-[16px]">refresh</span>}
-          >
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadExpense}
+              leftIcon={<span className="material-symbols-outlined text-[16px]">refresh</span>}
+            >
+              Refresh
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl sm:text-[28px] font-headline-xl font-bold font-mono text-on-surface">
               #EXP-{expense.id}
@@ -188,21 +224,70 @@ export const ExpenseDetailsPage: React.FC = () => {
             <span className="font-mono font-bold text-xl sm:text-2xl text-on-surface">
               ₹{amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
+            {isReimbursed ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                <span>Reimbursed</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                <span className="material-symbols-outlined text-[16px]">pending</span>
+                <span>Pending Review</span>
+              </span>
+            )}
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate(ROUTES.ADMIN.EXPENSES)}
-            leftIcon={<span className="material-symbols-outlined text-[16px]">format_list_bulleted</span>}
-          >
-            Back to Expenses List
-          </Button>
+          <div className="flex items-center gap-2.5">
+            {!isReimbursed ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setReimburseError(null);
+                  setIsReimburseModalOpen(true);
+                }}
+                leftIcon={<span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
+              >
+                Reimburse ₹{amount.toFixed(2)} to Driver Wallet
+              </Button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                <span className="material-symbols-outlined text-[18px]">verified</span>
+                <span>Reimbursed to Driver Wallet</span>
+              </div>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(ROUTES.ADMIN.EXPENSES)}
+              leftIcon={<span className="material-symbols-outlined text-[16px]">format_list_bulleted</span>}
+            >
+              Back to List
+            </Button>
+          </div>
         </div>
       </div>
 
+      {/* Success Notification Alert */}
+      {reimburseSuccessMsg && (
+        <div className="mt-4 p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-3 animate-fadeIn">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-emerald-600 dark:text-emerald-400 text-xl">check_circle</span>
+            <span className="text-sm font-semibold">{reimburseSuccessMsg}</span>
+          </div>
+          <button
+            onClick={() => setReimburseSuccessMsg(null)}
+            className="text-emerald-600 dark:text-emerald-400 hover:opacity-75"
+          >
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+      )}
+
       {/* Main Grid: 2 Columns */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 pb-10">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 pb-10">
         {/* Left Column: Expense Breakdown & Supporting Receipt (2 cols span) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Claim Breakdown Card */}
@@ -224,12 +309,12 @@ export const ExpenseDetailsPage: React.FC = () => {
                   ₹{amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </div>
                 <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
-                  Reimbursement claim
+                  Route expense claim
                 </div>
               </div>
 
               <div className="p-4 rounded-xl bg-surface-container/60 dark:bg-surface-container/30 border border-border">
-                <span className="text-xs text-on-surface-variant block mb-1">Expense Classification</span>
+                <span className="text-xs text-on-surface-variant block mb-1">Classification</span>
                 <div className="mt-1">
                   <ExpenseCategoryBadge category={expense.expense_type} />
                 </div>
@@ -239,14 +324,33 @@ export const ExpenseDetailsPage: React.FC = () => {
               </div>
 
               <div className="p-4 rounded-xl bg-surface-container/60 dark:bg-surface-container/30 border border-border">
-                <span className="text-xs text-on-surface-variant block mb-1">Verification Status</span>
-                <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  <span className="material-symbols-outlined text-[16px]">verified</span>
-                  <span>Bill Proof Audited</span>
-                </div>
-                <div className="text-[11px] text-on-surface-variant mt-1">
-                  Linked to active transit
-                </div>
+                <span className="text-xs text-on-surface-variant block mb-1">Wallet Settlement</span>
+                {isReimbursed ? (
+                  <div>
+                    <div className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                      <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                      <span>Credited to Wallet</span>
+                    </div>
+                    <div className="text-[11px] text-on-surface-variant mt-0.5">
+                      {formatExpenseDate(expense.reimbursed_at)}
+                    </div>
+                    {expense.wallet_transaction_id && (
+                      <div className="text-[10px] font-mono text-on-surface-variant/80 mt-0.5">
+                        Tx #{expense.wallet_transaction_id}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <div className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400">
+                      <span className="material-symbols-outlined text-[16px]">hourglass_top</span>
+                      <span>Pending Disbursement</span>
+                    </div>
+                    <div className="text-[11px] text-on-surface-variant mt-0.5">
+                      Ready for 1-click credit
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -350,6 +454,31 @@ export const ExpenseDetailsPage: React.FC = () => {
 
         {/* Right Column: Associated Trip, Driver, and Order Cards (1 col) */}
         <div className="space-y-6">
+          {/* Quick Reimbursement Callout Card (if pending) */}
+          {!isReimbursed && (
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 border border-emerald-500/30 shadow-sm space-y-3">
+              <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                <span className="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+                <h4 className="font-bold text-sm">Disbursement Action</h4>
+              </div>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                Reimburse ₹{amount.toFixed(2)} to driver {expense.driver_name || 'account'} immediately. Amount will be credited to the driver's wallet with an audited transaction record.
+              </p>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setReimburseError(null);
+                  setIsReimburseModalOpen(true);
+                }}
+                leftIcon={<span className="material-symbols-outlined text-[16px]">payments</span>}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                Reimburse ₹{amount.toFixed(2)} Now
+              </Button>
+            </div>
+          )}
+
           {/* Associated Transit Trip Card */}
           <div className="p-5 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border">
@@ -506,6 +635,96 @@ export const ExpenseDetailsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Reimbursement Confirmation Modal */}
+      {isReimburseModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-surface border border-border rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-scaleUp">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-border flex items-center justify-between bg-surface-container/30">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-on-surface">Confirm Reimbursement</h3>
+                  <span className="text-xs text-on-surface-variant">Disbursement to Driver Wallet</span>
+                </div>
+              </div>
+              <button
+                onClick={() => !isReimbursing && setIsReimburseModalOpen(false)}
+                disabled={isReimbursing}
+                className="text-on-surface-variant hover:text-on-surface p-1 rounded-lg"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 space-y-4">
+              {reimburseError && (
+                <div className="p-3 rounded-xl bg-error/10 border border-error/20 text-error text-xs flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px]">error</span>
+                  <span>{reimburseError}</span>
+                </div>
+              )}
+
+              <div className="p-4 rounded-xl bg-surface-container/60 border border-border space-y-2.5">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-on-surface-variant">Beneficiary Driver:</span>
+                  <span className="font-bold text-on-surface">{expense.driver_name || `Driver #${expense.driver_id}`}</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-on-surface-variant">Associated Trip:</span>
+                  <span className="font-mono font-semibold text-primary">#{tripRef}</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-on-surface-variant">Expense Category:</span>
+                  <span className="font-semibold text-on-surface capitalize">{expense.expense_type}</span>
+                </div>
+                <div className="pt-2 border-t border-border flex justify-between items-center">
+                  <span className="text-xs font-semibold text-on-surface">Reimbursement Total:</span>
+                  <span className="font-mono font-bold text-xl text-emerald-600 dark:text-emerald-400">
+                    ₹{amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                By confirming, this amount will be immediately credited into the driver's balance and logged as an official <span className="font-medium text-on-surface">Toll / Fuel Reimbursement</span> ledger credit.
+              </p>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 border-t border-border bg-surface-container/20 flex items-center justify-end gap-2.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsReimburseModalOpen(false)}
+                disabled={isReimbursing}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleReimburseConfirm}
+                disabled={isReimbursing}
+                leftIcon={
+                  isReimbursing ? (
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <span className="material-symbols-outlined text-[16px]">check</span>
+                  )
+                }
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                {isReimbursing ? 'Processing Credit...' : `Confirm & Reimburse ₹${amount.toFixed(2)}`}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </PageContainer>
   );
 };

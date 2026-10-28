@@ -10,6 +10,10 @@ export interface BackendTripExpense {
   amount: number | string;
   description?: string | null;
   receipt_url?: string | null;
+  status?: 'pending' | 'reimbursed';
+  reimbursed_at?: string | null;
+  reimbursed_by?: number | null;
+  wallet_transaction_id?: number | null;
   created_at: string;
 }
 
@@ -19,11 +23,40 @@ export class ExpensesApi {
 
   /**
    * Fetch all operational expenses across all trips.
-   * Leverages verified backend endpoints:
-   * 1. GET /api/v1/admin/trips
-   * 2. GET /api/v1/admin/expenses/trip/:tripId
+   * Leverages high-performance direct endpoint: GET /api/v1/admin/expenses
+   * with fallback to trip-by-trip aggregation.
    */
   async getAll(): Promise<AdminExpense[]> {
+    try {
+      const res = await apiClient.get<ApiResponse<AdminExpense[]> | AdminExpense[]>('/admin/expenses');
+      const rawExpenses: AdminExpense[] =
+        res && typeof res === 'object' && 'data' in res && Array.isArray((res as any).data)
+          ? (res as any).data
+          : Array.isArray(res)
+          ? res
+          : [];
+
+      if (rawExpenses.length > 0) {
+        return rawExpenses.map((exp) => {
+          this.expenseTripMap.set(Number(exp.id), Number(exp.trip_id));
+          return {
+            ...exp,
+            id: Number(exp.id),
+            trip_id: Number(exp.trip_id),
+            amount: Number(exp.amount),
+            status: exp.status || 'pending',
+            category: exp.expense_type ? exp.expense_type.toUpperCase() : 'OTHER',
+            date: exp.created_at,
+            receiptUrl: exp.receipt_url || undefined,
+            tripId: exp.trip_id,
+            driverName: exp.driver_name || undefined,
+          };
+        }).sort((a, b) => Number(b.id) - Number(a.id));
+      }
+    } catch (directErr) {
+      console.warn('Direct GET /admin/expenses failed, falling back to trip iteration:', directErr);
+    }
+
     const trips = await tripsApi.getAll();
     if (!trips || trips.length === 0) {
       return [];
@@ -53,6 +86,10 @@ export class ExpensesApi {
           amount: Number(exp.amount),
           description: exp.description || null,
           receipt_url: exp.receipt_url || null,
+          status: exp.status || 'pending',
+          reimbursed_at: exp.reimbursed_at || null,
+          reimbursed_by: exp.reimbursed_by || null,
+          wallet_transaction_id: exp.wallet_transaction_id || null,
           created_at: exp.created_at,
           trip_number: trip.trip_number || `TRP-${trip.id}`,
           order_id: trip.order_id,
@@ -91,8 +128,7 @@ export class ExpensesApi {
 
   /**
    * Fetch a single expense by its unique ID.
-   * Resolves the associated trip via GET /api/v1/admin/trips/:id,
-   * which provides presigned view URLs for the receipt document.
+   * Leverages GET /api/v1/admin/expenses/:id with fallback to trip lookup.
    */
   async getById(id: number | string): Promise<AdminExpense> {
     const numId = Number(id);
@@ -100,11 +136,37 @@ export class ExpensesApi {
       throw new Error('Expense not found');
     }
 
+    try {
+      const res = await apiClient.get<ApiResponse<AdminExpense> | AdminExpense>(`/admin/expenses/${numId}`);
+      const directExpense: AdminExpense | null =
+        res && typeof res === 'object' && 'data' in res && (res as any).data
+          ? (res as any).data
+          : res && typeof res === 'object' && 'id' in res
+          ? (res as AdminExpense)
+          : null;
+
+      if (directExpense && directExpense.id) {
+        return {
+          ...directExpense,
+          id: Number(directExpense.id),
+          trip_id: Number(directExpense.trip_id),
+          amount: Number(directExpense.amount),
+          status: directExpense.status || 'pending',
+          category: directExpense.expense_type ? directExpense.expense_type.toUpperCase() : 'OTHER',
+          date: directExpense.created_at,
+          receiptUrl: directExpense.receipt_url || undefined,
+          tripId: directExpense.trip_id,
+          driverName: directExpense.driver_name || undefined,
+        };
+      }
+    } catch (directErr) {
+      console.warn(`Direct GET /admin/expenses/${numId} failed, falling back to trip lookup:`, directErr);
+    }
+
     let targetTripId: number | null = this.expenseTripMap.get(numId) ?? null;
     let fallbackExpense: BackendTripExpense | null = null;
 
     if (!targetTripId) {
-      // Direct access or cache miss: search trips concurrently
       const trips = await tripsApi.getAll();
       if (!trips || trips.length === 0) {
         throw new Error('Expense not found');
@@ -146,7 +208,6 @@ export class ExpensesApi {
       throw new Error('Expense not found');
     }
 
-    // Retrieve full trip details which generates presigned view URLs for receipts
     const fullTrip = await tripsApi.getById(targetTripId);
     if (!fallbackExpense) {
       const match = fullTrip.expenses?.find((e) => Number(e.id) === numId);
@@ -158,6 +219,8 @@ export class ExpensesApi {
           amount: match.amount,
           description: match.description || null,
           receipt_url: match.receipt_url || null,
+          status: (match as any).status || 'pending',
+          reimbursed_at: (match as any).reimbursed_at || null,
           created_at: match.created_at || new Date().toISOString(),
         };
       }
@@ -177,6 +240,10 @@ export class ExpensesApi {
       amount: Number(fallbackExpense.amount),
       description: fallbackExpense.description || null,
       receipt_url: receiptUrl,
+      status: fallbackExpense.status || 'pending',
+      reimbursed_at: fallbackExpense.reimbursed_at || null,
+      reimbursed_by: fallbackExpense.reimbursed_by || null,
+      wallet_transaction_id: fallbackExpense.wallet_transaction_id || null,
       created_at: fallbackExpense.created_at,
       trip_number: fullTrip.trip_number || `TRP-${fullTrip.id}`,
       order_id: fullTrip.order_id,
@@ -203,6 +270,21 @@ export class ExpensesApi {
       tripId: fallbackExpense.trip_id,
       driverName: fullTrip.driver_name || fullTrip.driver_snapshot?.name || undefined,
     };
+  }
+
+  /**
+   * 1-Click Admin Wallet Reimbursement
+   * Endpoint: POST /api/v1/admin/expenses/:id/reimburse
+   */
+  async reimburse(id: number | string): Promise<{ expense: AdminExpense; transaction: any }> {
+    const res = await apiClient.post<ApiResponse<{ expense: AdminExpense; transaction: any }>>(
+      `/admin/expenses/${id}/reimburse`,
+      {}
+    );
+    if (res && typeof res === 'object' && 'data' in res) {
+      return (res as any).data;
+    }
+    return res as any;
   }
 
   /**

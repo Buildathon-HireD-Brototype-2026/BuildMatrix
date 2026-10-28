@@ -7,7 +7,7 @@ import { Pagination } from '../../../components/common/Pagination';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ExpenseCategoryBadge } from '../components/ExpenseCategoryBadge';
 import { expensesApi } from '../services/expensesApi';
-import { AdminExpense, ExpenseType } from '../types';
+import { AdminExpense, ExpenseType, ExpenseStatus } from '../types';
 
 function formatExpenseDate(dateStr?: string | Date | null): string {
   if (!dateStr) return '—';
@@ -37,6 +37,7 @@ export const ExpensesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ExpenseType>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ExpenseStatus>('all');
 
   // Pagination
   const PAGE_SIZE = 8;
@@ -53,7 +54,7 @@ export const ExpensesPage: React.FC = () => {
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [categoryFilter, debouncedSearch]);
+  }, [categoryFilter, statusFilter, debouncedSearch]);
 
   const loadExpenses = useCallback(async () => {
     setIsLoading(true);
@@ -85,6 +86,10 @@ export const ExpensesPage: React.FC = () => {
     let parkingCount = 0;
     let otherTotal = 0;
     let otherCount = 0;
+    let reimbursedTotal = 0;
+    let reimbursedCount = 0;
+    let pendingTotal = 0;
+    let pendingCount = 0;
 
     expenses.forEach((e) => {
       const amt = Number(e.amount) || 0;
@@ -104,6 +109,14 @@ export const ExpensesPage: React.FC = () => {
         otherTotal += amt;
         otherCount++;
       }
+
+      if (e.status === 'reimbursed') {
+        reimbursedTotal += amt;
+        reimbursedCount++;
+      } else {
+        pendingTotal += amt;
+        pendingCount++;
+      }
     });
 
     return {
@@ -117,6 +130,10 @@ export const ExpensesPage: React.FC = () => {
       parkingCount,
       otherTotal,
       otherCount,
+      reimbursedTotal,
+      reimbursedCount,
+      pendingTotal,
+      pendingCount,
     };
   }, [expenses]);
 
@@ -126,6 +143,14 @@ export const ExpensesPage: React.FC = () => {
       // Category match
       if (categoryFilter !== 'all') {
         if ((exp.expense_type || '').toLowerCase() !== categoryFilter) {
+          return false;
+        }
+      }
+
+      // Status match
+      if (statusFilter !== 'all') {
+        const expStatus = exp.status || 'pending';
+        if (expStatus !== statusFilter) {
           return false;
         }
       }
@@ -154,7 +179,7 @@ export const ExpensesPage: React.FC = () => {
 
       return true;
     });
-  }, [expenses, categoryFilter, debouncedSearch]);
+  }, [expenses, categoryFilter, statusFilter, debouncedSearch]);
 
   // Paginated Expenses
   const totalPages = Math.ceil(filteredExpenses.length / PAGE_SIZE) || 1;
@@ -184,6 +209,24 @@ export const ExpensesPage: React.FC = () => {
       key: 'category',
       header: 'Category',
       render: (expense) => <ExpenseCategoryBadge category={expense.expense_type} />,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (expense) => {
+        const isReimbursed = expense.status === 'reimbursed';
+        return isReimbursed ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 whitespace-nowrap">
+            <span className="material-symbols-outlined text-[13px]">check_circle</span>
+            Reimbursed
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 whitespace-nowrap">
+            <span className="material-symbols-outlined text-[13px]">hourglass_top</span>
+            Pending
+          </span>
+        );
+      },
     },
     {
       key: 'amount',
@@ -260,7 +303,7 @@ export const ExpensesPage: React.FC = () => {
       key: 'description',
       header: 'Description',
       render: (expense) => (
-        <div className="max-w-[200px] text-xs text-on-surface truncate" title={expense.description || ''}>
+        <div className="max-w-[180px] text-xs text-on-surface truncate" title={expense.description || ''}>
           {expense.description || <span className="text-on-surface-variant italic">No description</span>}
         </div>
       ),
@@ -276,7 +319,7 @@ export const ExpensesPage: React.FC = () => {
     },
     {
       key: 'receipt',
-      header: 'Receipt Document',
+      header: 'Receipt',
       align: 'center',
       render: (expense) => {
         if (!expense.receipt_url) {
@@ -300,7 +343,17 @@ export const ExpensesPage: React.FC = () => {
       header: 'Actions',
       align: 'right',
       render: (expense) => (
-        <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {expense.status !== 'reimbursed' && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/admin/expenses/${expense.id}`)}
+              className="text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+            >
+              Reimburse
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -328,7 +381,7 @@ export const ExpensesPage: React.FC = () => {
             </span>
           </div>
           <p className="font-body-md text-on-surface-variant text-xs sm:text-[14px] mt-0.5">
-            Operational disbursement audits, toll charges, fuel receipts, and parking claims across fleet transit
+            Operational disbursement audits, toll charges, fuel receipts, and 1-click driver wallet reimbursements
           </p>
         </div>
 
@@ -360,98 +413,115 @@ export const ExpensesPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-sky-500/5 border border-sky-500/20">
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+          <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+            <span className="text-xs font-semibold">Reimbursed to Wallets</span>
+            <span className="material-symbols-outlined text-[18px] text-emerald-600">verified</span>
+          </div>
+          <div className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1 font-mono">
+            ₹{metrics.reimbursedTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
+          <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">
+            {metrics.reimbursedCount} settled claim{metrics.reimbursedCount === 1 ? '' : 's'}
+          </div>
+        </div>
+
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+          <div className="flex items-center justify-between text-amber-700 dark:text-amber-400">
+            <span className="text-xs font-semibold">Pending Reimbursement</span>
+            <span className="material-symbols-outlined text-[18px] text-amber-600">hourglass_top</span>
+          </div>
+          <div className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1 font-mono">
+            ₹{metrics.pendingTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </div>
+          <div className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">
+            {metrics.pendingCount} awaiting approval
+          </div>
+        </div>
+
+        <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20">
           <div className="flex items-center justify-between text-sky-700 dark:text-sky-400">
-            <span className="text-xs font-semibold">Fuel Disbursements</span>
+            <span className="text-xs font-semibold">Fuel & Tolls</span>
             <span className="material-symbols-outlined text-[18px] text-sky-600">local_gas_station</span>
           </div>
           <div className="text-xl sm:text-2xl font-bold text-sky-700 dark:text-sky-300 mt-1 font-mono">
-            ₹{metrics.fuelTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ₹{(metrics.fuelTotal + metrics.tollTotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-sky-600/80 dark:text-sky-400/80 mt-0.5">
-            {metrics.fuelCount} fuel claim{metrics.fuelCount === 1 ? '' : 's'}
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/20">
-          <div className="flex items-center justify-between text-amber-700 dark:text-amber-400">
-            <span className="text-xs font-semibold">Highway Tolls</span>
-            <span className="material-symbols-outlined text-[18px] text-amber-600">toll</span>
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1 font-mono">
-            ₹{metrics.tollTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">
-            {metrics.tollCount} toll charge{metrics.tollCount === 1 ? '' : 's'}
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-xl bg-purple-500/5 border border-purple-500/20">
-          <div className="flex items-center justify-between text-purple-700 dark:text-purple-400">
-            <span className="text-xs font-semibold">Parking & Other</span>
-            <span className="material-symbols-outlined text-[18px] text-purple-600">local_parking</span>
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-purple-700 dark:text-purple-300 mt-1 font-mono">
-            ₹{(metrics.parkingTotal + metrics.otherTotal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-          <div className="text-[11px] text-purple-600/80 dark:text-purple-400/80 mt-0.5">
-            {metrics.parkingCount + metrics.otherCount} incident claim{metrics.parkingCount + metrics.otherCount === 1 ? '' : 's'}
+            {metrics.fuelCount + metrics.tollCount} fuel & toll charges
           </div>
         </div>
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-        {/* Category Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-          {(
-            [
-              { id: 'all', label: 'All Expenses', count: metrics.total },
-              { id: 'fuel', label: 'Fuel', count: metrics.fuelCount },
-              { id: 'toll', label: 'Tolls', count: metrics.tollCount },
-              { id: 'parking', label: 'Parking', count: metrics.parkingCount },
-              { id: 'other', label: 'Other', count: metrics.otherCount },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setCategoryFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                categoryFilter === tab.id
-                  ? 'bg-primary text-on-primary shadow-sm font-semibold'
-                  : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant border border-border'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  categoryFilter === tab.id
-                    ? 'bg-on-primary/20 text-on-primary'
-                    : 'bg-surface-container-high text-on-surface-variant'
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2">
+        {/* Filters Group */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Status Filter Tabs */}
+          <div className="flex items-center gap-1 bg-surface-container/50 p-1 rounded-xl border border-border">
+            {(
+              [
+                { id: 'all', label: 'All Status' },
+                { id: 'pending', label: `Pending (${metrics.pendingCount})` },
+                { id: 'reimbursed', label: `Reimbursed (${metrics.reimbursedCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                  statusFilter === tab.id
+                    ? 'bg-primary text-on-primary shadow-sm font-semibold'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
                 }`}
               >
-                {tab.count}
-              </span>
-            </button>
-          ))}
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Category Filter Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+            {(
+              [
+                { id: 'all', label: 'All Categories' },
+                { id: 'fuel', label: 'Fuel' },
+                { id: 'toll', label: 'Tolls' },
+                { id: 'parking', label: 'Parking' },
+                { id: 'other', label: 'Other' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setCategoryFilter(tab.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                  categoryFilter === tab.id
+                    ? 'bg-surface-container-highest text-on-surface font-semibold border border-border'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative w-full sm:w-72">
-          <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[18px]">
+        {/* Search Input */}
+        <div className="relative min-w-[240px] sm:min-w-[280px]">
+          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant">
             search
           </span>
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search #EXP, #TRP, driver, company..."
-            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-surface-container dark:bg-surface-container/50 border border-border rounded-lg text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary"
+            placeholder="Search expense, trip, driver, client..."
+            className="w-full pl-9 pr-8 py-1.5 rounded-xl border border-border bg-surface text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2.5 text-on-surface-variant hover:text-on-surface"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
             >
               <span className="material-symbols-outlined text-[16px]">close</span>
             </button>
@@ -459,31 +529,36 @@ export const ExpensesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Table / Empty State / Error State */}
+      {/* Main Table or Loading/Error States */}
       {error ? (
-        <div className="p-6 rounded-xl border border-error/30 bg-error/10 text-error flex flex-col items-center justify-center gap-2">
-          <span className="material-symbols-outlined text-3xl">warning</span>
-          <p className="font-semibold text-sm">{error}</p>
-          <Button variant="secondary" size="sm" onClick={loadExpenses}>
-            Retry Loading Expenses
+        <div className="p-8 rounded-2xl border border-error/30 bg-error/10 text-error flex flex-col items-center justify-center gap-3 text-center my-6">
+          <span className="material-symbols-outlined text-4xl">error</span>
+          <div className="space-y-1">
+            <h3 className="font-bold text-base">Error Loading Expenses</h3>
+            <p className="text-xs sm:text-sm text-error/90">{error}</p>
+          </div>
+          <Button variant="primary" size="sm" onClick={loadExpenses}>
+            Retry Loading
           </Button>
         </div>
       ) : filteredExpenses.length === 0 && !isLoading ? (
         <EmptyState
-          icon="account_balance_wallet"
-          title="No Expenses Found"
+          icon="receipt_long"
+          title="No Operational Expenses Found"
           description={
-            searchQuery || categoryFilter !== 'all'
-              ? 'No operational expenses matched your active filter or search query.'
-              : 'There are no operational fleet expenses recorded in the system yet.'
+            debouncedSearch || categoryFilter !== 'all' || statusFilter !== 'all'
+              ? 'No expense disbursements match the selected search criteria or filter tags.'
+              : 'Drivers have not yet submitted any route expense claims across active or completed trips.'
           }
           action={
-            searchQuery || categoryFilter !== 'all' ? (
+            debouncedSearch || categoryFilter !== 'all' || statusFilter !== 'all' ? (
               <Button
-                variant="secondary"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setSearchQuery('');
                   setCategoryFilter('all');
+                  setStatusFilter('all');
                 }}
               >
                 Clear All Filters
@@ -492,25 +567,27 @@ export const ExpensesPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="border border-border rounded-xl bg-surface overflow-hidden shadow-sm">
+        <div className="space-y-4">
           <DataTable
-            columns={columns}
             data={paginatedExpenses}
+            columns={columns}
             keyExtractor={(item) => String(item.id)}
             isLoading={isLoading}
             onRowClick={(item) => navigate(`/admin/expenses/${item.id}`)}
-            className="cursor-pointer"
           />
-          <div className="p-3 border-t border-border">
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalItems={filteredExpenses.length}
-              pageSize={PAGE_SIZE}
-              onPageChange={setCurrentPage}
-              itemLabel="expenses"
-            />
-          </div>
+
+          {totalPages > 1 && (
+            <div className="pt-2">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredExpenses.length}
+                pageSize={PAGE_SIZE}
+                itemLabel="claims"
+                onPageChange={(page) => setCurrentPage(page)}
+              />
+            </div>
+          )}
         </div>
       )}
     </PageContainer>

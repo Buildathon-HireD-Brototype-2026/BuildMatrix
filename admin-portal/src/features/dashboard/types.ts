@@ -64,6 +64,7 @@ export interface ActivityEvent {
   amount?: number;
   previousValue?: any;
   newValue?: any;
+  metadata?: Record<string, any>;
 }
 
 export interface DashboardData {

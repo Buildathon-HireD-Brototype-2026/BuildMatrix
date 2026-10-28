@@ -7,6 +7,8 @@ import {
   Pressable,
   RefreshControl,
   Alert,
+  Modal,
+  Image,
 } from "react-native";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
@@ -16,7 +18,10 @@ import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
 import {
   getDriverWallet,
+  getDriverExpenses,
   DriverWalletData,
+  DriverExpenseItem,
+  DriverExpenseSummary,
   WalletTransactionItem,
 } from "../../services/wallet.service";
 import { formatIndianCurrency } from "../../utils/indianFormatters";
@@ -30,6 +35,14 @@ export default function WalletScreen() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [walletData, setWalletData] = useState<DriverWalletData | null>(null);
   const [isWalletLoading, setIsWalletLoading] = useState<boolean>(false);
+
+  // Dedicated Route Expenses & Claims State
+  const [expensesData, setExpensesData] = useState<{
+    summary: DriverExpenseSummary;
+    items: DriverExpenseItem[];
+  } | null>(null);
+  const [isExpensesLoading, setIsExpensesLoading] = useState<boolean>(false);
+  const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
 
   const fetchWallet = useCallback(async () => {
     try {
@@ -45,18 +58,46 @@ export default function WalletScreen() {
     }
   }, []);
 
+  const fetchExpenses = useCallback(async () => {
+    try {
+      setIsExpensesLoading(true);
+      const res = await getDriverExpenses();
+      if (res && res.data) {
+        setExpensesData(res.data);
+      }
+    } catch (err: any) {
+      console.warn("Could not load driver expenses data:", err?.message);
+    } finally {
+      setIsExpensesLoading(false);
+    }
+  }, []);
+
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await Promise.all([fetchKycState(true), fetchWallet()]);
+    await Promise.all([fetchKycState(true), fetchWallet(), fetchExpenses()]);
     setIsRefreshing(false);
   };
 
   useEffect(() => {
     fetchKycState();
     fetchWallet();
-  }, [fetchKycState, fetchWallet]);
+    fetchExpenses();
+  }, [fetchKycState, fetchWallet, fetchExpenses]);
 
   const isVerifiedActive = kycState?.status === "active";
+
+  const getExpenseIcon = (type: string) => {
+    switch (type.toLowerCase()) {
+      case "toll":
+        return "🛣️";
+      case "fuel":
+        return "⛽";
+      case "parking":
+        return "🅿️";
+      default:
+        return "📦";
+    }
+  };
 
   return (
     <View style={[styles.safeArea, { backgroundColor: theme.surface }]}>
@@ -106,8 +147,7 @@ export default function WalletScreen() {
           </View>
         </View>
 
-        {/* Verification Lifecycle Gate:
-            Drivers in onboarding, under review, or unverified status ONLY see their current verification status */}
+        {/* Verification Lifecycle Gate */}
         {!isVerifiedActive ? (
           <VerificationStatusGate
             pageType="wallet"
@@ -165,6 +205,292 @@ export default function WalletScreen() {
               </View>
             </View>
 
+            {/* Dedicated Route Expenses & Claims Card */}
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Route Expenses & Claims
+                </Text>
+                <View
+                  style={[
+                    styles.claimsCountBadge,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(59, 130, 246, 0.16)"
+                        : "#EFF6FF",
+                    },
+                  ]}
+                >
+                  <Text style={[styles.claimsCountText, { color: theme.primary }]}>
+                    {expensesData?.summary?.count || 0} Claims
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.claimsCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  shadowColor: isDark ? "#000000" : "#0F172A",
+                },
+              ]}
+            >
+              {/* Summary Metrics Row */}
+              <View
+                style={[
+                  styles.claimsMetricsRow,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(255, 255, 255, 0.02)"
+                      : "rgba(248, 250, 252, 0.8)",
+                    borderBottomColor: theme.border,
+                  },
+                ]}
+              >
+                <View style={styles.claimMetricBox}>
+                  <Text
+                    style={[styles.claimMetricLabel, { color: theme.textSecondary }]}
+                  >
+                    CLAIMED
+                  </Text>
+                  <Text
+                    style={[styles.claimMetricVal, { color: theme.textPrimary }]}
+                  >
+                    {formatIndianCurrency(
+                      Number(expensesData?.summary?.total_expenses || 0)
+                    )}
+                  </Text>
+                </View>
+
+                <View
+                  style={[styles.claimMetricDivider, { backgroundColor: theme.border }]}
+                />
+
+                <View style={styles.claimMetricBox}>
+                  <Text
+                    style={[
+                      styles.claimMetricLabel,
+                      { color: isDark ? "#34D399" : "#059669" },
+                    ]}
+                  >
+                    REIMBURSED
+                  </Text>
+                  <Text
+                    style={[
+                      styles.claimMetricVal,
+                      { color: isDark ? "#34D399" : "#059669" },
+                    ]}
+                  >
+                    {formatIndianCurrency(
+                      Number(expensesData?.summary?.total_reimbursed || 0)
+                    )}
+                  </Text>
+                </View>
+
+                <View
+                  style={[styles.claimMetricDivider, { backgroundColor: theme.border }]}
+                />
+
+                <View style={styles.claimMetricBox}>
+                  <Text
+                    style={[
+                      styles.claimMetricLabel,
+                      { color: isDark ? "#FBBF24" : "#D97706" },
+                    ]}
+                  >
+                    PENDING
+                  </Text>
+                  <Text
+                    style={[
+                      styles.claimMetricVal,
+                      { color: isDark ? "#FBBF24" : "#D97706" },
+                    ]}
+                  >
+                    {formatIndianCurrency(
+                      Number(expensesData?.summary?.total_pending || 0)
+                    )}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Claims Items List */}
+              {!expensesData?.items || expensesData.items.length === 0 ? (
+                <View style={styles.emptyClaimsContainer}>
+                  <Text
+                    style={[styles.emptyClaimsTitle, { color: theme.textPrimary }]}
+                  >
+                    No Route Expenses Logged
+                  </Text>
+                  <Text
+                    style={[styles.emptyClaimsDesc, { color: theme.textSecondary }]}
+                  >
+                    Toll, fuel, and parking expenses logged during your trips will
+                    appear here and are reimbursed directly to this wallet.
+                  </Text>
+                </View>
+              ) : (
+                expensesData.items.map((exp, index) => {
+                  const isLast = index === expensesData.items.length - 1;
+                  const isReimbursed = exp.status === "reimbursed";
+                  const formattedDate = exp.created_at
+                    ? new Date(exp.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Recent";
+
+                  return (
+                    <View
+                      key={String(exp.id || index)}
+                      style={[
+                        styles.claimItemRow,
+                        !isLast && {
+                          borderBottomWidth: 1,
+                          borderBottomColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.claimIconBox,
+                          {
+                            backgroundColor: isReimbursed
+                              ? isDark
+                                ? "rgba(5, 150, 105, 0.16)"
+                                : "#ECFDF5"
+                              : isDark
+                              ? "rgba(245, 158, 11, 0.16)"
+                              : "#FFFBEB",
+                          },
+                        ]}
+                      >
+                        <Text style={styles.claimIconEmoji}>
+                          {getExpenseIcon(exp.expense_type)}
+                        </Text>
+                      </View>
+
+                      <View style={styles.claimItemContent}>
+                        <View style={styles.claimHeaderLine}>
+                          <Text
+                            style={[
+                              styles.claimCategoryTitle,
+                              { color: theme.textPrimary },
+                            ]}
+                          >
+                            {exp.expense_type.toUpperCase()}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.claimAmountText,
+                              { color: theme.textPrimary },
+                            ]}
+                          >
+                            {formatIndianCurrency(Number(exp.amount))}
+                          </Text>
+                        </View>
+
+                        <Text style={[styles.claimTripText, { color: theme.primary }]}>
+                          Trip #{exp.trip_number || exp.trip_id}
+                        </Text>
+
+                        {exp.description ? (
+                          <Text
+                            style={[
+                              styles.claimDescriptionText,
+                              { color: theme.textSecondary },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            "{exp.description}"
+                          </Text>
+                        ) : null}
+
+                        <View style={styles.claimFooterLine}>
+                          <Text
+                            style={[
+                              styles.claimDateText,
+                              { color: theme.textSecondary },
+                            ]}
+                          >
+                            {formattedDate}
+                          </Text>
+
+                          <View style={styles.claimBadgesContainer}>
+                            {exp.receipt_url ? (
+                              <Pressable
+                                onPress={() =>
+                                  setSelectedReceiptUrl(exp.receipt_url || null)
+                                }
+                                style={[
+                                  styles.receiptPreviewBtn,
+                                  { borderColor: theme.border },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.receiptPreviewText,
+                                    { color: theme.primary },
+                                  ]}
+                                >
+                                  View Bill 📄
+                                </Text>
+                              </Pressable>
+                            ) : null}
+
+                            <View
+                              style={[
+                                styles.claimStatusPill,
+                                {
+                                  backgroundColor: isReimbursed
+                                    ? isDark
+                                      ? "rgba(5, 150, 105, 0.18)"
+                                      : "#ECFDF5"
+                                    : isDark
+                                    ? "rgba(245, 158, 11, 0.18)"
+                                    : "#FFFBEB",
+                                  borderColor: isReimbursed
+                                    ? isDark
+                                      ? "rgba(5, 150, 105, 0.3)"
+                                      : "#A7F3D0"
+                                    : isDark
+                                    ? "rgba(245, 158, 11, 0.3)"
+                                    : "#FDE68A",
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.claimStatusLabel,
+                                  {
+                                    color: isReimbursed
+                                      ? isDark
+                                        ? "#34D399"
+                                        : "#059669"
+                                      : isDark
+                                      ? "#FBBF24"
+                                      : "#D97706",
+                                  },
+                                ]}
+                              >
+                                {isReimbursed
+                                  ? "✓ Credited to Wallet"
+                                  : "⏳ Pending Review"}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+
             {/* Recent Transactions List (strictly shown after verification approval) */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
@@ -182,7 +508,8 @@ export default function WalletScreen() {
                 },
               ]}
             >
-              {(!walletData?.transactions || walletData.transactions.length === 0) ? (
+              {!walletData?.transactions ||
+              walletData.transactions.length === 0 ? (
                 <View style={{ padding: 24, alignItems: "center" }}>
                   <Text
                     style={{
@@ -202,7 +529,8 @@ export default function WalletScreen() {
                       lineHeight: 18,
                     }}
                   >
-                    Earnings and payout share from completed trips are credited directly to this wallet.
+                    Earnings, trip shares, and approved route reimbursements are
+                    credited directly to this wallet.
                   </Text>
                 </View>
               ) : (
@@ -258,12 +586,17 @@ export default function WalletScreen() {
                           style={[styles.txTitle, { color: theme.textPrimary }]}
                           numberOfLines={1}
                         >
-                          {tx.trip_number
+                          {tx.description
+                            ? tx.description
+                            : tx.trip_number
                             ? `Trip Payout • #${tx.trip_number}`
-                            : (tx.description || `Transaction #${tx.id}`)}
+                            : `Transaction #${tx.id}`}
                         </Text>
-                        <Text style={[styles.txDate, { color: theme.textSecondary }]}>
-                          {formattedDate} • Bal: {formatIndianCurrency(Number(tx.balance_after || 0))}
+                        <Text
+                          style={[styles.txDate, { color: theme.textSecondary }]}
+                        >
+                          {formattedDate} • Bal:{" "}
+                          {formatIndianCurrency(Number(tx.balance_after || 0))}
                         </Text>
                       </View>
 
@@ -286,6 +619,72 @@ export default function WalletScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* Receipt Document Viewer Modal */}
+      {selectedReceiptUrl && (
+        <Modal
+          visible={Boolean(selectedReceiptUrl)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSelectedReceiptUrl(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View
+              style={[
+                styles.modalCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <View
+                style={[
+                  styles.modalHeader,
+                  { borderBottomColor: theme.border },
+                ]}
+              >
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Receipt Document Proof
+                </Text>
+                <Pressable
+                  onPress={() => setSelectedReceiptUrl(null)}
+                  style={styles.modalCloseBtn}
+                >
+                  <Text
+                    style={[styles.modalCloseText, { color: theme.textSecondary }]}
+                  >
+                    ✕
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.modalImageContainer}>
+                <Image
+                  source={{ uri: selectedReceiptUrl }}
+                  style={styles.modalImage}
+                  resizeMode="contain"
+                />
+              </View>
+
+              <View
+                style={[styles.modalFooter, { borderTopColor: theme.border }]}
+              >
+                <Pressable
+                  onPress={() => setSelectedReceiptUrl(null)}
+                  style={[
+                    styles.modalDoneBtn,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <Text
+                    style={[styles.modalDoneText, { color: theme.onPrimary }]}
+                  >
+                    Close Preview
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -367,8 +766,151 @@ const styles = StyleSheet.create({
   sectionHeader: {
     marginBottom: 12,
   },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   sectionTitle: {
     fontSize: 18,
+    fontWeight: "700",
+  },
+  claimsCountBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  claimsCountText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  claimsCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: "hidden",
+    marginBottom: 24,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  claimsMetricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+  },
+  claimMetricBox: {
+    flex: 1,
+    alignItems: "center",
+  },
+  claimMetricLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  claimMetricVal: {
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  claimMetricDivider: {
+    width: 1,
+    height: 26,
+  },
+
+  emptyClaimsContainer: {
+    padding: 24,
+    alignItems: "center",
+  },
+  emptyClaimsTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  emptyClaimsDesc: {
+    fontSize: 12,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+
+  claimItemRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    padding: 16,
+  },
+  claimIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  claimIconEmoji: {
+    fontSize: 18,
+  },
+  claimItemContent: {
+    flex: 1,
+  },
+  claimHeaderLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  claimCategoryTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  claimAmountText: {
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  claimTripText: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 1,
+  },
+  claimDescriptionText: {
+    fontSize: 12,
+    fontStyle: "italic",
+    marginTop: 2,
+  },
+  claimFooterLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  claimDateText: {
+    fontSize: 11,
+  },
+  claimBadgesContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  receiptPreviewBtn: {
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  receiptPreviewText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  claimStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  claimStatusLabel: {
+    fontSize: 11,
     fontWeight: "700",
   },
 
@@ -412,5 +954,64 @@ const styles = StyleSheet.create({
   txAmount: {
     fontSize: 16,
     fontWeight: "800",
+  },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxHeight: "80%",
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  modalCloseBtn: {
+    padding: 6,
+  },
+  modalCloseText: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  modalImageContainer: {
+    height: 320,
+    backgroundColor: "rgba(0,0,0,0.05)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 10,
+  },
+  modalImage: {
+    width: "100%",
+    height: "100%",
+  },
+  modalFooter: {
+    padding: 14,
+    borderTopWidth: 1,
+  },
+  modalDoneBtn: {
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalDoneText: {
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

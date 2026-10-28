@@ -33,6 +33,7 @@ export const ENDPOINTS = {
   WALLET: {
     BALANCE: "/driver/wallet",
     TRANSACTIONS: "/driver/wallet/transactions",
+    EXPENSES: "/driver/expenses",
   },
 
   KYC: {

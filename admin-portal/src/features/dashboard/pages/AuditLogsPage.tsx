@@ -4,35 +4,9 @@ import { PageContainer } from '../../../components/layout/PageContainer';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Pagination } from '../../../components/common/Pagination';
-import { dashboardApi, AuditLogsResponse } from '../services/dashboardApi';
+import { dashboardApi, formatAuditDiff, AuditLogsResponse } from '../services/dashboardApi';
 
 type CategoryFilter = 'all' | 'wallet' | 'company' | 'statement' | 'trip' | 'order' | 'driver' | 'system';
-
-function formatAuditValue(val: any): string {
-  if (val === null || val === undefined) return 'None';
-  if (typeof val === 'object') {
-    if ('balance' in val) {
-      return `₹${Number(val.balance).toLocaleString('en-IN')}`;
-    }
-    if ('driver_share_percent' in val || 'platform_share_percent' in val) {
-      return `Driver: ${val.driver_share_percent ?? 0}% | Platform: ${val.platform_share_percent ?? 0}%`;
-    }
-    if ('trip_amount' in val) {
-      return `₹${Number(val.trip_amount).toLocaleString('en-IN')}`;
-    }
-    if ('driver_id' in val) {
-      return val.driver_id ? `Driver #${val.driver_id}` : 'Unassigned';
-    }
-    if ('status' in val) {
-      return String(val.status);
-    }
-    if ('kyc_status' in val) {
-      return String(val.kyc_status);
-    }
-    return JSON.stringify(val);
-  }
-  return String(val);
-}
 
 export const AuditLogsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -515,25 +489,29 @@ export const AuditLogsPage: React.FC = () => {
                       </p>
 
                       {/* Visual Diff: Before vs After Value for Auditable Actions */}
-                      {(evt.previousValue != null || evt.newValue != null) && (
-                        <div className="mt-2.5 p-2 rounded-xl bg-surface-container-high/80 border border-border text-xs flex flex-wrap items-center gap-2.5">
-                          {evt.previousValue != null && (
-                            <div className="flex items-center gap-1.5 text-rose-500/90 dark:text-rose-400">
-                              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20">Prev</span>
-                              <span className="font-mono text-xs">{formatAuditValue(evt.previousValue)}</span>
-                            </div>
-                          )}
-                          {evt.previousValue != null && evt.newValue != null && (
-                            <span className="material-symbols-outlined text-[14px] text-outline">arrow_forward</span>
-                          )}
-                          {evt.newValue != null && (
-                            <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">New</span>
-                              <span className="font-mono text-xs">{formatAuditValue(evt.newValue)}</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      {(() => {
+                        const diff = formatAuditDiff(evt.previousValue, evt.newValue);
+                        if (!diff) return null;
+                        return (
+                          <div className="mt-2.5 p-2 rounded-xl bg-surface-container-high/80 border border-border text-xs flex flex-wrap items-center gap-2.5">
+                            {diff.prevText != null && (
+                              <div className="flex items-center gap-1.5 text-rose-500/90 dark:text-rose-400">
+                                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20">Prev</span>
+                                <span className="font-mono text-xs">{diff.prevText}</span>
+                              </div>
+                            )}
+                            {diff.prevText != null && diff.nextText != null && (
+                              <span className="material-symbols-outlined text-[14px] text-outline">arrow_forward</span>
+                            )}
+                            {diff.nextText != null && (
+                              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20">New</span>
+                                <span className="font-mono text-xs">{diff.nextText}</span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {/* Metadata Row: Company & Route */}
                       <div className="flex items-center gap-3 mt-1.5 flex-wrap text-[11px] text-outline">

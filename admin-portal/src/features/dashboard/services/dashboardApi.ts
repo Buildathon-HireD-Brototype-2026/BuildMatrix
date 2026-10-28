@@ -437,6 +437,156 @@ export function generateRecentActivities(
   return defaultEvents.slice(0, limit);
 }
 
+export function formatCleanSettingValue(val: any): string {
+  if (val === null || val === undefined) return 'None';
+  if (typeof val === 'boolean') {
+    return val ? 'Enabled (true)' : 'Disabled (false)';
+  }
+  if (val === 'true' || val === 'TRUE') {
+    return 'Enabled (true)';
+  }
+  if (val === 'false' || val === 'FALSE') {
+    return 'Disabled (false)';
+  }
+  if (typeof val === 'number') {
+    return val.toLocaleString('en-IN');
+  }
+  if (typeof val === 'object') {
+    return JSON.stringify(val);
+  }
+  return String(val);
+}
+
+export interface AuditDiffResult {
+  prevText: string | null;
+  nextText: string | null;
+}
+
+export function formatAuditDiff(prev: any, next: any): AuditDiffResult | null {
+  if (prev === undefined && next === undefined) return null;
+  if (prev === null && next === null) return null;
+
+  // 1. Balance Diff (Reimbursement, Wallet Adjustments)
+  const hasPrevBal = prev && typeof prev === 'object' && 'balance' in prev;
+  const hasNextBal = next && typeof next === 'object' && 'balance' in next;
+  if (hasPrevBal || hasNextBal) {
+    const prevBal = hasPrevBal && prev.balance != null ? Number(prev.balance) : null;
+    const nextBal = hasNextBal && next.balance != null ? Number(next.balance) : null;
+    if (prevBal === nextBal) return null;
+    return {
+      prevText: prevBal != null ? `₹${prevBal.toLocaleString('en-IN')}` : 'None',
+      nextText: nextBal != null ? `₹${nextBal.toLocaleString('en-IN')}` : 'None',
+    };
+  }
+
+  // 2. Status / KYC / Verification Status Diff
+  // When an object has status/kyc_status, prioritize comparing statuses symmetrically
+  const getStatusKey = (obj: any): string | null => {
+    if (!obj || typeof obj !== 'object') return null;
+    if ('verification_status' in obj) return 'verification_status';
+    if ('kyc_status' in obj) return 'kyc_status';
+    if ('status' in obj) return 'status';
+    return null;
+  };
+
+  const prevStatusKey = getStatusKey(prev);
+  const nextStatusKey = getStatusKey(next);
+
+  if (prevStatusKey || nextStatusKey) {
+    const prevStatusVal = prevStatusKey ? String(prev[prevStatusKey]).toUpperCase() : null;
+    const nextStatusVal = nextStatusKey ? String(next[nextStatusKey]).toUpperCase() : null;
+    if (prevStatusVal === nextStatusVal) return null;
+    return {
+      prevText: prevStatusVal || 'None',
+      nextText: nextStatusVal || 'None',
+    };
+  }
+
+  // 3. Driver Assignment / Reassignment
+  const hasPrevDriver = prev && typeof prev === 'object' && 'driver_id' in prev;
+  const hasNextDriver = next && typeof next === 'object' && 'driver_id' in next;
+  if (hasPrevDriver || hasNextDriver) {
+    const prevDriver = hasPrevDriver && prev.driver_id ? `Driver #${prev.driver_id}` : 'Unassigned';
+    const nextDriver = hasNextDriver && next.driver_id ? `Driver #${next.driver_id}` : 'Unassigned';
+    if (prevDriver === nextDriver) return null;
+    return {
+      prevText: prevDriver,
+      nextText: nextDriver,
+    };
+  }
+
+  // 4. Commission Splits
+  const hasSplit = (obj: any) =>
+    obj && typeof obj === 'object' && ('driver_share_percent' in obj || 'platform_share_percent' in obj);
+  if (hasSplit(prev) || hasSplit(next)) {
+    const prevStr = prev
+      ? `Driver: ${prev.driver_share_percent ?? 0}% | Platform: ${prev.platform_share_percent ?? 0}%`
+      : 'Default';
+    const nextStr = next
+      ? `Driver: ${next.driver_share_percent ?? 0}% | Platform: ${next.platform_share_percent ?? 0}%`
+      : 'Default';
+    if (prevStr === nextStr) return null;
+    return { prevText: prevStr, nextText: nextStr };
+  }
+
+  // 5. Trip Amount / Fares
+  const hasPrevAmount = prev && typeof prev === 'object' && 'trip_amount' in prev;
+  const hasNextAmount = next && typeof next === 'object' && 'trip_amount' in next;
+  if (hasPrevAmount || hasNextAmount) {
+    const prevAmt = hasPrevAmount && prev.trip_amount != null ? `₹${Number(prev.trip_amount).toLocaleString('en-IN')}` : 'None';
+    const nextAmt = hasNextAmount && next.trip_amount != null ? `₹${Number(next.trip_amount).toLocaleString('en-IN')}` : 'None';
+    if (prevAmt === nextAmt) return null;
+    return { prevText: prevAmt, nextText: nextAmt };
+  }
+
+  // 6. Active / Inactive Booleans (e.g. is_active)
+  const hasPrevActive = prev && typeof prev === 'object' && 'is_active' in prev;
+  const hasNextActive = next && typeof next === 'object' && 'is_active' in next;
+  if (hasPrevActive || hasNextActive) {
+    const prevAct = hasPrevActive ? (prev.is_active ? 'Active' : 'Inactive') : 'None';
+    const nextAct = hasNextActive ? (next.is_active ? 'Active' : 'Inactive') : 'None';
+    if (prevAct === nextAct) return null;
+    return { prevText: prevAct, nextText: nextAct };
+  }
+
+  // 7. System Settings (Single-key config objects e.g. { driver_signup_otp_verification_enabled: 'true' })
+  const isSingleKeyObj = (obj: any) => obj && typeof obj === 'object' && Object.keys(obj).length === 1;
+  if (isSingleKeyObj(prev) || isSingleKeyObj(next)) {
+    const prevKey = prev ? Object.keys(prev)[0] : '';
+    const nextKey = next ? Object.keys(next)[0] : '';
+    if (!prevKey || !nextKey || prevKey === nextKey) {
+      const prevValFormatted = prev ? formatCleanSettingValue(prev[prevKey]) : 'None';
+      const nextValFormatted = next ? formatCleanSettingValue(next[nextKey]) : 'None';
+      if (prevValFormatted === nextValFormatted) return null;
+      return { prevText: prevValFormatted, nextText: nextValFormatted };
+    }
+  }
+
+  // 8. Generic Fallback
+  const formatGeneric = (val: any): string => {
+    if (val === null || val === undefined) return 'None';
+    if (typeof val === 'boolean') return val ? 'True' : 'False';
+    if (typeof val === 'object') {
+      try {
+        const keys = Object.keys(val);
+        if (keys.length === 1) {
+          return `${keys[0]}: ${formatCleanSettingValue(val[keys[0]])}`;
+        }
+        return JSON.stringify(val);
+      } catch {
+        return String(val);
+      }
+    }
+    return String(val);
+  };
+
+  const prevText = prev != null ? formatGeneric(prev) : null;
+  const nextText = next != null ? formatGeneric(next) : null;
+  if (prevText === nextText) return null;
+
+  return { prevText, nextText };
+}
+
 export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
   const timestamp = entry.created_at ? new Date(entry.created_at).getTime() : Date.now();
   const timeAgo = formatTimeAgo(entry.created_at);
@@ -576,7 +726,38 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
         : `Driver #${entry.metadata?.driver_id || entry.entity_id}`;
       const amt = Number(entry.new_value?.amount || 0).toLocaleString('en-IN');
       description = `Manual ${entry.new_value?.type || 'adjustment'} of ₹${amt} applied to ${driverLabel}. Category: ${entry.new_value?.category || 'Adjustment'}.`;
-      fullDescription = `${actor} issued manual ${entry.new_value?.type || 'adjustment'} of ₹${amt} to ${driverLabel}.${entry.metadata?.reason ? ` Reason: ${entry.metadata.reason}` : ''} (Balance: ₹${Number(entry.previous_value?.balance || 0).toLocaleString('en-IN')} → ₹${Number(entry.new_value?.balance || 0).toLocaleString('en-IN')}).`;
+      const prevBal = entry.previous_value?.balance != null ? Number(entry.previous_value.balance) : null;
+      const nextBal = entry.new_value?.balance != null ? Number(entry.new_value.balance) : null;
+      const balanceNote = (prevBal != null && nextBal != null && prevBal !== nextBal)
+        ? ` (Balance: ₹${prevBal.toLocaleString('en-IN')} → ₹${nextBal.toLocaleString('en-IN')})`
+        : '';
+      fullDescription = `${actor} issued manual ${entry.new_value?.type || 'adjustment'} of ₹${amt} to ${driverLabel}.${entry.metadata?.reason ? ` Reason: ${entry.metadata.reason}` : ''}${balanceNote}.`;
+      break;
+    }
+    case 'EXPENSE_REIMBURSED_TO_WALLET': {
+      category = 'wallet';
+      title = 'Route Expense Reimbursed';
+      icon = 'account_balance_wallet';
+      iconBgClass = 'bg-emerald-500/10 border-emerald-500/20';
+      iconColorClass = 'text-emerald-500';
+      metaHighlight = 'EXPENSE REIMBURSED';
+      metaBadgeVariant = 'success';
+      const targetDriverId = entry.metadata?.driver_id ?? entry.new_value?.driver_id;
+      linkTo = targetDriverId ? `/admin/wallet?driverId=${targetDriverId}` : '/admin/wallet';
+      actionLabel = 'Inspect Wallet';
+      referenceNumber = entry.metadata?.reference_id || `#EXP-${entry.entity_id}`;
+      const driverLabel = entry.metadata?.driver_name
+        ? `${entry.metadata.driver_name} (ID #${targetDriverId})`
+        : `Driver #${targetDriverId || 'Unassigned'}`;
+      const amt = Number(entry.new_value?.amount || entry.metadata?.amount || 0).toLocaleString('en-IN');
+      const categoryType = (entry.metadata?.expense_type || 'expense').toUpperCase();
+      description = `Reimbursed ₹${amt} ${categoryType} claim to ${driverLabel}.`;
+      const prevBal = entry.previous_value?.balance != null ? Number(entry.previous_value.balance) : null;
+      const nextBal = entry.new_value?.balance != null ? Number(entry.new_value.balance) : null;
+      const balanceNote = (prevBal != null && nextBal != null && prevBal !== nextBal)
+        ? ` (Balance: ₹${prevBal.toLocaleString('en-IN')} → ₹${nextBal.toLocaleString('en-IN')})`
+        : '';
+      fullDescription = `${actor} approved and reimbursed ₹${amt} for ${categoryType} claim on Trip #${entry.metadata?.trip_number || entry.metadata?.trip_id} directly to ${driverLabel}'s wallet.${balanceNote}.`;
       break;
     }
     case 'WALLET_TRIP_PAYOUT': {
@@ -702,9 +883,11 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       metaBadgeVariant = 'info';
       linkTo = '/admin/settings';
       actionLabel = 'Review Settings';
-      referenceNumber = `CFG-${entry.metadata?.key || 'SETTING'}`;
-      description = `Updated setting '${entry.metadata?.key}'.`;
-      fullDescription = `${actor} updated system configuration parameter '${entry.metadata?.key}'.`;
+      const rawKey = entry.metadata?.key || (entry.new_value ? Object.keys(entry.new_value)[0] : 'Configuration');
+      const humanKey = rawKey.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+      referenceNumber = `CFG-${rawKey}`;
+      description = `Updated system setting: ${humanKey}.`;
+      fullDescription = `${actor} updated system configuration parameter '${humanKey}' (${rawKey}).`;
       break;
     }
     default: {
@@ -756,6 +939,7 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
     status: metaHighlight,
     previousValue: entry.previous_value,
     newValue: entry.new_value,
+    metadata: entry.metadata,
   };
 }
 
@@ -810,7 +994,31 @@ export const dashboardApi = {
       : (auditEvents.length > 0 ? [] : generateRecentActivities([], [], [], { limit, concise: false }));
 
     // Merge: audit trail records take precedence and are interleaved by timestamp
-    const combinedEvents = [...auditEvents, ...opEvents];
+    // Deduplicate audit events: e.g. historical reimbursement logged twice under trip_expense and wallet
+    const seenExpenseReimbKeys = new Set<string>();
+    const deduplicatedAuditEvents: ActivityEvent[] = [];
+
+    for (const evt of auditEvents) {
+      const isReimbursement = evt.title === 'Route Expense Reimbursed' || (evt.referenceNumber && evt.referenceNumber.startsWith('EXP-REIMB-'));
+      const reimbKey = isReimbursement
+        ? (evt.referenceNumber || (evt.metadata?.expense_id ? `EXP-${evt.metadata.expense_id}` : null))
+        : null;
+
+      if (reimbKey) {
+        if (seenExpenseReimbKeys.has(reimbKey)) {
+          // If already seen, prefer the event that contains wallet balance diff
+          const existingIdx = deduplicatedAuditEvents.findIndex((e) => (e.referenceNumber === reimbKey || (e.metadata?.expense_id && `EXP-${e.metadata.expense_id}` === reimbKey)));
+          if (existingIdx !== -1 && evt.newValue?.balance != null && deduplicatedAuditEvents[existingIdx].newValue?.balance == null) {
+            deduplicatedAuditEvents[existingIdx] = evt;
+          }
+          continue;
+        }
+        seenExpenseReimbKeys.add(reimbKey);
+      }
+      deduplicatedAuditEvents.push(evt);
+    }
+
+    const combinedEvents = [...deduplicatedAuditEvents, ...opEvents];
     combinedEvents.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     const events = combinedEvents.slice(0, limit);
 

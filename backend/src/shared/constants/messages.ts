@@ -80,6 +80,7 @@ export abstract class Messages {
     CANNOT_REASSIGN_ONGOING: 'Driver reassignment is not allowed once the trip has started unless explicitly supported by business rules.',
     CANNOT_UPDATE_COMPLETED_AMOUNT: 'Cannot update trip amount. The trip has already been closed and finalized.',
     EXPENSES_REQUIRED_BEFORE_CLOSE: 'Trip expenses must be logged or confirmed before closing the trip.',
+    EXPENSE_REIMBURSED: 'Expense reimbursed to driver wallet successfully',
   });
 
   public static readonly ORDERS = Object.freeze({
@@ -151,6 +152,7 @@ export abstract class ErrorCodes {
   public static readonly COMPANY_SUSPENDED = 'COMPANY_SUSPENDED';
   public static readonly COMPANY_INACTIVE = 'COMPANY_INACTIVE';
   public static readonly EXPENSES_REQUIRED_BEFORE_CLOSE = 'EXPENSES_REQUIRED_BEFORE_CLOSE';
+  public static readonly ALREADY_REIMBURSED = 'ALREADY_REIMBURSED';
 }
 
 // Aliases for backward compatibility across modules
