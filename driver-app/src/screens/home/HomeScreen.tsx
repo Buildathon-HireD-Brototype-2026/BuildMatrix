@@ -7,6 +7,7 @@ import {
   Pressable,
   Alert,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
@@ -14,6 +15,14 @@ import { useAuthStore } from "../../store/auth.store";
 import { AppHeader } from "../../components/common/AppHeader";
 import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
+import type { Trip } from "../../types/trip";
+import type { DriverWalletData } from "../../services/wallet.service";
+import type { DriverAvailabilitySlot } from "../../types/availability";
+import type { DriverProfile } from "../../types/profile";
+import { getDriverTrips } from "../../services/trip.service";
+import { getDriverWallet } from "../../services/wallet.service";
+import { getAvailabilitySlots } from "../../services/availability.service";
+import { getDriverProfile } from "../../services/profile.service";
 import { LockIcon, ShieldCheckIcon } from "../../components/forms/AuthIcons";
 import { AlertCircleIcon } from "../../components/profile/ProfileIcons";
 import {
@@ -33,11 +42,14 @@ export default function HomeScreen() {
 
   const kycState = useKycStore((state) => state.kycState);
   const fetchKycState = useKycStore((state) => state.fetchKycState);
-  const isLoadingKyc = useKycStore((state) => state.isLoading);
 
-  useEffect(() => {
-    fetchKycState();
-  }, [fetchKycState]);
+  // Live telemetry state
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [walletData, setWalletData] = useState<DriverWalletData | null>(null);
+  const [availabilitySlots, setAvailabilitySlots] = useState<DriverAvailabilitySlot[]>([]);
+  const [driverProfile, setDriverProfile] = useState<DriverProfile | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Dynamic time-of-day greeting
   const getGreeting = () => {
@@ -47,7 +59,112 @@ export default function HomeScreen() {
     return "Good evening";
   };
 
-  const driverName = user?.name || "Driver 1";
+  // Fetch all dashboard live telemetry
+  const loadDashboardData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
+
+    try {
+      const [kycRes, tripsRes, walletRes, slotsRes, profileRes] = await Promise.allSettled([
+        fetchKycState(),
+        getDriverTrips(),
+        getDriverWallet(),
+        getAvailabilitySlots(),
+        getDriverProfile(),
+      ]);
+
+      if (tripsRes.status === "fulfilled" && tripsRes.value?.data) {
+        setTrips(tripsRes.value.data);
+      }
+      if (walletRes.status === "fulfilled" && walletRes.value?.data) {
+        setWalletData(walletRes.value.data);
+      }
+      if (slotsRes.status === "fulfilled" && slotsRes.value) {
+        setAvailabilitySlots(slotsRes.value);
+      }
+      if (profileRes.status === "fulfilled" && profileRes.value?.data) {
+        setDriverProfile(profileRes.value.data);
+      }
+    } catch {
+      // Gracefully retain existing state on error
+    } finally {
+      setIsRefreshing(false);
+      setIsLoading(false);
+    }
+  }, [fetchKycState]);
+
+  useEffect(() => {
+    loadDashboardData(false);
+  }, [loadDashboardData]);
+
+  const handleRefresh = useCallback(() => {
+    loadDashboardData(true);
+  }, [loadDashboardData]);
+
+  // Active Dispatch Identification: Find ongoing or assigned trip
+  const activeTrip = useMemo(() => {
+    return (
+      trips.find((t) => t.status === "ongoing") ||
+      trips.find((t) => t.status === "assigned") ||
+      null
+    );
+  }, [trips]);
+
+  // Today ISO Date string (YYYY-MM-DD)
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  // Today's completed trips
+  const completedTodayTrips = useMemo(() => {
+    return trips.filter((t) => {
+      const isDone = t.status === "completed" || t.status === "closed";
+      if (!isDone) return false;
+      const dateStr = t.end_time?.slice(0, 10) || t.updated_at?.slice(0, 10);
+      return dateStr === todayIso;
+    });
+  }, [trips, todayIso]);
+
+  // Today's total earnings calculation
+  const todayEarnings = useMemo(() => {
+    if (walletData?.transactions && walletData.transactions.length > 0) {
+      const todayCredits = walletData.transactions
+        .filter((tx) => tx.transaction_type === "credit" && tx.created_at?.slice(0, 10) === todayIso)
+        .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+      if (todayCredits > 0) return todayCredits;
+    }
+    // Fallback: sum of driver shares for completed trips today
+    if (completedTodayTrips.length > 0) {
+      return completedTodayTrips.reduce((sum, t) => sum + Number(t.driver_share_amount || 0), 0);
+    }
+    return 0;
+  }, [walletData, completedTodayTrips, todayIso]);
+
+  // Shift & Vehicle formatting
+  const driverName = driverProfile?.name || user?.name || "Fleet Driver";
+  const vehicleClass = useMemo(() => {
+    if (driverProfile?.license_types && driverProfile.license_types.length > 0) {
+      const type = driverProfile.license_types[0];
+      const typeLabel =
+        type === "heavy_vehicle"
+          ? "Heavy Commercial (HCV)"
+          : type === "car"
+          ? "Light Commercial (LCV)"
+          : type === "three_wheeler"
+          ? "3-Wheeler Cargo"
+          : "Fleet Vehicle";
+      return `${typeLabel} • Kerala Hub`;
+    }
+    return "Tata Prima 4028.S • Kochi Central";
+  }, [driverProfile]);
+
+  const activeShiftBadge = useMemo(() => {
+    if (activeTrip?.status === "ongoing") return "ON TRIP";
+    if (activeTrip?.status === "assigned") return "DISPATCHED";
+    if (availabilitySlots.length > 0) return "ON DUTY";
+    return "STANDBY";
+  }, [activeTrip, availabilitySlots]);
 
   const handleSupportPress = () => {
     Alert.alert(
@@ -67,18 +184,26 @@ export default function HomeScreen() {
         { backgroundColor: theme.surface },
       ]}
     >
-      {/* 1. Compact Static Navigation Header (Pinned at Top: 58-64px) */}
+      {/* 1. Static Navigation Header */}
       <AppHeader />
 
-      {/* Scrollable Dashboard Body */}
+      {/* Scrollable Dashboard Body with Pull-to-Refresh */}
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
           { backgroundColor: theme.background },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            colors={[theme.primary]}
+            tintColor={theme.primary}
+          />
+        }
       >
-        {/* 2. Compact Driver Greeting Row (Significantly reduced vertical space) */}
+        {/* 2. Driver Greeting Row */}
         <View style={styles.compactGreetingRow}>
           <View style={styles.greetingTextCol}>
             <Text style={[styles.greetingTitle, { color: theme.textPrimary }]}>
@@ -86,12 +211,12 @@ export default function HomeScreen() {
             </Text>
             <View style={styles.vehicleMetaRow}>
               <Text style={[styles.vehicleMetaText, { color: theme.textSecondary }]}>
-                Tata Prima 4028.S • Kochi Central
+                {vehicleClass}
               </Text>
             </View>
           </View>
 
-          {/* Subtle Shift Badge */}
+          {/* Dynamic Shift Badge */}
           <View
             style={[
               styles.shiftBadge,
@@ -106,12 +231,12 @@ export default function HomeScreen() {
             ]}
           >
             <Text style={[styles.shiftBadgeText, { color: theme.primary }]}>
-              LOGISTICS SHIFT
+              {activeShiftBadge}
             </Text>
           </View>
         </View>
 
-        {/* 3. Conditional Hero Focal Point: Active Dispatch IF active, OR KYC Gating Card if onboarding/under_review/rejected */}
+        {/* 3. Conditional Hero Focal Point: Active Dispatch IF active, OR Standby Card, OR KYC Gating Card */}
         {kycState && kycState.status !== "active" ? (
           <View
             style={[
@@ -211,8 +336,8 @@ export default function HomeScreen() {
               </Text>
             </Pressable>
           </View>
-        ) : (
-          /* ACTIVE DISPATCH LIVE TRIP CARD (shown only when status === 'active') */
+        ) : activeTrip ? (
+          /* ACTIVE DISPATCH LIVE TRIP CARD (shown when an active trip is assigned or ongoing) */
           <>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
@@ -223,169 +348,266 @@ export default function HomeScreen() {
                   styles.liveStatusPill,
                   {
                     backgroundColor: isDark
-                      ? "rgba(16, 185, 129, 0.18)"
-                      : "#ECFDF5",
+                      ? activeTrip.status === "ongoing"
+                        ? "rgba(16, 185, 129, 0.18)"
+                        : "rgba(79, 70, 229, 0.18)"
+                      : activeTrip.status === "ongoing"
+                      ? "#ECFDF5"
+                      : "#EEF2FF",
                     borderColor: isDark
-                      ? "rgba(16, 185, 129, 0.35)"
-                      : "rgba(16, 185, 129, 0.25)",
+                      ? activeTrip.status === "ongoing"
+                        ? "rgba(16, 185, 129, 0.35)"
+                        : "rgba(79, 70, 229, 0.35)"
+                      : activeTrip.status === "ongoing"
+                      ? "rgba(16, 185, 129, 0.25)"
+                      : "rgba(79, 70, 229, 0.25)",
                   },
                 ]}
               >
-                <View style={styles.livePulsingDot} />
-                <Text style={styles.liveStatusPillText}>LIVE TRIP</Text>
-              </View>
-            </View>
-
-        <View
-          style={[
-            styles.heroTripCard,
-            {
-              backgroundColor: theme.surface,
-              borderColor: isDark
-                ? "rgba(79, 70, 229, 0.35)"
-                : "rgba(79, 70, 229, 0.2)",
-              shadowColor: isDark ? "#000000" : "#4F46E5",
-            },
-          ]}
-        >
-          {/* Trip Header: Code, Fare & Cargo Type */}
-          <View style={styles.tripHeaderRow}>
-            <View>
-              <View style={styles.tripCodeBadgeRow}>
-                <Text style={[styles.heroTripCode, { color: theme.primary }]}>
-                  #TRP-4091
-                </Text>
                 <View
                   style={[
-                    styles.transitPill,
+                    styles.livePulsingDot,
                     {
-                      backgroundColor: isDark
-                        ? "rgba(2, 132, 199, 0.18)"
-                        : "#E0F2FE",
+                      backgroundColor:
+                        activeTrip.status === "ongoing" ? "#10B981" : theme.primary,
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.liveStatusPillText,
+                    {
+                      color:
+                        activeTrip.status === "ongoing" ? "#059669" : theme.primary,
                     },
                   ]}
                 >
-                  <Text style={[styles.transitPillText, { color: theme.secondary }]}>
-                    In Transit
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.heroCargoDesc, { color: theme.textSecondary }]}>
-                Electronics Cargo • 12 Tons • Insured
-              </Text>
-            </View>
-
-            <View style={styles.heroFareContainer}>
-              <Text style={[styles.heroFareAmount, { color: theme.textPrimary, fontSize: 13, fontWeight: "600" }]}>
-                🔒 At Closure
-              </Text>
-              <Text style={[styles.heroFareSub, { color: theme.textMuted }]}>
-                Payout Timing
-              </Text>
-            </View>
-          </View>
-
-          {/* Route Milestones */}
-          <View style={styles.routeBox}>
-            {/* Pickup */}
-            <View style={styles.routeItem}>
-              <View style={[styles.stopCirclePickup, { backgroundColor: theme.primary }]}>
-                <View style={styles.stopInnerDot} />
-              </View>
-              <View style={styles.routeTextCol}>
-                <Text style={[styles.stopMetaLabel, { color: theme.textMuted }]}>
-                  PICKUP LOCATION
-                </Text>
-                <Text style={[styles.stopAddressText, { color: theme.textPrimary }]}>
-                  Willingdon Island Terminal, Gate 3
+                  {activeTrip.status === "ongoing" ? "LIVE TRIP" : "ASSIGNED"}
                 </Text>
               </View>
             </View>
 
-            {/* Connecting Track */}
             <View
               style={[
-                styles.routeConnectorLine,
-                { backgroundColor: isDark ? theme.border : theme.borderLight },
-              ]}
-            />
-
-            {/* Destination */}
-            <View style={styles.routeItem}>
-              <View style={[styles.stopCircleDropoff, { backgroundColor: theme.tertiary }]}>
-                <View style={styles.stopInnerDot} />
-              </View>
-              <View style={styles.routeTextCol}>
-                <Text style={[styles.stopMetaLabel, { color: theme.textMuted }]}>
-                  DESTINATION
-                </Text>
-                <Text style={[styles.stopAddressText, { color: theme.textPrimary }]}>
-                  Infopark Phase 2, Logistics Hub, Kakkanad
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Trip Progress Bar & Distance / ETA Telemetry */}
-          <View
-            style={[
-              styles.telemetryContainer,
-              {
-                backgroundColor: isDark
-                  ? "rgba(255, 255, 255, 0.04)"
-                  : "rgba(15, 23, 42, 0.03)",
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <View style={styles.telemetryTopRow}>
-              <Text style={[styles.telemetryMetric, { color: theme.textPrimary }]}>
-                Distance: <Text style={styles.telemetryBold}>18.4 km</Text>
-              </Text>
-              <Text style={[styles.telemetryMetric, { color: theme.textPrimary }]}>
-                ETA: <Text style={[styles.telemetryBold, { color: theme.tertiary }]}>32 mins</Text>
-              </Text>
-              <Text style={[styles.telemetryProgressPercent, { color: theme.primary }]}>
-                65% Done
-              </Text>
-            </View>
-
-            {/* Progress Bar Track */}
-            <View
-              style={[
-                styles.progressTrack,
+                styles.heroTripCard,
                 {
-                  backgroundColor: isDark
-                    ? "rgba(255, 255, 255, 0.08)"
-                    : "#E2E8F0",
+                  backgroundColor: theme.surface,
+                  borderColor: isDark
+                    ? "rgba(79, 70, 229, 0.35)"
+                    : "rgba(79, 70, 229, 0.2)",
+                  shadowColor: isDark ? "#000000" : "#4F46E5",
                 },
               ]}
             >
+              {/* Trip Header: Code, Status & Cargo Type */}
+              <View style={styles.tripHeaderRow}>
+                <View style={styles.tripCodeCol}>
+                  <View style={styles.tripCodeBadgeRow}>
+                    <Text style={[styles.heroTripCode, { color: theme.primary }]}>
+                      {activeTrip.trip_number || `#TRP-${activeTrip.id}`}
+                    </Text>
+                    <View
+                      style={[
+                        styles.transitPill,
+                        {
+                          backgroundColor: isDark
+                            ? "rgba(2, 132, 199, 0.18)"
+                            : "#E0F2FE",
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.transitPillText, { color: theme.secondary }]}>
+                        {activeTrip.status === "ongoing" ? "In Transit" : "Ready to Start"}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.heroCargoDesc, { color: theme.textSecondary }]}>
+                    {activeTrip.order_notes ||
+                      activeTrip.notes ||
+                      (activeTrip.vehicle_type ? `${activeTrip.vehicle_type} Freight` : "Commercial Freight")}
+                  </Text>
+                </View>
+
+                {/* Confidential Revenue Split Safe Display (PRD Section 3.1 & 5.4) */}
+                <View style={styles.heroFareContainer}>
+                  <Text style={[styles.heroFareAmount, { color: theme.textPrimary }]}>
+                    🔒 At Closure
+                  </Text>
+                  <Text style={[styles.heroFareSub, { color: theme.textMuted }]}>
+                    Payout Timing
+                  </Text>
+                </View>
+              </View>
+
+              {/* Route Milestones */}
+              <View style={styles.routeBox}>
+                {/* Pickup */}
+                <View style={styles.routeItem}>
+                  <View style={[styles.stopCirclePickup, { backgroundColor: theme.primary }]}>
+                    <View style={styles.stopInnerDot} />
+                  </View>
+                  <View style={styles.routeTextCol}>
+                    <Text style={[styles.stopMetaLabel, { color: theme.textMuted }]}>
+                      PICKUP LOCATION
+                    </Text>
+                    <Text style={[styles.stopAddressText, { color: theme.textPrimary }]}>
+                      {activeTrip.pickup_location || "Pickup Hub"}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Connecting Track */}
+                <View
+                  style={[
+                    styles.routeConnectorLine,
+                    { backgroundColor: isDark ? theme.border : theme.borderLight },
+                  ]}
+                />
+
+                {/* Destination */}
+                <View style={styles.routeItem}>
+                  <View style={[styles.stopCircleDropoff, { backgroundColor: theme.tertiary }]}>
+                    <View style={styles.stopInnerDot} />
+                  </View>
+                  <View style={styles.routeTextCol}>
+                    <Text style={[styles.stopMetaLabel, { color: theme.textMuted }]}>
+                      DESTINATION
+                    </Text>
+                    <Text style={[styles.stopAddressText, { color: theme.textPrimary }]}>
+                      {activeTrip.drop_location || "Destination Hub"}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Trip Progress Bar & Telemetry */}
               <View
                 style={[
-                  styles.progressBarFill,
-                  { backgroundColor: theme.primary, width: "65%" },
+                  styles.telemetryContainer,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(255, 255, 255, 0.04)"
+                      : "rgba(15, 23, 42, 0.03)",
+                    borderColor: theme.border,
+                  },
                 ]}
-              />
-            </View>
-          </View>
+              >
+                <View style={styles.telemetryTopRow}>
+                  <Text style={[styles.telemetryMetric, { color: theme.textPrimary }]}>
+                    Distance:{" "}
+                    <Text style={styles.telemetryBold}>
+                      {activeTrip.estimated_distance_km
+                        ? `${activeTrip.estimated_distance_km} km`
+                        : "Standard"}
+                    </Text>
+                  </Text>
+                  <Text style={[styles.telemetryMetric, { color: theme.textPrimary }]}>
+                    ETA:{" "}
+                    <Text style={[styles.telemetryBold, { color: theme.tertiary }]}>
+                      {activeTrip.estimated_duration_minutes
+                        ? `${activeTrip.estimated_duration_minutes} mins`
+                        : activeTrip.status === "ongoing"
+                        ? "In Progress"
+                        : "Awaiting Departure"}
+                    </Text>
+                  </Text>
+                  <Text style={[styles.telemetryProgressPercent, { color: theme.primary }]}>
+                    {activeTrip.status === "ongoing" ? "65% Done" : "10% Ready"}
+                  </Text>
+                </View>
 
-          {/* Prominent Action Button for Driver Usability */}
-          <Pressable
-            onPress={() => router.push("/(main)/trips")}
-            style={({ pressed }) => [
-              styles.heroViewTripBtn,
-              { backgroundColor: theme.primary },
-              pressed && styles.btnPressed,
+                {/* Progress Bar Track */}
+                <View
+                  style={[
+                    styles.progressTrack,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(255, 255, 255, 0.08)"
+                        : "#E2E8F0",
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressBarFill,
+                      {
+                        backgroundColor: theme.primary,
+                        width: activeTrip.status === "ongoing" ? "65%" : "15%",
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+
+              {/* Action Button */}
+              <Pressable
+                onPress={() => router.push("/(main)/trips")}
+                style={({ pressed }) => [
+                  styles.heroViewTripBtn,
+                  { backgroundColor: theme.primary },
+                  pressed && styles.btnPressed,
+                ]}
+              >
+                <RouteArrowIcon color="#FFFFFF" size={16} />
+                <Text style={styles.heroViewTripBtnText}>
+                  {activeTrip.status === "ongoing"
+                    ? "Resume Navigation & Open Trip"
+                    : "Inspect Dispatch & Start Trip"}
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          /* STANDBY STATE (shown when driver is fully verified with no active trip) */
+          <View
+            style={[
+              styles.standbyCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                shadowColor: isDark ? "#000000" : "#0F172A",
+              },
             ]}
           >
-            <RouteArrowIcon color="#FFFFFF" size={16} />
-            <Text style={styles.heroViewTripBtnText}>
-              Start Navigation & View Trip
+            <View
+              style={[
+                styles.standbyIconBox,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(79, 70, 229, 0.16)"
+                    : "#EEF2FF",
+                },
+              ]}
+            >
+              <TripsTruckIcon color={theme.primary} size={28} />
+            </View>
+
+            <Text style={[styles.standbyTitle, { color: theme.textPrimary }]}>
+              Standby for Fleet Dispatch
             </Text>
-          </Pressable>
-        </View>
-        </>
+
+            <Text style={[styles.standbySubtitle, { color: theme.textSecondary }]}>
+              You are currently online. Enterprise dispatches assigned to you by fleet operations will appear here immediately with zero manual acceptance required.
+            </Text>
+
+            <Pressable
+              onPress={() => router.push("/(main)/trips")}
+              style={({ pressed }) => [
+                styles.standbyCtaBtn,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(255, 255, 255, 0.06)"
+                    : "#F1F5F9",
+                  borderColor: theme.border,
+                },
+                pressed && styles.btnPressed,
+              ]}
+            >
+              <Text style={[styles.standbyCtaBtnText, { color: theme.primary }]}>
+                View Trips History & Roster →
+              </Text>
+            </Pressable>
+          </View>
         )}
 
         {/* 4. TODAY'S SUMMARY (Compact 2x2 Statistics) */}
@@ -424,11 +646,11 @@ export default function HomeScreen() {
                 <EarningsIcon color={theme.tertiary} size={16} />
               </View>
               <Text style={[styles.statTrendGreen, { color: theme.tertiary }]}>
-                +14% vs avg
+                {completedTodayTrips.length > 0 ? "+Active" : "Standard"}
               </Text>
             </View>
             <Text style={[styles.compactStatValue, { color: theme.textPrimary }]}>
-              ₹2,850
+              ₹{Math.round(todayEarnings).toLocaleString("en-IN")}
             </Text>
             <Text style={[styles.compactStatLabel, { color: theme.textSecondary }]}>
               Today's Earnings
@@ -459,19 +681,35 @@ export default function HomeScreen() {
               >
                 <TripsTruckIcon color={theme.primary} size={16} />
               </View>
-              <Text style={[styles.statTransitText, { color: theme.secondary }]}>
-                1 In Transit
+              <Text
+                style={[
+                  styles.statTransitText,
+                  {
+                    color:
+                      activeTrip?.status === "ongoing"
+                        ? theme.secondary
+                        : activeTrip?.status === "assigned"
+                        ? theme.primary
+                        : theme.tertiary,
+                  },
+                ]}
+              >
+                {activeTrip?.status === "ongoing"
+                  ? "1 In Transit"
+                  : activeTrip?.status === "assigned"
+                  ? "1 Assigned"
+                  : "Standby"}
               </Text>
             </View>
             <Text style={[styles.compactStatValue, { color: theme.textPrimary }]}>
-              4
+              {completedTodayTrips.length}
             </Text>
             <Text style={[styles.compactStatLabel, { color: theme.textSecondary }]}>
               Trips Done
             </Text>
           </View>
 
-          {/* Card 3: Duty Hours with Small Progress Bar */}
+          {/* Card 3: Duty Hours */}
           <View
             style={[
               styles.compactStatCard,
@@ -496,11 +734,11 @@ export default function HomeScreen() {
                 <DutyHoursIcon color={theme.secondary} size={16} />
               </View>
               <Text style={[styles.dutyRatioText, { color: theme.textSecondary }]}>
-                5.4h / 8h
+                {availabilitySlots.length > 0 ? "8.0h Shift" : "Flexible"}
               </Text>
             </View>
             <Text style={[styles.compactStatValue, { color: theme.textPrimary }]}>
-              5.4 h
+              {availabilitySlots.length > 0 ? "8.0 h" : "0.0 h"}
             </Text>
             <Text style={[styles.compactStatLabel, { color: theme.textSecondary }]}>
               Duty Hours
@@ -519,7 +757,10 @@ export default function HomeScreen() {
               <View
                 style={[
                   styles.miniProgressFill,
-                  { backgroundColor: theme.secondary, width: "67.5%" },
+                  {
+                    backgroundColor: theme.secondary,
+                    width: availabilitySlots.length > 0 ? "100%" : "0%",
+                  },
                 ]}
               />
             </View>
@@ -562,7 +803,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 5. QUICK ACTIONS (Compact 4-column Action Chips) */}
+        {/* 5. QUICK ACTIONS */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
             Quick Actions
@@ -570,7 +811,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.quickActionsGrid}>
-          {/* Action 1: Resume Trip */}
+          {/* Action 1: Resume / View Trip */}
           <Pressable
             onPress={() => router.push("/(main)/trips")}
             style={({ pressed }) => [
@@ -595,7 +836,7 @@ export default function HomeScreen() {
               <ResumePlayIcon color={theme.primary} size={18} />
             </View>
             <Text style={[styles.quickActionLabel, { color: theme.textPrimary }]}>
-              Resume Trip
+              {activeTrip ? "Active Trip" : "Trips"}
             </Text>
           </Pressable>
 
@@ -624,7 +865,7 @@ export default function HomeScreen() {
               <TripsTruckIcon color={theme.secondary} size={18} />
             </View>
             <Text style={[styles.quickActionLabel, { color: theme.textPrimary }]}>
-              Trips
+              History
             </Text>
           </Pressable>
 
@@ -769,12 +1010,10 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#10B981",
   },
   liveStatusPillText: {
     fontSize: 10,
     fontWeight: "800",
-    color: "#059669",
     letterSpacing: 0.5,
   },
 
@@ -793,6 +1032,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     marginBottom: 14,
+  },
+  tripCodeCol: {
+    flex: 1,
+    marginRight: 8,
   },
   tripCodeBadgeRow: {
     flexDirection: "row",
@@ -821,12 +1064,56 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   heroFareAmount: {
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
   },
   heroFareSub: {
     fontSize: 10,
     marginTop: 1,
+  },
+
+  // Standby State Card
+  standbyCard: {
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    marginBottom: 20,
+    alignItems: "center",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  standbyIconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  standbyTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: 6,
+    textAlign: "center",
+  },
+  standbySubtitle: {
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: "center",
+    marginBottom: 14,
+    paddingHorizontal: 8,
+  },
+  standbyCtaBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  standbyCtaBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
 
   // Route Timeline
@@ -1079,4 +1366,3 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
-

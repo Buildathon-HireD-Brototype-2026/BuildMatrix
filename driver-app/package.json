@@ -48,7 +48,7 @@
     "web:infisical": "infisical run --env=front -- expo start --web",
     "postinstall": "node scripts/patch-expo-notifications.js",
     "lint": "expo lint",
-    "test": "npx tsx --test tests/auth.test.ts tests/onboarding.test.ts tests/availability.test.ts tests/trips.test.ts tests/wallet.test.ts"
+    "test": "npx tsx --test tests/auth.test.ts tests/onboarding.test.ts tests/availability.test.ts tests/trips.test.ts tests/wallet.test.ts tests/home.test.ts"
   },
   "private": true
 }
