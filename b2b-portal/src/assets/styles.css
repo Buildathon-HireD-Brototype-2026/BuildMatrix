@@ -627,3 +627,107 @@ button.back-link:disabled,
 .demo-pill:active {
     transform: scale(0.97);
 }
+
+/* Clean Quick Demo Credentials Card */
+.demo-credentials-card {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(80, 85, 247, 0.08);
+    border: 1px dashed rgba(80, 85, 247, 0.4);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.demo-credentials-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.demo-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: #818cf8;
+    background: rgba(129, 140, 248, 0.18);
+    padding: 2px 8px;
+    border-radius: 9999px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.demo-hint {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+}
+
+.demo-fill-card-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-container-high);
+    border: 1px solid var(--border);
+    color: var(--on-surface);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: left;
+}
+
+.demo-fill-card-btn:hover {
+    background: var(--primary-container);
+    border-color: var(--primary);
+    color: var(--on-primary-container);
+    transform: translateY(-1px);
+}
+
+.demo-fill-btn-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.demo-fill-bolt {
+    font-size: 18px;
+    color: #818cf8;
+    line-height: 1;
+}
+
+.demo-fill-texts {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.demo-fill-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--on-surface);
+}
+
+.demo-fill-sub {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+}
+
+.demo-fill-sub code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: #a5b4fc;
+}
+
+.demo-fill-action {
+    font-size: 11px;
+    font-weight: 600;
+    color: #818cf8;
+    padding-left: 8px;
+    white-space: nowrap;
+}

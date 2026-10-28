@@ -101,8 +101,11 @@ export class SettingsService {
       otpVerificationEnabled = false;
     } else if (envCompanyEnabled !== undefined) {
       otpVerificationEnabled = envCompanyEnabled.trim().toLowerCase() === 'true';
-    } else if (dbCompanyEnabledStr !== '') {
-      otpVerificationEnabled = dbCompanyEnabledStr.toLowerCase() === 'true';
+    } else if (dbCompanyEnabledStr === 'false' || dbDriverEnabledStr.toLowerCase() === 'false') {
+      // If either platform driver setting or company setting is in bypass mode, activate bypass mode
+      otpVerificationEnabled = false;
+    } else if (dbCompanyEnabledStr === 'true') {
+      otpVerificationEnabled = true;
     } else {
       // By default, follow the platform-wide driver/admin bypass setting
       otpVerificationEnabled = dbDriverEnabledStr.toLowerCase() === 'true';

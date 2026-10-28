@@ -15,20 +15,24 @@ export function CompanyLoginForm() {
   const { values, errors, setField, validate } = useZodForm(loginSchema, { email: '', password: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [isBypassMode, setIsBypassMode] = useState(false);
+  const [isBypassMode, setIsBypassMode] = useState(
+    Boolean(
+      import.meta.env.VITE_AUTH_BYPASS_MODE === 'true' ||
+      import.meta.env.VITE_BYPASS_MODE === 'true' ||
+      (import.meta.env.DEV && import.meta.env.VITE_AUTH_STRICT_MODE !== 'true')
+    )
+  );
 
   useEffect(() => {
     let mounted = true;
 
-    // Fast initial check: local vite environment bypass flags
+    const isDev = import.meta.env.DEV;
     const isEnvBypass =
       import.meta.env.VITE_AUTH_BYPASS_MODE === 'true' ||
-      import.meta.env.VITE_BYPASS_MODE === 'true' ||
-      (import.meta.env.DEV && import.meta.env.VITE_AUTH_STRICT_MODE !== 'true');
-
-    if (isEnvBypass) {
-      setIsBypassMode(true);
-    }
+      import.meta.env.VITE_BYPASS_MODE === 'true';
+    const isStrictForced =
+      import.meta.env.VITE_AUTH_STRICT_MODE === 'true' ||
+      import.meta.env.VITE_STRICT_MODE === 'true';
 
     authApi
       .getAuthSettings()
@@ -39,16 +43,16 @@ export function CompanyLoginForm() {
             settings.bypassMode === true ||
             settings.bypass === true;
 
-          if (settings.strictMode === true && settings.otpVerificationEnabled === true) {
+          if (settings.strictMode === true && settings.otpVerificationEnabled === true && !isEnvBypass && !isDev) {
             setIsBypassMode(false);
           } else {
-            setIsBypassMode(Boolean(isBypass || isEnvBypass));
+            setIsBypassMode(Boolean(isBypass || isEnvBypass || (isDev && !isStrictForced)));
           }
         }
       })
       .catch(() => {
         if (mounted) {
-          setIsBypassMode(Boolean(isEnvBypass));
+          setIsBypassMode(Boolean(isEnvBypass || (isDev && !isStrictForced)));
         }
       });
 
@@ -74,9 +78,9 @@ export function CompanyLoginForm() {
     }
   }
 
-  const fillDemo = (email: string) => {
+  const fillDemo = (email = 'partner@apexlogistics.com', password = 'Password@123') => {
     setField('email', email);
-    setField('password', 'Password123');
+    setField('password', password);
     setError('');
   };
 
@@ -130,26 +134,29 @@ export function CompanyLoginForm() {
       </Button>
 
       {isBypassMode && (
-        <div className="demo-pills-wrap">
-          <span className="demo-pills-label">Quick Demo:</span>
-          <div className="demo-pills-list">
-            <button
-              type="button"
-              onClick={() => fillDemo('partner@apexlogistics.com')}
-              className="demo-pill"
-              title="Autofill Apex Logistics credentials"
-            >
-              Apex Logistics
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('partner@starimports.com')}
-              className="demo-pill"
-              title="Autofill Star Imports credentials"
-            >
-              Star Imports
-            </button>
+        <div className="demo-credentials-card">
+          <div className="demo-credentials-header">
+            <span className="demo-badge">Demo Mode Active</span>
+            <span className="demo-hint">One-click partner credentials:</span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => fillDemo('partner@apexlogistics.com', 'Password@123')}
+            className="demo-fill-card-btn"
+            title="Autofill Apex Logistics demo credentials"
+          >
+            <div className="demo-fill-btn-left">
+              <span className="demo-fill-bolt" aria-hidden="true">⚡</span>
+              <div className="demo-fill-texts">
+                <span className="demo-fill-title">Apex Logistics (Corporate Partner)</span>
+                <span className="demo-fill-sub">
+                  <code>partner@apexlogistics.com</code> • <code>Password@123</code>
+                </span>
+              </div>
+            </div>
+            <span className="demo-fill-action">Auto-fill →</span>
+          </button>
         </div>
       )}
     </form>
