@@ -53,6 +53,10 @@ export function isWithinSizeLimit(fileSize: number): boolean {
  * against the declared MIME type. This prevents MIME spoofing.
  */
 export function verifyFileSignature(filePath: string, declaredMimeType: string): boolean {
+  if (!filePath || typeof filePath !== 'string' || !fs.existsSync(filePath)) {
+    return false;
+  }
+
   const signatures = FILE_SIGNATURES.get(declaredMimeType);
   if (!signatures) {
     // No known signature for this MIME type — reject as unverifiable

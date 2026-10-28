@@ -1,4 +1,6 @@
 import * as fs from 'fs';
+import * as path from 'path';
+import * as crypto from 'crypto';
 import {
   Injectable,
   NotFoundException,
@@ -333,6 +335,17 @@ export class CompaniesService {
         code: ERROR_CODES.BAD_REQUEST,
         message: MESSAGES.DRIVERS.NO_FILE_PROVIDED,
       });
+    }
+
+    // Materialize in-memory file buffer to temporary file if path is not set
+    if (!file.path && (file as any).buffer) {
+      const tmpDir = path.resolve(process.cwd(), 'uploads', 'tmp');
+      if (!fs.existsSync(tmpDir)) {
+        fs.mkdirSync(tmpDir, { recursive: true });
+      }
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      file.path = path.join(tmpDir, `${crypto.randomUUID()}${ext}`);
+      fs.writeFileSync(file.path, (file as any).buffer);
     }
 
     // 3. Prevent duplicate document of the same type for this company

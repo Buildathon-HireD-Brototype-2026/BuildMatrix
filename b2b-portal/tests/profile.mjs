@@ -6,6 +6,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { api, setAccessToken } = await server.ssrLoadModule('/src/services/api.ts');
   const { companyProfileService, canAccessCompanyProfile } = await server.ssrLoadModule('/src/features/profile/services/companyProfile.service.ts');
+  const { companyDocumentsService } = await server.ssrLoadModule('/src/features/profile/services/companyDocuments.service.ts');
   const { profileSchema } = await server.ssrLoadModule('/src/features/profile/profile.schema.ts');
   const { errorMessage } = await server.ssrLoadModule('/src/utils/errors.ts');
   const user = { id: 12, name: 'Company user', email: 'user@example.com', role: 'partner', company_id: 7 };
@@ -97,6 +98,38 @@ try {
   assert.equal(errorMessage(denied), 'Access denied');
   failure = new Error('Connection interrupted');
   await assert.rejects(() => companyProfileService.get(user), /Connection interrupted/);
+
+  // Exercise companyDocumentsService upload and error handling contracts
+  let docCalls = [];
+  api.defaults.adapter = async config => {
+    docCalls.push(config);
+    if (config.url === '/company/documents' && config.method === 'post') {
+      return { config, status: 201, statusText: 'Created', headers: {}, data: { success: true, data: { id: 1, document_type: 'incorporation_certificate' } } };
+    }
+    throw new Error('Unexpected URL: ' + config.url);
+  };
+  const mockFile = new Blob(['%PDF-1.4 test content'], { type: 'application/pdf' });
+  mockFile.name = 'cert.pdf';
+  const uploadedDoc = await companyDocumentsService.uploadDocument(mockFile, 'incorporation_certificate', '2029-12-31', 'Notes', 12);
+  assert.equal(uploadedDoc.id, 1);
+  assert.equal(docCalls[0].url, '/company/documents');
+
+  // Verify that a 400 Bad Request on /company/documents is directly thrown and NOT retried against /companies/12/documents
+  docCalls = [];
+  api.defaults.adapter = async config => {
+    docCalls.push(config);
+    if (config.url === '/company/documents') {
+      const err = new Error('MIME mismatch');
+      err.response = { status: 400, data: { message: 'File MIME type does not match the file content' } };
+      throw err;
+    }
+    throw new Error('Fallback should not have been called');
+  };
+  await assert.rejects(
+    () => companyDocumentsService.uploadDocument(mockFile, 'incorporation_certificate', undefined, undefined, 12),
+    err => err.response?.status === 400 && err.response?.data?.message.includes('MIME type')
+  );
+  assert.equal(docCalls.length, 1, '400 Bad Request must NOT trigger admin fallback');
 
   console.log('PASS: profile ownership guards, authenticated GET/PATCH contracts, editable payload allowlist, response validation, field validation and API errors.');
 } finally {
