@@ -1,4 +1,5 @@
 export type ExpenseType = 'toll' | 'parking' | 'fuel' | 'other';
+export type ExpenseStatus = 'pending' | 'reimbursed';
 
 export interface AdminExpense {
   id: number;
@@ -7,6 +8,10 @@ export interface AdminExpense {
   amount: number;
   description?: string | null;
   receipt_url?: string | null;
+  status?: ExpenseStatus;
+  reimbursed_at?: string | null;
+  reimbursed_by?: number | null;
+  wallet_transaction_id?: number | null;
   created_at: string;
   // Enriched context from associated trip
   trip_number?: string | null;
@@ -39,5 +44,6 @@ export type Expense = AdminExpense;
 
 export interface ExpenseQueryParams {
   category?: 'all' | ExpenseType;
+  status?: 'all' | ExpenseStatus;
   search?: string;
 }

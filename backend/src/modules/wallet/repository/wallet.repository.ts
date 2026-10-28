@@ -109,7 +109,8 @@ export class WalletRepository {
 
     if (externalClient) {
       // Execute within caller's provided managed transaction
-      if (tripId && type === 'credit') {
+      // Only deduplicate standard automatic trip payout credits (do not block manual adjustments or categorized expense claims)
+      if (tripId && type === 'credit' && !isManual && !category) {
         const existingTx = await externalClient.query<WalletTransaction>(
           'SELECT * FROM wallet_transactions WHERE wallet_id = $1 AND trip_id = $2 AND transaction_type = $3',
           [walletId, tripId, 'credit'],
@@ -185,7 +186,8 @@ export class WalletRepository {
       await client.query('BEGIN');
 
       // Check if this trip credit has already been processed to prevent duplicate crediting
-      if (tripId && type === 'credit') {
+      // Only deduplicate standard automatic trip payout credits (do not block manual adjustments or categorized expense claims)
+      if (tripId && type === 'credit' && !isManual && !category) {
         const existingTx = await client.query<WalletTransaction>(
           'SELECT * FROM wallet_transactions WHERE wallet_id = $1 AND trip_id = $2 AND transaction_type = $3',
           [walletId, tripId, 'credit'],

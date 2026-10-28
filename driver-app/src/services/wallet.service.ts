@@ -37,6 +37,35 @@ export interface WalletTransactionsResponse {
   data: WalletTransactionItem[];
 }
 
+export interface DriverExpenseItem {
+  id: number;
+  trip_id: number;
+  trip_number?: string | null;
+  expense_type: "toll" | "parking" | "fuel" | "other";
+  amount: number | string;
+  description?: string | null;
+  receipt_url?: string | null;
+  status: "pending" | "reimbursed";
+  reimbursed_at?: string | null;
+  wallet_transaction_id?: number | null;
+  created_at: string;
+}
+
+export interface DriverExpenseSummary {
+  total_expenses: number;
+  total_reimbursed: number;
+  total_pending: number;
+  count: number;
+}
+
+export interface DriverExpensesResponse {
+  message: string;
+  data: {
+    summary: DriverExpenseSummary;
+    items: DriverExpenseItem[];
+  };
+}
+
 /**
  * Fetch wallet balance and transaction history for the authenticated driver.
  * Endpoint: GET /api/v1/driver/wallet
@@ -54,5 +83,14 @@ export const getDriverWalletTransactions = async (): Promise<WalletTransactionsR
   const response = await api.get<WalletTransactionsResponse>(
     ENDPOINTS.WALLET.TRANSACTIONS
   );
+  return response.data;
+};
+
+/**
+ * Fetch centralized route expenses and claim disbursements for the authenticated driver.
+ * Endpoint: GET /api/v1/driver/expenses
+ */
+export const getDriverExpenses = async (): Promise<DriverExpensesResponse> => {
+  const response = await api.get<DriverExpensesResponse>(ENDPOINTS.WALLET.EXPENSES);
   return response.data;
 };
