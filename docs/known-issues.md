@@ -1,6 +1,6 @@
 # 📋 HireD Known Operational Boundaries, MVP Assumptions & Roadmap
 
-This document outlines the architectural boundaries, business assumptions, and roadmap milestones for the **HireD Transportation Management System (TMS)**.
+This document outlines the architectural boundaries, business assumptions, resolved issues from release audits, and roadmap milestones for the **HireD Transportation Management System (TMS)**.
 
 ---
 
@@ -9,8 +9,11 @@ This document outlines the architectural boundaries, business assumptions, and r
 - [1. Phase 1 MVP Core Business Assumptions](#1-phase-1-mvp-core-business-assumptions)
 - [2. Enforced Security & Privacy Safeguards](#2-enforced-security--privacy-safeguards)
 - [3. Operational Boundaries & Offline Integrations](#3-operational-boundaries--offline-integrations)
-- [4. Future Roadmap Milestones (Phase 2 & Beyond)](#4-future-roadmap-milestones-phase-2--beyond)
-- [5. Related Documentation](#5-related-documentation)
+- [4. Discovered PRD Issues & Technical Gaps Resolution Matrix](#4-discovered-prd-issues--technical-gaps-resolution-matrix)
+  - [4.1 Resolved Release Readiness Issues](#41-resolved-release-readiness-issues)
+  - [4.2 Verification of Admin Operations Dashboard Live Telemetry](#42-verification-of-admin-operations-dashboard-live-telemetry)
+- [5. Future Roadmap Milestones (Phase 2 & Beyond)](#5-future-roadmap-milestones-phase-2--beyond)
+- [6. Related Documentation](#6-related-documentation)
 
 ---
 
@@ -69,7 +72,41 @@ This document outlines the architectural boundaries, business assumptions, and r
 
 ---
 
-## 4. Future Roadmap Milestones (Phase 2 & Beyond)
+## 4. Discovered PRD Issues & Technical Gaps Resolution Matrix
+
+During the comprehensive line-by-line PRD and Technical Guidelines audit, 7 release readiness gaps were discovered and systematically resolved across the platform.
+
+### 4.1 Resolved Release Readiness Issues
+
+| # | Priority | Module | Discovered Issue | Resolution Details | Branch / PR | Status |
+|---|:---:|---|---|---|:---:|:---:|
+| **1** | **P0** | `admin-portal` | **Dedicated Tax Invoices Screen Missing**: Both `/invoices` and `/monthly-statements` routed to statement list. No formal invoice screen (`INV-...`) for tax breakdowns or offline payment reconciliation. | Implemented dedicated `TaxInvoicesPage.tsx` (`/tax-invoices`), distinct sidebar navigation, invoice detail modal with GST breakdown, and approval/rejection endpoints. | PR #94 / Branch #77 | ✅ **Resolved** |
+| **2** | **P0** | `b2b-portal` | **Missing Live Shipment Telemetry & Closing OTP Widget**: B2B Dashboard lacked live delivery radar and trip closing OTP display required by PRD D-09. | Implemented persistent live shipment radar card with quick 1-click OTP copy button, order filter tabs, and real-time status badges. | PR #91 / Branch #75 | ✅ **Resolved** |
+| **3** | **P0** | `b2b-portal` | **Invoice Payment Proof Upload Missing**: B2B invoice view was read-only with no payment submission mechanism for offline corporate settlements. | Implemented streamlined offline payment proof modal (UTR number, payment date, paid amount, receipt file upload) transitioning status to `payment_submitted`. | PR #93 / Branch #76 | ✅ **Resolved** |
+| **4** | **P1** | `admin-portal` | **Admin Dashboard Hardcoded Mock Data & USD ($) Currency**: Dashboard used static placeholder numbers and US Dollar (`$`) formatting instead of live API metrics and Indian Rupees (`₹`). | Integrated live aggregation service `dashboardApi.getDashboardData()` connecting active trips, pending orders, drivers, and statement totals in INR (`₹`) via `formatCurrency()`. | PR #92 / Branch #74 | ✅ **Resolved** |
+| **5** | **P1** | `backend` | **Predictable Dev OTP & Silent Nodemailer Console Fallback**: OTP generator defaulted to hardcoded `123456`, and missing mail credentials logged silently without error. | Implemented strict dual-mode OTP engine: configurable secure Nodemailer email delivery with explicit HTML template vs strict dynamic dev mode. | PR #104 / Branch #96 | ✅ **Resolved** |
+| **6** | **P2** | `driver-app` | **Missing Automated Test Directory in Driver App**: `driver-app/` lacked automated test suite and test script, violating Technical Guidelines Section 4.3 & 19.2. | Created `driver-app/tests/` with 5 test suites (`auth`, `onboarding`, `availability`, `trips`, `wallet`), tsx runner, and verified 49 passing tests. | PR #109 / `fix/p2-driver-app-tests-and-order-source` | ✅ **Resolved** |
+| **7** | **P2** | `backend` | **Order Booking Source Tracking in Legacy Schemas**: Historical orders lacked explicit `source` column (`portal` vs `admin`), defaulting to null. | Added strict `source: OrderSource` typing in models/DTOs, along with database migration `023_add_order_source.sql` with automatic backfill query. | PR #109 / `fix/p2-driver-app-tests-and-order-source` | ✅ **Resolved** |
+| **8** | **P2** | `admin-portal` & `b2b-portal` | **Portal Testing Directory & Workflow Coverage**: `admin-portal` lacked `tests/` directory (violating §4.1) and trip/driver suites; `b2b-portal` lacked automated trip test suite. | Created `admin-portal/tests/` (139 passing tests across 11 suites including §19.2 full lifecycle test) and `b2b-portal/tests/trips.mjs` (all 6 suites passing). | PR #110 / `fix/portal-testing-admin-b2b` | ✅ **Resolved** |
+
+### 4.2 Verification of Admin Operations Dashboard Live Telemetry
+
+- **Source Branch & PR**: Implemented in branch `74-featadmin-portal-overhaul-admin-dashboard-with-live-telemetry-active-trips-radar-inr-formatting-and-pending-order-actions` and merged into `dev` via PR #92 (`a0b6315c`).
+- **Telemetry Integration**: `admin-portal/src/features/dashboard/pages/DashboardPage.tsx` directly calls `dashboardApi.getDashboardData()` which executes parallel fetches from:
+  - `GET /api/v1/admin/dashboard/metrics` (Active trips, pending orders, available fleet count, billing totals)
+  - `GET /api/v1/admin/trips` (Live dispatches, driver assignments, transit progress)
+  - `GET /api/v1/admin/orders` (Pending orders requiring dispatcher action)
+  - `GET /api/v1/admin/statements` (Current billing period draft and verified totals)
+  - `GET /api/v1/admin/audit-logs` (Live operations activity stream)
+- **Currency & Localization**: Formatted via `formatCurrency(amount, 'INR')` in `src/utils/formatters.ts` producing `₹` symbols (Indian Rupees) with Indian numbering format (lakhs/crores).
+- **Automated Verification**: Covered in `src/features/dashboard/dashboard.test.ts` with explicit assertions:
+  - `formats amounts in Indian Rupees (₹) by default and contains no $ symbol`
+  - `computes current month, starting day 1, end of month, and current year dynamically`
+  - `DashboardApi Telemetry Aggregation & Resilience fetches and merges metrics, ongoing trips, pending orders, and open statements`
+
+---
+
+## 5. Future Roadmap Milestones (Phase 2 & Beyond)
 
 | Milestone | Target Capability | Description |
 |---|---|---|
@@ -81,9 +118,10 @@ This document outlines the architectural boundaries, business assumptions, and r
 
 ---
 
-## 5. Related Documentation
+## 6. Related Documentation
 
 - 📖 **[Root Monorepo README](../README.md)**: Ecosystem overview and demo credentials.
 - 📖 **[Architecture Guidelines](architecture.md)**: System design and modular boundaries.
 - 📖 **[Technical Decisions (ADRs)](technical-decisions.md)**: Architectural decision records and engineering rationale.
 - 📖 **[Security Guidelines](security.md)**: Cryptographic defenses, RBAC, and data masking.
+- 📖 **[Testing Guidelines](testing.md)**: Test suites, execution commands, and zero-regression standards.
