@@ -183,28 +183,17 @@ describe('ExpensesService', () => {
       const result = await service.reimburseExpense(10, mockAdminUser, mockAuditMeta);
 
       expect(repository.reimburseAtomic).toHaveBeenCalledWith(10, mockAdminUser, mockAuditMeta);
+      expect(auditService.log).toHaveBeenCalledTimes(1);
       expect(auditService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 1,
           action: 'EXPENSE_REIMBURSED_TO_WALLET',
           entityType: 'wallet',
-          newValue: expect.objectContaining({
-            status: 'reimbursed',
-            amount: 250,
+          previousValue: expect.objectContaining({
+            balance: expect.any(Number),
           }),
-        }),
-      );
-      expect(auditService.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 1,
-          action: 'EXPENSE_REIMBURSED_TO_WALLET',
-          entityType: 'trip_expense',
-          entityId: 10,
-          previousValue: { status: 'pending' },
           newValue: expect.objectContaining({
-            status: 'reimbursed',
-            wallet_transaction_id: 88,
-            amount: 250,
+            balance: expect.any(Number),
           }),
         }),
       );

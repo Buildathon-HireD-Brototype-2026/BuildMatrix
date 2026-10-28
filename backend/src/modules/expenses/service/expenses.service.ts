@@ -137,7 +137,7 @@ export class ExpensesService {
 
     if (this.auditService) {
       try {
-        // 1. Audit log for wallet financial ledger balance change & provenance
+        // Single authoritative audit log record for wallet ledger credit and expense settlement
         await this.auditService.log({
           userId: adminUser.id ? Number(adminUser.id) : null,
           action: 'EXPENSE_REIMBURSED_TO_WALLET',
@@ -145,18 +145,9 @@ export class ExpensesService {
           entityId: Number(result.transaction?.wallet_id),
           previousValue: {
             balance: Number(result.transaction?.previous_balance || 0),
-            status: 'pending',
           },
           newValue: {
             balance: Number(result.transaction?.balance_after || 0),
-            status: 'reimbursed',
-            amount: Number(result.expense?.amount || 0),
-            type: 'credit',
-            category: 'Toll / Fuel Reimbursement',
-            wallet_transaction_id: Number(result.transaction?.id),
-            reference_id: result.transaction?.reference_id,
-            driver_id: Number(result.expense?.driver_id),
-            expense_id: Number(expenseId),
           },
           metadata: {
             expense_id: Number(expenseId),
@@ -175,31 +166,6 @@ export class ExpensesService {
             reason: `1-click Admin Reimbursement for expense claim #${expenseId}`,
             category: 'Toll / Fuel Reimbursement',
             user_agent: auditMeta?.userAgent || null,
-          },
-          ipAddress: auditMeta?.ipAddress || null,
-        });
-
-        // 2. Audit log for trip expense claim status transition
-        await this.auditService.log({
-          userId: adminUser.id ? Number(adminUser.id) : null,
-          action: 'EXPENSE_REIMBURSED_TO_WALLET',
-          entityType: 'trip_expense',
-          entityId: Number(expenseId),
-          previousValue: { status: 'pending' },
-          newValue: {
-            status: 'reimbursed',
-            wallet_transaction_id: Number(result.transaction?.id),
-            amount: Number(result.expense?.amount || 0),
-            driver_id: Number(result.expense?.driver_id),
-          },
-          metadata: {
-            wallet_id: Number(result.transaction?.wallet_id),
-            reference_id: result.transaction?.reference_id,
-            trip_id: Number(result.expense?.trip_id),
-            trip_number: result.expense?.trip_number || null,
-            expense_type: result.expense?.expense_type,
-            driver_name: result.expense?.driver_name || null,
-            admin_name: adminUser.name || 'Administrator',
           },
           ipAddress: auditMeta?.ipAddress || null,
         });
