@@ -35,13 +35,20 @@ export class SettingsService {
     fast2sms_api_key: '',
     sms_force_live_gateway: 'true',
   };
+  private cacheTimestamps: Record<string, number> = {};
+  private readonly CACHE_TTL_MS = 60000; // 60 seconds TTL
 
   constructor(@Optional() private readonly auditService?: AuditService) {}
 
   /**
-   * Fetch a setting value by key, with fallback default
+   * Fetch a setting value by key, with in-memory caching to avoid roundtrip latency
    */
   async getSetting(key: string, defaultValue: string = ''): Promise<string> {
+    const now = Date.now();
+    if (this.cache[key] !== undefined && this.cacheTimestamps[key] && now - this.cacheTimestamps[key] < this.CACHE_TTL_MS) {
+      return this.cache[key];
+    }
+
     try {
       const res = await pool.query(
         'SELECT value FROM system_settings WHERE key = $1',
@@ -49,6 +56,7 @@ export class SettingsService {
       );
       if (res.rows && res.rows.length > 0 && res.rows[0].value !== undefined) {
         this.cache[key] = res.rows[0].value;
+        this.cacheTimestamps[key] = now;
         return res.rows[0].value;
       }
     } catch (err) {
@@ -153,6 +161,7 @@ export class SettingsService {
   async setSetting(key: string, value: string, description?: string, adminUserId?: number): Promise<SystemSetting> {
     const prev = this.cache[key];
     this.cache[key] = value;
+    this.cacheTimestamps[key] = Date.now();
     try {
       const query = `
         INSERT INTO system_settings (key, value, description, updated_at)

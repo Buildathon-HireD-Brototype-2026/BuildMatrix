@@ -20,9 +20,21 @@ export const pool = new Pool({
   max: config.max,
   idleTimeoutMillis: config.idleTimeoutMillis,
   connectionTimeoutMillis: config.connectionTimeoutMillis,
+  keepAlive: (config as any).keepAlive,
+  keepAliveInitialDelayMillis: (config as any).keepAliveInitialDelayMillis,
   ssl: config.ssl,
 });
 
 pool.on('error', (err) => {
   console.error('Unexpected error on idle PostgreSQL client:', err);
 });
+
+// Non-blocking warmup ping on module initialization to prevent first-request cold connection latency
+pool
+  .query('SELECT 1')
+  .catch((err) => {
+    // Non-fatal: if offline or initializing during mock tests, suppress error
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[PostgreSQL Pool] Background warmup ping notice:', err.message);
+    }
+  });

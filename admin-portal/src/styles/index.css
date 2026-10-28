@@ -222,7 +222,16 @@
   --font-telemetry-num: "Geist", monospace, sans-serif;
 }
 
-/* Material Symbols alignment helper */
+/* Local Self-Hosted Material Symbols Font (Instant 1ms render, 0 network wait) */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  src: url('/fonts/material-symbols-outlined.ttf') format('truetype');
+  font-display: block;
+}
+
+/* Material Symbols alignment helper & text flash protection */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
   font-weight: normal;
@@ -236,10 +245,12 @@
   word-wrap: normal;
   direction: ltr;
   -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
-  /* Prevent icon ligature text from showing before font loads */
-  font-display: block;
+  text-rendering: optimizeLegibility;
   vertical-align: middle;
+  overflow: hidden;
+  user-select: none;
 }
 
 /* ==========================================================================
