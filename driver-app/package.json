@@ -30,10 +30,12 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@types/node": "^24.13.3",
     "@types/react": "~19.2.2",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~57.0.2",
     "react-native-svg-transformer": "^1.5.3",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -45,7 +47,8 @@
     "web": "expo start --web",
     "web:infisical": "infisical run --env=front -- expo start --web",
     "postinstall": "node scripts/patch-expo-notifications.js",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "npx tsx --test tests/auth.test.ts tests/onboarding.test.ts tests/availability.test.ts tests/trips.test.ts tests/wallet.test.ts"
   },
   "private": true
 }

@@ -19,7 +19,7 @@ export interface Order {
   receiver_phone?: string;
   notes?: string | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
-  source?: OrderSource;
+  source: OrderSource;
   rejection_reason?: string;
   rejected_by?: number;
   rejected_at?: Date | string;
