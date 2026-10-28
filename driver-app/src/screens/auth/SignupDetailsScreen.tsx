@@ -252,10 +252,10 @@ export default function SignupDetailsScreen() {
         password: trimmedPassword,
       });
 
-      // Redirect cleanly to Login screen with registered phone
+      // Redirect cleanly to Login screen without auto-filling phone so user validates their credentials
       router.replace({
         pathname: "/login",
-        params: { registered: "true", phone: registeredPhone },
+        params: { registered: "true" },
       });
 
       // Clear signup store after navigating

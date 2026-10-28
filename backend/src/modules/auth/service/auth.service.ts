@@ -104,7 +104,7 @@ export class AuthService {
 
   async loginAdmin(dto: AdminLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const user = await this.authRepository.findByEmail(normalizedEmail);
+    const user = await this.authRepository.findByEmail(normalizedEmail, 'admin');
     if (!user || user.role !== 'admin') {
       this.logger.warn(`[Authentication Failure] Admin login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -164,7 +164,7 @@ export class AuthService {
 
   async loginCompany(dto: CompanyLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const user = await this.authRepository.findByEmail(normalizedEmail);
+    const user = await this.authRepository.findByEmail(normalizedEmail, ['partner', 'admin']);
     if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
       this.logger.warn(`[Authentication Failure] Company login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
@@ -244,7 +244,7 @@ export class AuthService {
 
   async loginDriver(dto: DriverLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedPhone = dto.phone.trim();
-    const user = await this.authRepository.findByPhone(normalizedPhone);
+    const user = await this.authRepository.findByPhone(normalizedPhone, 'driver');
     if (!user || user.role !== 'driver') {
       this.logger.warn(`[Authentication Failure] Driver login failed for phone: ${normalizedPhone}`);
       throw new UnauthorizedException({
@@ -319,7 +319,7 @@ export class AuthService {
    */
   async validateDriverPhoneAvailable(phone: string): Promise<void> {
     const normalizedPhone = phone.trim();
-    const existingPhone = await this.authRepository.findByPhone(normalizedPhone);
+    const existingPhone = await this.authRepository.findByPhone(normalizedPhone, 'driver');
     if (existingPhone) {
       this.logger.warn(`[Driver Phone Check] Phone already registered: ${normalizedPhone}`);
       throw new ConflictException({
@@ -529,7 +529,7 @@ export class AuthService {
       company = await this.companiesRepo.findByEmail(email);
 
       // 2. Also check if user exists in users table with role partner / company association
-      user = await this.authRepository.findByEmail(email);
+      user = await this.authRepository.findByEmail(email, ['partner', 'admin']);
 
       // If company was not found by direct email, check if user belongs to an existing company
       if (!company && user?.company_id) {
@@ -666,7 +666,7 @@ export class AuthService {
       });
     }
 
-    const user = await this.authRepository.findByEmail(email);
+    const user = await this.authRepository.findByEmail(email, 'partner');
 
     if (!user || user.role !== 'partner') {
       throw new BadRequestException({
@@ -738,7 +738,7 @@ export class AuthService {
     };
 
     // Look up the driver by phone
-    const user = await this.authRepository.findByPhone(normalizedPhone);
+    const user = await this.authRepository.findByPhone(normalizedPhone, 'driver');
 
     // If not found or not a driver, return generic success (prevent account enumeration)
     if (!user || user.role !== 'driver') {
@@ -823,7 +823,7 @@ export class AuthService {
     }
 
     // ── Look up driver by phone ──
-    const user = await this.authRepository.findByPhone(phone);
+    const user = await this.authRepository.findByPhone(phone, 'driver');
 
     // If not found or not a driver, throw INVALID_OTP (don't reveal account doesn't exist)
     if (!user || user.role !== 'driver') {

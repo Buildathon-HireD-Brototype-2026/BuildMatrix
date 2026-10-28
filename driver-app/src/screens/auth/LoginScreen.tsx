@@ -18,6 +18,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useTheme } from "../../context/ThemeContext";
 import { useAuthStore } from "../../store/auth.store";
+import { useForgotPasswordStore } from "../../store/forgot-password.store";
+import { getDriverAuthSettings } from "../../services/signup.service";
 import {
   loginSchema,
   type LoginFormData,
@@ -40,9 +42,8 @@ export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
-  const { registered, phone: registeredPhone, reset } = useLocalSearchParams<{
+  const { registered, reset } = useLocalSearchParams<{
     registered?: string;
-    phone?: string;
     reset?: string;
   }>();
 
@@ -57,6 +58,24 @@ export default function LoginScreen() {
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(null);
+  const [isBypassMode, setIsBypassMode] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    getDriverAuthSettings()
+      .then((res) => {
+        if (mounted && res?.data) {
+          // In Strict Mode (otpVerificationEnabled = true), demo fill is hidden (isBypassMode = false)
+          setIsBypassMode(res.data.otpVerificationEnabled === false);
+        }
+      })
+      .catch(() => {
+        if (mounted) setIsBypassMode(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (cooldownSeconds === null || cooldownSeconds <= 0) {
@@ -118,17 +137,12 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (registered === "true") {
-      setSuccessMessage("Account created successfully! Please sign in with your password.");
-      if (registeredPhone) {
-        setValue("phone", String(registeredPhone).replace(/\D/g, "").slice(0, 10), {
-          shouldValidate: true,
-        });
-      }
+      setSuccessMessage("Account created successfully! Please enter your phone number and password to sign in.");
     }
     if (reset === "true") {
       setSuccessMessage("Password reset successfully! Please log in with your new password.");
     }
-  }, [registered, registeredPhone, reset, setValue]);
+  }, [registered, reset]);
 
   const handleLogin = async (data: LoginFormData) => {
     Keyboard.dismiss();
@@ -212,8 +226,8 @@ export default function LoginScreen() {
             hideTopActions
           />
 
-            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
-            {!keyboardHeight ? (
+            {/* Quick Demo Fill - auto-hidden when keyboard is open or in Strict Mode */}
+            {isBypassMode && !keyboardHeight ? (
               <Pressable
                 onPress={handleQuickFillDemo}
                 style={({ pressed }) => [
@@ -468,12 +482,12 @@ export default function LoginScreen() {
               {/* Forgot Password Link */}
               <View style={styles.forgotPasswordRow}>
                 <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: "/forgot-password-phone",
-                      params: { phone: phoneValue || "" },
-                    })
-                  }
+                  onPress={() => {
+                    if (phoneValue) {
+                      useForgotPasswordStore.getState().setPhone(phoneValue);
+                    }
+                    router.push("/forgot-password-phone");
+                  }}
                   disabled={isLoading}
                   hitSlop={6}
                 >

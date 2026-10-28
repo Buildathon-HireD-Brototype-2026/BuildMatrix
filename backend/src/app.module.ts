@@ -19,6 +19,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { GeoModule } from './modules/geo/geo.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { AuditModule } from './shared/audit/audit.module';
+import { SmsModule } from './shared/sms/sms.module';
 import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware';
 
 @Module({
@@ -33,6 +34,7 @@ import { HttpLoggerMiddleware } from './shared/middleware/http-logger.middleware
       },
     ]),
     AuditModule,
+    SmsModule,
     HealthModule,
     GeoModule,
     AuthModule,

@@ -14,6 +14,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useTheme } from "../../context/ThemeContext";
+import { useForgotPasswordStore } from "../../store/forgot-password.store";
 import { forgotPassword } from "../../services/auth.service";
 import {
   PhoneIcon,
@@ -27,13 +28,9 @@ export default function ForgotPasswordPhoneScreen() {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
-  // Pre-fill phone if the user had already typed one on the login screen
-  const { phone: phoneParam } = useLocalSearchParams<{ phone?: string }>();
-  const initialPhone = phoneParam
-    ? String(phoneParam).replace(/\D/g, "").slice(0, 10)
-    : "";
-
-  const [phone, setPhone] = useState(initialPhone);
+  // Pre-fill phone if available in memory store
+  const storedPhone = useForgotPasswordStore((state) => state.phone);
+  const [phone, setPhone] = useState(storedPhone || "");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [demoOtpHint, setDemoOtpHint] = useState("");
@@ -97,17 +94,16 @@ export default function ForgotPasswordPhoneScreen() {
         "If an account exists for this phone, you will receive an OTP to reset your password.",
       );
 
-      // Navigate to the reset screen, forwarding bypass settings so
-      // the reset screen can show the bypass banner without another API call
+      // Save state to in-memory store so sensitive parameters (phone, OTP)
+      // are never leaked into the browser address bar / URL query string
+      useForgotPasswordStore.getState().setForgotPasswordData({
+        phone: trimmedPhone,
+        isBypassActive: Boolean(data?.bypass),
+        demoOtp: data?.demoOtp || "",
+      });
+
       setTimeout(() => {
-        router.push({
-          pathname: "/forgot-password-reset",
-          params: {
-            phone: trimmedPhone,
-            bypass: data?.bypass ? "true" : "false",
-            demoOtp: data?.demoOtp || "",
-          },
-        });
+        router.push("/forgot-password-reset");
       }, 600);
     } catch (error: any) {
       console.error("❌ [ForgotPasswordPhoneScreen] Error:", error);

@@ -99,6 +99,19 @@ export class AuthApi {
     }
     return data.data;
   }
+
+  /**
+   * Retrieve company auth settings (Strict Mode vs Bypass Mode).
+   * Endpoint: GET /api/v1/company/auth-settings
+   */
+  async getAuthSettings(): Promise<{ otpVerificationEnabled: boolean; demoOtp?: string }> {
+    try {
+      const { data } = await api.get<ApiResponse<{ otpVerificationEnabled: boolean; demoOtp?: string }>>('/company/auth-settings');
+      return data?.data || { otpVerificationEnabled: true };
+    } catch {
+      return { otpVerificationEnabled: true };
+    }
+  }
 }
 
 export const authApi = new AuthApi();
