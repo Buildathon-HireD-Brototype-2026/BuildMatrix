@@ -19,16 +19,39 @@ export function CompanyLoginForm() {
 
   useEffect(() => {
     let mounted = true;
+
+    // Fast initial check: local vite environment bypass flags
+    const isEnvBypass =
+      import.meta.env.VITE_AUTH_BYPASS_MODE === 'true' ||
+      import.meta.env.VITE_BYPASS_MODE === 'true' ||
+      (import.meta.env.DEV && import.meta.env.VITE_AUTH_STRICT_MODE !== 'true');
+
+    if (isEnvBypass) {
+      setIsBypassMode(true);
+    }
+
     authApi
       .getAuthSettings()
       .then((settings) => {
         if (mounted) {
-          setIsBypassMode(settings.otpVerificationEnabled === false);
+          const isBypass =
+            settings.otpVerificationEnabled === false ||
+            settings.bypassMode === true ||
+            settings.bypass === true;
+
+          if (settings.strictMode === true && settings.otpVerificationEnabled === true) {
+            setIsBypassMode(false);
+          } else {
+            setIsBypassMode(Boolean(isBypass || isEnvBypass));
+          }
         }
       })
       .catch(() => {
-        if (mounted) setIsBypassMode(false);
+        if (mounted) {
+          setIsBypassMode(Boolean(isEnvBypass));
+        }
       });
+
     return () => {
       mounted = false;
     };
@@ -53,7 +76,7 @@ export function CompanyLoginForm() {
 
   const fillDemo = (email: string) => {
     setField('email', email);
-    setField('password', 'password123');
+    setField('password', 'Password123');
     setError('');
   };
 
@@ -114,6 +137,7 @@ export function CompanyLoginForm() {
               type="button"
               onClick={() => fillDemo('partner@apexlogistics.com')}
               className="demo-pill"
+              title="Autofill Apex Logistics credentials"
             >
               Apex Logistics
             </button>
@@ -121,6 +145,7 @@ export function CompanyLoginForm() {
               type="button"
               onClick={() => fillDemo('partner@starimports.com')}
               className="demo-pill"
+              title="Autofill Star Imports credentials"
             >
               Star Imports
             </button>

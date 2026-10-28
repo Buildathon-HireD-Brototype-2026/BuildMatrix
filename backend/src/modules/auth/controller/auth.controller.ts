@@ -108,6 +108,23 @@ export class CompanyAuthController {
     private readonly settingsService: SettingsService,
   ) {}
 
+  @Get(AUTH_ROUTES.AUTH_SETTINGS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get company authentication settings (bypass vs strict mode) (GET /api/v1/company/auth-settings)' })
+  async getAuthSettings() {
+    const settings = await this.settingsService.getCompanyAuthSettings();
+    return ResponseUtil.success(
+      {
+        otpVerificationEnabled: settings.otpVerificationEnabled,
+        demoOtp: settings.demoOtp,
+        bypassMode: !settings.otpVerificationEnabled,
+        strictMode: settings.otpVerificationEnabled,
+        bypass: !settings.otpVerificationEnabled,
+      },
+      'Company auth settings retrieved',
+    );
+  }
+
   @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
@@ -308,6 +325,23 @@ export class DriverAuthController {
     private readonly driversService: DriversService,
     private readonly settingsService: SettingsService,
   ) {}
+
+  @Get(AUTH_ROUTES.AUTH_SETTINGS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get driver authentication settings (bypass vs strict mode) (GET /api/v1/driver/auth-settings)' })
+  async getAuthSettings() {
+    const settings = await this.settingsService.getDriverAuthSettings();
+    return ResponseUtil.success(
+      {
+        otpVerificationEnabled: settings.otpVerificationEnabled,
+        demoOtp: settings.demoOtp,
+        bypassMode: !settings.otpVerificationEnabled,
+        strictMode: settings.otpVerificationEnabled,
+        bypass: !settings.otpVerificationEnabled,
+      },
+      'Driver auth settings retrieved',
+    );
+  }
 
   @Get(AUTH_ROUTES.CHECK_PHONE)
   @HttpCode(HttpStatus.OK)

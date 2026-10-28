@@ -37,6 +37,44 @@ describe('CompanyAuthController - Dual-Mode Forgot and Reset Password', () => {
     );
   });
 
+  describe('getAuthSettings()', () => {
+    it('should return bypass settings when OTP verification is disabled', async () => {
+      (mockSettingsService.getCompanyAuthSettings as jest.Mock).mockResolvedValueOnce({
+        otpVerificationEnabled: false,
+        demoOtp: '123456',
+      });
+
+      const response = await controller.getAuthSettings();
+
+      expect(response.success).toBe(true);
+      expect(response.data).toEqual({
+        otpVerificationEnabled: false,
+        demoOtp: '123456',
+        bypassMode: true,
+        strictMode: false,
+        bypass: true,
+      });
+    });
+
+    it('should return strict settings when OTP verification is enabled', async () => {
+      (mockSettingsService.getCompanyAuthSettings as jest.Mock).mockResolvedValueOnce({
+        otpVerificationEnabled: true,
+        demoOtp: '123456',
+      });
+
+      const response = await controller.getAuthSettings();
+
+      expect(response.success).toBe(true);
+      expect(response.data).toEqual({
+        otpVerificationEnabled: true,
+        demoOtp: '123456',
+        bypassMode: false,
+        strictMode: true,
+        bypass: false,
+      });
+    });
+  });
+
   describe('forgotPassword()', () => {
     it('should return bypass response when OTP verification is disabled in system settings', async () => {
       (mockSettingsService.getCompanyAuthSettings as jest.Mock).mockResolvedValueOnce({
