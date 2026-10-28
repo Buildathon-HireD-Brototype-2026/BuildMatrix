@@ -604,6 +604,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       const result = await service.closeTrip(101, {
         otp: '654321',
         closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+        expenses_confirmed: true,
       });
 
       expect(mockOtpsService.verifyOtp).toHaveBeenCalledWith({
@@ -629,6 +630,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       await service.closeTrip(101, {
         otp: '654321',
         closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+        expenses_confirmed: true,
       });
 
       expect(pool.connect).toHaveBeenCalled();
@@ -675,6 +677,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         service.closeTrip(101, {
           otp: '654321',
           closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+          expenses_confirmed: true,
         }),
       ).rejects.toThrow('Wallet service down / insufficient funds');
 
@@ -700,6 +703,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         service.closeTrip(101, {
           otp: '654321',
           closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+          expenses_confirmed: true,
         }),
       ).rejects.toThrow('Payroll database constraint error');
 
@@ -728,6 +732,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
         service.closeTrip(101, {
           otp: '654321',
           closure_selfie_url: 'https://storage.hired.com/selfies/close_101.jpg',
+          expenses_confirmed: true,
         }),
       ).rejects.toThrow(BadRequestException);
 
@@ -818,6 +823,7 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
       try {
         const res = await service.closeTrip(101, {
           otp: '123456',
+          expenses_confirmed: true,
         });
         expect(res.status).toBe('closed');
       } finally {
@@ -828,6 +834,107 @@ describe('TripsService (Dynamic Assignment & Lifecycle with Selfies + OTP)', () 
           delete process.env.ALLOW_OTP_BYPASS;
         }
       }
+    });
+
+    describe('Expense Logging & Confirmation Validation Before Closure (PRD D-08, D-09, #60)', () => {
+      it('should reject trip closure with 400 Bad Request when no expenses exist and expenses_confirmed is omitted', async () => {
+        jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+          ...mockTrip,
+          driver_id: 7,
+          status: 'ongoing',
+          expenses: [],
+        });
+        (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ count: 0 }] });
+
+        await expect(
+          service.closeTrip(101, {
+            otp: '654321',
+          }),
+        ).rejects.toMatchObject({
+          response: expect.objectContaining({
+            code: 'EXPENSES_REQUIRED_BEFORE_CLOSE',
+            message: 'Trip expenses must be logged or confirmed before closing the trip.',
+          }),
+        });
+      });
+
+      it('should reject trip closure when expenses_confirmed is explicitly false and no expenses exist', async () => {
+        jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+          ...mockTrip,
+          driver_id: 7,
+          status: 'ongoing',
+          expenses: [],
+        });
+        (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ count: 0 }] });
+
+        await expect(
+          service.closeTrip(101, {
+            otp: '654321',
+            expenses_confirmed: false,
+          }),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('should allow trip closure when expenses exist in trip.expenses model', async () => {
+        jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+          ...mockTrip,
+          driver_id: 7,
+          status: 'ongoing',
+          expenses: [
+            {
+              id: 1,
+              trip_id: 101,
+              expense_type: 'toll',
+              amount: 120,
+              description: 'Toll fee',
+              receipt_url: 'https://storage.hired.com/receipts/toll.jpg',
+              created_at: new Date(),
+            },
+          ] as any,
+        });
+
+        const result = await service.closeTrip(101, {
+          otp: '654321',
+        });
+
+        expect(result.status).toBe('closed');
+        expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+      });
+
+      it('should allow trip closure when expenses exist in trip_expenses database table', async () => {
+        jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+          ...mockTrip,
+          driver_id: 7,
+          status: 'ongoing',
+          expenses: [],
+        });
+        (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ count: 2 }] });
+
+        const result = await service.closeTrip(101, {
+          otp: '654321',
+        });
+
+        expect(result.status).toBe('closed');
+        expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+      });
+
+      it('should allow trip closure with zero expenses when expenses_confirmed is explicitly true', async () => {
+        jest.spyOn(service, 'getTripById').mockResolvedValueOnce({
+          ...mockTrip,
+          driver_id: 7,
+          status: 'ongoing',
+          expenses: [],
+        });
+        (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ count: 0 }] });
+
+        const result = await service.closeTrip(101, {
+          otp: '654321',
+          expenses_confirmed: true,
+        });
+
+        expect(result.status).toBe('closed');
+        expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+      });
     });
   });
 

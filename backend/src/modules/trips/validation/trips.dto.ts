@@ -90,4 +90,9 @@ export class CloseTripDto {
   @IsOptional()
   @IsString()
   closure_selfie_url?: string;
+
+  @ApiPropertyOptional({ description: 'Driver confirms either expenses entered or zero expenses occurred' })
+  @IsOptional()
+  @IsBoolean()
+  expenses_confirmed?: boolean;
 }

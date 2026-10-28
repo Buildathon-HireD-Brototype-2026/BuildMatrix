@@ -76,6 +76,7 @@ export interface StartTripPayload {
 export interface CloseTripPayload {
   otp: string;
   closure_selfie_url?: string;
+  expenses_confirmed?: boolean;
 }
 
 export interface AddExpensePayload {

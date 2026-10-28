@@ -519,6 +519,27 @@ export class TripsService {
       }
     }
 
+    // Validate required expenses (PRD Section 5.3 D-08, D-09 & Technical Guidelines Section 9)
+    let hasLoggedExpenses = Array.isArray(trip.expenses) && trip.expenses.length > 0;
+    if (!hasLoggedExpenses) {
+      try {
+        const expenseCountRes = await pool.query(
+          'SELECT COUNT(*)::int AS count FROM trip_expenses WHERE trip_id = $1',
+          [trip.id],
+        );
+        hasLoggedExpenses = (parseInt(expenseCountRes.rows?.[0]?.count, 10) || 0) > 0;
+      } catch (err: any) {
+        this.logger.warn(`Could not verify trip_expenses count for Trip ${trip.id}: ${err.message}`);
+      }
+    }
+
+    if (!hasLoggedExpenses && !dto.expenses_confirmed) {
+      throw new BadRequestException({
+        code: ERROR_CODES.EXPENSES_REQUIRED_BEFORE_CLOSE,
+        message: MESSAGES.TRIPS.EXPENSES_REQUIRED_BEFORE_CLOSE,
+      });
+    }
+
     // Resolve applicable company rate at trip closure
     const companyId = trip.company_id || (trip.company_snapshot as any)?.company_id;
     let appliedDriverRate = trip.driver_share_percent != null ? Number(trip.driver_share_percent) : 30.00;

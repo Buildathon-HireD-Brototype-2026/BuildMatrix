@@ -226,7 +226,13 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
         }
         return trip;
       }),
-      addExpense: jest.fn().mockResolvedValue(undefined),
+      addExpense: jest.fn().mockImplementation(async (expense: any) => {
+        const trip = tripsStore[expense.trip_id];
+        if (trip) {
+          if (!trip.expenses) trip.expenses = [];
+          trip.expenses.push(expense);
+        }
+      }),
       resolveDriverId: jest.fn().mockImplementation(async (id: number) => id),
     };
 
@@ -569,6 +575,7 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
       const closedTrip = await tripsService.closeTrip(trip.id, {
         otp: '123456',
         closure_selfie_url: 'https://cdn.hired.com/selfies/close.jpg',
+        expenses_confirmed: true,
       });
 
       // Verify closed trip fields
