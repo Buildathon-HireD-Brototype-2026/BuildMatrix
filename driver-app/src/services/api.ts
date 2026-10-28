@@ -4,7 +4,7 @@ import axios, {
 } from "axios";
 
 import { Platform } from "react-native";
-import { API_BASE_URL } from "../constants/config";
+import { API_BASE_URL, isPrivateLanHost } from "../constants/config";
 import { storage } from "../utils/storage";
 import { refreshAccessToken } from "./token.service";
 
@@ -40,6 +40,24 @@ api.interceptors.request.use(
     // Sanitize baseURL to prevent 0.0.0.0 (non-routable destination)
     if (config.baseURL && config.baseURL.includes("0.0.0.0")) {
       config.baseURL = config.baseURL.replace("0.0.0.0", "localhost");
+    }
+
+    // On Web, ensure baseURL dynamically aligns with the active browser host to prevent stale LAN IP timeouts
+    if (config.baseURL && Platform.OS === "web" && typeof window !== "undefined" && window.location?.hostname) {
+      const hostname = window.location.hostname;
+      if (hostname === "localhost" || hostname === "127.0.0.1") {
+        const hostMatch = config.baseURL.match(/https?:\/\/([^:/]+)/i);
+        const currentHost = hostMatch ? hostMatch[1] : "";
+        if (currentHost && currentHost !== "localhost" && currentHost !== "127.0.0.1" && isPrivateLanHost(currentHost)) {
+          config.baseURL = config.baseURL.replace(/https?:\/\/([^:/]+)/i, "http://localhost");
+        }
+      } else if (hostname && hostname !== "0.0.0.0") {
+        const hostMatch = config.baseURL.match(/https?:\/\/([^:/]+)/i);
+        const currentHost = hostMatch ? hostMatch[1] : "";
+        if (currentHost && currentHost !== hostname && isPrivateLanHost(currentHost)) {
+          config.baseURL = config.baseURL.replace(/https?:\/\/([^:/]+)/i, `http://${hostname}`);
+        }
+      }
     }
 
     console.log(`🌐 [Driver App API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);

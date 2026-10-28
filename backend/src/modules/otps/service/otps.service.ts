@@ -1,13 +1,17 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Optional } from '@nestjs/common';
 import { OtpsRepository } from '../repository/otps.repository';
 import { GenerateOtpDto, VerifyOtpDto } from '../validation/otps.dto';
 import { Otp } from '../model/otps.model';
 import { OtpUtil } from '../../../shared/utils/otp.util';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
+import { SmsService } from '../../../shared/sms/sms.service';
 
 @Injectable()
 export class OtpsService {
-  constructor(private readonly otpsRepository: OtpsRepository) {}
+  constructor(
+    private readonly otpsRepository: OtpsRepository,
+    @Optional() private readonly smsService?: SmsService,
+  ) {}
 
   async generateOtp(dto: GenerateOtpDto): Promise<Otp> {
     const code = OtpUtil.generateNumericOtp(6);
@@ -17,6 +21,12 @@ export class OtpsService {
   async sendPhoneOtp(phone: string, purpose: string = 'driver_registration'): Promise<{ message: string }> {
     const code = OtpUtil.generateNumericOtp(6);
     await this.otpsRepository.createOtpByPhone(phone, code, purpose);
+
+    // Dispatch real SMS in strict mode via configured SMS Gateway (Twilio / Fast2SMS / Console)
+    if (this.smsService) {
+      await this.smsService.sendOtp(phone, code, purpose);
+    }
+
     return {
       message: MESSAGES.OTP.GENERATED,
     };

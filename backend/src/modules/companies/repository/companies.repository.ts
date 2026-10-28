@@ -255,7 +255,7 @@ export class CompaniesRepository {
 
   async findUserByEmail(email: string): Promise<{ id: number } | null> {
     const res = await pool.query<{ id: number }>(
-      'SELECT id FROM users WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+      "SELECT id FROM users WHERE LOWER(TRIM(email)) = $1 AND role IN ('admin', 'partner') LIMIT 1",
       [email.trim().toLowerCase()],
     );
     return res.rows[0] || null;

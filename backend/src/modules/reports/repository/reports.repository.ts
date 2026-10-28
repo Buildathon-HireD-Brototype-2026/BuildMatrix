@@ -23,33 +23,32 @@ import {
 @Injectable()
 export class ReportsRepository {
   async getMetrics(): Promise<SystemMetrics> {
-    const ordersRes = await pool.query('SELECT COUNT(*) FROM orders');
-    const tripsRes = await pool.query('SELECT COUNT(*) FROM trips');
-    const driversRes = await pool.query("SELECT COUNT(*) FROM drivers WHERE status = 'active'");
-    const companiesRes = await pool.query("SELECT COUNT(*) FROM companies WHERE status = 'active'");
-    const payrollRes = await pool.query(
-      'SELECT COALESCE(SUM(trip_amount), 0) as total_revenue, COALESCE(SUM(driver_amount), 0) as total_payouts FROM payroll_records',
-    );
-    const activeTripsRes = await pool.query("SELECT COUNT(*) FROM trips WHERE status = 'ongoing'");
-    const pendingOrdersRes = await pool.query("SELECT COUNT(*) FROM orders WHERE status = 'received'");
-    const availableDriversRes = await pool.query(
-      "SELECT COUNT(*) FROM drivers d WHERE d.status = 'active' AND d.id NOT IN (SELECT driver_id FROM trips WHERE status = 'ongoing' AND driver_id IS NOT NULL)",
-    );
-    const openStatementsRes = await pool.query(
-      "SELECT COALESCE(SUM(net_amount), 0) as open_statements_amount FROM monthly_statements WHERE status IN ('draft', 'pending_verification', 'pending', 'verified')",
-    );
+    const res = await pool.query(`
+      SELECT
+        (SELECT COUNT(*) FROM orders) as total_orders,
+        (SELECT COUNT(*) FROM trips) as total_trips,
+        (SELECT COUNT(*) FROM drivers WHERE status = 'active') as active_drivers,
+        (SELECT COUNT(*) FROM companies WHERE status = 'active') as active_companies,
+        (SELECT COALESCE(SUM(trip_amount), 0) FROM payroll_records) as total_revenue,
+        (SELECT COALESCE(SUM(driver_amount), 0) FROM payroll_records) as total_payouts,
+        (SELECT COUNT(*) FROM trips WHERE status = 'ongoing') as active_trips_count,
+        (SELECT COUNT(*) FROM orders WHERE status = 'received') as pending_orders_count,
+        (SELECT COUNT(*) FROM drivers d WHERE d.status = 'active' AND d.id NOT IN (SELECT driver_id FROM trips WHERE status = 'ongoing' AND driver_id IS NOT NULL)) as available_drivers_count,
+        (SELECT COALESCE(SUM(net_amount), 0) FROM monthly_statements WHERE status IN ('draft', 'pending_verification', 'pending', 'verified')) as open_statements_amount
+    `);
 
+    const row = (res.rows && res.rows[0]) || {};
     return {
-      totalOrders: parseInt(ordersRes.rows[0].count, 10),
-      totalTrips: parseInt(tripsRes.rows[0].count, 10),
-      activeDrivers: parseInt(driversRes.rows[0].count, 10),
-      activeCompanies: parseInt(companiesRes.rows[0].count, 10),
-      totalRevenue: parseFloat(payrollRes.rows[0].total_revenue),
-      totalDriverPayouts: parseFloat(payrollRes.rows[0].total_payouts),
-      activeTripsCount: parseInt(activeTripsRes.rows[0].count, 10),
-      pendingOrdersCount: parseInt(pendingOrdersRes.rows[0].count, 10),
-      availableDriversCount: parseInt(availableDriversRes.rows[0].count, 10),
-      openStatementsAmount: parseFloat(openStatementsRes.rows[0].open_statements_amount),
+      totalOrders: parseInt(row.total_orders, 10) || 0,
+      totalTrips: parseInt(row.total_trips, 10) || 0,
+      activeDrivers: parseInt(row.active_drivers, 10) || 0,
+      activeCompanies: parseInt(row.active_companies, 10) || 0,
+      totalRevenue: parseFloat(row.total_revenue) || 0,
+      totalDriverPayouts: parseFloat(row.total_payouts) || 0,
+      activeTripsCount: parseInt(row.active_trips_count, 10) || 0,
+      pendingOrdersCount: parseInt(row.pending_orders_count, 10) || 0,
+      availableDriversCount: parseInt(row.available_drivers_count, 10) || 0,
+      openStatementsAmount: parseFloat(row.open_statements_amount) || 0,
     };
   }
 

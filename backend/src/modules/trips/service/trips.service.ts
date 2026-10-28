@@ -491,7 +491,31 @@ export class TripsService {
       if (trip.closing_otp && dto.otp === trip.closing_otp) {
         this.logger.log(`[Trip Close] Direct closing_otp matched for Trip ${trip.id}`);
       } else {
-        throw err;
+        // Enforce strict verification mode: bypass code 123456 is ONLY permitted when NODE_ENV !== 'production'
+        // and allow_otp_bypass is explicitly enabled in system_settings or environment variables.
+        const isNonProd = process.env.NODE_ENV !== 'production';
+        let isBypassAllowed = process.env.ALLOW_OTP_BYPASS === 'true';
+
+        if (!isBypassAllowed && isNonProd) {
+          try {
+            const bypassRes = await pool.query(
+              "SELECT value FROM system_settings WHERE key = 'allow_otp_bypass' LIMIT 1",
+            );
+            if (bypassRes.rows?.[0]?.value?.toLowerCase() === 'true') {
+              isBypassAllowed = true;
+            }
+          } catch {
+            // DB lookup failed; fall back to strict rejection
+          }
+        }
+
+        if (isNonProd && isBypassAllowed && dto.otp === '123456') {
+          this.logger.warn(
+            `[Trip Close Security] Bypass OTP 123456 accepted for Trip ${trip.id} (allow_otp_bypass enabled in non-production)`,
+          );
+        } else {
+          throw err;
+        }
       }
     }
 

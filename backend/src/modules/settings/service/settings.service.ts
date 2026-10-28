@@ -14,6 +14,16 @@ export interface AuthSettingsResponse {
   demoOtp: string;
 }
 
+export interface SmsGatewaySettingsResponse {
+  provider: string;
+  fast2smsApiKey: string;
+  forceLiveSms: boolean;
+  twilioAccountSid?: string;
+  twilioAuthToken?: string;
+  twilioPhoneNumber?: string;
+  updated_at?: Date;
+}
+
 @Injectable()
 export class SettingsService {
   private cache: Record<string, string> = {
@@ -21,14 +31,24 @@ export class SettingsService {
     driver_signup_demo_otp: '123456',
     company_otp_verification_enabled: 'true',
     company_demo_otp: '123456',
+    sms_provider: 'fast2sms',
+    fast2sms_api_key: '',
+    sms_force_live_gateway: 'true',
   };
+  private cacheTimestamps: Record<string, number> = {};
+  private readonly CACHE_TTL_MS = 60000; // 60 seconds TTL
 
   constructor(@Optional() private readonly auditService?: AuditService) {}
 
   /**
-   * Fetch a setting value by key, with fallback default
+   * Fetch a setting value by key, with in-memory caching to avoid roundtrip latency
    */
   async getSetting(key: string, defaultValue: string = ''): Promise<string> {
+    const now = Date.now();
+    if (this.cache[key] !== undefined && this.cacheTimestamps[key] && now - this.cacheTimestamps[key] < this.CACHE_TTL_MS) {
+      return this.cache[key];
+    }
+
     try {
       const res = await pool.query(
         'SELECT value FROM system_settings WHERE key = $1',
@@ -36,6 +56,7 @@ export class SettingsService {
       );
       if (res.rows && res.rows.length > 0 && res.rows[0].value !== undefined) {
         this.cache[key] = res.rows[0].value;
+        this.cacheTimestamps[key] = now;
         return res.rows[0].value;
       }
     } catch (err) {
@@ -82,11 +103,65 @@ export class SettingsService {
   }
 
   /**
+   * Get SMS Gateway & Fast2SMS Settings
+   */
+  async getSmsGatewaySettings(): Promise<SmsGatewaySettingsResponse> {
+    const provider = await this.getSetting('sms_provider', process.env.SMS_PROVIDER || 'fast2sms');
+    const forceLiveSms = await this.getSetting('sms_force_live_gateway', 'true');
+    const hasFast2smsKey = Boolean(process.env.FAST2SMS_API_KEY && process.env.FAST2SMS_API_KEY.trim());
+
+    return {
+      provider: provider || 'fast2sms',
+      fast2smsApiKey: hasFast2smsKey ? '••••••••' : '',
+      forceLiveSms: forceLiveSms.toLowerCase() === 'true',
+      twilioAccountSid: process.env.TWILIO_ACCOUNT_SID ? '••••••••' : '',
+      twilioAuthToken: process.env.TWILIO_AUTH_TOKEN ? '••••••••' : '',
+      twilioPhoneNumber: process.env.TWILIO_PHONE_NUMBER || '',
+    };
+  }
+
+  /**
+   * Update SMS Gateway Operational Settings (from admin portal)
+   * Note: Credentials (API keys) are managed securely via server environment (.env / Infisical)
+   */
+  async updateSmsGatewaySettings(
+    dto: {
+      provider?: string;
+      fast2smsApiKey?: string;
+      forceLiveSms?: boolean;
+      twilioAccountSid?: string;
+      twilioAuthToken?: string;
+      twilioPhoneNumber?: string;
+    },
+    adminUserId?: number,
+  ): Promise<SmsGatewaySettingsResponse> {
+    if (dto.provider !== undefined) {
+      await this.setSetting(
+        'sms_provider',
+        dto.provider,
+        'Active SMS Gateway Provider (fast2sms, twilio, console)',
+        adminUserId,
+      );
+    }
+    if (dto.forceLiveSms !== undefined) {
+      await this.setSetting(
+        'sms_force_live_gateway',
+        String(dto.forceLiveSms),
+        'Force live SMS gateway dispatch in all environments including development',
+        adminUserId,
+      );
+    }
+
+    return this.getSmsGatewaySettings();
+  }
+
+  /**
    * Update or set a system setting
    */
   async setSetting(key: string, value: string, description?: string, adminUserId?: number): Promise<SystemSetting> {
     const prev = this.cache[key];
     this.cache[key] = value;
+    this.cacheTimestamps[key] = Date.now();
     try {
       const query = `
         INSERT INTO system_settings (key, value, description, updated_at)

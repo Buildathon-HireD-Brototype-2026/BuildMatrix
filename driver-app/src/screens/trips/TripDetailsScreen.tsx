@@ -2141,18 +2141,36 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                 </Pressable>
               </View>
 
-              {/* Demo / Testing Hint */}
+              {/* Render ONLY in local dev builds when explicitly enabled via env */}
+              {__DEV__ && process.env.EXPO_PUBLIC_SHOW_DEBUG_OTP === "true" && (
+                <View
+                  style={[
+                    styles.demoOtpHintBox,
+                    {
+                      backgroundColor: isDark ? "rgba(79, 70, 229, 0.15)" : "#EEF2FF",
+                      borderColor: theme.primary,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.demoOtpHintText, { color: theme.primary }]}>
+                    [DEV ONLY] Fallback OTP: 123456
+                  </Text>
+                </View>
+              )}
+
+              {/* Official PRD Workflow Instruction */}
               <View
                 style={[
-                  styles.demoOtpHintBox,
+                  styles.otpInstructionBox,
                   {
-                    backgroundColor: isDark ? "rgba(79, 70, 229, 0.15)" : "#EEF2FF",
-                    borderColor: theme.primary,
+                    backgroundColor: isDark ? "rgba(79, 70, 229, 0.10)" : "#F0F4FF",
+                    borderColor: isDark ? "rgba(79, 70, 229, 0.3)" : "#C7D2FE",
                   },
                 ]}
               >
-                <Text style={[styles.demoOtpHintText, { color: theme.primary }]}>
-                  💡 Demo / Test Verification OTP: <Text style={{ fontWeight: "800" }}>123456</Text>
+                <Text style={styles.otpInstructionIcon}>🔐</Text>
+                <Text style={[styles.otpInstructionText, { color: theme.textSecondary }]}>
+                  Please ask the destination client/partner for the 6-digit delivery closing code shown on their portal tracking screen.
                 </Text>
               </View>
 
@@ -2169,7 +2187,7 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
                       color: theme.textPrimary,
                     },
                   ]}
-                  placeholder="123456"
+                  placeholder="• • • • • •"
                   placeholderTextColor={theme.textSecondary || "#94A3B8"}
                   value={closeOtp}
                   onChangeText={setCloseOtp}
@@ -3429,6 +3447,24 @@ const styles = StyleSheet.create({
   demoOtpHintText: {
     fontSize: 12,
     fontWeight: "600",
+  },
+  otpInstructionBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  otpInstructionIcon: {
+    fontSize: 16,
+  },
+  otpInstructionText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "500",
   },
   otpInputWrap: {
     gap: 8,

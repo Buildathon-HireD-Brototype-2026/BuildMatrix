@@ -53,6 +53,22 @@ export class AuthApi {
     }
     return res as AdminUser;
   }
+
+  /**
+   * Retrieve platform public authentication settings (Strict vs Bypass Mode)
+   * Endpoint: GET /api/v1/public/auth-settings
+   */
+  async getPublicAuthSettings(): Promise<{ strictMode: boolean; bypassMode: boolean }> {
+    try {
+      const res = await apiClient.get<ApiResponse<{ strictMode: boolean; bypassMode: boolean }> | { strictMode: boolean; bypassMode: boolean }>('/public/auth-settings');
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as { strictMode: boolean; bypassMode: boolean };
+    } catch {
+      return { strictMode: true, bypassMode: false };
+    }
+  }
 }
 
 export const authApi = new AuthApi();

@@ -19,6 +19,24 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRateLimited, setIsRateLimited] = useState(false);
   const [retryCountdown, setRetryCountdown] = useState<number | null>(null);
+  const [isBypassMode, setIsBypassMode] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    authApi
+      .getPublicAuthSettings()
+      .then((settings) => {
+        if (mounted) {
+          setIsBypassMode(settings.bypassMode === true);
+        }
+      })
+      .catch(() => {
+        if (mounted) setIsBypassMode(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Clear general error when user interacts with inputs
   const clearAuthError = () => {
@@ -203,21 +221,23 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           : 'Sign in to Command Center'}
       </Button>
 
-      {/* Quick Demo Credentials Autofill */}
-      <button
-        type="button"
-        disabled={retryCountdown !== null && retryCountdown > 0}
-        onClick={() => {
-          setEmail('admin1@hired.com');
-          setPassword('password123');
-          setFieldErrors({});
-          setGeneralError(null);
-        }}
-        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-dashed border-primary/35 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-medium transition-all duration-150 cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <span className="material-symbols-outlined text-[16px]">bolt</span>
-        <span>Fill Demo Credentials (admin1@hired.com)</span>
-      </button>
+      {/* Quick Demo Credentials Autofill - only visible in Bypass Mode, hidden in Strict Mode */}
+      {isBypassMode && (
+        <button
+          type="button"
+          disabled={retryCountdown !== null && retryCountdown > 0}
+          onClick={() => {
+            setEmail('admin1@hired.com');
+            setPassword('password123');
+            setFieldErrors({});
+            setGeneralError(null);
+          }}
+          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-dashed border-primary/35 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-medium transition-all duration-150 cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <span className="material-symbols-outlined text-[16px]">bolt</span>
+          <span>Fill Demo Credentials (admin1@hired.com)</span>
+        </button>
+      )}
     </form>
   );
 };

@@ -11,11 +11,12 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useTheme } from "../../context/ThemeContext";
+import { useForgotPasswordStore } from "../../store/forgot-password.store";
 import { resetPassword, forgotPassword } from "../../services/auth.service";
 import {
   forgotPasswordSchema,
@@ -36,19 +37,26 @@ export default function ForgotPasswordResetScreen() {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const {
-    phone: phoneParam,
-    bypass: bypassParam,
-    demoOtp: demoOtpParam,
-  } = useLocalSearchParams<{ phone?: string; bypass?: string; demoOtp?: string }>();
+  // Read phone and bypass info securely from in-memory Zustand store
+  // (Prevents sensitive data like phone or OTP from appearing in URL query parameters)
+  const storePhone = useForgotPasswordStore((state) => state.phone);
+  const storeBypass = useForgotPasswordStore((state) => state.isBypassActive);
+  const storeDemoOtp = useForgotPasswordStore((state) => state.demoOtp);
 
-  const phone = phoneParam || "";
-  // Bypass info forwarded from the phone screen's API response
-  const isBypassActive = bypassParam === "true";
-  const demoOtp = (demoOtpParam || "").trim() || "123456";
+  const phone = storePhone || "";
+  const isBypassActive = storeBypass;
+  const demoOtp = (storeDemoOtp || "").trim() || "123456";
+
+  // Redirect back if user lands here directly without submitting phone first
+  useEffect(() => {
+    if (!storePhone) {
+      router.replace("/forgot-password-phone");
+    }
+  }, [storePhone]);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(30);
   const [serverError, setServerError] = useState("");
   const [serverSuccess, setServerSuccess] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -62,6 +70,15 @@ export default function ForgotPasswordResetScreen() {
   const newPasswordInputRef = useRef<TextInput>(null);
   const confirmPasswordInputRef = useRef<TextInput>(null);
   const scrollViewRef = useRef<ScrollView>(null);
+
+  // Resend countdown timer (30s delay)
+  useEffect(() => {
+    if (timerSeconds <= 0) return;
+    const interval = setInterval(() => {
+      setTimerSeconds((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timerSeconds]);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -126,6 +143,7 @@ export default function ForgotPasswordResetScreen() {
       });
 
       setServerSuccess("Password reset successfully! Redirecting to login...");
+      useForgotPasswordStore.getState().reset();
 
       // Redirect to login after a brief delay
       setTimeout(() => {
@@ -154,7 +172,7 @@ export default function ForgotPasswordResetScreen() {
   };
 
   const handleResendOtp = async () => {
-    if (isResending) return;
+    if (isResending || timerSeconds > 0) return;
     if (serverError) setServerError("");
 
     setIsResending(true);
@@ -162,9 +180,10 @@ export default function ForgotPasswordResetScreen() {
       await forgotPassword(phone);
       setServerError("");
       setServerSuccess("OTP resent successfully.");
+      setTimerSeconds(30);
       setTimeout(() => {
-        if (serverSuccess) setServerSuccess("");
-      }, 3000);
+        setServerSuccess((prev) => (prev === "OTP resent successfully." ? "" : prev));
+      }, 4000);
     } catch (error: any) {
       const resData = error?.response?.data;
       const rawMsg = resData?.message || resData?.error?.message;
@@ -366,15 +385,21 @@ export default function ForgotPasswordResetScreen() {
                   <Text style={[styles.resendText, { color: theme.textSecondary }]}>
                     {"Didn't receive the OTP? "}
                   </Text>
-                  <Pressable
-                    onPress={handleResendOtp}
-                    disabled={isResending || isLoading}
-                    hitSlop={6}
-                  >
-                    <Text style={[styles.resendLink, { color: theme.primary }]}>
-                      {isResending ? "Resending..." : "Resend OTP"}
+                  {timerSeconds > 0 ? (
+                    <Text style={[styles.resendTimerText, { color: theme.textMuted }]}>
+                      Resend in {timerSeconds}s
                     </Text>
-                  </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={handleResendOtp}
+                      disabled={isResending || isLoading}
+                      hitSlop={6}
+                    >
+                      <Text style={[styles.resendLink, { color: theme.primary }]}>
+                        {isResending ? "Resending..." : "Resend OTP"}
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
               </View>
 
@@ -725,6 +750,10 @@ const styles = StyleSheet.create({
   resendLink: {
     fontSize: 12,
     fontWeight: "700",
+  },
+  resendTimerText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   successContainer: {
     paddingVertical: 10,

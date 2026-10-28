@@ -14,7 +14,7 @@ const extractHostFromUri = (uri: string | null | undefined): string | null => {
   return host;
 };
 
-const isPrivateLanHost = (host: string): boolean => {
+export const isPrivateLanHost = (host: string): boolean => {
   if (!host) return false;
   if (host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0") return true;
   if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
@@ -23,7 +23,7 @@ const isPrivateLanHost = (host: string): boolean => {
   return false;
 };
 
-const extractHostFromUrl = (url: string): string | null => {
+export const extractHostFromUrl = (url: string): string | null => {
   try {
     const match = url.match(/^https?:\/\/([^:/]+)/i);
     return match ? match[1] : null;
@@ -50,21 +50,26 @@ const resolveApiBaseUrl = (): string => {
 
   // 1. Running on Web / Browser
   if (Platform.OS === "web") {
-    if (envUrl) {
-      const sanitized = envUrl.replace("0.0.0.0", "localhost");
-      if (typeof window !== "undefined" && window.location?.hostname) {
-        const hostname = window.location.hostname;
-        if (hostname && hostname !== "0.0.0.0" && hostname !== "localhost" && hostname !== "127.0.0.1") {
-          return sanitized.replace(/localhost|127\.0\.0\.1/, hostname);
-        }
-      }
-      return sanitized;
-    }
     if (typeof window !== "undefined" && window.location?.hostname) {
       const hostname = window.location.hostname;
+      // If browser is open at localhost or 127.0.0.1, always target localhost:5000 to prevent stale LAN IP timeouts
+      if (hostname === "localhost" || hostname === "127.0.0.1") {
+        return "http://localhost:5000/api/v1";
+      }
+      // If web is opened on a remote / LAN IP (e.g. from a phone browser), point to the same server host
       if (hostname && hostname !== "0.0.0.0") {
+        if (envUrl) {
+          const envHost = extractHostFromUrl(envUrl);
+          if (envHost && !isPrivateLanHost(envHost)) {
+            return envUrl; // Live production URL
+          }
+        }
         return `http://${hostname}:5000/api/v1`;
       }
+    }
+
+    if (envUrl) {
+      return envUrl.replace("0.0.0.0", "localhost");
     }
     return typeof __DEV__ !== "undefined" && !__DEV__
       ? DEFAULT_PRODUCTION_API_URL
