@@ -5,7 +5,7 @@ import { Company, CompanyDocument } from '../model/companies.model';
 @Injectable()
 export class CompaniesRepository {
   async findAll(status?: string, search?: string): Promise<Company[]> {
-    let query = 'SELECT * FROM companies WHERE 1=1';
+    let query = 'SELECT *, COALESCE(platform_share_percent, company_share_percent, 70.00) AS platform_share_percent, COALESCE(company_share_percent, platform_share_percent, 70.00) AS company_share_percent FROM companies WHERE 1=1';
     const values: any[] = [];
     let idx = 1;
 
@@ -41,9 +41,10 @@ export class CompaniesRepository {
   }
 
   async create(data: Partial<Company>): Promise<Company> {
+    const platformShare = data.platform_share_percent ?? data.company_share_percent ?? 70.00;
     const query = `
-      INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      INSERT INTO companies (name, contact_name, email, phone, address, driver_share_percent, company_share_percent, platform_share_percent, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       RETURNING *
     `;
     const values = [
@@ -53,7 +54,8 @@ export class CompaniesRepository {
       data.phone || null,
       data.address || null,
       data.driver_share_percent ?? 30.00,
-      data.company_share_percent ?? 70.00,
+      data.company_share_percent ?? platformShare,
+      platformShare,
       data.status || 'onboarding',
     ];
     const res = await pool.query<Company>(query, values);
@@ -63,7 +65,7 @@ export class CompaniesRepository {
   async updateSplit(id: number, driverShare: number, companyShare: number): Promise<Company | null> {
     const query = `
       UPDATE companies
-      SET driver_share_percent = $1, company_share_percent = $2, updated_at = NOW()
+      SET driver_share_percent = $1, company_share_percent = $2, platform_share_percent = $2, updated_at = NOW()
       WHERE id = $3
       RETURNING *
     `;
@@ -104,9 +106,12 @@ export class CompaniesRepository {
       fields.push(`driver_share_percent = $${idx++}`);
       values.push(data.driver_share_percent);
     }
-    if (data.company_share_percent !== undefined) {
+    const platformShare = data.platform_share_percent ?? data.company_share_percent;
+    if (platformShare !== undefined) {
+      fields.push(`platform_share_percent = $${idx++}`);
+      values.push(platformShare);
       fields.push(`company_share_percent = $${idx++}`);
-      values.push(data.company_share_percent);
+      values.push(platformShare);
     }
 
     if (fields.length === 0) {
@@ -136,6 +141,15 @@ export class CompaniesRepository {
     `;
     const res = await pool.query<Company>(query, [id]);
     return res.rows[0] || null;
+  }
+
+  async revokeRefreshTokensByCompanyId(companyId: number): Promise<void> {
+    await pool.query(
+      `UPDATE refresh_tokens 
+       SET revoked = TRUE, updated_at = NOW() 
+       WHERE user_id IN (SELECT id FROM users WHERE company_id = $1)`,
+      [companyId],
+    );
   }
 
   async findDocumentsByCompanyId(companyId: number): Promise<CompanyDocument[]> {
@@ -238,4 +252,36 @@ export class CompaniesRepository {
     const res = await pool.query<CompanyDocument>(query, [companyId, documentId]);
     return res.rows[0] || null;
   }
+
+  async findUserByEmail(email: string): Promise<{ id: number } | null> {
+    const res = await pool.query<{ id: number }>(
+      "SELECT id FROM users WHERE LOWER(TRIM(email)) = $1 AND role IN ('admin', 'partner') LIMIT 1",
+      [email.trim().toLowerCase()],
+    );
+    return res.rows[0] || null;
+  }
+
+  async createPartnerUser(data: {
+    company_id: number;
+    name: string;
+    email: string;
+    phone?: string | null;
+    password_hash: string;
+  }): Promise<{ id: number }> {
+    const query = `
+      INSERT INTO users (company_id, name, email, phone, password_hash, role, status)
+      VALUES ($1, $2, $3, $4, $5, 'partner', 'active')
+      RETURNING id
+    `;
+    const values = [
+      data.company_id,
+      data.name,
+      data.email.trim().toLowerCase(),
+      data.phone || null,
+      data.password_hash,
+    ];
+    const res = await pool.query<{ id: number }>(query, values);
+    return res.rows[0];
+  }
 }
+

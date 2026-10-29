@@ -2,13 +2,16 @@ import { STORAGE_KEYS } from '../utils/constants';
 
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
+  _retry?: boolean;
 }
 
 export class ApiClient {
   private baseUrl: string;
   private inMemoryToken: string | null = null;
+  private isRefreshing = false;
+  private refreshSubscribers: Array<(token: string) => void> = [];
 
-  constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL || '/api/v1') {
+  constructor(baseUrl: string = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/api/v1') {
     this.baseUrl = baseUrl;
   }
 
@@ -17,7 +20,75 @@ export class ApiClient {
   }
 
   getAuthToken(): string | null {
-    return this.inMemoryToken || localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    if (this.inMemoryToken) return this.inMemoryToken;
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    }
+    return null;
+  }
+
+  public handleUnauthorized(): void {
+    this.inMemoryToken = null;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('hired:unauthorized'));
+      const path = window.location.pathname;
+      if (!path.includes('/login')) {
+        const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/auth/login?redirect=${returnUrl}`;
+      }
+    }
+  }
+
+  private onRefreshed(token: string): void {
+    this.refreshSubscribers.forEach((cb) => cb(token));
+    this.refreshSubscribers = [];
+  }
+
+  private addRefreshSubscriber(cb: (token: string) => void): void {
+    this.refreshSubscribers.push(cb);
+  }
+
+  private async refreshAccessToken(): Promise<string> {
+    const refreshToken = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN) : null;
+    const refreshUrl = this.buildUrl('/admin/refresh');
+
+    const res = await fetch(refreshUrl, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Refresh failed with status ${res.status}`);
+    }
+
+    const data = await res.json();
+    const tokenPayload = data && typeof data === 'object' && 'data' in data ? data.data : data;
+    const newAccessToken = tokenPayload?.accessToken;
+    const newRefreshToken = tokenPayload?.refreshToken;
+
+    if (!newAccessToken) {
+      throw new Error('No access token returned from refresh');
+    }
+
+    this.setAuthToken(newAccessToken);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, newAccessToken);
+      if (newRefreshToken) {
+        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
+      }
+    }
+
+    return newAccessToken;
   }
 
   private buildUrl(endpoint: string, params?: Record<string, string | number | boolean | undefined>): string {
@@ -30,9 +101,10 @@ export class ApiClient {
       const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
       fullUrlString = `${normalizedBase}${normalizedEndpoint}`;
     } else {
+      const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'http://localhost';
       const normalizedBase = this.baseUrl.startsWith('/') ? this.baseUrl : `/${this.baseUrl}`;
       const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-      fullUrlString = `${window.location.origin}${normalizedBase.replace(/\/+$/, '')}${normalizedEndpoint}`;
+      fullUrlString = `${origin}${normalizedBase.replace(/\/+$/, '')}${normalizedEndpoint}`;
     }
 
     const url = new URL(fullUrlString);
@@ -78,11 +150,77 @@ export class ApiClient {
     }
 
     if (!response.ok) {
+      const isAuthEndpoint =
+        endpoint.includes('/admin/login') ||
+        endpoint.includes('/admin/refresh') ||
+        endpoint.includes('/admin/logout') ||
+        endpoint.includes('/auth/login');
+
+      // Intercept 401 Unauthorized for authenticated endpoints
+      if (response.status === 401 && !isAuthEndpoint) {
+        if (options._retry) {
+          this.handleUnauthorized();
+          throw new Error('Session expired. Please log in again.');
+        }
+
+        const storedRefreshToken =
+          typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN) : null;
+
+        if (!storedRefreshToken) {
+          this.handleUnauthorized();
+          throw new Error('Session expired. Please log in again.');
+        }
+
+        if (this.isRefreshing) {
+          return new Promise<T>((resolve, reject) => {
+            this.addRefreshSubscriber((newToken: string) => {
+              const retryHeaders = {
+                ...headers,
+                Authorization: `Bearer ${newToken}`,
+              };
+              this.request<T>(endpoint, { ...options, _retry: true, headers: retryHeaders })
+                .then(resolve)
+                .catch(reject);
+            });
+          });
+        }
+
+        this.isRefreshing = true;
+
+        try {
+          const newToken = await this.refreshAccessToken();
+          this.isRefreshing = false;
+          this.onRefreshed(newToken);
+
+          const retryHeaders = {
+            ...headers,
+            Authorization: `Bearer ${newToken}`,
+          };
+          return this.request<T>(endpoint, { ...options, _retry: true, headers: retryHeaders });
+        } catch (refreshErr) {
+          this.isRefreshing = false;
+          this.refreshSubscribers = [];
+          this.handleUnauthorized();
+          throw new Error('Session expired. Please log in again.');
+        }
+      }
+
       const errorData = await response.json().catch(() => null);
 
       let errorMessage = `HTTP Error ${response.status}`;
 
-      if (errorData) {
+      if (response.status === 429) {
+        const rawServerMessage =
+          errorData?.error?.message ||
+          errorData?.message ||
+          (typeof errorData?.error === 'string' ? errorData.error : null);
+
+        if (rawServerMessage && typeof rawServerMessage === 'string' && !rawServerMessage.includes('ThrottlerException')) {
+          errorMessage = rawServerMessage;
+        } else {
+          errorMessage = 'Too many requests. Please wait a moment before trying again.';
+        }
+      } else if (errorData) {
         if (errorData.error && typeof errorData.error === 'object' && errorData.error.message) {
           errorMessage = Array.isArray(errorData.error.message)
             ? errorData.error.message.join(', ')
@@ -96,7 +234,15 @@ export class ApiClient {
         }
       }
 
-      throw new Error(errorMessage);
+      // Security guard: never leak raw NestJS ThrottlerException strings to the UI
+      if (typeof errorMessage === 'string' && errorMessage.includes('ThrottlerException')) {
+        errorMessage = 'Too many requests. Please wait a moment before trying again.';
+      }
+
+      const err: any = new Error(errorMessage);
+      err.status = response.status;
+      err.isRateLimited = response.status === 429;
+      throw err;
     }
 
     if (response.status === 204) {
@@ -156,6 +302,10 @@ export class ApiClient {
     });
 
     if (!response.ok) {
+      if (response.status === 401) {
+        this.handleUnauthorized();
+        throw new Error('Session expired. Please log in again.');
+      }
       const errorData = await response.json().catch(() => null);
       const errorMsg = errorData?.message || `Failed to download file (HTTP ${response.status})`;
       throw new Error(errorMsg);
@@ -184,4 +334,3 @@ export class ApiClient {
 
 export const apiClient = new ApiClient();
 export const api = apiClient;
-

@@ -18,6 +18,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useTheme } from "../../context/ThemeContext";
 import { useAuthStore } from "../../store/auth.store";
+import { useForgotPasswordStore } from "../../store/forgot-password.store";
+import { getDriverAuthSettings } from "../../services/signup.service";
 import {
   loginSchema,
   type LoginFormData,
@@ -40,9 +42,9 @@ export default function LoginScreen() {
   const login = useAuthStore((state) => state.login);
   const isLoading = useAuthStore((state) => state.isLoading);
 
-  const { registered, phone: registeredPhone } = useLocalSearchParams<{
+  const { registered, reset } = useLocalSearchParams<{
     registered?: string;
-    phone?: string;
+    reset?: string;
   }>();
 
   const phoneInputRef = useRef<TextInput>(null);
@@ -55,6 +57,41 @@ export default function LoginScreen() {
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(null);
+  const [isBypassMode, setIsBypassMode] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    getDriverAuthSettings()
+      .then((res) => {
+        if (mounted && res?.data) {
+          // In Strict Mode (otpVerificationEnabled = true), demo fill is hidden (isBypassMode = false)
+          setIsBypassMode(res.data.otpVerificationEnabled === false);
+        }
+      })
+      .catch(() => {
+        if (mounted) setIsBypassMode(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (cooldownSeconds === null || cooldownSeconds <= 0) {
+      if (cooldownSeconds === 0) {
+        setCooldownSeconds(null);
+        setServerError("");
+      }
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev !== null && prev > 1 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [cooldownSeconds]);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -100,14 +137,12 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (registered === "true") {
-      setSuccessMessage("Account created successfully! Please sign in with your password.");
-      if (registeredPhone) {
-        setValue("phone", String(registeredPhone).replace(/\D/g, "").slice(0, 10), {
-          shouldValidate: true,
-        });
-      }
+      setSuccessMessage("Account created successfully! Please enter your phone number and password to sign in.");
     }
-  }, [registered, registeredPhone, setValue]);
+    if (reset === "true") {
+      setSuccessMessage("Password reset successfully! Please log in with your new password.");
+    }
+  }, [registered, reset]);
 
   const handleLogin = async (data: LoginFormData) => {
     Keyboard.dismiss();
@@ -191,8 +226,8 @@ export default function LoginScreen() {
             hideTopActions
           />
 
-            {/* Quick Demo Fill - auto-hidden when keyboard is open */}
-            {!keyboardHeight ? (
+            {/* Quick Demo Fill - auto-hidden when keyboard is open or in Strict Mode */}
+            {isBypassMode && !keyboardHeight ? (
               <Pressable
                 onPress={handleQuickFillDemo}
                 style={({ pressed }) => [
@@ -444,6 +479,26 @@ export default function LoginScreen() {
                 ) : null}
               </View>
 
+              {/* Forgot Password Link */}
+              <View style={styles.forgotPasswordRow}>
+                <Pressable
+                  onPress={() => {
+                    if (phoneValue) {
+                      useForgotPasswordStore.getState().setPhone(phoneValue);
+                    }
+                    router.push("/forgot-password-phone");
+                  }}
+                  disabled={isLoading}
+                  hitSlop={6}
+                >
+                  <Text
+                    style={[styles.forgotPasswordLink, { color: theme.primary }]}
+                  >
+                    Forgot Password?
+                  </Text>
+                </Pressable>
+              </View>
+
               {/* Success Banner */}
               {successMessage ? (
                 <View
@@ -675,6 +730,16 @@ const styles = StyleSheet.create({
   loginButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontWeight: "700",
+  },
+  forgotPasswordRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginTop: -4,
+    marginBottom: -2,
+  },
+  forgotPasswordLink: {
+    fontSize: 13,
     fontWeight: "700",
   },
   signupContainer: {

@@ -2,30 +2,36 @@ import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength, Matches, IsEnum, I
 import { Transform } from 'class-transformer';
 
 export class LoginDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: 'Must be a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   password: string;
 }
 
 export class AdminLoginDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: 'Must be a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   password: string;
 }
 
 export class CompanyLoginDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail({}, { message: 'Must be a valid email address' })
   @IsNotEmpty({ message: 'Email address is required' })
   email: string;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   password: string;
@@ -138,27 +144,71 @@ export class RefreshTokenDto {
   refreshToken?: string;
 }
 
-export class CompanyForgotPasswordDto {
-  @IsEmail({}, { message: 'Please provide a valid email address' })
-  @IsNotEmpty({ message: 'Email address is required' })
-  email: string;
+export class DriverForgotPasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  phone: string;
 }
 
-export class CompanyResetPasswordDto {
-  @IsEmail({}, { message: 'Please provide a valid email address' })
-  @IsNotEmpty({ message: 'Email address is required' })
-  email: string;
+export class DriverResetPasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Phone number is required' })
+  @Matches(/^(\+?\d{1,4}[-.\s]?)?\(?\d{1,4}\)?[-.\s]?\d{1,9}[-.\s]?\d{1,9}$/, {
+    message: 'Must be a valid phone number (10-15 digits)',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  phone: string;
 
   @IsString()
   @IsNotEmpty({ message: 'OTP code is required' })
   @MinLength(6, { message: 'OTP code must be 6 digits' })
   @MaxLength(6, { message: 'OTP code must be 6 digits' })
-  @Matches(/^\d{6}$/, { message: 'OTP code must contain exactly 6 digits' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   otp: string;
 
   @IsString()
   @IsNotEmpty({ message: 'New password is required' })
-  @MinLength(6, { message: 'Password must be at least 6 characters long' })
+  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MaxLength(100, { message: 'New password must not exceed 100 characters' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  newPassword: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Confirm password is required' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  confirmPassword: string;
+}
+
+export class CompanyForgotPasswordDto {
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email address is required' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  email: string;
+}
+
+export class CompanyResetPasswordDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email address is required' })
+  email: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'OTP must be a 6-digit number' })
+  otp?: string;
+
+  @IsOptional()
+  @IsString()
+  token?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'New password is required' })
+  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MaxLength(100, { message: 'New password must not exceed 100 characters' })
   newPassword: string;
 
   @IsString()

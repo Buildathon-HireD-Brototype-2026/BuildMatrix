@@ -10,7 +10,9 @@ import { useZodForm } from '../../../hooks/useZodForm';
 import { forgotPasswordSchema } from '../auth.schema';
 
 export function ForgotPasswordPage() {
-  const { values, errors, setField, validate } = useZodForm(forgotPasswordSchema, { email: '' });
+  const [initialEmail] = useState(() => (typeof window !== 'undefined' ? sessionStorage.getItem('hired_recovery_email') || '' : ''));
+  const { values, errors, setField, validate } = useZodForm(forgotPasswordSchema, { email: initialEmail });
+  const [bypassInfo, setBypassInfo] = useState<{ bypass?: boolean; demoOtp?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
@@ -23,8 +25,23 @@ export function ForgotPasswordPage() {
     if (!data) return;
     setBusy(true);
     try {
-      await authService.forgotPassword(data.email);
+      const res = await authService.forgotPassword(data.email);
       setField('email', data.email);
+      if (res?.bypass) {
+        setBypassInfo(res);
+      } else {
+        setBypassInfo(null);
+      }
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('hired_recovery_email', data.email);
+        sessionStorage.setItem('hired_from_forgot_password', 'true');
+        sessionStorage.setItem('hired_otp_resend_until', String(Date.now() + 60000));
+        if (res?.bypass && res?.demoOtp) {
+          sessionStorage.setItem('hired_bypass_demo_otp', res.demoOtp);
+        } else {
+          sessionStorage.removeItem('hired_bypass_demo_otp');
+        }
+      }
       setSent(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -45,9 +62,23 @@ export function ForgotPasswordPage() {
       {sent ? (
         <>
           <div className="alert success" role="status">
-            If an account exists for this email, you will receive an OTP or reset link. Check your spam folder too.
+            If an account exists for this email, you will receive an OTP or reset link.
           </div>
-          <Link to="/reset-password" state={{ email: values.email }} className="primary-button">
+          {bypassInfo?.bypass && bypassInfo?.demoOtp && (
+            <div className="bypass-info-badge" style={{ margin: '12px 0', padding: '10px 14px', background: '#ebf8ff', border: '1px solid #bee3f8', borderRadius: '8px', fontSize: '13px', color: '#2b6cb0' }}>
+              <span>Bypass Mode Active: Use demo OTP <strong>{bypassInfo.demoOtp}</strong> to reset password.</span>
+            </div>
+          )}
+          <Link
+            to="/reset-password"
+            state={{
+              email: values.email,
+              fromForgotPassword: true,
+              demoOtp: bypassInfo?.demoOtp,
+              bypass: bypassInfo?.bypass,
+            }}
+            className="primary-button"
+          >
             Continue to reset password
           </Link>
           <button type="button" className="text-button" onClick={() => setSent(false)}>
@@ -80,11 +111,6 @@ export function ForgotPasswordPage() {
             {busy ? 'Sending request…' : 'Send reset instructions'}
           </Button>
         </form>
-      )}
-      {!sent && (
-        <Link to="/reset-password" state={{ email: values.email }} className="back-link">
-          Already have an OTP or reset token?
-        </Link>
       )}
       <Link to="/login" className="back-link">
         <ArrowLeft size={16} aria-hidden="true" />

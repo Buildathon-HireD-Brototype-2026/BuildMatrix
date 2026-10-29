@@ -4,6 +4,7 @@ export interface JwtPayload {
   phone?: string | null;
   role: 'admin' | 'partner' | 'driver';
   company_id?: number | null;
+  kyc_status?: string | null;
 }
 
 export interface AuthResponse {
@@ -17,5 +18,6 @@ export interface AuthResponse {
     role: string;
     status: string;
     company_id?: number | null;
+    kyc_status?: string | null;
   };
 }

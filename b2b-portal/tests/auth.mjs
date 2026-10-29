@@ -53,7 +53,7 @@ try {
   assert.equal(forgotPasswordSchema.safeParse({ email: '' }).success, false);
   assert.equal(forgotPasswordSchema.safeParse({ email: `${'x'.repeat(255)}@example.com` }).success, false);
 
-  const reset = { email: '  company@example.com ', verificationMethod: 'otp', verificationCode: ' 012345 ', newPassword: ' Password with spaces ', confirmPassword: ' Password with spaces ' };
+  const reset = { email: '  company@example.com ', verificationMethod: 'otp', verificationCode: ' 012345 ', newPassword: ' Password123! with spaces ', confirmPassword: ' Password123! with spaces ' };
   let resets = 0;
   for (const method of ['otp', 'token']) {
     const verificationCode = method === 'otp' ? '012345' : 'opaque-reset-token';
@@ -76,6 +76,8 @@ try {
     { verificationCode: 'a'.repeat(2049) }, { verificationMethod: 'unknown' },
     { newPassword: '1234567', confirmPassword: '1234567' }, { newPassword: ' '.repeat(8), confirmPassword: ' '.repeat(8) },
     { newPassword: 'a'.repeat(101), confirmPassword: 'a'.repeat(101) }, { confirmPassword: 'mismatch' },
+    { newPassword: 'NoNumberOrSpecial!', confirmPassword: 'NoNumberOrSpecial!' },
+    { newPassword: 'NoSpecial123', confirmPassword: 'NoSpecial123' },
   ]) {
     assert.equal(resetPasswordSchema.safeParse({ ...reset, ...invalid }).success, false);
     await assert.rejects(() => authService.resetPassword({ ...reset, ...invalid }));
@@ -89,6 +91,43 @@ try {
   assert.equal(errorMessage({ isAxiosError: true, response: { status: 401, data: { error: { message: 'Invalid credentials' } } } }), 'Invalid credentials');
   assert.match(errorMessage({ isAxiosError: true }), /Unable to reach/);
   assert.match(errorMessage({ isAxiosError: true, response: { status: 500 } }), /temporarily unavailable/);
+
+  // Test getAuthSettings in bypass mode and fallback handling
+  api.defaults.adapter = async config => {
+    assert.equal(config.url, '/company/auth-settings');
+    return {
+      config,
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      data: { success: true, data: { otpVerificationEnabled: false, demoOtp: '123456', bypassMode: true, bypass: true } },
+    };
+  };
+  const bypassSettings = await authService.getAuthSettings();
+  assert.equal(bypassSettings.otpVerificationEnabled, false);
+  assert.equal(bypassSettings.bypassMode, true);
+  assert.equal(bypassSettings.demoOtp, '123456');
+
+  // Test getAuthSettings fallback to public auth-settings if company endpoint returns error
+  api.defaults.adapter = async config => {
+    if (config.url === '/company/auth-settings') {
+      throw new Error('Not found');
+    }
+    if (config.url === '/public/auth-settings') {
+      return {
+        config,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        data: { success: true, data: { strictMode: false, bypassMode: true } },
+      };
+    }
+    throw new Error('Unexpected URL');
+  };
+  const fallbackSettings = await authService.getAuthSettings();
+  assert.equal(fallbackSettings.bypassMode, true);
+  assert.equal(fallbackSettings.otpVerificationEnabled, false);
+
   console.log('PASS: Zod validation, login, logout, forgot/reset contracts, OTP and token payloads, invalid submissions blocked, error handling.');
 } finally {
   await server.close();

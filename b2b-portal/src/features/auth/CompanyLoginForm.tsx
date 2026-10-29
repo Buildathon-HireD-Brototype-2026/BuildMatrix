@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Mail, Zap } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
 import { Field } from '../../components/ui/Field';
 import { Button } from '../../components/common/Button';
 import { useAuth } from './hooks/useAuth';
+import { authApi } from './services/authApi';
 import { errorMessage } from '../../utils/errors';
 import { PasswordField } from '../../components/common/PasswordField';
 import { useZodForm } from '../../hooks/useZodForm';
@@ -14,6 +15,51 @@ export function CompanyLoginForm() {
   const { values, errors, setField, validate } = useZodForm(loginSchema, { email: '', password: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [isBypassMode, setIsBypassMode] = useState(
+    Boolean(
+      import.meta.env.VITE_AUTH_BYPASS_MODE === 'true' ||
+      import.meta.env.VITE_BYPASS_MODE === 'true' ||
+      (import.meta.env.DEV && import.meta.env.VITE_AUTH_STRICT_MODE !== 'true')
+    )
+  );
+
+  useEffect(() => {
+    let mounted = true;
+
+    const isDev = import.meta.env.DEV;
+    const isEnvBypass =
+      import.meta.env.VITE_AUTH_BYPASS_MODE === 'true' ||
+      import.meta.env.VITE_BYPASS_MODE === 'true';
+    const isStrictForced =
+      import.meta.env.VITE_AUTH_STRICT_MODE === 'true' ||
+      import.meta.env.VITE_STRICT_MODE === 'true';
+
+    authApi
+      .getAuthSettings()
+      .then((settings) => {
+        if (mounted) {
+          const isBypass =
+            settings.otpVerificationEnabled === false ||
+            settings.bypassMode === true ||
+            settings.bypass === true;
+
+          if (settings.strictMode === true && settings.otpVerificationEnabled === true && !isEnvBypass && !isDev) {
+            setIsBypassMode(false);
+          } else {
+            setIsBypassMode(Boolean(isBypass || isEnvBypass || (isDev && !isStrictForced)));
+          }
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setIsBypassMode(Boolean(isEnvBypass || (isDev && !isStrictForced)));
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -21,6 +67,7 @@ export function CompanyLoginForm() {
     setError('');
     const credentials = validate(event.currentTarget);
     if (!credentials) return;
+    credentials.email = credentials.email.trim();
     setBusy(true);
     try {
       await login(credentials);
@@ -31,9 +78,9 @@ export function CompanyLoginForm() {
     }
   }
 
-  const fillDemo = (email: string) => {
+  const fillDemo = (email = 'partner@apexlogistics.com', password = 'Password@123') => {
     setField('email', email);
-    setField('password', 'password123');
+    setField('password', password);
     setError('');
   };
 
@@ -48,9 +95,15 @@ export function CompanyLoginForm() {
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="company@gmail.com"
+        placeholder="name@company.com"
         value={values.email}
-        onChange={(e) => setField('email', e.target.value)}
+        onChange={(e) => {
+          setField('email', e.target.value);
+          if (error) setError('');
+        }}
+        onFocus={() => {
+          if (error) setError('');
+        }}
         error={errors.email}
         required
         disabled={busy}
@@ -61,7 +114,13 @@ export function CompanyLoginForm() {
         autoComplete="current-password"
         placeholder="Enter your password"
         value={values.password}
-        onChange={(e) => setField('password', e.target.value)}
+        onChange={(e) => {
+          setField('password', e.target.value);
+          if (error) setError('');
+        }}
+        onFocus={() => {
+          if (error) setError('');
+        }}
         error={errors.password}
         required
         disabled={busy}
@@ -69,34 +128,37 @@ export function CompanyLoginForm() {
       <div className="form-links">
         <Link to="/forgot-password">Forgot password?</Link>
       </div>
-      <Button type="submit" busy={busy}>
-        {busy ? 'Signing in…' : 'Sign in to Company Portal'}
-        {!busy && <ArrowRight size={18} aria-hidden="true" />}
+      <Button type="submit" busy={busy} aria-label={busy ? 'Signing in…' : 'Sign in to Company Portal'}>
+        {busy ? 'Signing in…' : 'Sign In'}
+        {!busy && <ArrowRight size={17} aria-hidden="true" />}
       </Button>
 
-      {/* Quick Demo Credentials Autofill like Admin Portal */}
-      <div className="demo-credentials-container" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '2px' }}>
-        <button
-          type="button"
-          onClick={() => fillDemo('partner@apexlogistics.com')}
-          className="demo-credentials-btn"
-        >
-          <Zap size={15} style={{ flexShrink: 0 }} />
-          <span>Fill Demo Credentials (partner@apexlogistics.com)</span>
-        </button>
+      {isBypassMode && (
+        <div className="demo-credentials-card">
+          <div className="demo-credentials-header">
+            <span className="demo-badge">Demo Mode Active</span>
+            <span className="demo-hint">One-click partner credentials:</span>
+          </div>
 
-        <div className="demo-credentials-alt">
-          <span>Or demo as:</span>
           <button
             type="button"
-            onClick={() => fillDemo('partner@starimports.com')}
+            onClick={() => fillDemo('partner@apexlogistics.com', 'Password@123')}
+            className="demo-fill-card-btn"
+            title="Autofill Apex Logistics demo credentials"
           >
-            Star Imports (partner@starimports.com)
+            <div className="demo-fill-btn-left">
+              <span className="demo-fill-bolt" aria-hidden="true">⚡</span>
+              <div className="demo-fill-texts">
+                <span className="demo-fill-title">Apex Logistics (Corporate Partner)</span>
+                <span className="demo-fill-sub">
+                  <code>partner@apexlogistics.com</code> • <code>Password@123</code>
+                </span>
+              </div>
+            </div>
+            <span className="demo-fill-action">Auto-fill →</span>
           </button>
         </div>
-      </div>
-
-      <p className="form-note">Use the email and password registered with your company.</p>
+      )}
     </form>
   );
 }

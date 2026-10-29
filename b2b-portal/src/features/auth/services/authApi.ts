@@ -1,6 +1,6 @@
 import { api, setAccessToken } from '../../../services/api';
 import { storage, STORAGE_KEYS } from '../../../services/storage';
-import type { ApiResponse, CompanyUser, Credentials, ResetPasswordRequest, Session } from '../types';
+import type { ApiResponse, CompanyUser, Credentials, ForgotPasswordResponse, ResetPasswordRequest, Session } from '../types';
 import { forgotPasswordSchema, loginSchema, resetPasswordSchema, type ResetPasswordValues } from '../auth.schema';
 
 export class AuthApi {
@@ -50,9 +50,10 @@ export class AuthApi {
    * Request password reset instructions.
    * Endpoint: POST /api/v1/company/forgot-password
    */
-  async forgotPassword(email: string): Promise<void> {
-    const { data } = await api.post<ApiResponse<null>>('/company/forgot-password', forgotPasswordSchema.parse({ email }));
+  async forgotPassword(email: string): Promise<ForgotPasswordResponse | undefined> {
+    const { data } = await api.post<ApiResponse<ForgotPasswordResponse>>('/company/forgot-password', forgotPasswordSchema.parse({ email }));
     if (data?.success !== true) throw new Error('Unable to request password reset instructions. Please try again.');
+    return data?.data || undefined;
   }
 
   /**
@@ -61,14 +62,18 @@ export class AuthApi {
    */
   async resetPassword(values: ResetPasswordValues): Promise<void> {
     const validated = resetPasswordSchema.parse(values);
-    const payload: ResetPasswordRequest = {
+    const payload: ResetPasswordRequest & { otp?: string; token?: string } = {
       email: validated.email,
+      ...(validated.verificationMethod === 'otp'
+        ? { otp: validated.verificationCode }
+        : { token: validated.verificationCode }),
       newPassword: validated.newPassword,
       confirmPassword: validated.confirmPassword,
-      ...(validated.verificationMethod === 'otp' ? { otp: validated.verificationCode } : { token: validated.verificationCode }),
     };
     const { data } = await api.post<ApiResponse<null>>('/company/reset-password', payload);
-    if (data?.success !== true) throw new Error('Unable to reset your password. Please try again.');
+    if (data?.success !== true) {
+      throw new Error((data as any)?.message || 'Unable to reset your password. Please try again.');
+    }
   }
 
   /**
@@ -93,6 +98,59 @@ export class AuthApi {
       throw new Error('Unable to fetch company profile.');
     }
     return data.data;
+  }
+
+  /**
+   * Retrieve company auth settings (Strict Mode vs Bypass Mode).
+   * Endpoint: GET /api/v1/company/auth-settings with fallback to /public/auth-settings
+   */
+  async getAuthSettings(): Promise<{
+    otpVerificationEnabled: boolean;
+    demoOtp?: string;
+    bypassMode?: boolean;
+    bypass?: boolean;
+    strictMode?: boolean;
+  }> {
+    try {
+      const { data } = await api.get<ApiResponse<{
+        otpVerificationEnabled: boolean;
+        demoOtp?: string;
+        bypassMode?: boolean;
+        bypass?: boolean;
+        strictMode?: boolean;
+      }>>('/company/auth-settings');
+      if (data?.data) {
+        const isBypass = data.data.bypassMode ?? !data.data.otpVerificationEnabled;
+        return {
+          otpVerificationEnabled: data.data.otpVerificationEnabled,
+          demoOtp: data.data.demoOtp,
+          bypassMode: isBypass,
+          bypass: data.data.bypass ?? isBypass,
+          strictMode: data.data.strictMode ?? data.data.otpVerificationEnabled,
+        };
+      }
+      return { otpVerificationEnabled: true, bypassMode: false, bypass: false, strictMode: true };
+    } catch {
+      // Fallback: try public platform auth settings
+      try {
+        const { data: pubData } = await api.get<ApiResponse<{
+          strictMode?: boolean;
+          bypassMode?: boolean;
+        }>>('/public/auth-settings');
+        if (pubData?.data) {
+          const isBypass = Boolean(pubData.data.bypassMode);
+          return {
+            otpVerificationEnabled: !isBypass,
+            bypassMode: isBypass,
+            bypass: isBypass,
+            strictMode: !isBypass,
+          };
+        }
+      } catch {
+        // network error / offline
+      }
+      return { otpVerificationEnabled: true, bypassMode: false, bypass: false, strictMode: true };
+    }
   }
 }
 

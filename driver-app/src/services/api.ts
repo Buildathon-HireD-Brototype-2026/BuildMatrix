@@ -4,7 +4,7 @@ import axios, {
 } from "axios";
 
 import { Platform } from "react-native";
-import { API_BASE_URL } from "../constants/config";
+import { API_BASE_URL, isPrivateLanHost } from "../constants/config";
 import { storage } from "../utils/storage";
 import { refreshAccessToken } from "./token.service";
 
@@ -40,6 +40,24 @@ api.interceptors.request.use(
     // Sanitize baseURL to prevent 0.0.0.0 (non-routable destination)
     if (config.baseURL && config.baseURL.includes("0.0.0.0")) {
       config.baseURL = config.baseURL.replace("0.0.0.0", "localhost");
+    }
+
+    // On Web, ensure baseURL dynamically aligns with the active browser host to prevent stale LAN IP timeouts
+    if (config.baseURL && Platform.OS === "web" && typeof window !== "undefined" && window.location?.hostname) {
+      const hostname = window.location.hostname;
+      if (hostname === "localhost" || hostname === "127.0.0.1") {
+        const hostMatch = config.baseURL.match(/https?:\/\/([^:/]+)/i);
+        const currentHost = hostMatch ? hostMatch[1] : "";
+        if (currentHost && currentHost !== "localhost" && currentHost !== "127.0.0.1" && isPrivateLanHost(currentHost)) {
+          config.baseURL = config.baseURL.replace(/https?:\/\/([^:/]+)/i, "http://localhost");
+        }
+      } else if (hostname && hostname !== "0.0.0.0") {
+        const hostMatch = config.baseURL.match(/https?:\/\/([^:/]+)/i);
+        const currentHost = hostMatch ? hostMatch[1] : "";
+        if (currentHost && currentHost !== hostname && isPrivateLanHost(currentHost)) {
+          config.baseURL = config.baseURL.replace(/https?:\/\/([^:/]+)/i, `http://${hostname}`);
+        }
+      }
     }
 
     console.log(`🌐 [Driver App API] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
@@ -83,7 +101,9 @@ api.interceptors.response.use(
       requestUrl.includes("/driver/verify-otp") ||
       requestUrl.includes("/driver/register") ||
       requestUrl.includes("/driver/auth-settings") ||
-      requestUrl.includes("/driver/check-phone");
+      requestUrl.includes("/driver/check-phone") ||
+      requestUrl.includes("/driver/forgot-password") ||
+      requestUrl.includes("/driver/reset-password");
 
     // Only handle 401 for authenticated session requests (not login/register/auth endpoints)
     if (
@@ -91,6 +111,31 @@ api.interceptors.response.use(
       originalRequest?._retry ||
       isAuthEndpoint
     ) {
+      if (error.response?.status === 401 && originalRequest?._retry && !isAuthEndpoint) {
+        if (onAuthFailed) {
+          await onAuthFailed();
+        }
+      }
+
+      if (error.response?.status === 429) {
+        const resData = error.response.data as any;
+        const serverMessage = resData?.error?.message || resData?.message;
+        const cleanMessage =
+          serverMessage && typeof serverMessage === 'string' && !serverMessage.includes('ThrottlerException')
+            ? serverMessage
+            : 'Too many requests. Please wait a moment before trying again.';
+
+        error.message = cleanMessage;
+        (error as any).isRateLimited = true;
+        if (resData && typeof resData === 'object') {
+          if (resData.error && typeof resData.error === 'object') {
+            resData.error.message = cleanMessage;
+          } else {
+            resData.message = cleanMessage;
+          }
+        }
+      }
+
       return Promise.reject(error);
     }
 

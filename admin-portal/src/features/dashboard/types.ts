@@ -13,15 +13,24 @@ export interface KpiMetric {
 }
 
 export interface OrderDistribution {
-  pendingCount: number;
-  pendingPercent: number;
-  scheduledCount: number;
-  scheduledPercent: number;
-  inProgressCount: number;
-  inProgressPercent: number;
-  completedCount: number;
-  completedPercent: number;
+  receivedCount: number;
+  receivedPercent: number;
+  acceptedCount: number;
+  acceptedPercent: number;
+  rejectedCount: number;
+  rejectedPercent: number;
+  cancelledCount: number;
+  cancelledPercent: number;
   totalOrders: number;
+  // Backward compatibility aliases
+  pendingCount?: number;
+  pendingPercent?: number;
+  scheduledCount?: number;
+  scheduledPercent?: number;
+  inProgressCount?: number;
+  inProgressPercent?: number;
+  completedCount?: number;
+  completedPercent?: number;
 }
 
 export interface TripStatusSummaryItem {
@@ -36,11 +45,26 @@ export interface ActivityEvent {
   id: string;
   title: string;
   description: string;
+  fullDescription?: string;
   timeAgo: string;
+  timestamp?: number;
   icon: string;
   iconBgClass: string;
   iconColorClass: string;
   metaHighlight?: string;
+  metaBadgeVariant?: 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'neutral';
+  linkTo?: string;
+  actionLabel?: string;
+  category?: 'statement' | 'trip' | 'order' | 'driver' | 'company' | string;
+  companyName?: string;
+  referenceNumber?: string;
+  actor?: string;
+  routeDetails?: string;
+  status?: string;
+  amount?: number;
+  previousValue?: any;
+  newValue?: any;
+  metadata?: Record<string, any>;
 }
 
 export interface DashboardData {
@@ -51,3 +75,5 @@ export interface DashboardData {
   activeTrips: Trip[];
   recentActivities: ActivityEvent[];
 }
+
+export type { AdminDashboardData } from './services/dashboardApi';

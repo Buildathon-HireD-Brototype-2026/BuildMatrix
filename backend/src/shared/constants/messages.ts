@@ -39,6 +39,8 @@ export abstract class Messages {
     DOCUMENT_REJECTION_REASON_REQUIRED: 'A rejection reason (notes) is required when rejecting a document.',
     SUBMITTED_FOR_REVIEW: 'Company compliance documents submitted for review successfully',
     VERIFIED: 'Company verified successfully',
+    BLOCKED: 'Company account blocked/suspended successfully',
+    ALLOWED: 'Company account allowed/activated successfully',
   });
 
   public static readonly VALIDATION = Object.freeze({
@@ -72,6 +74,13 @@ export abstract class Messages {
     ALREADY_COMPLETED: 'Trip has already been completed',
     EXPENSE_LOGGED: 'Trip expense recorded successfully',
     DRIVER_ASSIGNED: 'Driver assigned successfully',
+    DRIVER_REASSIGNED: 'Driver reassigned successfully',
+    AMOUNT_UPDATED: 'Trip amount updated successfully',
+    ETA_UPDATED: 'Trip ETA updated successfully',
+    CANNOT_REASSIGN_ONGOING: 'Driver reassignment is not allowed once the trip has started unless explicitly supported by business rules.',
+    CANNOT_UPDATE_COMPLETED_AMOUNT: 'Cannot update trip amount. The trip has already been closed and finalized.',
+    EXPENSES_REQUIRED_BEFORE_CLOSE: 'Trip expenses must be logged or confirmed before closing the trip.',
+    EXPENSE_REIMBURSED: 'Expense reimbursed to driver wallet successfully',
   });
 
   public static readonly ORDERS = Object.freeze({
@@ -121,12 +130,14 @@ export abstract class ErrorCodes {
   public static readonly OTP_EXPIRED = 'OTP_EXPIRED';
   public static readonly MAX_ATTEMPTS_EXCEEDED = 'MAX_ATTEMPTS_EXCEEDED';
   public static readonly OTP_MAX_ATTEMPTS_EXCEEDED = 'OTP_MAX_ATTEMPTS_EXCEEDED';
+  public static readonly RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED';
   public static readonly BAD_REQUEST = 'BAD_REQUEST';
   public static readonly CONFLICT = 'CONFLICT';
   public static readonly DRIVER_PHONE_EXISTS = 'DRIVER_PHONE_EXISTS';
   public static readonly COMPANY_EMAIL_EXISTS = 'COMPANY_EMAIL_EXISTS';
   public static readonly SAME_ADMIN_VERIFICATION_DENIED = 'SAME_ADMIN_VERIFICATION_DENIED';
   public static readonly TRIP_ALREADY_COMPLETED = 'TRIP_ALREADY_COMPLETED';
+  public static readonly TRIP_ALREADY_STARTED = 'TRIP_ALREADY_STARTED';
   public static readonly INSUFFICIENT_WALLETS = 'INSUFFICIENT_WALLETS';
   public static readonly VALIDATION_ERROR = 'VALIDATION_ERROR';
   public static readonly INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR';
@@ -138,6 +149,10 @@ export abstract class ErrorCodes {
   public static readonly STORAGE_FAILURE = 'STORAGE_FAILURE';
   public static readonly DOCUMENT_ACCESS_DENIED = 'DOCUMENT_ACCESS_DENIED';
   public static readonly COMPANY_NOT_VERIFIED = 'COMPANY_NOT_VERIFIED';
+  public static readonly COMPANY_SUSPENDED = 'COMPANY_SUSPENDED';
+  public static readonly COMPANY_INACTIVE = 'COMPANY_INACTIVE';
+  public static readonly EXPENSES_REQUIRED_BEFORE_CLOSE = 'EXPENSES_REQUIRED_BEFORE_CLOSE';
+  public static readonly ALREADY_REIMBURSED = 'ALREADY_REIMBURSED';
 }
 
 // Aliases for backward compatibility across modules

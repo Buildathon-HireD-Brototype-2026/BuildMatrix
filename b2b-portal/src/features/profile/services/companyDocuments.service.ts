@@ -16,7 +16,7 @@ export const companyDocumentsService = {
       const { data } = await api.get<ApiResponse<CompanyDocument[]>>('/company/documents', { signal });
       return data?.data || [];
     } catch (err: any) {
-      if (companyId) {
+      if (companyId && err?.response?.status === 404) {
         const { data } = await api.get<ApiResponse<CompanyDocument[]>>(`/companies/${companyId}/documents`, { signal });
         return data?.data || [];
       }
@@ -46,7 +46,7 @@ export const companyDocumentsService = {
       const { data } = await api.post<ApiResponse<CompanyDocument>>('/company/documents', formData, { headers });
       return data.data;
     } catch (err: any) {
-      if (companyId) {
+      if (companyId && err?.response?.status === 404) {
         const { data } = await api.post<ApiResponse<CompanyDocument>>(`/companies/${companyId}/documents`, formData, { headers });
         return data.data;
       }
@@ -61,7 +61,7 @@ export const companyDocumentsService = {
     try {
       await api.delete(`/company/documents/${documentId}`);
     } catch (err: any) {
-      if (companyId) {
+      if (companyId && err?.response?.status === 404) {
         await api.delete(`/companies/${companyId}/documents/${documentId}`);
         return;
       }
@@ -77,7 +77,7 @@ export const companyDocumentsService = {
     try {
       response = await api.get(`/company/documents/${documentId}/download`, { responseType: 'blob' });
     } catch (err: any) {
-      if (companyId) {
+      if (companyId && err?.response?.status === 404) {
         response = await api.get(`/companies/${companyId}/documents/${documentId}/download`, { responseType: 'blob' });
       } else {
         throw err;
@@ -109,7 +109,7 @@ export const companyDocumentsService = {
       const { data } = await api.post<ApiResponse<CompanyProfile>>('/company/submit-review');
       return data.data;
     } catch (err: any) {
-      if (companyId) {
+      if (companyId && err?.response?.status === 404) {
         const { data } = await api.post<ApiResponse<CompanyProfile>>(`/companies/${companyId}/submit-review`);
         return data.data;
       }

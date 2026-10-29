@@ -1,6 +1,6 @@
-# HireD Architecture & System Design
+# 🏗️ HireD Architecture & System Design Specification
 
-This document details the software architecture, NestJS modular monolith backend design, frontend folder structures, layer boundaries, and API response message handling rules for the HireD Transportation Management System (TMS).
+This document details the software architecture, NestJS modular monolith backend design, frontend folder structures, layer boundaries, and API response message handling rules for the **HireD Transportation Management System (TMS)**.
 
 ---
 
@@ -8,9 +8,10 @@ This document details the software architecture, NestJS modular monolith backend
 
 - [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
 - [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
-- [Database Schema Documentation](../docs/database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
-- [Entity-Relationship (ER) Diagram](../docs/er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
-- [Naming Conventions Document](../docs/naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
+- [Database Schema Documentation](database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
+- [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
+- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
+- [RESTful API Documentation](api-documentation.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/api-documentation.md))
 
 ---
 
@@ -18,119 +19,134 @@ This document details the software architecture, NestJS modular monolith backend
 
 HireD is composed of four distinct application surfaces working over a single central SQL database (PostgreSQL):
 
-```
-+-------------------+      +-------------------+      +-------------------+
-|  Admin Web Portal |      | B2B Partner Portal|      |  Driver Mobile App|
-|   (React / Vite)  |      |   (React / Vite)  |      |   (React Native)  |
-+---------+---------+      +---------+---------+      +---------+---------+
-          |                          |                          |
-          +--------------------------+--------------------------+
-                                     | REST API (JSON / JWT)
-                                     v
-                  +--------------------------------------+
-                  |      Backend Modular Monolith        |
-                  |          (NestJS + TypeScript)       |
-                  +------------------+-------------------+
-                                     | SQL Pool
-                                     v
-                  +--------------------------------------+
-                  |        PostgreSQL Database           |
-                  +--------------------------------------+
+```text
+┌─────────────────────────┐      ┌─────────────────────────┐      ┌─────────────────────────┐
+│     Admin Web Portal    │      │    B2B Partner Portal   │      │    Driver Mobile App    │
+│  React 19 + Vite 8 + CSS│      │  React 19 + Vite 8 + CSS│      │ React Native + Expo 57  │
+│       (Port 5173)       │      │       (Port 5174)       │      │       (Port 8081)       │
+└────────────┬────────────┘      └────────────┬────────────┘      └────────────┬────────────┘
+             │                                │                                │
+             └────────────────────────────────┼────────────────────────────────┘
+                                              │ REST API (JSON / Bearer JWT)
+                                              ▼
+                             ┌───────────────────────────────────┐
+                             │      HireD Backend API Monolith   │
+                             │       (NestJS 10 + TypeScript)    │
+                             │              Port 5000            │
+                             └─────────────────┬─────────────────┘
+                                               │ SQL Pool (pg)
+                                               ▼
+                             ┌───────────────────────────────────┐
+                             │       PostgreSQL 14+ Database     │
+                             │       (Neon Serverless / Local)   │
+                             │      + In-Memory SQL Fallback     │
+                             └───────────────────────────────────┘
 ```
 
 ---
 
 ## 2. Modular Monolith Backend Architecture (NestJS)
 
-The backend repository (`backend/`) is structured as a **Modular Monolith** using **NestJS**. Every business domain resides in an isolated NestJS module inside `backend/src/modules/`.
+The backend repository (`backend/`) is structured as a **Modular Monolith** using **NestJS 10**. Every business domain resides in an isolated NestJS module inside `backend/src/modules/`:
 
 ```text
 backend/src/
 ├── main.ts                             # NestJS application bootstrap & global pipe config
-├── app.module.ts                       # Root application module
-├── config/                             # Database pool config, JWT config, environment validation
-├── shared/                             # Shared middleware, guards, filters, interceptors, constants
-│   ├── constants/                      # Centralized Message Variable definitions
-│   │   └── messages.ts                 # MESSAGES & ERROR_CODES variables
-│   ├── database/                       # PostgreSQL pool configuration, migrations & seeders
-│   ├── filters/                        # Global NestJS Exception Filters (HttpExceptionFilter)
-│   ├── interceptors/                   # Global NestJS Response Interceptors (TransformInterceptor)
+├── app.module.ts                       # Root application module registering domain modules
+├── config/                             # App, database pool, JWT & mailer configs
+├── shared/                             # Cross-cutting infrastructure
+│   ├── constants/                      # Centralized Message & Route constants (messages.ts)
+│   ├── database/                       # PostgreSQL pool, 16 SQL migrations & seeders
+│   │   ├── migrations/                 # Incremental schema scripts (001 - 016)
+│   │   ├── seeders/                    # Initial demo seeder (seed.ts)
+│   │   └── pool.ts                     # pg Pool with automated in-memory fallback
+│   ├── filters/                        # Global HttpExceptionFilter
+│   ├── interceptors/                   # Global TransformInterceptor (uniform JSON envelope)
 │   ├── guards/                         # JwtAuthGuard, RolesGuard (RBAC)
-│   └── utils/                          # Password hashing, token generators, OTP helpers
-└── modules/                            # NestJS Feature Modules (@Module)
-    ├── auth/                           # AuthModule (Login, JWT, Registration)
-    ├── users/                          # UsersModule (User profiles & company linkage)
-    ├── companies/                      # CompaniesModule (B2B Partner config & revenue splits)
-    ├── otps/                           # OtpsModule (OTP generation, attempt tracking & verification)
-    ├── orders/                         # OrdersModule (Order intake, accept/reject workflows)
-    ├── trips/                          # TripsModule (Trip lifecycle & OTP close verification)
-    ├── drivers/                        # DriversModule (Driver onboarding & document verification)
-    ├── expenses/                       # ExpensesModule (Trip expense logging)
-    ├── payroll/                        # PayrollModule (Atomic driver payout calculations)
-    ├── wallet/                         # WalletModule (Driver wallet balances & transactions)
-    ├── invoices/                       # InvoicesModule (Monthly statement & 2-person sign-off)
-    └── reports/                        # ReportsModule (Admin analytics & metrics)
+│   ├── mail/                           # Nodemailer SMTP email service
+│   ├── storage/                        # Cloudflare R2 / AWS S3 presigned URL service
+│   └── utils/                          # Password hashing, token generators, reference codes
+└── modules/                            # 15 Domain Feature Modules
+    ├── auth/                           # IAM (Login, JWT, Refresh Token Rotation, Registration)
+    ├── users/                          # User profiles & company linkage
+    ├── companies/                      # B2B Partner config, compliance documents & split ratios
+    ├── otps/                           # Dynamic OTP generation, verification & rate throttling
+    ├── orders/                         # Order intake, accept/reject & cancellation workflows
+    ├── trips/                          # Trip lifecycle, immutable snapshots & OTP verification
+    ├── drivers/                        # Driver onboarding, 5-step KYC review & availability
+    ├── expenses/                       # Operational trip expenses (toll, parking, fuel)
+    ├── payroll/                        # Driver payout calculations & settlement records
+    ├── wallet/                         # Driver digital wallet balances & ledger transactions
+    ├── invoices/                       # Monthly statement consolidation & dual-admin sign-off
+    ├── reports/                        # Admin analytics & executive fleet metrics
+    ├── geo/                            # Indian Postal PIN code cache & Places autocomplete proxy
+    ├── settings/                       # Dynamic driver OTP bypass toggle & platform config
+    └── health/                         # Service health check & diagnostics endpoint
 ```
 
 ### Module Layering Structure (NestJS Standards)
-Each NestJS feature module follows standard dependency injection layering:
-- `*.module.ts`: `@Module()` decorator declaring controllers, providers, and imports.
-- `*.controller.ts`: `@Controller()` mapping HTTP routes (`@Get`, `@Post`, `@Put`, `@Delete`), receiving DTO bodies, and invoking services.
-- `*.service.ts`: `@Injectable()` domain business logic, atomic SQL transactions, and exception throwing.
-- `*.repository.ts`: SQL query execution and database abstraction layer.
-- `dto/*.dto.ts`: Request payload Data Transfer Objects with `class-validator` decorators.
+Each NestJS feature module adheres to strict architectural layering:
+- `*.module.ts`: `@Module()` declaring controllers, providers, and imports.
+- `*.controller.ts`: `@Controller()` mapping HTTP routes, validating DTO request bodies, and orchestrating responses.
+- `*.service.ts`: `@Injectable()` domain business logic, atomic SQL transactions, and domain exception throwing.
+- `*.repository.ts`: SQL query execution and database abstraction layer using parameterized queries.
+- `routes/*.routes.ts`: Centralized route path constants.
+- `validation/*.dto.ts`: Request payload Data Transfer Objects with `class-validator` decorators.
 
 ---
 
 ## 3. Frontend Applications Architecture & Folder Structures
 
-The frontend services consist of two web management platforms (**Admin Portal** & **B2B Partner Portal**) and a mobile application (**Driver Mobile App**).
-
 ### 3.1 Web Portals Architecture (`admin-portal/` & `b2b-portal/`)
 
-Both web platforms utilize a unified React + Vite + TypeScript architecture organized by feature domains.
+Both web platforms utilize a clean feature-sliced architecture built with **React 19**, **Vite 8**, and **TypeScript**:
 
 ```text
 admin-portal/ (or b2b-portal/)
 └── src/
-    ├── assets/             # Branding assets, icons, global styles
+    ├── assets/             # Branding assets, icons, global design tokens
     ├── components/         # Shared & atomic UI components
-    │   ├── common/         # Buttons, Input fields, Modals, DataTables, Badges
-    │   ├── layout/         # Header, Navigation Sidebar, PageContainer
+    │   ├── common/         # Buttons, Input fields, Badges, Modals, Pagination
+    │   ├── layout/         # Shell layout, Sidebar navigation, Header
     │   └── ui/             # Core design system primitives
-    ├── features/           # Domain feature components & views
-    │   ├── orders/         # OrdersInbox, CreateOrderForm, OrderDetailModal
-    │   ├── trips/          # TripTrackingTable, ReassignDriverModal
-    │   ├── drivers/        # DriverDirectory, DocumentReviewModal (Admin)
-    │   ├── billing/        # InvoiceVerification, MonthlyStatementViewer
-    │   └── reports/        # AnalyticsDashboard, ExportButtons
-    ├── context/            # React Contexts (AuthContext, ThemeContext)
-    ├── hooks/              # Custom React hooks (useAuth, useOrders, useTrips)
-    ├── pages/              # Top-level view routes
-    ├── services/           # REST API client integration
+    ├── features/           # Domain feature slices
+    │   ├── auth/           # Login, Session store, Password reset
+    │   ├── companies/      # B2B partner management, document review, split ratios
+    │   ├── drivers/        # Driver directory, KYC inspection queue & dossier modal
+    │   ├── orders/         # Order creation wizard, orders table, detail modal
+    │   ├── trips/          # Active trip monitoring, photo verification, milestone logs
+    │   ├── invoices/       # Monthly corporate billing & dual-admin verification
+    │   └── settings/       # Driver OTP bypass toggles & demo OTP settings
+    ├── routes/             # Route registry (`routes.tsx`) with protected role-based guards
+    ├── services/           # Centralized HTTP API client (`apiClient.ts` / `api.ts`)
     ├── types/              # Domain interfaces & TypeScript definitions
     └── utils/              # Formatters (currency, date, status helpers)
 ```
 
----
-
 ### 3.2 Driver Mobile App Architecture (`driver-app/`)
 
-The Driver App is built using **React Native + Expo**, structured around navigation stacks, native device hardware integrations (Camera, Location, Secure Storage), and offline-ready mobile workflows.
+The Driver App is built using **React Native 0.86** and **Expo SDK 57**, structured around Expo Router file-system navigation:
 
 ```text
 driver-app/
-├── assets/                 # App icons, splash screens, custom fonts
-├── src/
-    ├── constants/          # App constants (Colors, Theme, Config, API_ENDPOINTS)
-    ├── navigation/         # React Navigation stack setup
-    ├── screens/            # Mobile Screen Views (auth, onboarding, home, trips, expenses, wallet)
+├── app/                    # Expo Router Navigation
+│   ├── (auth)/             # Authentication group (login, phone signup, OTP verify)
+│   ├── (main)/             # Protected tab layout
+│   │   ├── _layout.tsx     # Bottom tab bar (Home, Trips, Calendar, Wallet, Profile)
+│   │   ├── index.tsx       # Shift duty dashboard
+│   │   ├── trips.tsx       # Assigned & ongoing dispatches
+│   │   ├── calendar.tsx    # Monthly driver availability calendar
+│   │   ├── wallet.tsx      # Digital wallet balance & transactions
+│   │   └── profile.tsx     # Driver profile & KYC compliance status
+│   ├── trip/[id].tsx       # Trip detail view (milestones, route, selfies, OTP modal)
+│   └── _layout.tsx         # Root stack router with theme provider & notification listeners
+└── src/
     ├── components/         # Mobile UI components & camera overlays
-    ├── services/           # Native device & API services (SecureStore, Camera, Location)
-    ├── store/              # Mobile State Management (AuthContext, TripContext, WalletContext)
-    ├── hooks/              # Custom mobile hooks
-    ├── types/              # TypeScript definitions
-    └── utils/              # Helper utilities
+    ├── constants/          # Theme palettes, typography tokens, endpoint configs
+    ├── hooks/              # Custom mobile hooks (useTheme, useDuty)
+    ├── services/           # Network & device APIs (SecureStore, Camera, Push notifications)
+    ├── store/              # Zustand state stores (auth.store, duty.store)
+    └── types/              # Domain TypeScript interfaces
 ```
 
 ---
@@ -138,84 +154,44 @@ driver-app/
 ## 4. Core Business Workflows
 
 ### 4.1 Trip Close & Atomic Driver Payout Transaction
-When a driver submits the closing 6-digit OTP code:
+When a driver submits the closing 6-digit OTP code (`POST /api/v1/trips/:id/close`):
 
-```
-[Driver App] -> POST /api/v1/trips/:id/close { otp: "123456" }
-    |
-    v
-[TripsController] -> Validate OTP matching trip.close_otp & status == 'ongoing'
-    |
-    v
-[TripsService (NestJS DB Transaction)]
-    |--> 1. Lock trip row & update status to 'completed', set end_time = NOW()
-    |--> 2. Fetch Company payout rate (driver_share_percent, e.g., 30.00%)
-    |--> 3. Calculate:
-    |           driver_amount = trip_amount * (driver_share_percent / 100)
-    |           company_amount = trip_amount - driver_amount
-    |--> 4. Insert into `payroll_records` (applied_rate = 30.00%, status = 'credited')
-    |--> 5. Fetch/Lock Driver Wallet & Update balance += driver_amount
-    |--> 6. Insert into `wallet_transactions` (type = 'credit', amount = driver_amount)
-    |
-    v
-[Response] 200 OK -> Wallet updated instantly with message variable response
+```text
+[Driver App] ──► POST /api/v1/trips/:id/close { otp: "123456" }
+                       │
+                       ▼
+[TripsController] ──► Validate OTP matching trip.closing_otp & status == 'ongoing'
+                       │
+                       ▼
+[TripsService (NestJS SQL Transaction)]
+   ├── 1. Lock trip row & update status to 'completed', set end_time = NOW()
+   ├── 2. Fetch snapshotted company payout rate (driver_share_percent, e.g. 30.00%)
+   ├── 3. Calculate:
+   │         driver_amount = trip_amount * (driver_share_percent / 100)
+   │         company_amount = trip_amount - driver_amount
+   ├── 4. Insert into `payroll_records` (applied_rate = 30.00%, payout_status = 'credited')
+   ├── 5. Lock driver's wallet & increment balance += driver_amount
+   └── 6. Insert into `wallet_transactions` (type = 'credit', amount = driver_amount)
+                       │
+                       ▼
+[Response] 200 OK ──► Wallet updated instantly with message variable response
 ```
 
 ### 4.2 Two-Person Invoice Verification Workflow
 For month-end B2B company statements:
-1. **Creation**: Admin 1 generates a monthly statement (`POST /api/v1/invoices/generate`). Status becomes `draft`.
-2. **First Verification**: Admin 1 approves the statement (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 1). Status remains `pending_second_verification`.
-3. **Second Verification**: Admin 2 (must be a different user ID from Admin 1) approves (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 2). Status transitions to `verified` / `published`.
-4. **Partner Access**: The B2B Partner can now view and download the statement in the B2B Portal.
-
-### 4.3 Order-to-Trip Dynamic Lifecycle & Execution Workflow
-
-The end-to-end operational dispatching and trip execution follows a lean, non-blocking pipeline:
-
-```text
-Order Created (B2B Partner / Admin) [orders: 'received']
-    |
-    v
-Order Accepted (POST /orders/:id/accept)
-    |--> Order transitions to 'accepted'
-    |--> Automatically generates Trip record
-    |      * If driver_id provided: status = 'assigned'
-    |      * If driver_id omitted: status = 'unassigned' (enters dynamic dispatch pool)
-    |
-    v
-Dynamic Driver Assignment & Reassignment (PATCH /trips/:id/assign)
-    |--> Admin assigns available driver or reassigns at any time before trip completion
-    |
-    v
-Driver Direct Visibility (Driver Mobile App: GET /trips or GET /driver/trips)
-    |--> No driver accept/reject barrier; trip surfaces directly in "Active Dispatch"
-    |
-    v
-Trip Start with Biometric Selfie (POST /trips/:id/start)
-    |--> Submits start_selfie_url, records start_time, transitions status to 'ongoing'
-    |
-    v
-Operational Expenses Logging (/expenses)
-    |--> Driver logs tolls, parking, or fuel receipts tied to trip_id
-    |
-    v
-Trip Completion via OTP & Closure Selfie (POST /trips/:id/close)
-    |--> Customer provides 6-digit closing OTP verified via OtpsService
-    |--> Driver captures closure_selfie_url
-    |--> Status transitions to 'completed', triggering atomic driver payout (Section 4.1)
-```
+1. **Creation**: Admin 1 consolidates closed trips for a billing month (`POST /api/v1/invoices/consolidate`). Status becomes `draft`.
+2. **First Verification**: Admin 1 approves the statement (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 1). Status transitions to `pending_verification`.
+3. **Second Verification**: Admin 2 (must have a distinct user ID from Admin 1) approves (`POST /api/v1/invoices/:id/verify`). Record created in `statement_verifications` (Verifier 2). Status transitions to `verified`.
+4. **Publishing**: Finance Admin publishes the verified statement (`POST /api/v1/invoices/:id/publish`). Status transitions to `published`.
+5. **Partner Access**: The B2B Partner can now view and download the statement in the B2B Portal.
 
 ---
 
-## 5. Centralized Success & Error Message Handling (Variable-Based Strategy)
+## 5. Centralized Success & Error Message Handling
 
-### Rule & Architecture Standard
 **Success and error message strings must NEVER be hardcoded as raw literals inside controllers or services.**
 
-All messages are stored in strongly-typed constant variables in [`backend/src/shared/constants/messages.ts`](../backend/src/shared/constants/messages.ts) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/src/shared/constants/messages.ts)). Developers **only call/reference variable names**.
-
-### Message Variable Definition Structure
-Messages are grouped logically into namespaces (`AUTH`, `USERS`, `COMPANIES`, `DRIVERS`, `ORDERS`, `TRIPS`, `WALLET`, `INVOICES`, `VALIDATION`):
+All messages are stored in strongly-typed constant variables in `backend/src/shared/constants/messages.ts`:
 
 ```typescript
 export const ERROR_CODES = {
@@ -230,48 +206,26 @@ export const MESSAGES = {
   },
   INVOICES: {
     SAME_ADMIN_VERIFICATION_DENIED: 'Second verification must be performed by a different admin user.',
-  }
+  },
 } as const;
-```
-
-### Code Implementation Pattern
-
-```typescript
-// NestJS Service Method using message variables only
-@Injectable()
-export class TripsService {
-  async closeTrip(tripId: number, otp: string) {
-    const trip = await this.tripsRepo.findById(tripId);
-
-    if (trip.close_otp !== otp) {
-      // Calling variable reference only!
-      throw new BadRequestException({
-        code: ERROR_CODES.INVALID_OTP,
-        message: MESSAGES.TRIPS.INVALID_OTP,
-      });
-    }
-
-    // Execute atomic completion...
-    return {
-      message: MESSAGES.TRIPS.CLOSED_SUCCESSFULLY,
-      tripId,
-    };
-  }
-}
 ```
 
 ---
 
 ## 6. Standard API Response Envelopes
 
-All API endpoints return JSON conforming to standard envelope formats.
+All API endpoints return JSON conforming to standard envelope formats:
 
 ### Success Response Envelope:
 ```json
 {
   "success": true,
-  "data": { ... },
-  "message": "Trip closed successfully with 6-digit OTP verification."
+  "message": "Trip closed successfully with 6-digit OTP verification.",
+  "data": {
+    "trip_id": 101,
+    "status": "completed",
+    "driver_share_amount": 1500.00
+  }
 }
 ```
 

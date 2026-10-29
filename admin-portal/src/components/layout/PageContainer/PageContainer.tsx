@@ -9,13 +9,13 @@ export interface PageContainerProps {
 export const PageContainer: React.FC<PageContainerProps> = ({
   children,
   className = '',
-  maxWidthClass = 'max-w-[1240px]',
+  maxWidthClass = 'w-full max-w-full',
 }) => {
   return (
     <div
-      className={`w-full min-h-screen bg-background py-4 px-3.5 sm:py-6 sm:px-6 lg:py-8 lg:px-10 flex flex-col items-center min-w-0 ${className}`}
+      className={`w-full min-h-[calc(100vh-4rem)] bg-background py-4 px-3 sm:py-6 sm:px-6 lg:py-6 lg:px-8 flex flex-col items-center min-w-0 ${className}`}
     >
-      <div className={`w-full ${maxWidthClass} flex flex-col gap-5 sm:gap-8 min-w-0`}>
+      <div className={`w-full ${maxWidthClass} flex flex-col gap-4 sm:gap-6 min-w-0`}>
         {children}
       </div>
     </div>

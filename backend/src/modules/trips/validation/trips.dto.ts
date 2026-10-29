@@ -1,4 +1,5 @@
-import { IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Length, Min } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Length, Min } from 'class-validator';
 
 export class CreateTripDto {
   @IsInt()
@@ -36,6 +37,42 @@ export class AssignDriverDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  allow_ongoing_reassignment?: boolean;
+
+  @IsOptional()
+  @IsString()
+  reassignment_reason?: string;
+}
+
+export class UpdateTripAmountDto {
+  @IsNumber()
+  @Min(0)
+  trip_amount: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class UpdateTripEtaDto {
+  @ApiPropertyOptional({ description: 'Estimated arrival time (ISO 8601 string)', example: '2026-10-26T14:30:00Z' })
+  @IsOptional()
+  @IsDateString()
+  eta?: string;
+
+  @ApiPropertyOptional({ description: 'Estimated transit duration in minutes', example: 45 })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  estimated_duration_minutes?: number;
+
+  @ApiPropertyOptional({ description: 'Optional dispatcher notes or override reason', example: 'Heavy traffic detour on NH-66' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class StartTripDto {
@@ -53,4 +90,9 @@ export class CloseTripDto {
   @IsOptional()
   @IsString()
   closure_selfie_url?: string;
+
+  @ApiPropertyOptional({ description: 'Driver confirms either expenses entered or zero expenses occurred' })
+  @IsOptional()
+  @IsBoolean()
+  expenses_confirmed?: boolean;
 }
