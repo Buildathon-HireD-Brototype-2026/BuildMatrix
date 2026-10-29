@@ -231,7 +231,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title="Create Manual Order"
-      subtitle="Book a transport order on behalf of an enterprise client (Phone / WhatsApp request)."
+      subtitle="Book a transport order on behalf of an enterprise client (Admin Booking)."
       maxWidth="3xl"
       footer={
         <div className="flex items-center justify-end gap-3 w-full">
@@ -631,7 +631,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               id="manual-order-notes"
               rows={3}
               maxLength={1000}
-              placeholder="Special customer notes, fragile cargo requirements, or WhatsApp booking reference…"
+              placeholder="Special customer notes, fragile cargo requirements, or manual booking reference…"
               value={values.notes}
               onChange={(e) => setField('notes', e.target.value)}
               className="w-full p-3 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-none"

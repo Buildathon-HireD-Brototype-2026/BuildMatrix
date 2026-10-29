@@ -371,29 +371,35 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'route',
       header: 'Route (Pickup → Drop)',
-      headerClassName: 'min-w-[200px]',
-      className: 'min-w-[200px]',
+      headerClassName: 'w-[280px] min-w-[220px] max-w-[320px]',
+      className: 'w-[280px] min-w-[220px] max-w-[320px]',
       render: (order) => {
         const durationText = formatDuration(order.estimated_duration_minutes);
         return (
-          <div className="space-y-0.5 py-0.5">
+          <div className="space-y-1 py-0.5 max-w-[320px]">
             {/* Pickup */}
-            <div className="flex items-center gap-1.5 text-xs text-on-surface">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              <span className="truncate font-medium text-[12px]" title={order.pickup_location}>
+            <div className="flex items-start gap-1.5 text-xs text-on-surface">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 mt-1" />
+              <span
+                className="font-medium text-[12px] leading-snug line-clamp-2 break-words"
+                title={order.pickup_location}
+              >
                 {order.pickup_location}
               </span>
             </div>
             {/* Drop-off */}
-            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-              <span className="truncate text-[12px]" title={order.drop_location}>
+            <div className="flex items-start gap-1.5 text-xs text-on-surface-variant">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 mt-1" />
+              <span
+                className="text-[12px] leading-snug line-clamp-2 break-words"
+                title={order.drop_location}
+              >
                 {order.drop_location}
               </span>
             </div>
             {/* Metrics Chips */}
             {(order.estimated_distance_km || durationText) && (
-              <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant pt-0.5">
+              <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant pt-0.5 pl-3">
                 {order.estimated_distance_km && (
                   <span className="inline-flex items-center gap-0.5">
                     <span className="material-symbols-outlined text-[11px] text-primary">route</span>
@@ -449,8 +455,8 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'source',
       header: 'Origin',
-      headerClassName: 'w-[125px]',
-      className: 'w-[125px] whitespace-nowrap',
+      headerClassName: 'w-[140px]',
+      className: 'w-[140px] whitespace-nowrap',
       render: (order) => <OrderSourceBadge source={order.source} />,
     },
     {
@@ -866,7 +872,7 @@ export const OrdersPage: React.FC = () => {
         onSuccess={handleRejectSuccess}
       />
 
-      {/* Manual Order Intake Modal (Phone / WhatsApp Request) */}
+      {/* Manual Order Intake Modal (Admin Booking) */}
       <CreateOrderModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}

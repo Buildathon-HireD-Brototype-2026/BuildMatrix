@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { OrdersApi } from './services/ordersApi';
 import { getOrderStatusBadgeConfig } from '../../utils/statusHelpers';
+import { getOrderSourceBadgeConfig } from './components/OrderSourceBadge';
 import { AdminOrder, AcceptOrderPayload, RejectOrderPayload } from './types';
 import {
   format12HourTime,
@@ -27,6 +28,30 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
 
       const cancelledConfig = getOrderStatusBadgeConfig('cancelled');
       assert.equal(cancelledConfig.label, 'Cancelled');
+    });
+  });
+
+  describe('Origin Source Configuration Helpers (Issue #115)', () => {
+    it('provides user-friendly Admin Booking configuration for admin manual orders', () => {
+      const adminConfig = getOrderSourceBadgeConfig('admin');
+      assert.equal(adminConfig.label, 'Admin Booking');
+      assert.equal(adminConfig.icon, 'support_agent');
+      assert.equal(adminConfig.isAdmin, true);
+      assert.match(adminConfig.title, /Booked manually by Admin/);
+    });
+
+    it('provides Portal configuration for client self-service orders', () => {
+      const portalConfig = getOrderSourceBadgeConfig('portal');
+      assert.equal(portalConfig.label, 'Portal');
+      assert.equal(portalConfig.icon, 'language');
+      assert.equal(portalConfig.isAdmin, false);
+      assert.match(portalConfig.title, /Booked directly via B2B Corporate Portal/);
+    });
+
+    it('gracefully defaults undefined or null source to portal', () => {
+      const defaultConfig = getOrderSourceBadgeConfig(null);
+      assert.equal(defaultConfig.label, 'Portal');
+      assert.equal(defaultConfig.isAdmin, false);
     });
   });
 

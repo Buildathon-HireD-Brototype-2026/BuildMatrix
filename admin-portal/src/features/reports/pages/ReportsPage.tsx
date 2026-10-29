@@ -587,7 +587,7 @@ export const ReportsPage: React.FC = () => {
                 Admin Manual Bookings
               </span>
               <div className="text-2xl font-bold text-secondary mt-1">{adminOrders}</div>
-              <span className="text-xs text-on-surface-variant mt-1 block">Phone / WhatsApp entries</span>
+              <span className="text-xs text-on-surface-variant mt-1 block">Admin booking entries</span>
             </div>
             <div className="bg-surface-container rounded-xl p-4 border border-border">
               <span className="text-xs font-medium text-on-surface-variant uppercase tracking-wider">
