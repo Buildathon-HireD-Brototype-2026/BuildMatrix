@@ -69,7 +69,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const refreshPromise = authApi.refreshToken();
         const data = (await Promise.race([refreshPromise, timeoutPromise])) as Session;
 
-        if (data && data.accessToken) {
+        if (data && data.accessToken && data.user?.role === 'partner') {
           setSession(data);
         } else {
           clearSession();
@@ -86,6 +86,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (credentials: Credentials): Promise<void> => {
     const response = await authApi.login(credentials);
+    if (response.user?.role !== 'partner') {
+      clearSession();
+      throw new Error('This account is not authorized to access the company portal.');
+    }
     setSession(response);
   };
 

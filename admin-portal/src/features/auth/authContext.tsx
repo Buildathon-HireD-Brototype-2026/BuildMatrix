@@ -58,7 +58,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const refreshPromise = authApi.refreshToken();
         const data = (await Promise.race([refreshPromise, timeoutPromise])) as AuthResponse;
 
-        if (data && data.accessToken) {
+        if (data && data.accessToken && data.user?.role === 'admin') {
           setSession(data);
         } else {
           clearSession();
@@ -84,6 +84,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (credentials: LoginCredentials): Promise<void> => {
     const response = await authApi.login(credentials);
+    if (response.user?.role !== 'admin') {
+      clearSession();
+      throw new Error('This account is not authorized to access the admin portal.');
+    }
     setSession(response);
   };
 
