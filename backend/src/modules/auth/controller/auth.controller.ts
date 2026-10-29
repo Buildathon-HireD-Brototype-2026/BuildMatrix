@@ -129,7 +129,7 @@ export class AdminAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
   async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
+    const token = dto.refreshToken || req.cookies?.[CookieUtil.ADMIN_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'admin');
     if (data.refreshToken) {
       CookieUtil.setAdminRefreshTokenCookie(res, data.refreshToken);
@@ -236,7 +236,7 @@ export class CompanyAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh company tokens (POST /api/v1/company/refresh)' })
   async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.company_refreshToken;
+    const token = dto.refreshToken || req.cookies?.[CookieUtil.COMPANY_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.company_refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'partner');
     if (data.refreshToken) {
       CookieUtil.setCompanyRefreshTokenCookie(res, data.refreshToken);
@@ -489,7 +489,7 @@ export class DriverAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh driver tokens (POST /api/v1/driver/refresh)' })
   async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.driver_refreshToken || req.cookies?.refreshToken;
+    const token = dto.refreshToken || req.cookies?.[CookieUtil.DRIVER_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.driver_refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'driver');
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }

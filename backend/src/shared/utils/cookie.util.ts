@@ -1,10 +1,21 @@
 import { CookieOptions, Response } from 'express';
 
 export class CookieUtil {
-  public static readonly REFRESH_TOKEN_COOKIE_NAME = 'refreshToken';
-  public static readonly ADMIN_REFRESH_TOKEN_COOKIE_NAME = 'admin_refreshToken';
-  public static readonly COMPANY_REFRESH_TOKEN_COOKIE_NAME = 'company_refreshToken';
-  public static readonly DRIVER_REFRESH_TOKEN_COOKIE_NAME = 'driver_refreshToken';
+  public static get REFRESH_TOKEN_COOKIE_NAME(): string {
+    return process.env.COOKIE_NAME_REFRESH || 'refreshToken';
+  }
+
+  public static get ADMIN_REFRESH_TOKEN_COOKIE_NAME(): string {
+    return process.env.COOKIE_NAME_ADMIN_REFRESH || 'admin_refreshToken';
+  }
+
+  public static get COMPANY_REFRESH_TOKEN_COOKIE_NAME(): string {
+    return process.env.COOKIE_NAME_COMPANY_REFRESH || 'company_refreshToken';
+  }
+
+  public static get DRIVER_REFRESH_TOKEN_COOKIE_NAME(): string {
+    return process.env.COOKIE_NAME_DRIVER_REFRESH || 'driver_refreshToken';
+  }
 
   /**
    * Generates environment-aware cookie configuration options for refresh tokens.
