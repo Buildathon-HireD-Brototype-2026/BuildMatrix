@@ -8,7 +8,7 @@ import { companyProfileService, canAccessCompanyProfile } from '../../features/p
 import type { CompanyUser } from '../../features/auth/types';
 import type { CompanyOrder, CompanyOrderList, OrderValues } from '../../features/orders/types';
 import type { CompanyTrip } from '../../features/trips/types';
-import type { CompanyInvoice, MonthlyStatement, StatementDetails } from '../../features/billing/types';
+import type { CompanyInvoice, CompanyInvoiceDetails, MonthlyStatement, StatementDetails } from '../../features/billing/types';
 import type { CompanyProfile, ProfileValues } from '../../features/profile/types';
 import type { RouteEstimate } from '../../features/orders/services/routeEstimate.service';
 
@@ -105,6 +105,17 @@ export function useCompanyInvoices() {
   return useQuery<CompanyInvoice[]>({
     queryKey: B2B_QUERY_KEYS.invoices,
     queryFn: ({ signal }) => companyInvoicesService.list(signal),
+  });
+}
+
+/**
+ * Hook to fetch single company invoice details.
+ */
+export function useCompanyInvoice(id: string | number) {
+  return useQuery<CompanyInvoiceDetails>({
+    queryKey: B2B_QUERY_KEYS.invoice(id),
+    queryFn: ({ signal }) => companyInvoicesService.getById(id, signal),
+    enabled: Boolean(id),
   });
 }
 

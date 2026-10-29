@@ -6,7 +6,7 @@ import { DataTable, Column } from '../../../components/common/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ExpenseCategoryBadge } from '../components/ExpenseCategoryBadge';
-import { expensesApi } from '../services/expensesApi';
+import { useAdminExpenses } from '../../../hooks/queries/useAdminQueries';
 import { AdminExpense, ExpenseType, ExpenseStatus } from '../types';
 
 function formatExpenseDate(dateStr?: string | Date | null): string {
@@ -28,10 +28,6 @@ function formatExpenseDate(dateStr?: string | Date | null): string {
 
 export const ExpensesPage: React.FC = () => {
   const navigate = useNavigate();
-
-  const [expenses, setExpenses] = useState<AdminExpense[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,23 +52,18 @@ export const ExpensesPage: React.FC = () => {
     setCurrentPage(1);
   }, [categoryFilter, statusFilter, debouncedSearch]);
 
-  const loadExpenses = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await expensesApi.getAll();
-      setExpenses(data);
-    } catch (err: any) {
-      console.error('Failed to load expenses:', err);
-      setError(err?.message || 'Failed to load operational expenses from server.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const {
+    data: expenses = [],
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useAdminExpenses();
 
-  useEffect(() => {
-    loadExpenses();
-  }, [loadExpenses]);
+  const error = queryError ? ((queryError as any)?.message || 'Failed to load operational expenses from server.') : null;
+
+  const loadExpenses = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   // KPI Metrics Calculation
   const metrics = useMemo(() => {

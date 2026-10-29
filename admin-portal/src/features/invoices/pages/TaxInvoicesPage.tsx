@@ -1,11 +1,11 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { taxInvoicesApi } from '../services/taxInvoicesApi';
-import { TaxInvoice, TaxInvoiceMetrics } from '../types';
+import { useAdminTaxInvoices } from '../../../hooks/queries/useAdminQueries';
+import { TaxInvoice } from '../types';
 import { TaxInvoicesMetrics } from '../components/TaxInvoicesMetrics';
 import { InvoiceStatusBadge } from '../components/InvoiceStatusBadge';
 import { InvoicePaymentVerifyModal } from '../components/InvoicePaymentVerifyModal';
@@ -13,18 +13,6 @@ import { ADMIN_ROUTES } from '../../../utils/constants';
 
 export const TaxInvoicesPage: React.FC = () => {
   const navigate = useNavigate();
-  const [invoices, setInvoices] = useState<TaxInvoice[]>([]);
-  const [metrics, setMetrics] = useState<TaxInvoiceMetrics>({
-    total_invoiced_amount: 0,
-    total_invoices_count: 0,
-    pending_verification_count: 0,
-    paid_count: 0,
-    pending_count: 0,
-    overdue_count: 0,
-  });
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
@@ -35,27 +23,33 @@ export const TaxInvoicesPage: React.FC = () => {
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const fetchInvoices = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await taxInvoicesApi.getAllTaxInvoices({
-        status: selectedStatus !== 'all' ? selectedStatus : undefined,
-        search: searchQuery.trim() || undefined,
-      });
-      setInvoices(res.invoices);
-      setMetrics(res.metrics);
-    } catch (err: any) {
-      console.error('Failed to load tax invoices:', err);
-      setError(err?.message || 'Failed to retrieve tax invoices ledger from backend.');
-    } finally {
-      setLoading(false);
-    }
+  const queryParams = useMemo(() => ({
+    status: selectedStatus !== 'all' ? selectedStatus : undefined,
+    search: searchQuery.trim() || undefined,
+  }), [selectedStatus, searchQuery]);
+
+  const {
+    data: taxData,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useAdminTaxInvoices(queryParams);
+
+  const invoices = taxData?.invoices || [];
+  const metrics = taxData?.metrics || {
+    total_invoiced_amount: 0,
+    total_invoices_count: 0,
+    pending_verification_count: 0,
+    paid_count: 0,
+    pending_count: 0,
+    overdue_count: 0,
   };
 
-  useEffect(() => {
-    fetchInvoices();
-  }, [selectedStatus]);
+  const error = queryError ? ((queryError as any)?.message || 'Failed to retrieve tax invoices ledger from backend.') : null;
+
+  const fetchInvoices = async () => {
+    await refetch();
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
