@@ -1,8 +1,9 @@
-import React, { createContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
-import { AdminUser, LoginCredentials, AuthResponse, AuthContextType } from './types';
+import React, { createContext, useEffect, ReactNode, useCallback, useRef } from 'react';
+import { LoginCredentials, AuthResponse, AuthContextType } from './types';
 import { authApi } from './services/authApi';
 import { apiClient } from '../../services/apiClient';
 import { STORAGE_KEYS } from '../../app/config';
+import { useAuthStore } from './authStore';
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -11,73 +12,40 @@ export interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<AdminUser | null>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEYS.AUTH_USER);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const [token, setToken] = useState<string | null>(() => {
-    const storedToken = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
-    if (storedToken) {
-      apiClient.setAuthToken(storedToken);
-    }
-    return storedToken;
-  });
-
-  const [refreshToken, setRefreshToken] = useState<string | null>(() => {
-    return localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-  });
-
-  // Fast-path: If no existing session token/refresh exists, do not block initial render
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    const hasExistingSession = Boolean(
-      localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) ||
-      localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)
-    );
-    return hasExistingSession;
-  });
+  const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.accessToken);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isLoading = useAuthStore((state) => state.isLoading);
 
   const clearSession = useCallback(() => {
-    setUser(null);
-    setToken(null);
-    setRefreshToken(null);
+    useAuthStore.getState().clearSession();
     apiClient.setAuthToken(null);
-    localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+    }
   }, []);
 
   const setSession = useCallback((response: AuthResponse) => {
-    setUser(response.user);
-    setToken(response.accessToken);
+    useAuthStore.getState().setSession(response);
     apiClient.setAuthToken(response.accessToken);
-    localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, response.accessToken);
-    localStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(response.user));
-    if (response.refreshToken) {
-      setRefreshToken(response.refreshToken);
-      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken);
+    // Explicitly eliminate tokens from localStorage
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      if (response.user) {
+        localStorage.setItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(response.user));
+      }
     }
   }, []);
 
   const initializingRef = useRef(false);
 
-  // Initialize and restore session on mount using stored token or httpOnly refresh cookie
+  // Initialize and restore session on mount using HttpOnly refresh cookie
   useEffect(() => {
     if (initializingRef.current) return;
     initializingRef.current = true;
-
-    const storedRefreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    const storedAuthToken = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
-
-    // If first-time opening with no stored credentials, finish loading immediately
-    if (!storedRefreshToken && !storedAuthToken) {
-      setIsLoading(false);
-      return;
-    }
 
     const initAuth = async () => {
       // 3.5s timeout safeguard so network latency never blocks portal boot
@@ -86,7 +54,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       );
 
       try {
-        const refreshPromise = authApi.refreshToken(storedRefreshToken || undefined);
+        // Attempt silent refresh using the HttpOnly cookie sent automatically by the browser
+        const refreshPromise = authApi.refreshToken();
         const data = (await Promise.race([refreshPromise, timeoutPromise])) as AuthResponse;
 
         if (data && data.accessToken) {
@@ -95,11 +64,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           clearSession();
         }
       } catch {
-        // STRICT: If token refresh fails on boot, the session is invalid or expired.
-        // NEVER retain stale credentials. Clear session immediately to trigger login redirect.
+        // If token refresh fails on boot, session is unauthenticated
         clearSession();
       } finally {
-        setIsLoading(false);
+        useAuthStore.getState().setIsLoading(false);
       }
     };
 
@@ -120,32 +88,30 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const logout = async (): Promise<void> => {
-    setIsLoading(true);
+    useAuthStore.getState().setIsLoading(true);
     try {
       await authApi.logout();
     } finally {
       clearSession();
-      setIsLoading(false);
+      useAuthStore.getState().setIsLoading(false);
     }
   };
 
   const refreshProfile = async (): Promise<void> => {
     try {
       const profile = await authApi.getCurrentAdmin();
-      setUser((prev) => (prev ? { ...prev, ...profile } : profile));
+      useAuthStore.getState().setUser((prev) => (prev ? { ...prev, ...profile } : profile));
     } catch (error) {
       console.error('Failed to refresh admin profile:', error);
     }
   };
-
-  const isAuthenticated = Boolean(user && token);
 
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
-        refreshToken,
+        refreshToken: null,
         isAuthenticated,
         isLoading,
         login,
