@@ -14,6 +14,9 @@ import {
   Req,
   Res,
   BadRequestException,
+  UnauthorizedException,
+  HttpStatus,
+  Optional,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -44,7 +47,8 @@ import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { DRIVERS_ROUTES } from '../routes/drivers.routes';
 import { MAX_FILE_SIZE, ALLOWED_MIME_TYPES } from '../../../config/upload.config';
-import { isDangerousExtension, isAllowedExtension } from '../../../shared/utils/file-validation.util';
+import { isDangerousExtension, isAllowedExtension, verifyFileSignature } from '../../../shared/utils/file-validation.util';
+import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 
 // Multer configuration: store to temp directory with safe UUID names
 const multerOptions = {
@@ -109,7 +113,10 @@ const multerOptions = {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller([DRIVERS_ROUTES.ROOT, DRIVERS_ROUTES.ADMIN_ROOT])
 export class DriversController {
-  constructor(private readonly driversService: DriversService) {}
+  constructor(
+    private readonly driversService: DriversService,
+    @Optional() private readonly r2StorageService?: R2StorageService,
+  ) {}
 
   @Get()
   @Roles('admin', 'manager')
@@ -413,35 +420,120 @@ export class DriversController {
 
   @Put(DRIVERS_ROUTES.KYC_LOCAL_UPLOAD)
   @Public()
-  @ApiOperation({ summary: 'Local dev direct file upload endpoint (simulates R2 presigned PUT)' })
+  @ApiOperation({ summary: 'Local dev direct file upload endpoint (simulates R2 presigned PUT with signature verification)' })
   async handleLocalUpload(
     @Query('fileKey') fileKey: string,
+    @Query('expires') expires: string,
+    @Query('signature') signature: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (!fileKey) {
+    if (!fileKey || typeof fileKey !== 'string') {
       throw new BadRequestException('fileKey query parameter is required');
     }
-    const safeKey = path.normalize(fileKey).replace(/^(\.\.[\/\\])+/, '');
-    const destPath = path.resolve(process.cwd(), 'uploads', safeKey);
+
+    // 1. Authorization / Signature check
+    const r2Service = this.r2StorageService || (this.driversService as any)?.getR2StorageService?.();
+    const hasValidSignature = r2Service ? r2Service.verifyLocalSignature(fileKey, expires, signature) : false;
+    const userRole = (req as any).user?.role;
+    const hasValidJwt = Boolean(userRole && ['driver', 'admin'].includes(userRole));
+
+    if (!hasValidSignature && !hasValidJwt) {
+      throw new UnauthorizedException({
+        code: ERROR_CODES.UNAUTHORIZED,
+        message: 'Invalid, missing, or expired upload signature. Access denied.',
+      });
+    }
+
+    // 2. Strict Directory Traversal Prevention
+    if (
+      fileKey.includes('..') ||
+      fileKey.includes('\0') ||
+      path.isAbsolute(fileKey) ||
+      fileKey.startsWith('/') ||
+      fileKey.startsWith('\\')
+    ) {
+      throw new BadRequestException('Invalid fileKey: directory traversal sequences are forbidden');
+    }
+
+    const baseUploadsDir = path.resolve(process.cwd(), 'uploads');
+    const destPath = path.resolve(baseUploadsDir, path.normalize(fileKey));
+    const relative = path.relative(baseUploadsDir, destPath);
+
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new BadRequestException('Path traversal detected: file destination is outside uploads directory');
+    }
+
+    // 3. Allowed Extensions Check (JPG, PNG, PDF, WEBP)
+    if (!isAllowedExtension(destPath) || isDangerousExtension(destPath)) {
+      throw new BadRequestException('Disallowed file extension. Only image (JPG, PNG, WEBP) and PDF files are allowed.');
+    }
+
+    // 4. Ensure destination folder exists
     const destDir = path.dirname(destPath);
     if (!fs.existsSync(destDir)) {
       fs.mkdirSync(destDir, { recursive: true });
     }
 
+    // 5. Stream with strict size limitation (MAX_FILE_SIZE = 5MB)
     const writeStream = fs.createWriteStream(destPath);
+    let uploadedBytes = 0;
+    let isAborted = false;
+
+    req.on('data', (chunk: Buffer) => {
+      uploadedBytes += chunk.length;
+      if (uploadedBytes > MAX_FILE_SIZE && !isAborted) {
+        isAborted = true;
+        req.unpipe(writeStream);
+        writeStream.destroy();
+        if (fs.existsSync(destPath)) {
+          try {
+            fs.unlinkSync(destPath);
+          } catch {}
+        }
+        return res.status(HttpStatus.PAYLOAD_TOO_LARGE).json({
+          success: false,
+          error: {
+            code: 'PAYLOAD_TOO_LARGE',
+            message: `File size exceeds the maximum allowed limit of ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
+          },
+        });
+      }
+    });
+
     req.pipe(writeStream);
 
     writeStream.on('finish', () => {
-      return res.status(200).json({
+      if (isAborted) return;
+
+      // 6. Magic Bytes Validation (prevent MIME-spoofing)
+      const declaredContentType = req.headers['content-type']?.split(';')[0]?.trim() || '';
+      if (declaredContentType && declaredContentType !== 'application/octet-stream') {
+        const isValid = verifyFileSignature(destPath, declaredContentType);
+        if (!isValid) {
+          try {
+            fs.unlinkSync(destPath);
+          } catch {}
+          return res.status(HttpStatus.BAD_REQUEST).json({
+            success: false,
+            error: {
+              code: 'INVALID_FILE_SIGNATURE',
+              message: 'File content does not match declared MIME type (MIME spoofing detected)',
+            },
+          });
+        }
+      }
+
+      return res.status(HttpStatus.OK).json({
         success: true,
         message: 'File uploaded locally successfully',
-        fileKey: safeKey,
+        fileKey: path.relative(baseUploadsDir, destPath).replace(/\\/g, '/'),
       });
     });
 
     writeStream.on('error', (err) => {
-      return res.status(500).json({
+      if (isAborted) return;
+      return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         success: false,
         error: { message: err.message },
       });
@@ -450,40 +542,63 @@ export class DriversController {
 
   @Get(DRIVERS_ROUTES.KYC_VIEW)
   @Public()
-  @ApiOperation({ summary: 'View document, selfie, or receipt image' })
+  @ApiOperation({ summary: 'View document, selfie, or receipt image with signature verification' })
   async viewStoredFile(
     @Query('key') key: string,
+    @Query('expires') expires: string,
+    @Query('signature') signature: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (!key) {
+    if (!key || typeof key !== 'string') {
       throw new BadRequestException('Storage key is required');
     }
-    const safeKey = path.normalize(key).replace(/^(\.\.[\/\\])+/, '');
-    const possiblePaths = [
-      path.resolve(process.cwd(), 'uploads', safeKey),
-      path.resolve(process.cwd(), 'backend', 'uploads', safeKey),
-      path.resolve(__dirname, '../../../../uploads', safeKey),
-      path.resolve(__dirname, '../../../../../uploads', safeKey),
-    ];
-    const foundPath = possiblePaths.find((p) => fs.existsSync(p));
 
-    if (!foundPath) {
-      // If file doesn't exist on disk in local dev, provide reliable fallback
-      const fallbackPaths = [
-        path.resolve(process.cwd(), '../driver-app/assets/icon.png'),
-        path.resolve(process.cwd(), 'driver-app/assets/icon.png'),
-        path.resolve(__dirname, '../../../../driver-app/assets/icon.png'),
-      ];
-      const foundFallback = fallbackPaths.find((p) => fs.existsSync(p));
-      if (foundFallback) {
-        return res.sendFile(foundFallback);
-      }
-      return res.status(404).json({
+    // 1. Signature / Authorization Verification
+    const r2Service = this.r2StorageService || (this.driversService as any)?.getR2StorageService?.();
+    const hasValidSignature = r2Service ? r2Service.verifyLocalSignature(key, expires, signature) : false;
+    const userRole = (req as any).user?.role;
+    const hasValidJwt = Boolean(userRole && ['driver', 'admin', 'partner'].includes(userRole));
+
+    if (!hasValidSignature && !hasValidJwt) {
+      throw new UnauthorizedException({
+        code: ERROR_CODES.UNAUTHORIZED,
+        message: 'Invalid, missing, or expired view signature. Access denied.',
+      });
+    }
+
+    // 2. Strict Path Traversal Defense
+    if (
+      key.includes('..') ||
+      key.includes('\0') ||
+      path.isAbsolute(key) ||
+      key.startsWith('/') ||
+      key.startsWith('\\')
+    ) {
+      throw new BadRequestException('Invalid storage key: directory traversal sequences are forbidden');
+    }
+
+    const baseUploadsDir = path.resolve(process.cwd(), 'uploads');
+    const safePath = path.resolve(baseUploadsDir, path.normalize(key));
+    const relative = path.relative(baseUploadsDir, safePath);
+
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new BadRequestException('Path traversal detected: requested file is outside uploads directory');
+    }
+
+    // 3. Extension check
+    if (!isAllowedExtension(safePath) || isDangerousExtension(safePath)) {
+      throw new BadRequestException('Access to requested file type is forbidden');
+    }
+
+    if (!fs.existsSync(safePath)) {
+      return res.status(HttpStatus.NOT_FOUND).json({
         success: false,
         error: { message: 'Requested document or image is not found in storage' },
       });
     }
-    return res.sendFile(foundPath);
+
+    return res.sendFile(safePath);
   }
 
   @Post(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
