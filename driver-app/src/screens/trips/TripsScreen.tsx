@@ -33,7 +33,7 @@ import {
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
 import { useKycStore } from "../../store/kyc.store";
 import { useAuthStore } from "../../store/auth.store";
-import { getDriverTrips } from "../../services/trip.service";
+import { useDriverTripsQuery } from "../../hooks/queries/useDriverQueries";
 import type { Trip, TripStatus } from "../../types/trip";
 
 type FilterKey = "all" | "ongoing" | "assigned" | "completed";
@@ -46,61 +46,46 @@ export default function TripsScreen() {
   const fetchKycState = useKycStore((state) => state.fetchKycState);
   const authUser = useAuthStore((state) => state.user);
 
-  const [trips, setTrips] = useState<Trip[]>([]);
+  const isVerifiedActive =
+    kycState?.status === "active" || authUser?.kyc_status === "active";
+
+  const {
+    data: trips = [],
+    isLoading,
+    refetch,
+    error: queryError,
+  } = useDriverTripsQuery({ enabled: isVerifiedActive });
+
   const [selectedFilter, setSelectedFilter] = useState<FilterKey>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const error = queryError
+    ? ((queryError as any)?.response?.data?.message || "Could not retrieve assigned trips. Please pull to refresh.")
+    : null;
 
   const fetchData = useCallback(
-    async (refresh = false, silent = false) => {
+    async (refresh = false) => {
       if (refresh) {
         setIsRefreshing(true);
-      } else if (!silent) {
-        setIsLoading(true);
       }
-      setError(null);
-
       try {
-        // 1. Fetch KYC Verification status (skips API call if active or cached in RAM)
-        const currentKyc = await fetchKycState(refresh);
-
-        const isVerified =
-          currentKyc?.status === "active" ||
-          kycState?.status === "active" ||
-          authUser?.kyc_status === "active";
-
-        // 2. Fetch driver's dynamic assigned trips (DRV-201)
-        if (isVerified) {
-          const tripsRes = await getDriverTrips();
-          if (tripsRes && Array.isArray(tripsRes.data)) {
-            setTrips(tripsRes.data);
-          }
-        }
+        await Promise.all([fetchKycState(refresh), refetch()]);
       } catch (err: any) {
-        console.warn("Failed to fetch trips:", err);
-        setError(
-          err?.response?.data?.message ||
-            "Could not retrieve assigned trips. Please pull to refresh."
-        );
+        console.warn("Failed to refresh trips:", err);
       } finally {
-        setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [fetchKycState, kycState?.status, authUser?.kyc_status]
+    [fetchKycState, refetch]
   );
 
   // Automatically refresh whenever screen comes into focus (e.g. returning from TripDetailsScreen)
   useFocusEffect(
     useCallback(() => {
-      fetchData(false, trips.length > 0);
-    }, [fetchData, trips.length])
+      refetch();
+    }, [refetch])
   );
-
-  const isVerifiedActive =
-    kycState?.status === "active" || authUser?.kyc_status === "active";
 
   /**
    * Human-friendly date and time formatter.

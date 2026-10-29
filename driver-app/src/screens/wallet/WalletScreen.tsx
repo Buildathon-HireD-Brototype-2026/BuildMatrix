@@ -16,9 +16,8 @@ import { EarningsIcon } from "../../components/common/DashboardIcons";
 import { VerificationStatusGate } from "../../components/common/VerificationStatusGate";
 import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
+import { useDriverWalletQuery, useDriverExpensesQuery } from "../../hooks/queries/useDriverQueries";
 import {
-  getDriverWallet,
-  getDriverExpenses,
   DriverWalletData,
   DriverExpenseItem,
   DriverExpenseSummary,
@@ -33,58 +32,32 @@ export default function WalletScreen() {
   const fetchKycState = useKycStore((state) => state.fetchKycState);
   const isLoading = useKycStore((state) => state.isLoading);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [walletData, setWalletData] = useState<DriverWalletData | null>(null);
-  const [isWalletLoading, setIsWalletLoading] = useState<boolean>(false);
+  const isVerifiedActive = kycState?.status === "active";
+
+  const {
+    data: walletData = null,
+    isLoading: isWalletLoading,
+    refetch: refetchWallet,
+  } = useDriverWalletQuery(isVerifiedActive);
+
+  const {
+    data: expensesData = null,
+    isLoading: isExpensesLoading,
+    refetch: refetchExpenses,
+  } = useDriverExpensesQuery(isVerifiedActive);
 
   // Dedicated Route Expenses & Claims State
-  const [expensesData, setExpensesData] = useState<{
-    summary: DriverExpenseSummary;
-    items: DriverExpenseItem[];
-  } | null>(null);
-  const [isExpensesLoading, setIsExpensesLoading] = useState<boolean>(false);
   const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
-
-  const fetchWallet = useCallback(async () => {
-    try {
-      setIsWalletLoading(true);
-      const res = await getDriverWallet();
-      if (res && res.data) {
-        setWalletData(res.data);
-      }
-    } catch (err: any) {
-      console.warn("Could not load driver wallet data:", err?.message);
-    } finally {
-      setIsWalletLoading(false);
-    }
-  }, []);
-
-  const fetchExpenses = useCallback(async () => {
-    try {
-      setIsExpensesLoading(true);
-      const res = await getDriverExpenses();
-      if (res && res.data) {
-        setExpensesData(res.data);
-      }
-    } catch (err: any) {
-      console.warn("Could not load driver expenses data:", err?.message);
-    } finally {
-      setIsExpensesLoading(false);
-    }
-  }, []);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await Promise.all([fetchKycState(true), fetchWallet(), fetchExpenses()]);
+    await Promise.all([fetchKycState(true), refetchWallet(), refetchExpenses()]);
     setIsRefreshing(false);
   };
 
   useEffect(() => {
     fetchKycState();
-    fetchWallet();
-    fetchExpenses();
-  }, [fetchKycState, fetchWallet, fetchExpenses]);
-
-  const isVerifiedActive = kycState?.status === "active";
+  }, [fetchKycState]);
 
   const getExpenseIcon = (type: string) => {
     switch (type.toLowerCase()) {

@@ -3,22 +3,26 @@ import { companyDashboardApi, CompanyDashboardData } from '../../features/dashbo
 import { companyOrdersService } from '../../features/orders/services/companyOrders.service';
 import { companyTripsService } from '../../features/trips/services/companyTrips.service';
 import { companyInvoicesService } from '../../features/billing/services/companyInvoices.service';
+import { companyStatementsService } from '../../features/billing/services/companyStatements.service';
 import { companyProfileService, canAccessCompanyProfile } from '../../features/profile/services/companyProfile.service';
 import type { CompanyUser } from '../../features/auth/types';
-import type { CompanyOrderList, OrderValues } from '../../features/orders/types';
+import type { CompanyOrder, CompanyOrderList, OrderValues } from '../../features/orders/types';
 import type { CompanyTrip } from '../../features/trips/types';
-import type { CompanyInvoice } from '../../features/billing/types';
-import type { CompanyProfile } from '../../features/profile/types';
+import type { CompanyInvoice, MonthlyStatement, StatementDetails } from '../../features/billing/types';
+import type { CompanyProfile, ProfileValues } from '../../features/profile/types';
 import type { RouteEstimate } from '../../features/orders/services/routeEstimate.service';
 
 export const B2B_QUERY_KEYS = {
   dashboard: ['b2b', 'dashboard'] as const,
   profile: (userId?: number | string) => ['b2b', 'profile', userId] as const,
   orders: (params?: Record<string, any>) => ['b2b', 'orders', params] as const,
+  order: (id: string | number) => ['b2b', 'order', id] as const,
   trips: ['b2b', 'trips'] as const,
   trip: (id: string | number) => ['b2b', 'trip', id] as const,
   invoices: ['b2b', 'invoices'] as const,
   invoice: (id: string | number) => ['b2b', 'invoice', id] as const,
+  statements: ['b2b', 'statements'] as const,
+  statement: (id: string | number) => ['b2b', 'statement', id] as const,
 };
 
 /**
@@ -63,12 +67,34 @@ export function useCompanyOrders(params?: {
 }
 
 /**
+ * Hook to fetch single company order by ID.
+ */
+export function useCompanyOrder(orderId: number | string) {
+  return useQuery<CompanyOrder>({
+    queryKey: B2B_QUERY_KEYS.order(orderId),
+    queryFn: ({ signal }) => companyOrdersService.getById(orderId, signal),
+    enabled: Boolean(orderId),
+  });
+}
+
+/**
  * Hook to fetch company trips.
  */
 export function useCompanyTrips() {
   return useQuery<CompanyTrip[]>({
     queryKey: B2B_QUERY_KEYS.trips,
     queryFn: ({ signal }) => companyTripsService.list(signal),
+  });
+}
+
+/**
+ * Hook to fetch single company trip by ID.
+ */
+export function useCompanyTrip(tripId: number | string) {
+  return useQuery<CompanyTrip>({
+    queryKey: B2B_QUERY_KEYS.trip(tripId),
+    queryFn: ({ signal }) => companyTripsService.getById(tripId, signal),
+    enabled: Boolean(tripId),
   });
 }
 
@@ -83,6 +109,27 @@ export function useCompanyInvoices() {
 }
 
 /**
+ * Hook to fetch monthly billing statements.
+ */
+export function useCompanyStatements() {
+  return useQuery<MonthlyStatement[]>({
+    queryKey: B2B_QUERY_KEYS.statements,
+    queryFn: ({ signal }) => companyStatementsService.list(signal),
+  });
+}
+
+/**
+ * Hook to fetch single statement details.
+ */
+export function useCompanyStatementDetails(id: string | number) {
+  return useQuery<StatementDetails>({
+    queryKey: B2B_QUERY_KEYS.statement(id),
+    queryFn: ({ signal }) => companyStatementsService.getById(id, signal),
+    enabled: Boolean(id),
+  });
+}
+
+/**
  * Mutation hook for creating an order with automatic cache invalidation.
  */
 export function useCreateOrderMutation() {
@@ -92,6 +139,21 @@ export function useCreateOrderMutation() {
       companyOrdersService.create(values, estimate),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['b2b', 'orders'] });
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.dashboard });
+    },
+  });
+}
+
+/**
+ * Mutation hook for updating company profile.
+ */
+export function useUpdateCompanyProfileMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ user, values, current }: { user: CompanyUser; values: ProfileValues; current: CompanyProfile }) =>
+      companyProfileService.update(user, values, current),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.profile(variables.user.id) });
       queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.dashboard });
     },
   });

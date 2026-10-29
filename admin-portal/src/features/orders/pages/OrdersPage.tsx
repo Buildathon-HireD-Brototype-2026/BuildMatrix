@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
@@ -6,7 +6,7 @@ import { Input } from '../../../components/common/Input';
 import { DataTable, Column } from '../../../components/common/DataTable';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { Pagination } from '../../../components/common/Pagination';
-import { ordersApi } from '../services/ordersApi';
+import { useAdminOrders } from '../../../hooks/queries/useAdminQueries';
 import { AdminOrder, OrderStatus } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderSourceBadge } from '../components/OrderSourceBadge';
@@ -157,10 +157,6 @@ export function getOrderScheduleDisplay(order: AdminOrder): { date: string; time
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -172,6 +168,23 @@ export const OrdersPage: React.FC = () => {
   // Pagination (5 orders per page)
   const PAGE_SIZE = 5;
   const [currentPage, setCurrentPage] = useState(1);
+
+  const {
+    data: fetchedOrders,
+    isLoading,
+    error: queryError,
+    refetch: fetchOrders,
+  } = useAdminOrders({
+    search: debouncedSearch.trim() || undefined,
+    sort: sortBy,
+  });
+
+  const orders = fetchedOrders || [];
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Failed to fetch orders. Please check your connection.'
+    : null;
 
   // Debounce search
   useEffect(() => {
@@ -205,29 +218,6 @@ export const OrdersPage: React.FC = () => {
     }
   }, [toastMessage]);
 
-  const fetchOrders = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await ordersApi.getAll({
-        search: debouncedSearch.trim() || undefined,
-        sort: sortBy,
-      });
-      setOrders(data);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Failed to fetch orders. Please check your connection.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [debouncedSearch, sortBy]);
-
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
 
   // Status counts for filter pills & metric cards
   const counts = useMemo(() => {
@@ -554,7 +544,7 @@ export const OrdersPage: React.FC = () => {
           </Button>
           <Button
             variant="secondary"
-            onClick={fetchOrders}
+            onClick={() => fetchOrders()}
             disabled={isLoading}
             leftIcon={<span className={`material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}`}>refresh</span>}
           >
@@ -781,7 +771,7 @@ export const OrdersPage: React.FC = () => {
             <span className="material-symbols-outlined text-[20px]">error</span>
             <span>{error}</span>
           </div>
-          <Button size="sm" variant="secondary" onClick={fetchOrders}>
+          <Button size="sm" variant="secondary" onClick={() => fetchOrders()}>
             Try again
           </Button>
         </div>

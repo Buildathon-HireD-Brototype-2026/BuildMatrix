@@ -22,11 +22,11 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyOrdersService } from '../services/companyOrders.service';
+import { useCompanyOrder } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyOrder } from '../types';
 import { errorMessage } from '../../../utils/errors';
 import '../../../assets/order-details.css';
@@ -115,44 +115,24 @@ function OrderDetailsContent({
   companyId: number;
   orderId: number | string;
 }) {
-  const [state, setState] = useState<OrderDetailsState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { data: orderData, isLoading, error: queryError, refetch } = useCompanyOrder(orderId);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-
-    companyOrdersService
-      .getById(orderId, controller.signal)
-      .then((order) => {
-        if (controller.signal.aborted) return;
-        if (order.company_id !== companyId) {
-          setState({ status: 'forbidden' });
-          return;
-        }
-        setState({ status: 'ready', order });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        if (axios.isAxiosError(error)) {
-          if (error.response?.status === 404) {
-            setState({ status: 'not_found' });
-            return;
-          }
-          if (error.response?.status === 403) {
-            setState({ status: 'forbidden' });
-            return;
-          }
-        }
-        setState({ status: 'error', message: errorMessage(error) });
-      });
-
-    return () => controller.abort();
-  }, [orderId, companyId, attempt]);
+  const state: OrderDetailsState = useMemo(() => {
+    if (isLoading) return { status: 'loading' };
+    if (queryError) {
+      if (axios.isAxiosError(queryError)) {
+        if (queryError.response?.status === 404) return { status: 'not_found' };
+        if (queryError.response?.status === 403) return { status: 'forbidden' };
+      }
+      return { status: 'error', message: errorMessage(queryError) };
+    }
+    if (!orderData) return { status: 'not_found' };
+    if (orderData.company_id !== companyId) return { status: 'forbidden' };
+    return { status: 'ready', order: orderData };
+  }, [isLoading, queryError, orderData, companyId]);
 
   function refresh() {
-    setState({ status: 'loading' });
-    setAttempt((v) => v + 1);
+    refetch();
   }
 
   return (

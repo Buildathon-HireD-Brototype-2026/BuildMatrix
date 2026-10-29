@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
 import { AppHeader } from "../../components/common/AppHeader";
+import { useDriverProfileQuery } from "../../hooks/queries/useDriverQueries";
 import { getDriverProfile } from "../../services/profile.service";
 import type { DriverProfile, DriverLicenseType } from "../../types/profile";
 import {
@@ -33,60 +34,50 @@ export default function ProfileScreen() {
   const { theme, isDark } = useTheme();
   const { user, logout, updateUser } = useAuthStore();
 
-  const [profile, setProfile] = useState<DriverProfile | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const {
+    data: profile = null,
+    isLoading,
+    isRefetching: isRefreshing,
+    refetch,
+    error: queryError,
+  } = useDriverProfileQuery();
+
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const fetchProfile = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setErrorMessage(null);
-
-    try {
-      const response = await getDriverProfile();
-      if (response && response.data) {
-        setProfile(response.data);
-        // Sync user name and KYC status with auth store
-        if (response.data.name && response.data.name !== user?.name) {
-          updateUser({ name: response.data.name });
-        }
-        if (response.data.kyc_status && response.data.kyc_status !== user?.kyc_status) {
-          updateUser({ kyc_status: response.data.kyc_status });
-        }
-      } else {
-        setErrorMessage("Unable to retrieve profile data.");
+  // Sync user name and KYC status with auth store
+  useEffect(() => {
+    if (profile) {
+      if (profile.name && profile.name !== user?.name) {
+        updateUser({ name: profile.name });
       }
-    } catch (err: any) {
+      if (profile.kyc_status && profile.kyc_status !== user?.kyc_status) {
+        updateUser({ kyc_status: profile.kyc_status });
+      }
+    }
+  }, [profile, user?.name, user?.kyc_status, updateUser]);
+
+  useEffect(() => {
+    if (queryError) {
+      const err = queryError as any;
       const status = err?.response?.status || err?.response?.data?.statusCode;
       const apiMsg =
         err?.response?.data?.message ||
         err?.response?.data?.error?.message ||
         "Could not load driver profile. Please check network connection.";
       const msgStr = typeof apiMsg === "string" ? apiMsg : "Failed to load profile.";
-      const isAuthError =
-        status === 401 ||
-        msgStr.toLowerCase().includes("unauthorized") ||
-        msgStr.toLowerCase().includes("token");
-
-      if (isAuthError) {
+      if (status === 401 || msgStr.toLowerCase().includes("unauthorized") || msgStr.toLowerCase().includes("token")) {
         handleLogout();
-        return;
+      } else {
+        setErrorMessage(msgStr);
       }
-      setErrorMessage(msgStr);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
     }
-  }, [user?.name, updateUser]);
+  }, [queryError]);
 
-  useEffect(() => {
-    fetchProfile();
-  }, [fetchProfile]);
+  const fetchProfile = useCallback(async (_isRefresh = false) => {
+    setErrorMessage(null);
+    await refetch();
+  }, [refetch]);
 
   const handleLogout = async () => {
     try {

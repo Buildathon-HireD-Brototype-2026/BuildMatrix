@@ -1,4 +1,3 @@
-import axios from 'axios';
 import {
   ArrowRight,
   CalendarDays,
@@ -24,7 +23,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyTripsService } from '../services/companyTrips.service';
+import { useCompanyTrips } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyTrip } from '../types';
 import { TripStatusBadge } from '../components/TripStatusBadge';
 import { errorMessage } from '../../../utils/errors';
@@ -121,9 +120,7 @@ export function TripsPage() {
 
 function TripsContent({ companyId }: { companyId: number }) {
   const [searchParams] = useSearchParams();
-  const [state, setState] = useState<TripsState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
+    
   // Filters & Search
   const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'assigned' | 'unassigned' | 'closed' | 'completed' | 'cancelled'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -134,38 +131,32 @@ function TripsContent({ companyId }: { companyId: number }) {
     if (searchParams.get('status') === 'completed' || searchParams.get('status') === 'closed') setStatusFilter('completed');
   }, [searchParams]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading' });
+    const {
+    data: tripsData,
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useCompanyTrips();
 
-    companyTripsService
-      .list(controller.signal)
-      .then((trips) => {
-        if (controller.signal.aborted) return;
-        // Verify company isolation
-        const foreignTrip = trips.find((t) => t.company_id != null && Number(t.company_id) !== companyId);
-        if (foreignTrip) {
-          throw new Error('Received trips belonging to another company. Please re-authenticate.');
-        }
-        setState({ status: 'ready', trips });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        const isUnauthorized =
-          (axios.isAxiosError(error) && error.response?.status === 401) ||
-          (error instanceof Error &&
-            (error.message.includes('Session expired') ||
-              error.message.toLowerCase().includes('unauthorized')));
-        if (isUnauthorized) return;
-        setState({ status: 'error', message: errorMessage(error) });
-      });
-
-    return () => controller.abort();
-  }, [attempt, companyId]);
+  const state: TripsState = useMemo(() => {
+    if (isLoading && !tripsData) {
+      return { status: 'loading' };
+    }
+    if (queryError) {
+      return { status: 'error', message: queryError instanceof Error ? queryError.message : errorMessage(queryError) };
+    }
+    if (tripsData) {
+      const foreignTrip = tripsData.find((t) => t.company_id != null && Number(t.company_id) !== companyId);
+      if (foreignTrip) {
+        return { status: 'error', message: 'Received trips belonging to another company. Please re-authenticate.' };
+      }
+      return { status: 'ready', trips: tripsData };
+    }
+    return { status: 'loading' };
+  }, [isLoading, tripsData, queryError, companyId]);
 
   function refresh() {
-    setState({ status: 'loading' });
-    setAttempt((v) => v + 1);
+    refetch();
   }
 
   // Calculate Metrics
