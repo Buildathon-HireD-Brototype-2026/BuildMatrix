@@ -120,7 +120,7 @@ export class AdminAuthController {
   async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: AdminLoginDto) {
     const data = await this.authService.loginAdmin(dto, req.ip, req.get('user-agent'));
     if (data.refreshToken) {
-      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
+      CookieUtil.setAdminRefreshTokenCookie(res, data.refreshToken);
     }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
@@ -129,10 +129,10 @@ export class AdminAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
   async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.refreshToken;
-    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    const token = dto.refreshToken || req.cookies?.[CookieUtil.ADMIN_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
+    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'admin');
     if (data.refreshToken) {
-      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
+      CookieUtil.setAdminRefreshTokenCookie(res, data.refreshToken);
     }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
@@ -144,7 +144,7 @@ export class AdminAuthController {
   @ApiOperation({ summary: 'Admin logout (POST /api/v1/admin/logout)' })
   async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
-    CookieUtil.clearRefreshTokenCookie(res);
+    CookieUtil.clearAdminRefreshTokenCookie(res);
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
@@ -191,7 +191,7 @@ export class CompanyAuthController {
   async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: CompanyLoginDto) {
     const data = await this.authService.loginCompany(dto, req.ip, req.get('user-agent'));
     if (data.refreshToken) {
-      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
+      CookieUtil.setCompanyRefreshTokenCookie(res, data.refreshToken);
     }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
@@ -236,10 +236,10 @@ export class CompanyAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh company tokens (POST /api/v1/company/refresh)' })
   async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.refreshToken;
-    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    const token = dto.refreshToken || req.cookies?.[CookieUtil.COMPANY_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.company_refreshToken;
+    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'partner');
     if (data.refreshToken) {
-      CookieUtil.setRefreshTokenCookie(res, data.refreshToken);
+      CookieUtil.setCompanyRefreshTokenCookie(res, data.refreshToken);
     }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
@@ -251,7 +251,7 @@ export class CompanyAuthController {
   @ApiOperation({ summary: 'Company logout (POST /api/v1/company/logout)' })
   async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
-    CookieUtil.clearRefreshTokenCookie(res);
+    CookieUtil.clearCompanyRefreshTokenCookie(res);
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 
@@ -489,8 +489,8 @@ export class DriverAuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh driver tokens (POST /api/v1/driver/refresh)' })
   async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.refreshToken;
-    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'));
+    const token = dto.refreshToken || req.cookies?.[CookieUtil.DRIVER_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.driver_refreshToken || req.cookies?.refreshToken;
+    const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'driver');
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
 

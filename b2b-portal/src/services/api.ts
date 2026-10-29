@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { STORAGE_KEYS } from '../utils/constants';
 import { storage } from './storage';
+import { useB2bAuthStore } from '../features/auth/authStore';
 
 let inMemoryToken: string | null = null;
 
@@ -12,20 +13,41 @@ export const api = axios.create({
 });
 
 export function getAccessToken(): string | null {
-  return inMemoryToken || storage.get<string>(STORAGE_KEYS.AUTH_TOKEN) || storage.cookies.get(STORAGE_KEYS.AUTH_TOKEN);
+  if (inMemoryToken) return inMemoryToken;
+  try {
+    const storeToken = useB2bAuthStore.getState().accessToken;
+    if (storeToken) {
+      inMemoryToken = storeToken;
+      return storeToken;
+    }
+  } catch {
+    // fallback
+  }
+  return null;
 }
 
 export function setAccessToken(token?: string) {
   inMemoryToken = token || null;
   if (token) {
     api.defaults.headers.common.Authorization = `Bearer ${token}`;
-    storage.set(STORAGE_KEYS.AUTH_TOKEN, token);
-    storage.cookies.set(STORAGE_KEYS.AUTH_TOKEN, token);
+    try {
+      useB2bAuthStore.getState().setAccessToken(token);
+    } catch {
+      // fallback
+    }
   } else {
     delete api.defaults.headers.common.Authorization;
-    storage.remove(STORAGE_KEYS.AUTH_TOKEN);
-    storage.cookies.remove(STORAGE_KEYS.AUTH_TOKEN);
+    try {
+      useB2bAuthStore.getState().setAccessToken(null);
+    } catch {
+      // fallback
+    }
   }
+  // Eliminate tokens from localStorage and client document.cookie
+  storage.remove(STORAGE_KEYS.AUTH_TOKEN);
+  storage.cookies.remove(STORAGE_KEYS.AUTH_TOKEN);
+  storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
+  storage.cookies.remove(STORAGE_KEYS.REFRESH_TOKEN);
 }
 
 api.interceptors.request.use((config) => {
@@ -42,6 +64,11 @@ api.interceptors.request.use((config) => {
 export function handleB2bUnauthorized(): void {
   inMemoryToken = null;
   delete api.defaults.headers.common.Authorization;
+  try {
+    useB2bAuthStore.getState().clearSession();
+  } catch {
+    // fallback
+  }
   storage.remove(STORAGE_KEYS.AUTH_TOKEN);
   storage.cookies.remove(STORAGE_KEYS.AUTH_TOKEN);
   storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
@@ -98,15 +125,6 @@ api.interceptors.response.use(
         return Promise.reject(new Error('Session expired. Please log in again.'));
       }
 
-      const storedRefreshToken =
-        storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) ||
-        storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
-
-      if (!storedRefreshToken) {
-        handleB2bUnauthorized();
-        return Promise.reject(new Error('Session expired. Please log in again.'));
-      }
-
       if (isRefreshing) {
         return new Promise<string>((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -123,9 +141,10 @@ api.interceptors.response.use(
 
       try {
         const baseURL = originalRequest.baseURL || api.defaults.baseURL || '/api/v1';
+        // Refresh token is transmitted securely via HttpOnly cookie
         const refreshResponse = await axios.post(
           `${baseURL.replace(/\/+$/, '')}/company/refresh`,
-          { refreshToken: storedRefreshToken },
+          {},
           { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
         );
 
@@ -139,12 +158,12 @@ api.interceptors.response.use(
 
         setAccessToken(newAccessToken);
 
-        if (session.refreshToken) {
-          storage.set(STORAGE_KEYS.REFRESH_TOKEN, session.refreshToken);
-          storage.cookies.set(STORAGE_KEYS.REFRESH_TOKEN, session.refreshToken);
-        }
-
         if (session.user) {
+          try {
+            useB2bAuthStore.getState().setUser(session.user);
+          } catch {
+            // fallback
+          }
           storage.set(STORAGE_KEYS.AUTH_USER, session.user);
         }
 

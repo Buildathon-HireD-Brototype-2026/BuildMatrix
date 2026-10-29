@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, UnauthorizedException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException, ForbiddenException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthRepository } from '../repository/auth.repository';
 import { CompaniesRepository } from '../../companies/repository/companies.repository';
@@ -67,6 +67,14 @@ describe('AuthService - Strict Uniqueness Validation', () => {
       findCompanyStatusByCompanyId: jest.fn().mockResolvedValue('active'),
       updatePassword: jest.fn().mockResolvedValue(true),
       revokeAllUserRefreshTokens: jest.fn().mockResolvedValue(true),
+      findById: jest.fn().mockImplementation((id: number) => {
+        if (id === 1) return Promise.resolve(mockAdmin as any);
+        if (id === 2) return Promise.resolve(mockPartner as any);
+        if (id === 3) return Promise.resolve(mockDriver as any);
+        return Promise.resolve(null);
+      }),
+      findActiveRefreshTokensByUser: jest.fn().mockResolvedValue([{ id: 1, token_hash: 'hashed_token' }]),
+      revokeRefreshToken: jest.fn().mockResolvedValue(true),
     };
 
     mockCompaniesRepo = {
@@ -98,6 +106,11 @@ describe('AuthService - Strict Uniqueness Validation', () => {
 
     mockJwtService = {
       sign: jest.fn().mockReturnValue('mock_jwt_token'),
+      verify: jest.fn().mockImplementation((token: string) => {
+        if (token === 'admin_refresh_token') return { sub: 1 };
+        if (token === 'partner_refresh_token') return { sub: 2 };
+        return { sub: 1 };
+      }),
     };
 
     mockOtpsService = {
@@ -888,5 +901,37 @@ describe('AuthService - Strict Uniqueness Validation', () => {
         }),
       );
     });
+  describe('Refresh Tokens & Multi-Portal Role Isolation', () => {
+    beforeEach(() => {
+      jest.spyOn(PasswordUtil, 'compareToken').mockResolvedValue(true);
+    });
+
+    it('should refresh admin token successfully when expectedRole is admin', async () => {
+      const result = await authService.refreshTokens('admin_refresh_token', '127.0.0.1', 'test-agent', 'admin');
+      expect(result.user.role).toBe('admin');
+      expect(result.user.email).toBe('admin@hired.com');
+      expect(result.accessToken).toBe('mock_jwt_token');
+    });
+
+    it('should reject admin token refresh if expectedRole is partner (prevents admin auto-login in company portal)', async () => {
+      await expect(
+        authService.refreshTokens('admin_refresh_token', '127.0.0.1', 'test-agent', 'partner')
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should reject partner token refresh if expectedRole is admin (prevents partner auto-login in admin portal)', async () => {
+      await expect(
+        authService.refreshTokens('partner_refresh_token', '127.0.0.1', 'test-agent', 'admin')
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should refresh partner token successfully when expectedRole is partner', async () => {
+      const result = await authService.refreshTokens('partner_refresh_token', '127.0.0.1', 'test-agent', 'partner');
+      expect(result.user.role).toBe('partner');
+      expect(result.user.email).toBe('partner@apexlogistics.com');
+      expect(result.accessToken).toBe('mock_jwt_token');
+    });
+  });
+
   });
 });
