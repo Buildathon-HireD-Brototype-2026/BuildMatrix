@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   ArrowRight,
   AlertCircle,
@@ -21,12 +21,12 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { canAccessCompanyProfile, companyProfileService } from '../../profile/services/companyProfile.service';
+import { useCompanyDashboard, useCompanyProfile } from '../../../hooks/queries/useB2bQueries';
 import {
-  companyDashboardApi,
+
   CompanyDashboardData,
 } from '../services/companyDashboardApi';
-import type { CompanyProfile } from '../../profile/types';
+
 
 const initialDashboardData: CompanyDashboardData = {
   totalOrdersCount: 0,
@@ -110,11 +110,20 @@ function AnimatedCounter({
 export function DashboardPage() {
   const { session } = useAuth();
 
-  const [profile, setProfile] = useState<CompanyProfile | null>(null);
-  const [dashboardData, setDashboardData] = useState<CompanyDashboardData>(initialDashboardData);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data: profile } = useCompanyProfile(session?.user);
+  const {
+    data: fetchedDashboardData,
+    isLoading: isDashLoading,
+    isRefetching: isRefreshing,
+    error: dashError,
+    refetch,
+  } = useCompanyDashboard({ refetchInterval: 30000 });
+
+  const dashboardData = fetchedDashboardData ?? initialDashboardData;
+  const loading = isDashLoading && !fetchedDashboardData;
+  const error = dashError
+    ? (dashError as Error).message || 'Unable to load current operational data. Please check your connection and retry.'
+    : null;
 
   // Search & Filtering for Recent Bookings
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -126,45 +135,6 @@ export function DashboardPage() {
   // Address inspection modal
   const [inspectModal, setInspectModal] = useState<{ title: string; address: string } | null>(null);
 
-  const loadDashboard = useCallback(async (isRefresh = false) => {
-    if (!session?.user || !canAccessCompanyProfile(session.user)) {
-      setLoading(false);
-      return;
-    }
-
-    if (isRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setError(null);
-
-    try {
-      const [profileRes, telemetryData] = await Promise.all([
-        companyProfileService.get(session.user).catch((e) => {
-          console.error('[Dashboard Profile]', e);
-          return null;
-        }),
-        companyDashboardApi.getDashboardData().catch((e) => {
-          console.error('[Dashboard Telemetry]', e);
-          return null;
-        }),
-      ]);
-
-      if (profileRes) setProfile(profileRes);
-      if (telemetryData) setDashboardData(telemetryData);
-    } catch (err: any) {
-      console.error('[Dashboard Load]', err);
-      setError('Unable to load current operational data. Please check your connection and retry.');
-    } finally {
-      setLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [session]);
-
-  useEffect(() => {
-    loadDashboard(false);
-  }, [loadDashboard]);
 
   // Handle Copy Closing OTP
   const handleCopyOtp = async (tripId: number | string, otp?: string | null) => {
@@ -332,7 +302,7 @@ export function DashboardPage() {
           <button
             type="button"
             className="dash-refresh-btn"
-            onClick={() => loadDashboard(true)}
+            onClick={() => refetch()}
             disabled={isRefreshing || loading}
             aria-label="Refresh dashboard data"
             title="Refresh dashboard metrics"
@@ -356,7 +326,7 @@ export function DashboardPage() {
             <strong>Operational telemetry temporarily unavailable</strong>
             <span>{error}</span>
           </div>
-          <button type="button" className="dash-banner__cta" onClick={() => loadDashboard(true)}>
+          <button type="button" className="dash-banner__cta" onClick={() => refetch()}>
             Retry
           </button>
         </div>

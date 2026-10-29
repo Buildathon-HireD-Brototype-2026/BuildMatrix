@@ -28,6 +28,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
     contact_person: 'Rahul Varma',
     contact_phone: '+91 9847012345',
     status: 'received',
+    source: 'portal',
     created_at: new Date(),
     updated_at: new Date(),
   };
