@@ -31,7 +31,7 @@ export const initialManualOrderValues: ManualOrderFormValues = {
 export function localPickupDate(date: string, time: string): Date | null {
   if (!date || !time) return null;
   const cleanDate = date.trim();
-  const cleanTime = time.trim();
+  let cleanTime = time.trim();
 
   let year: number, month: number, day: number;
 
@@ -41,6 +41,17 @@ export function localPickupDate(date: string, time: string): Date | null {
     [day, month, year] = cleanDate.split('-').map(Number);
   } else {
     return null;
+  }
+
+  // Support 12-hour AM/PM format if provided (e.g. "02:30 PM" or "2:30 PM")
+  const ampmMatch = cleanTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ampmMatch) {
+    let h = parseInt(ampmMatch[1], 10);
+    const m = parseInt(ampmMatch[2], 10);
+    const isPm = ampmMatch[3].toUpperCase() === 'PM';
+    if (h === 12) h = isPm ? 12 : 0;
+    else if (isPm) h += 12;
+    cleanTime = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
   if (!/^\d{2}:\d{2}$/.test(cleanTime)) return null;
@@ -93,7 +104,13 @@ export const manualOrderSchema = z
     requested_time: z
       .string()
       .min(1, 'Choose a pickup time.')
-      .refine((val) => !val || /^([01]\d|2[0-3]):[0-5]\d$/.test(val.slice(0, 5)), 'Enter a valid pickup time.'),
+      .refine(
+        (val) =>
+          !val ||
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(val.slice(0, 5)) ||
+          /^\d{1,2}:\d{2}\s*(?:AM|PM)$/i.test(val.trim()),
+        'Enter a valid pickup time.'
+      ),
     vehicle_type: z
       .enum(['sedan', 'suv', 'van', 'bus', 'truck'], {
         message: 'Please select a valid vehicle type.',
@@ -133,6 +150,17 @@ export const manualOrderSchema = z
       .optional(),
   })
   .superRefine((values, context) => {
+    if (
+      values.pickup_location &&
+      values.drop_location &&
+      values.pickup_location.trim().toLowerCase() === values.drop_location.trim().toLowerCase()
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['drop_location'],
+        message: 'Drop location cannot be identical to pickup address. Route duration must be at least 1 minute.',
+      });
+    }
     if (!values.requested_date || !values.requested_time) return;
     const err = validatePickupDateTime(values.requested_date, values.requested_time);
     if (err) {

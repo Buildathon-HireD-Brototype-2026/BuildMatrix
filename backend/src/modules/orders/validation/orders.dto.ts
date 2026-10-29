@@ -72,7 +72,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ description: "Estimated duration (minutes)", example: 45 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 
   @ApiPropertyOptional({ description: "Estimated distance (km)", example: 22.5 })
@@ -134,7 +134,7 @@ export class AcceptOrderDto {
   @ApiPropertyOptional({ description: "Overridden trip duration in minutes", example: 195 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 }
 
@@ -246,7 +246,7 @@ export class CreateCompanyOrderDto {
   @ApiPropertyOptional({ description: "Estimated duration in minutes", example: 57 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 }
 
@@ -327,7 +327,7 @@ export class UpdateCompanyOrderDto {
   @ApiPropertyOptional({ description: "Updated estimated duration in minutes", example: 57 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 }
 

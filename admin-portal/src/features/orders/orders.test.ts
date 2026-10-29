@@ -11,6 +11,7 @@ import {
   getOrderPickupTimestamp,
   getOrderScheduleDisplay,
 } from './pages/OrdersPage';
+import { parse24to12, format12to24 } from './components/CreateOrderModal';
 
 describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', () => {
   describe('Status Configuration Helpers', () => {
@@ -557,6 +558,63 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
       if (result.success) {
         assert.equal(result.data.vehicle_type, 'sedan');
       }
+    });
+  });
+
+  describe('Create Manual Order Modal Enhancements (Issue #116)', () => {
+    describe('12-Hour AM/PM Time Format Parsing and Formatting', () => {
+      it('converts 24-hour time to 12-hour components accurately', () => {
+        assert.deepEqual(parse24to12('09:30'), { hour12: '09', minute: '30', period: 'AM' });
+        assert.deepEqual(parse24to12('14:45'), { hour12: '02', minute: '45', period: 'PM' });
+        assert.deepEqual(parse24to12('00:15'), { hour12: '12', minute: '15', period: 'AM' });
+        assert.deepEqual(parse24to12('12:00'), { hour12: '12', minute: '00', period: 'PM' });
+        assert.deepEqual(parse24to12('23:59'), { hour12: '11', minute: '59', period: 'PM' });
+        assert.deepEqual(parse24to12(''), { hour12: '', minute: '', period: 'AM' });
+      });
+
+      it('converts 12-hour components to 24-hour time string', () => {
+        assert.equal(format12to24('09', '30', 'AM'), '09:30');
+        assert.equal(format12to24('02', '45', 'PM'), '14:45');
+        assert.equal(format12to24('12', '15', 'AM'), '00:15');
+        assert.equal(format12to24('12', '00', 'PM'), '12:00');
+        assert.equal(format12to24('11', '59', 'PM'), '23:59');
+        assert.equal(format12to24('', '', 'AM'), '');
+      });
+    });
+
+    describe('Duration and Identical Location Validation', () => {
+      it('rejects identical pickup and drop location with clear route duration error', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Technopark Phase 1, Trivandrum',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          passenger_count: 1,
+        };
+
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, false);
+        if (!result.success) {
+          const dropError = result.error.issues.find((i) => i.path.includes('drop_location'));
+          assert.ok(dropError);
+          assert.match(dropError.message, /Route duration must be at least 1 minute/i);
+        }
+      });
+
+      it('accepts valid distinct pickup and drop locations with 12h time string', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '02:30 PM',
+          passenger_count: 1,
+        };
+
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, true);
+      });
     });
   });
 });
