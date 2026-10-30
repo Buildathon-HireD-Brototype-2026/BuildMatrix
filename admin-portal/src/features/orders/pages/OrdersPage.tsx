@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -156,6 +156,7 @@ export function getOrderScheduleDisplay(order: AdminOrder): { date: string; time
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -203,6 +204,19 @@ export const OrdersPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [acceptingOrder, setAcceptingOrder] = useState<AdminOrder | null>(null);
   const [rejectingOrder, setRejectingOrder] = useState<AdminOrder | null>(null);
+
+  // Auto-open CreateOrderModal when navigated from the command palette (?create=true)
+  useEffect(() => {
+    if (searchParams.get('create') === 'true') {
+      setIsCreateModalOpen(true);
+      // Clean the param from the URL without adding a history entry
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('create');
+        return next;
+      }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
