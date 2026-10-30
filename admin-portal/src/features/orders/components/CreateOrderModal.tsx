@@ -572,7 +572,6 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 value={values.requested_date}
                 onChange={(e) => setField('requested_date', e.target.value)}
                 error={fieldErrors.requested_date}
-                leftIcon={<span className="material-symbols-outlined text-[18px]">calendar_today</span>}
                 required
                 className="h-12 min-h-[48px] rounded-[10px] bg-surface-container-lowest text-sm font-semibold cursor-pointer [color-scheme:inherit]"
                 onClick={(e) => {
@@ -589,7 +588,6 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 onChange={(e) => setField('requested_time', e.target.value)}
                 error={fieldErrors.requested_time}
                 helperText={`Time zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}. Choose a future pickup time.`}
-                leftIcon={<span className="material-symbols-outlined text-[18px]">schedule</span>}
                 required
                 className="h-12 min-h-[48px] rounded-[10px] bg-surface-container-lowest text-sm font-semibold cursor-pointer [color-scheme:inherit]"
                 onClick={(e) => {
