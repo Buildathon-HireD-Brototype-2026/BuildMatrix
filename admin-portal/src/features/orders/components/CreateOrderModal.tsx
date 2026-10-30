@@ -576,30 +576,32 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 error={fieldErrors.requested_date}
                 leftIcon={<span className="material-symbols-outlined text-[18px]">calendar_today</span>}
                 required
+                className="h-12 min-h-[48px] rounded-[10px] bg-surface-container-lowest text-sm font-semibold"
               />
 
-              {/* 12-Hour Pickup Time Selector with AM/PM */}
+              {/* 12-Hour Pickup Time Selector with AM/PM (Harmonized with B2B Theme) */}
               <div className="flex flex-col gap-1.5 w-full">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="manual-order-time-hour" className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1">
+                  <label htmlFor="manual-order-time-hour" className="font-label-md text-xs sm:text-[13px] font-semibold text-on-surface-variant flex items-center gap-1">
                     <span>Pickup Time</span>
                     <span className="text-error">*</span>
                   </label>
                   {values.requested_time && (
-                    <span className="text-[11px] font-semibold text-primary font-telemetry-num">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-bold font-telemetry-num border border-primary/20">
+                      <span className="material-symbols-outlined text-[13px]">schedule</span>
                       {parse24to12(values.requested_time).hour12}:{parse24to12(values.requested_time).minute} {parse24to12(values.requested_time).period}
                     </span>
                   )}
                 </div>
 
                 <div
-                  className={`flex items-center gap-1.5 h-10 px-2.5 bg-surface-container-high rounded-lg border transition-colors ${
+                  className={`group flex items-center gap-1.5 h-12 min-h-[48px] px-3.5 bg-surface-container-lowest rounded-[10px] border transition-all duration-150 shadow-xs ${
                     fieldErrors.requested_time
-                      ? 'border-error focus-within:border-error focus-within:ring-1 focus-within:ring-error'
-                      : 'border-border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary'
+                      ? 'border-error focus-within:border-error focus-within:ring-2 focus-within:ring-error/20'
+                      : 'border-border hover:border-outline focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">
+                  <span className="material-symbols-outlined text-[18px] text-outline group-focus-within:text-primary transition-colors shrink-0">
                     schedule
                   </span>
 
@@ -615,11 +617,11 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                       const min = current.minute || '00';
                       setField('requested_time', newHour ? format12to24(newHour, min, current.period) : '');
                     }}
-                    className="bg-transparent text-on-surface font-body-sm text-body-sm font-semibold focus:outline-none cursor-pointer py-1"
+                    className="bg-transparent text-on-surface text-sm font-semibold focus:outline-none focus:bg-surface-container/60 cursor-pointer py-1.5 px-1.5 rounded-md hover:bg-surface-container/50 transition-colors"
                   >
-                    <option value="" disabled className="bg-surface text-on-surface">HH</option>
+                    <option value="" disabled className="bg-surface-container-lowest text-on-surface font-medium py-1">HH</option>
                     {HOURS_12.map((h) => (
-                      <option key={h} value={h} className="bg-surface text-on-surface">
+                      <option key={h} value={h} className="bg-surface-container-lowest text-on-surface font-medium py-1">
                         {h}
                       </option>
                     ))}
@@ -639,20 +641,20 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                       const hour = current.hour12 || '12';
                       setField('requested_time', newMin ? format12to24(hour, newMin, current.period) : '');
                     }}
-                    className="bg-transparent text-on-surface font-body-sm text-body-sm font-semibold focus:outline-none cursor-pointer py-1"
+                    className="bg-transparent text-on-surface text-sm font-semibold focus:outline-none focus:bg-surface-container/60 cursor-pointer py-1.5 px-1.5 rounded-md hover:bg-surface-container/50 transition-colors"
                   >
-                    <option value="" disabled className="bg-surface text-on-surface">MM</option>
+                    <option value="" disabled className="bg-surface-container-lowest text-on-surface font-medium py-1">MM</option>
                     {MINUTES_60.map((m) => (
-                      <option key={m} value={m} className="bg-surface text-on-surface">
+                      <option key={m} value={m} className="bg-surface-container-lowest text-on-surface font-medium py-1">
                         {m}
                       </option>
                     ))}
                   </select>
 
-                  <div className="h-4 w-px bg-border mx-1 shrink-0" />
+                  <div className="h-5 w-px bg-border/80 mx-1.5 shrink-0" />
 
                   {/* AM / PM Toggle Controls */}
-                  <div className="inline-flex rounded-md p-0.5 bg-surface-container border border-border/80 shrink-0 ml-auto select-none">
+                  <div className="inline-flex rounded-lg p-0.5 bg-surface-container-high/60 border border-border/80 shrink-0 ml-auto select-none">
                     <button
                       type="button"
                       disabled={isSubmitting}
@@ -662,10 +664,10 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                         const min = current.minute || '00';
                         setField('requested_time', format12to24(hour, min, 'AM'));
                       }}
-                      className={`px-2 py-0.5 text-[11px] font-bold rounded transition-all ${
+                      className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
                         parse24to12(values.requested_time).period === 'AM' && values.requested_time
                           ? 'bg-primary text-on-primary shadow-xs'
-                          : 'text-on-surface-variant hover:text-on-surface'
+                          : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest/50'
                       }`}
                     >
                       AM
@@ -679,10 +681,10 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                         const min = current.minute || '00';
                         setField('requested_time', format12to24(hour, min, 'PM'));
                       }}
-                      className={`px-2 py-0.5 text-[11px] font-bold rounded transition-all ${
+                      className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
                         parse24to12(values.requested_time).period === 'PM' && values.requested_time
                           ? 'bg-primary text-on-primary shadow-xs'
-                          : 'text-on-surface-variant hover:text-on-surface'
+                          : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest/50'
                       }`}
                     >
                       PM
@@ -690,14 +692,14 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                   </div>
                 </div>
 
-                {fieldErrors.requested_time && (
-                  <span className="font-label-sm text-label-sm text-error">
+                {fieldErrors.requested_time ? (
+                  <span className="font-label-sm text-[11px] font-medium text-error flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[13px]">error</span>
                     {fieldErrors.requested_time}
                   </span>
-                )}
-                {!fieldErrors.requested_time && (
-                  <span className="font-label-sm text-label-sm text-on-surface-variant">
-                    Choose a scheduled pickup time in 12-hour AM/PM format.
+                ) : (
+                  <span className="font-label-sm text-[11px] text-on-surface-variant">
+                    Time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}. Choose a pickup time in 12-hour AM/PM format.
                   </span>
                 )}
               </div>
