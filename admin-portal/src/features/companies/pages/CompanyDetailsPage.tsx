@@ -5,6 +5,7 @@ import { Button } from '../../../components/common/Button';
 import { Loader } from '../../../components/common/Loader';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { companiesApi } from '../services/companiesApi';
+import { useAdminCompany } from '../../../hooks/queries/useAdminQueries';
 import { Company } from '../types';
 import { CompanyStatusBadge } from '../components/CompanyStatusBadge';
 import { CompanySplitBadge } from '../components/CompanySplitBadge';
@@ -18,8 +19,14 @@ export const CompanyDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const {
+    data: queryCompany,
+    isLoading: isQueryLoading,
+    error: queryError,
+    refetch,
+  } = useAdminCompany(id);
+
   const [company, setCompany] = useState<Company | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
@@ -28,43 +35,28 @@ export const CompanyDetailsPage: React.FC = () => {
   const [statusModalAction, setStatusModalAction] = useState<CompanyActionType | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const fetchCompanyDetails = useCallback(async () => {
-    if (!id) {
-      setNotFound(true);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setNotFound(false);
-
-    try {
-      const data = await companiesApi.getById(id);
-      if (!data) {
-        setNotFound(true);
-      } else {
-        setCompany(data);
-      }
-    } catch (err: unknown) {
-      console.error('[CompanyDetails fetch error]:', err);
-      if (err instanceof Error) {
-        if (err.message.includes('404') || err.message.toLowerCase().includes('not found')) {
-          setNotFound(true);
-        } else {
-          setError(err.message);
-        }
-      } else {
-        setError('Failed to load company details.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
+  const isLoading = isQueryLoading && !company;
 
   useEffect(() => {
-    fetchCompanyDetails();
-  }, [fetchCompanyDetails]);
+    if (queryCompany) {
+      setCompany(queryCompany);
+    }
+  }, [queryCompany]);
+
+  useEffect(() => {
+    if (queryError) {
+      const msg = (queryError as any)?.message || 'Failed to load company details.';
+      if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
+        setNotFound(true);
+      } else {
+        setError(msg);
+      }
+    }
+  }, [queryError]);
+
+  const fetchCompanyDetails = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   // Auto-dismiss toast
   useEffect(() => {

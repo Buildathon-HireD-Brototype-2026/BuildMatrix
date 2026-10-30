@@ -6,11 +6,11 @@ import { Badge } from '../../../components/common/Badge/Badge';
 import { EmptyState } from '../../../components/common/EmptyState/EmptyState';
 import { Pagination } from '../../../components/common/Pagination/Pagination';
 import { walletApi } from '../services/walletApi';
+import { useAdminDriverWallets } from '../../../hooks/queries/useAdminQueries';
 import {
   DriverWalletSummary,
   WalletTransaction,
   WalletFilterType,
-  DriverWalletListItem,
 } from '../types';
 import { CreditWalletModal } from '../components/CreditWalletModal';
 import { AuditInspectionModal } from '../components/AuditInspectionModal';
@@ -30,11 +30,20 @@ export const WalletPage: React.FC = () => {
   });
 
   // Fleet Driver Wallets Directory state
-  const [driverWallets, setDriverWallets] = useState<DriverWalletListItem[]>([]);
-  const [isLoadingDrivers, setIsLoadingDrivers] = useState<boolean>(true);
   const [driverSearchQuery, setDriverSearchQuery] = useState<string>('');
   const [driverStatusFilter, setDriverStatusFilter] = useState<'all' | 'active' | 'blocked'>('all');
   const [driverCurrentPage, setDriverCurrentPage] = useState<number>(1);
+
+  const walletParams = useMemo(() => ({
+    status: driverStatusFilter,
+    search: driverSearchQuery,
+  }), [driverStatusFilter, driverSearchQuery]);
+
+  const {
+    data: driverWallets = [],
+    isLoading: isLoadingDrivers,
+    refetch: refetchWallets,
+  } = useAdminDriverWallets(walletParams);
 
   // Selected Driver Wallet & Ledger state
   const [wallet, setWallet] = useState<DriverWalletSummary | null>(null);
@@ -72,23 +81,8 @@ export const WalletPage: React.FC = () => {
 
   // Load drivers list with wallet balances
   const loadDriverWallets = useCallback(async () => {
-    setIsLoadingDrivers(true);
-    try {
-      const data = await walletApi.getDriverWalletsList({
-        status: driverStatusFilter,
-        search: driverSearchQuery,
-      });
-      setDriverWallets(data);
-    } catch (err) {
-      console.error('[WalletPage] Failed to load driver wallets directory:', err);
-    } finally {
-      setIsLoadingDrivers(false);
-    }
-  }, [driverStatusFilter, driverSearchQuery]);
-
-  useEffect(() => {
-    loadDriverWallets();
-  }, [loadDriverWallets]);
+    await refetchWallets();
+  }, [refetchWallets]);
 
   // Load wallet & ledger details when driver is selected
   const loadSelectedDriverWallet = useCallback(async () => {

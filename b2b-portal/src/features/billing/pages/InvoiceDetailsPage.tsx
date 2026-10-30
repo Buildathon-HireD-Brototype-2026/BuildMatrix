@@ -21,10 +21,11 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
+import { useCompanyInvoice } from '../../../hooks/queries/useB2bQueries';
 import { companyInvoicesService } from '../services/companyInvoices.service';
 import { PaymentProofModal } from '../components/PaymentProofModal';
 import type { CompanyInvoiceDetails, InvoiceItem } from '../types';
@@ -118,13 +119,18 @@ export function numberToWordsINR(amount: number): string {
 export function InvoiceDetailsPage() {
   const { session } = useAuth();
   const { invoiceId } = useParams<{ invoiceId: string }>();
-  const [state, setState] = useState<InvoiceDetailsState>({ status: 'loading' });
-  const [retryCount, setRetryCount] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<number>(() => Date.now());
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [receiptBlobUrl, setReceiptBlobUrl] = useState<string | null>(null);
   const [isReceiptLightboxOpen, setIsReceiptLightboxOpen] = useState(false);
   const [isDownloadingReceipt, setIsDownloadingReceipt] = useState(false);
+
+  const {
+    data: invoiceData,
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useCompanyInvoice(invoiceId || '');
 
   useEffect(() => {
     return () => {
@@ -134,51 +140,25 @@ export function InvoiceDetailsPage() {
     };
   }, [receiptBlobUrl]);
 
-  useEffect(() => {
-    if (!invoiceId) return;
-
-    const controller = new AbortController();
-    let isMounted = true;
-
-    setState((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }));
-
-    companyInvoicesService
-      .getById(invoiceId, controller.signal)
-      .then((invoice) => {
-        if (!isMounted) return;
-
-        // Cross-company verification guard
-        if (
-          session?.user?.company_id &&
-          invoice.company_id &&
-          Number(invoice.company_id) !== Number(session.user.company_id)
-        ) {
-          setState({ status: 'forbidden' });
-          return;
-        }
-
-        setState({ status: 'ready', invoice });
-      })
-      .catch((err) => {
-        if (!isMounted || controller.signal.aborted) return;
-        const status = err.response?.status;
-        if (status === 404) {
-          setState({ status: 'not_found' });
-        } else if (status === 403) {
-          setState({ status: 'forbidden' });
-        } else {
-          setState({
-            status: 'error',
-            message: errorMessage(err),
-          });
-        }
-      });
-
-    return () => {
-      isMounted = false;
-      controller.abort();
-    };
-  }, [invoiceId, retryCount, session]);
+  const state: InvoiceDetailsState = useMemo(() => {
+    if (isLoading) return { status: 'loading' };
+    if (queryError) {
+      const err = queryError as any;
+      const status = err?.response?.status;
+      if (status === 404) return { status: 'not_found' };
+      if (status === 403) return { status: 'forbidden' };
+      return { status: 'error', message: errorMessage(err) };
+    }
+    if (!invoiceData) return { status: 'not_found' };
+    if (
+      session?.user?.company_id &&
+      invoiceData.company_id &&
+      Number(invoiceData.company_id) !== Number(session.user.company_id)
+    ) {
+      return { status: 'forbidden' };
+    }
+    return { status: 'ready', invoice: invoiceData };
+  }, [isLoading, queryError, invoiceData, session?.user?.company_id]);
 
   if (!session || !canAccessCompanyProfile(session.user)) {
     return (
@@ -280,7 +260,7 @@ export function InvoiceDetailsPage() {
           <h2 id="inv-error-heading">Couldn't load invoice details</h2>
           <p>{state.message}</p>
           <button
-            onClick={() => setRetryCount((c) => c + 1)}
+            onClick={() => refetch()}
             className="company-orders-button"
             style={{ marginTop: '14px' }}
           >
@@ -408,7 +388,7 @@ export function InvoiceDetailsPage() {
           </button>
 
           <button
-            onClick={() => setRetryCount((c) => c + 1)}
+            onClick={() => refetch()}
             className="company-orders-button"
             type="button"
           >
@@ -1169,17 +1149,10 @@ export function InvoiceDetailsPage() {
         isOpen={isPaymentModalOpen}
         lastUpdated={lastUpdated}
         onClose={() => setIsPaymentModalOpen(false)}
-        onSuccess={(updated) => {
+        onSuccess={() => {
           const freshTimestamp = Date.now();
           setLastUpdated(freshTimestamp);
-          setState({
-            status: 'ready',
-            invoice: {
-              ...invoice,
-              ...updated,
-            },
-          });
-          setRetryCount((c) => c + 1);
+          refetch();
         }}
       />
 

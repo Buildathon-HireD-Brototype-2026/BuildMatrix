@@ -12,11 +12,11 @@ import {
   TrendingUp,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyInvoicesService } from '../services/companyInvoices.service';
+import { useCompanyInvoices } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyInvoice } from '../types';
 import { errorMessage } from '../../../utils/errors';
 import '../../../assets/orders-list.css';
@@ -63,37 +63,28 @@ function formatCurrency(amount: number | string | undefined): string {
 
 export function InvoicesPage() {
   const { session } = useAuth();
-  const [state, setState] = useState<InvoicesState>({ status: 'loading' });
-  const [searchTerm, setSearchTerm] = useState('');
+    const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'unpaid' | 'in_progress' | 'overdue'>('all');
-  const [retryCount, setRetryCount] = useState(0);
+  
+    const {
+    data: invoicesData,
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useCompanyInvoices();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let isMounted = true;
-
-    setState({ status: 'loading' });
-
-    companyInvoicesService
-      .list(controller.signal)
-      .then((invoices) => {
-        if (isMounted) {
-          setState({ status: 'ready', invoices });
-        }
-      })
-      .catch((err) => {
-        if (!isMounted || controller.signal.aborted) return;
-        setState({
-          status: 'error',
-          message: errorMessage(err),
-        });
-      });
-
-    return () => {
-      isMounted = false;
-      controller.abort();
-    };
-  }, [retryCount]);
+  const state: InvoicesState = useMemo(() => {
+    if (isLoading && !invoicesData) {
+      return { status: 'loading' };
+    }
+    if (queryError) {
+      return { status: 'error', message: errorMessage(queryError) };
+    }
+    if (invoicesData) {
+      return { status: 'ready', invoices: invoicesData };
+    }
+    return { status: 'loading' };
+  }, [isLoading, invoicesData, queryError]);
 
   const filteredInvoices = useMemo(() => {
     if (state.status !== 'ready') return [];
@@ -221,7 +212,7 @@ export function InvoicesPage() {
         </div>
 
         <button
-          onClick={() => setRetryCount((c) => c + 1)}
+          onClick={() => refetch()}
           className="company-orders-button billing-toolbar-action"
           type="button"
         >
@@ -255,7 +246,7 @@ export function InvoicesPage() {
           <h2 id="invoices-error-title">Couldn't load your invoices</h2>
           <p>{state.message}</p>
           <button
-            onClick={() => setRetryCount((c) => c + 1)}
+            onClick={() => refetch()}
             className="company-orders-button"
             style={{ marginTop: '14px' }}
           >

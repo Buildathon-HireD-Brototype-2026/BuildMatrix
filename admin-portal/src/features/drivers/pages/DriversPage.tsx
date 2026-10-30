@@ -5,6 +5,7 @@ import { Badge } from '../../../components/common/Badge';
 import { DataTable, Column } from '../../../components/common/DataTable/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { driverKycService } from '../services/driverKyc.service';
+import { useAdminKycQueue, useAdminDrivers } from '../../../hooks/queries/useAdminQueries';
 import type { KycQueueItem, AdminKycDossier, Driver } from '../types';
 import { KycInspectionModal } from '../components/KycInspectionModal';
 import { BlockDriverModal, DriverBlockAction } from '../components/BlockDriverModal';
@@ -12,12 +13,31 @@ import { DriverWalletModal } from '../../wallet/components/DriverWalletModal';
 
 export const DriversPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'queue' | 'active' | 'blocked'>('queue');
-  const [queueItems, setQueueItems] = useState<KycQueueItem[]>([]);
-  const [allDrivers, setAllDrivers] = useState<Driver[]>([]);
-  const [activeDrivers, setActiveDrivers] = useState<Driver[]>([]);
-  const [blockedDrivers, setBlockedDrivers] = useState<Driver[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  const {
+    data: kycQueueData,
+    isLoading: isQueueLoading,
+    refetch: refetchQueue,
+  } = useAdminKycQueue(1, 100);
+
+  const {
+    data: allDrivers = [],
+    isLoading: isDriversLoading,
+    refetch: refetchDrivers,
+  } = useAdminDrivers();
+
+  const isLoading = isQueueLoading || isDriversLoading;
+  const queueItems: KycQueueItem[] = useMemo(() => (kycQueueData as any)?.data?.drivers || [], [kycQueueData]);
+  const activeDrivers: Driver[] = useMemo(() => allDrivers.filter((d: Driver) => d.status === 'active'), [allDrivers]);
+  const blockedDrivers: Driver[] = useMemo(
+    () => allDrivers.filter((d: Driver) => d.status === 'blocked' || d.status === 'suspended'),
+    [allDrivers]
+  );
+
+  const loadData = useCallback(async () => {
+    await Promise.all([refetchQueue(), refetchDrivers()]);
+  }, [refetchQueue, refetchDrivers]);
 
   // Pagination (5 drivers per page)
   const PAGE_SIZE = 5;
@@ -52,33 +72,6 @@ export const DriversPage: React.FC = () => {
     setActivePage(1);
     setBlockedPage(1);
   }, [searchQuery, activeTab]);
-
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const queueRes = await driverKycService.getKycQueue(1, 100);
-      if (queueRes && queueRes.data) {
-        setQueueItems(queueRes.data.drivers || []);
-      }
-
-      const driversRes = await driverKycService.getAllDrivers();
-      if (driversRes && driversRes.data) {
-        setAllDrivers(driversRes.data || []);
-        setActiveDrivers(driversRes.data.filter((d: Driver) => d.status === 'active') || []);
-        setBlockedDrivers(
-          driversRes.data.filter((d: Driver) => d.status === 'blocked' || d.status === 'suspended') || []
-        );
-      }
-    } catch (err) {
-      console.error('Failed to load driver KYC queue:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const handleInspect = async (driverId: number) => {
     setIsLoadingDossier(true);
@@ -494,7 +487,7 @@ export const DriversPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadData}
+            onClick={() => loadData()}
             leftIcon={<span className="material-symbols-outlined text-[16px]">refresh</span>}
           >
             Refresh Queue

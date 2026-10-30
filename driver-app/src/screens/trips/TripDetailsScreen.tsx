@@ -19,6 +19,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 import { AppHeader } from "../../components/common/AppHeader";
+import { useTripDetailQuery } from "../../hooks/queries/useDriverQueries";
 import {
   getTripDetails,
   startTrip,
@@ -57,8 +58,14 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
   const router = useRouter();
   const { theme, isDark } = useTheme();
 
+  const {
+    data: queryTrip,
+    isLoading: isQueryLoading,
+    refetch,
+    error: queryError,
+  } = useTripDetailQuery(tripId);
+
   const [trip, setTrip] = useState<Trip | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -86,6 +93,33 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
   const [expenseError, setExpenseError] = useState<string | null>(null);
   const [isSubmittingExpense, setIsSubmittingExpense] = useState<boolean>(false);
 
+  const isLoading = isQueryLoading && !trip;
+
+  useEffect(() => {
+    if (queryTrip) {
+      setTrip(queryTrip);
+    }
+  }, [queryTrip]);
+
+  useEffect(() => {
+    if (queryError) {
+      const err = queryError as any;
+      const status = err?.response?.status;
+      if (status === 404) {
+        setErrorMessage(
+          "Trip not found or you are not authorized to view this trip assignment."
+        );
+      } else if (status === 403) {
+        setErrorMessage("Access denied: You are not assigned to this trip.");
+      } else {
+        setErrorMessage(
+          err?.response?.data?.message ||
+            "Failed to load trip details. Please check your connection."
+        );
+      }
+    }
+  }, [queryError]);
+
   useEffect(() => {
     if (trip?.start_selfie_url && !selfieKey) {
       setSelfieKey(trip.start_selfie_url);
@@ -96,43 +130,24 @@ export default function TripDetailsScreen({ tripId }: TripDetailsScreenProps) {
     async (refresh = false) => {
       if (refresh) {
         setIsRefreshing(true);
-      } else {
-        setIsLoading(true);
       }
       setErrorMessage(null);
 
       try {
-        const res = await getTripDetails(tripId);
+        const res = await refetch();
         if (res && res.data) {
           setTrip(res.data);
-        } else {
+        } else if (!res.data && !trip) {
           setErrorMessage("Trip information could not be retrieved.");
         }
       } catch (err: any) {
-        const status = err?.response?.status;
-        if (status === 404) {
-          setErrorMessage(
-            "Trip not found or you are not authorized to view this trip assignment."
-          );
-        } else if (status === 403) {
-          setErrorMessage("Access denied: You are not assigned to this trip.");
-        } else {
-          setErrorMessage(
-            err?.response?.data?.message ||
-              "Failed to load trip details. Please check your connection."
-          );
-        }
+        console.warn("Error refetching trip details:", err);
       } finally {
-        setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [tripId]
+    [refetch, trip]
   );
-
-  useEffect(() => {
-    fetchDetails();
-  }, [fetchDetails]);
 
   // Fetch route estimate & polyline strictly through backend proxy
   useEffect(() => {

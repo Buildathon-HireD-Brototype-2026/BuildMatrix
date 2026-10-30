@@ -118,6 +118,7 @@ describe('End-to-End Workflow: Company Create/Edit -> Order Create/Edit/Reject/A
           passenger_count: data.passenger_count || 1,
           estimated_amount: data.estimated_amount || 10000,
           status: 'received',
+          source: data.source || 'portal',
           notes: data.notes || '',
           created_at: new Date(),
           updated_at: new Date(),

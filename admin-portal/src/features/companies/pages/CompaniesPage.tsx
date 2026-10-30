@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { DataTable, Column } from '../../../components/common/DataTable';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { companiesApi } from '../services/companiesApi';
+import { useAdminCompanies } from '../../../hooks/queries/useAdminQueries';
 import { Company, CompanyStatus } from '../types';
 import { CompanyStatusBadge } from '../components/CompanyStatusBadge';
 import { CompanySplitBadge } from '../components/CompanySplitBadge';
@@ -16,14 +16,27 @@ import { DeactivateCompanyModal } from '../components/DeactivateCompanyModal';
 export const CompaniesPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | CompanyStatus>('all');
+
+  const {
+    data: fetchedCompanies,
+    isLoading,
+    error: queryError,
+    refetch: fetchCompanies,
+  } = useAdminCompanies({
+    status: statusFilter !== 'all' ? statusFilter : undefined,
+    search: debouncedSearch.trim() || undefined,
+  });
+
+  const companies = fetchedCompanies || [];
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Failed to fetch companies. Please check your connection.'
+    : null;
 
   // Debounce search query to avoid throttling (429 Too Many Requests)
   useEffect(() => {
@@ -52,30 +65,6 @@ export const CompaniesPage: React.FC = () => {
     }
   }, [toastMessage]);
 
-  const fetchCompanies = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await companiesApi.getAll({
-        status: statusFilter !== 'all' ? statusFilter : undefined,
-        search: debouncedSearch.trim() || undefined,
-      });
-      setCompanies(data);
-    } catch (err: unknown) {
-      console.error('[Companies fetch error]:', err);
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Failed to fetch companies. Please check your connection.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [statusFilter, debouncedSearch]);
-
-  useEffect(() => {
-    fetchCompanies();
-  }, [fetchCompanies]);
 
   // Compute counts for status tabs
   const counts = useMemo(() => {
@@ -430,7 +419,7 @@ export const CompaniesPage: React.FC = () => {
             <span className="material-symbols-outlined text-[20px] shrink-0">error</span>
             <span>{error}</span>
           </div>
-          <Button variant="secondary" size="sm" onClick={fetchCompanies}>
+          <Button variant="secondary" size="sm" onClick={() => fetchCompanies()}>
             Retry
           </Button>
         </div>

@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Badge } from '../../../components/common/Badge';
-import { driversRosterApi } from '../services/driversRosterApi';
-import type { DriverRosterItem, DriverRosterEffectiveStatus } from '../types';
+import { useAdminRoster } from '../../../hooks/queries/useAdminQueries';
+import type { DriverRosterEffectiveStatus } from '../types';
 import { DriverCalendarModal } from '../components/DriverCalendarModal';
 import { ROUTES } from '../../../app/config';
 
@@ -16,10 +16,6 @@ export const DriverRosterPage: React.FC = () => {
     return new Date().toISOString().split('T')[0];
   });
 
-  const [roster, setRoster] = useState<DriverRosterItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Filters
   const [statusFilter, setStatusFilter] = useState<'all' | DriverRosterEffectiveStatus>('all');
   const [districtFilter, setDistrictFilter] = useState<string>('all');
@@ -29,28 +25,24 @@ export const DriverRosterPage: React.FC = () => {
   const [modalDriverId, setModalDriverId] = useState<number | null>(null);
   const [modalDriverName, setModalDriverName] = useState<string>('');
 
-  // Fetch roster data
-  const fetchRoster = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await driversRosterApi.getRoster({
-        date: selectedDate,
-        district: districtFilter !== 'all' ? districtFilter : undefined,
-        search: searchQuery.trim() || undefined,
-      });
-      setRoster(data || []);
-    } catch (err: any) {
-      console.error('Failed to fetch driver roster:', err);
-      setError(err?.message || 'Unable to load driver roster. Please retry.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedDate, districtFilter, searchQuery]);
+  const queryParams = useMemo(() => ({
+    date: selectedDate,
+    district: districtFilter !== 'all' ? districtFilter : undefined,
+    search: searchQuery.trim() || undefined,
+  }), [selectedDate, districtFilter, searchQuery]);
 
-  useEffect(() => {
-    fetchRoster();
-  }, [fetchRoster]);
+  const {
+    data: roster = [],
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useAdminRoster(queryParams);
+
+  const error = queryError ? ((queryError as any)?.message || 'Unable to load driver roster. Please retry.') : null;
+
+  const fetchRoster = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   // Date navigation handlers
   const handlePrevDay = () => {

@@ -22,11 +22,11 @@ import {
   SearchX,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyOrdersService } from '../services/companyOrders.service';
+import { useCompanyOrders } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyOrder, CompanyOrderList } from '../types';
 import { errorMessage } from '../../../utils/errors';
 import '../../../assets/orders-list.css';
@@ -96,59 +96,46 @@ function getPageNumbers(currentPage: number, totalPages: number): (number | 'ell
 function OrdersContent({ companyId }: { companyId: number }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [state, setState] = useState<OrdersState>({ status: 'loading' });
-  const [page, setPage] = useState(1);
+    const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
-  const [attempt, setAttempt] = useState(0);
-
+  
   // Filters state
   const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const createdOrderId = readCreatedOrderId(location.state, companyId);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading' });
+    const fetchParams = useMemo(() => {
+    const params: { page: number; limit: number; status?: string } = { page, limit };
+    if (statusFilter !== 'all') params.status = statusFilter;
+    return params;
+  }, [page, limit, statusFilter]);
 
-    const fetchParams: { page: number; limit: number; status?: string } = {
-      page,
-      limit,
-    };
-    if (statusFilter !== 'all') {
-      fetchParams.status = statusFilter;
+  const {
+    data: ordersResult,
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useCompanyOrders(fetchParams);
+
+  const state: OrdersState = useMemo(() => {
+    if (isLoading && !ordersResult) {
+      return { status: 'loading' };
     }
-
-    companyOrdersService
-      .list(fetchParams, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        if (result.orders.some((order) => order.company_id !== companyId)) {
-          throw new Error('The server returned orders for a different company. Please sign in again.');
-        }
-        const lastPage = Math.max(1, result.totalPages);
-        if (page > lastPage) {
-          setPage(lastPage);
-          return;
-        }
-        setState({ status: 'ready', result });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        const isUnauthorized =
-          (axios.isAxiosError(error) && error.response?.status === 401) ||
-          (error instanceof Error &&
-            (error.message.includes('Session expired') || error.message.toLowerCase().includes('unauthorized')));
-        if (isUnauthorized) return;
-        setState({ status: 'error', message: ordersError(error) });
-      });
-
-    return () => controller.abort();
-  }, [page, limit, attempt, companyId, statusFilter]);
+    if (queryError) {
+      return { status: 'error', message: ordersError(queryError) };
+    }
+    if (ordersResult) {
+      if (ordersResult.orders.some((order) => order.company_id !== companyId)) {
+        return { status: 'error', message: 'The server returned orders for a different company. Please sign in again.' };
+      }
+      return { status: 'ready', result: ordersResult };
+    }
+    return { status: 'loading' };
+  }, [isLoading, ordersResult, queryError, companyId]);
 
   function refresh() {
-    setState({ status: 'loading' });
-    setAttempt((value) => value + 1);
+    refetch();
   }
 
   function handleStatusChange(nextStatus: OrderStatusFilter) {
@@ -158,12 +145,10 @@ function OrdersContent({ companyId }: { companyId: number }) {
   }
 
   function changePage(nextPage: number) {
-    setState({ status: 'loading' });
     setPage(nextPage);
   }
 
   function changeLimit(nextLimit: number) {
-    setState({ status: 'loading' });
     setLimit(nextLimit);
     setPage(1);
   }

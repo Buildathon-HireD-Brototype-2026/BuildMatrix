@@ -6,7 +6,7 @@ import { TripStatusBadge } from '../components/TripStatusBadge';
 import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
 import { EditTripAmountModal } from '../components/EditTripAmountModal';
 import { EditTripEtaModal } from '../components/EditTripEtaModal';
-import { tripsApi } from '../services/tripsApi';
+import { useAdminTrip } from '../../../hooks/queries/useAdminQueries';
 import { AdminTrip } from '../types';
 import { ROUTES } from '../../../app/config';
 
@@ -47,48 +47,42 @@ export const TripDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const {
+    data: queryTrip,
+    isLoading: isQueryLoading,
+    error: queryError,
+    refetch,
+  } = useAdminTrip(id);
+
   const [trip, setTrip] = useState<AdminTrip | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [isEditAmountModalOpen, setIsEditAmountModalOpen] = useState(false);
   const [isEditEtaModalOpen, setIsEditEtaModalOpen] = useState(false);
 
-  const loadTrip = useCallback(async () => {
-    if (!id || !id.trim()) {
-      setIsNotFound(true);
-      setIsLoading(false);
-      return;
+  const isLoading = isQueryLoading && !trip;
+
+  useEffect(() => {
+    if (queryTrip) {
+      setTrip(queryTrip);
     }
+  }, [queryTrip]);
 
-    setIsLoading(true);
-    setError(null);
-    setIsNotFound(false);
-
-    try {
-      const data = await tripsApi.getById(id);
-      if (!data) {
-        setIsNotFound(true);
-      } else {
-        setTrip(data);
-      }
-    } catch (err: any) {
-      console.error('Failed to load trip details:', err);
-      const msg = err?.message || 'Failed to fetch trip details.';
+  useEffect(() => {
+    if (queryError) {
+      const msg = (queryError as any)?.message || 'Failed to fetch trip details.';
       if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
         setIsNotFound(true);
       } else {
         setError(msg);
       }
-    } finally {
-      setIsLoading(false);
     }
-  }, [id]);
+  }, [queryError]);
 
-  useEffect(() => {
-    loadTrip();
-  }, [loadTrip]);
+  const loadTrip = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   if (isLoading) {
     return (

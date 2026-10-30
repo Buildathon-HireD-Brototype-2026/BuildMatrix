@@ -25,6 +25,7 @@ import {
   CheckIcon,
   ShieldAlertIcon,
 } from "../../components/calendar/CalendarIcons";
+import { useDriverAvailabilityQuery } from "../../hooks/queries/useDriverQueries";
 import {
   getAvailabilitySlots,
   createAvailabilitySlot,
@@ -78,10 +79,6 @@ export default function DriverAvailabilityScreen() {
 
   const isPastDate = selectedDateStr < todayStr;
 
-  const [slots, setSlots] = useState<DriverAvailabilitySlot[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-
   // Modal State for Add / Edit
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingSlotId, setEditingSlotId] = useState<number | null>(null);
@@ -91,6 +88,7 @@ export default function DriverAvailabilityScreen() {
   const [slotStatus, setSlotStatus] = useState<AvailabilityStatus>("available");
   const [slotNotes, setSlotNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   const kycState = useKycStore((state) => state.kycState);
   const fetchKycState = useKycStore((state) => state.fetchKycState);
@@ -116,39 +114,36 @@ export default function DriverAvailabilityScreen() {
 
   const isVerifiedActive = kycState?.status === "active";
 
-  // Compute month bounds
-  const fetchMonthSlots = useCallback(async () => {
-    try {
-      const startOfMonth = new Date(currentYear, currentMonth, 1);
-      const endOfMonth = new Date(currentYear, currentMonth + 1, 0);
-
-      const startStr = startOfMonth.toISOString().split("T")[0];
-      const endStr = endOfMonth.toISOString().split("T")[0];
-
-      const data = await getAvailabilitySlots(startStr, endStr);
-      setSlots(data || []);
-    } catch (err: any) {
-      console.warn("Failed to load availability slots:", err);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
+  const { startStr, endStr } = useMemo(() => {
+    const startOfMonth = new Date(currentYear, currentMonth, 1);
+    const endOfMonth = new Date(currentYear, currentMonth + 1, 0);
+    return {
+      startStr: startOfMonth.toISOString().split("T")[0],
+      endStr: endOfMonth.toISOString().split("T")[0],
+    };
   }, [currentYear, currentMonth]);
 
-  useEffect(() => {
-    if (isVerifiedActive) {
-      setIsLoading(true);
-      fetchMonthSlots();
-    }
-  }, [fetchMonthSlots, isVerifiedActive]);
+  const {
+    data: slots = [],
+    isLoading,
+    refetch: refetchSlots,
+  } = useDriverAvailabilityQuery(startStr, endStr, isVerifiedActive);
 
-  const onRefresh = useCallback(() => {
-    fetchKyc(true);
-    if (isVerifiedActive) {
-      setIsRefreshing(true);
-      fetchMonthSlots();
+  const fetchMonthSlots = useCallback(async () => {
+    await refetchSlots();
+  }, [refetchSlots]);
+
+  const onRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        fetchKyc(true),
+        isVerifiedActive ? refetchSlots() : Promise.resolve(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
     }
-  }, [fetchKyc, isVerifiedActive, fetchMonthSlots]);
+  }, [fetchKyc, isVerifiedActive, refetchSlots]);
 
   // Navigate Months
   const handlePrevMonth = () => {
