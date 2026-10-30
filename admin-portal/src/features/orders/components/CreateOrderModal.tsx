@@ -633,24 +633,31 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
 
             <Input
               label="Passengers / Capacity"
-              type="number"
-              min={1}
-              max={100}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               placeholder="e.g. 1"
-              value={values.passenger_count}
-              onChange={(e) => setField('passenger_count', e.target.value)}
+              value={values.passenger_count !== undefined && values.passenger_count !== '' ? String(values.passenger_count) : ''}
+              onChange={(e) => {
+                const val = e.target.value.replace(/[^0-9]/g, '');
+                setField('passenger_count', val);
+              }}
               error={fieldErrors.passenger_count}
               leftIcon={<span className="material-symbols-outlined text-[18px]">groups</span>}
             />
 
             <Input
               label="Agreed Fare (₹) (Optional)"
-              type="number"
-              min={0}
-              step="any"
+              type="text"
+              inputMode="decimal"
               placeholder="e.g. 1500"
-              value={values.estimated_amount}
-              onChange={(e) => setField('estimated_amount', e.target.value)}
+              value={values.estimated_amount !== undefined && values.estimated_amount !== '' ? String(values.estimated_amount) : ''}
+              onChange={(e) => {
+                const val = e.target.value.replace(/[^0-9.]/g, '');
+                const parts = val.split('.');
+                const sanitized = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : val;
+                setField('estimated_amount', sanitized);
+              }}
               error={fieldErrors.estimated_amount}
               helperText="Can also be set when accepting"
               leftIcon={<span className="material-symbols-outlined text-[18px]">currency_rupee</span>}
