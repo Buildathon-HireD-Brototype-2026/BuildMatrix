@@ -20,12 +20,12 @@ import { Field } from '../../../components/ui/Field';
 import { PlacesAutocomplete } from '../../../components/ui/PlacesAutocomplete';
 import { useAuth } from '../../auth/hooks/useAuth';
 import type { CompanyUser } from '../../auth/types';
-import { canAccessCompanyProfile, companyProfileService } from '../../profile/services/companyProfile.service';
+import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
+import { useCompanyProfile, useCompanyOrder, useUpdateOrderMutation } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyProfile } from '../../profile/types';
 import { errorMessage } from '../../../utils/errors';
 import { orderSchema, validatePickupDateTime } from '../order.schema';
 import { orderSubmissionError } from '../orderErrors';
-import { companyOrdersService } from '../services/companyOrders.service';
 import {
   fetchRouteEstimate,
   formatDuration,
@@ -101,51 +101,37 @@ export function EditOrderPage() {
 }
 
 function VerifiedOrderEditLoader({ user, orderId }: { user: CompanyUser; orderId: number | string }) {
-  const [profileState, setProfileState] = useState<{ status: 'loading' } | { status: 'ready'; profile: CompanyProfile | null } | { status: 'error'; message: string }>({ status: 'loading' });
-  const [orderState, setOrderState] = useState<OrderLoadState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { data: profile, isLoading: isProfileLoading, error: profileErrorRaw, refetch: refetchProfile } = useCompanyProfile(user);
+  const { data: fetchedOrder, isLoading: isOrderLoading, error: orderErrorRaw, refetch: refetchOrder } = useCompanyOrder(orderId);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setProfileState({ status: 'loading' });
-    setOrderState({ status: 'loading' });
+  const profileState = ((): { status: 'loading' } | { status: 'ready'; profile: CompanyProfile | null } | { status: 'error'; message: string } => {
+    if (isProfileLoading) return { status: 'loading' };
+    if (profileErrorRaw) return { status: 'error', message: errorMessage(profileErrorRaw) };
+    return { status: 'ready', profile: profile ?? null };
+  })();
 
-    // Load company profile
-    companyProfileService.get(user, controller.signal)
-      .then(profile => {
-        if (!controller.signal.aborted) setProfileState({ status: 'ready', profile });
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) setProfileState({ status: 'error', message: errorMessage(error) });
-      });
+  const orderState = ((): OrderLoadState => {
+    if (isOrderLoading) return { status: 'loading' };
+    if (orderErrorRaw) {
+      if (axios.isAxiosError(orderErrorRaw)) {
+        if (orderErrorRaw.response?.status === 404) return { status: 'not_found' };
+        if (orderErrorRaw.response?.status === 403) return { status: 'forbidden' };
+      }
+      return { status: 'error', message: errorMessage(orderErrorRaw) };
+    }
+    if (fetchedOrder) {
+      if (fetchedOrder.company_id !== user.company_id) {
+        return { status: 'forbidden' };
+      }
+      return { status: 'ready', order: fetchedOrder };
+    }
+    return { status: 'loading' };
+  })();
 
-    // Load order
-    companyOrdersService.getById(orderId, controller.signal)
-      .then(order => {
-        if (controller.signal.aborted) return;
-        if (order.company_id !== user.company_id) {
-          setOrderState({ status: 'forbidden' });
-          return;
-        }
-        setOrderState({ status: 'ready', order });
-      })
-      .catch(error => {
-        if (controller.signal.aborted) return;
-        if (axios.isAxiosError(error)) {
-          if (error.response?.status === 404) {
-            setOrderState({ status: 'not_found' });
-            return;
-          }
-          if (error.response?.status === 403) {
-            setOrderState({ status: 'forbidden' });
-            return;
-          }
-        }
-        setOrderState({ status: 'error', message: errorMessage(error) });
-      });
-
-    return () => controller.abort();
-  }, [user, orderId, attempt]);
+  const handleRetry = () => {
+    refetchProfile();
+    refetchOrder();
+  };
 
   if (profileState.status === 'loading' || orderState.status === 'loading') {
     return (
@@ -162,7 +148,7 @@ function VerifiedOrderEditLoader({ user, orderId }: { user: CompanyUser; orderId
         <CircleAlert size={32} aria-hidden="true" />
         <h2>Could not verify company account</h2>
         <p role="alert">{profileState.message}</p>
-        <button type="button" className="company-profile-button secondary" onClick={() => setAttempt(v => v + 1)}>
+        <button type="button" className="company-profile-button secondary" onClick={handleRetry}>
           Try again
         </button>
       </section>
@@ -213,7 +199,7 @@ function VerifiedOrderEditLoader({ user, orderId }: { user: CompanyUser; orderId
               <ArrowLeft size={16} aria-hidden="true" />
               Back to My Orders
             </Link>
-            <button type="button" className="company-orders-button" onClick={() => setAttempt(v => v + 1)}>
+            <button type="button" className="company-orders-button" onClick={handleRetry}>
               Try again
             </button>
           </div>
@@ -285,6 +271,7 @@ function EditOrderForm({ order }: { order: CompanyOrder }) {
   const [errors, setErrors] = useState<OrderFieldErrors>({});
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const updateMutation = useUpdateOrderMutation();
 
   // Initial ETA from existing order if present
   const initialEstimate: RouteEstimate | null =
@@ -451,7 +438,7 @@ function EditOrderForm({ order }: { order: CompanyOrder }) {
 
     try {
       const estimate = eta.status === 'ready' ? eta.estimate : null;
-      await companyOrdersService.update(orderRef, result.data, estimate);
+      await updateMutation.mutateAsync({ orderId: orderRef, values: result.data, estimate });
       if (!mounted.current) return;
       navigate(`/orders/${orderRef}`, { replace: true, state: { updated: true } });
     } catch (error) {

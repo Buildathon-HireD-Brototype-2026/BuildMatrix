@@ -5,16 +5,18 @@ import { companyTripsService } from '../../features/trips/services/companyTrips.
 import { companyInvoicesService } from '../../features/billing/services/companyInvoices.service';
 import { companyStatementsService } from '../../features/billing/services/companyStatements.service';
 import { companyProfileService, canAccessCompanyProfile } from '../../features/profile/services/companyProfile.service';
+import { companyDocumentsService } from '../../features/profile/services/companyDocuments.service';
 import type { CompanyUser } from '../../features/auth/types';
 import type { CompanyOrder, CompanyOrderList, OrderValues } from '../../features/orders/types';
 import type { CompanyTrip } from '../../features/trips/types';
 import type { CompanyInvoice, CompanyInvoiceDetails, MonthlyStatement, StatementDetails } from '../../features/billing/types';
-import type { CompanyProfile, ProfileValues } from '../../features/profile/types';
+import type { CompanyProfile, ProfileValues, CompanyDocument } from '../../features/profile/types';
 import type { RouteEstimate } from '../../features/orders/services/routeEstimate.service';
 
 export const B2B_QUERY_KEYS = {
   dashboard: ['b2b', 'dashboard'] as const,
   profile: (userId?: number | string) => ['b2b', 'profile', userId] as const,
+  documents: (companyId?: number | null) => ['b2b', 'documents', companyId] as const,
   orders: (params?: Record<string, any>) => ['b2b', 'orders', params] as const,
   order: (id: string | number) => ['b2b', 'order', id] as const,
   trips: ['b2b', 'trips'] as const,
@@ -47,6 +49,17 @@ export function useCompanyProfile(user?: CompanyUser | null) {
     queryKey: B2B_QUERY_KEYS.profile(user?.id),
     queryFn: ({ signal }) => (isAccessible && user ? companyProfileService.get(user, signal) : null),
     enabled: isAccessible,
+  });
+}
+
+/**
+ * Hook to fetch company compliance documents.
+ */
+export function useCompanyDocuments(companyId?: number | null, enabled = true) {
+  return useQuery<CompanyDocument[]>({
+    queryKey: B2B_QUERY_KEYS.documents(companyId),
+    queryFn: ({ signal }) => companyDocumentsService.getDocuments(companyId, signal),
+    enabled,
   });
 }
 
@@ -156,6 +169,22 @@ export function useCreateOrderMutation() {
 }
 
 /**
+ * Mutation hook for editing an existing order with automatic cache invalidation.
+ */
+export function useUpdateOrderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, values, estimate }: { orderId: number | string; values: OrderValues; estimate?: RouteEstimate | null }) =>
+      companyOrdersService.update(orderId, values, estimate),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['b2b', 'orders'] });
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.order(variables.orderId) });
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.dashboard });
+    },
+  });
+}
+
+/**
  * Mutation hook for updating company profile.
  */
 export function useUpdateCompanyProfileMutation() {
@@ -165,6 +194,62 @@ export function useUpdateCompanyProfileMutation() {
       companyProfileService.update(user, values, current),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.profile(variables.user.id) });
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.dashboard });
+    },
+  });
+}
+
+/**
+ * Mutation hook for uploading a company compliance document.
+ */
+export function useUploadCompanyDocumentMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      file,
+      documentType,
+      expiryDate,
+      notes,
+      companyId,
+    }: {
+      file: File;
+      documentType: string;
+      expiryDate?: string;
+      notes?: string;
+      companyId?: number | null;
+    }) => companyDocumentsService.uploadDocument(file, documentType, expiryDate, notes, companyId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['b2b', 'documents'] });
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.documents(variables.companyId) });
+    },
+  });
+}
+
+/**
+ * Mutation hook for deleting a company compliance document.
+ */
+export function useDeleteCompanyDocumentMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, companyId }: { documentId: number; companyId?: number | null }) =>
+      companyDocumentsService.deleteDocument(documentId, companyId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['b2b', 'documents'] });
+      queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.documents(variables.companyId) });
+    },
+  });
+}
+
+/**
+ * Mutation hook for submitting company compliance documents for verification review.
+ */
+export function useSubmitCompanyReviewMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (companyId?: number | null) => companyDocumentsService.submitForReview(companyId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['b2b', 'documents'] });
+      queryClient.invalidateQueries({ queryKey: ['b2b', 'profile'] });
       queryClient.invalidateQueries({ queryKey: B2B_QUERY_KEYS.dashboard });
     },
   });

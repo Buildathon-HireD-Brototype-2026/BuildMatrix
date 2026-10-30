@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
-import { statementsApi } from '../services/statementsApi';
+import { useAdminStatementDetails } from '../../../hooks/queries/useAdminQueries';
 import { StatementDetails, MonthlyStatement } from '../types';
 import { StatementStatusBadge } from '../components/StatementStatusBadge';
 import { StatementVerificationModal } from '../components/StatementVerificationModal';
@@ -30,31 +30,17 @@ export const StatementDetailsPage: React.FC = () => {
   const navigate = useNavigate();
   const statementId = id ? Number(id) : null;
 
-  const [loading, setLoading] = useState<boolean>(true);
-  const [details, setDetails] = useState<StatementDetails | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: fetchedDetails, isLoading: loading, error: queryError, refetch } = useAdminStatementDetails(statementId ?? undefined);
+  const [localDetails, setDetails] = useState<StatementDetails | null>(null);
+  const details = localDetails || fetchedDetails || null;
+  const error = queryError ? ((queryError as any)?.message || 'Failed to retrieve statement details.') : null;
   const [isVerifyOpen, setIsVerifyOpen] = useState<boolean>(false);
   const [isPublishOpen, setIsPublishOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const fetchDetails = async () => {
-    if (!statementId) return;
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await statementsApi.getStatementDetails(statementId);
-      setDetails(data);
-    } catch (err: any) {
-      console.error('Failed to load statement details:', err);
-      setError(err.message || 'Failed to retrieve statement details.');
-    } finally {
-      setLoading(false);
-    }
+  const fetchDetails = () => {
+    refetch();
   };
-
-  useEffect(() => {
-    fetchDetails();
-  }, [statementId]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -69,13 +55,14 @@ export const StatementDetailsPage: React.FC = () => {
         ? 'Statement dual-verification approved! It can now be published to the partner portal.'
         : 'First verification recorded! Statement now awaiting second administrator audit.'
     );
-    fetchDetails();
+    setDetails(null);
+    refetch();
   };
 
   const handlePublishSuccess = (updated: MonthlyStatement) => {
     showToast('Statement published successfully to partner portal!');
     setDetails((prev) => (prev ? { ...prev, status: updated.status } : null));
-    fetchDetails();
+    refetch();
   };
 
   const formatCurrency = (val: number | string | undefined) =>

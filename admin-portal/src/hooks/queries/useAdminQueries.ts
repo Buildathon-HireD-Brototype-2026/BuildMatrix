@@ -1,21 +1,28 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { dashboardApi, AdminDashboardData } from '../../features/dashboard';
+import { AuditLogsResponse } from '../../features/dashboard/services/dashboardApi';
 import { ordersApi } from '../../features/orders';
 import { AdminOrder, OrderQueryParams, AcceptOrderPayload, RejectOrderPayload, CreateManualOrderPayload } from '../../features/orders/types';
 import { tripsApi } from '../../features/trips/services/tripsApi';
 import { AdminTrip } from '../../features/trips/types';
 import { companiesApi } from '../../features/companies/services/companiesApi';
-import { Company, CompanyQueryParams } from '../../features/companies/types';
+import { Company, CompanyQueryParams, CompanyDocument } from '../../features/companies/types';
 import { driverKycService } from '../../features/drivers/services/driverKyc.service';
 import { driversRosterApi } from '../../features/drivers/services/driversRosterApi';
 import { Driver, DriverRosterItem } from '../../features/drivers/types';
 import { walletApi } from '../../features/wallet/services/walletApi';
-import { DriverWalletListItem } from '../../features/wallet/types';
+import { DriverWalletListItem, DriverWalletSummary, WalletTransaction } from '../../features/wallet/types';
 import { expensesApi } from '../../features/expenses/services/expensesApi';
 import { AdminExpense } from '../../features/expenses/types';
 import { statementsApi } from '../../features/invoices/services/statementsApi';
 import { taxInvoicesApi } from '../../features/invoices/services/taxInvoicesApi';
-import { MonthlyStatement, TaxInvoice, TaxInvoiceMetrics } from '../../features/invoices/types';
+import { MonthlyStatement, StatementDetails, TaxInvoice, TaxInvoiceMetrics } from '../../features/invoices/types';
+import { payrollApi } from '../../features/payroll/services/payrollApi';
+import { PayrollRecord } from '../../features/payroll/types';
+import { reportsApi } from '../../features/reports/services/reportsApi';
+import { ReportTab, ReportFilterParams } from '../../features/reports/types';
+import { settingsService } from '../../features/settings/services/settings.service';
+import { AdminSettingsResponse, SmsGatewaySettingsResponse } from '../../features/settings/types';
 
 export const ADMIN_QUERY_KEYS = {
   dashboard: ['admin', 'dashboard'] as const,
@@ -25,14 +32,24 @@ export const ADMIN_QUERY_KEYS = {
   trip: (id?: number | string) => ['admin', 'trip', id] as const,
   companies: (params?: CompanyQueryParams) => ['admin', 'companies', params] as const,
   company: (id?: number | string) => ['admin', 'company', id] as const,
+  companyDocuments: (companyId?: number | string) => ['admin', 'companyDocuments', companyId] as const,
   drivers: (params?: { status?: string; search?: string }) => ['admin', 'drivers', params] as const,
   driverRoster: (params?: { date: string; district?: string; search?: string }) => ['admin', 'driverRoster', params] as const,
   driverWallets: (params?: { status?: string; search?: string }) => ['admin', 'driverWallets', params] as const,
   driverWallet: (driverId?: number | string) => ['admin', 'driverWallet', driverId] as const,
+  driverWalletBundle: (driverId?: number | string) => ['admin', 'driverWalletBundle', driverId] as const,
   expenses: ['admin', 'expenses'] as const,
+  expense: (id?: number | string) => ['admin', 'expense', id] as const,
   kycQueue: (page = 1, limit = 50) => ['admin', 'kycQueue', page, limit] as const,
   statements: ['admin', 'statements'] as const,
+  statement: (id?: number | string) => ['admin', 'statement', id] as const,
   taxInvoices: (params?: { status?: string; search?: string }) => ['admin', 'taxInvoices', params] as const,
+  auditLogs: (limit = 100) => ['admin', 'auditLogs', limit] as const,
+  payroll: ['admin', 'payroll'] as const,
+  payrollRecord: (id?: number | string) => ['admin', 'payrollRecord', id] as const,
+  reports: (tab: string, params?: any) => ['admin', 'reports', tab, params] as const,
+  settings: ['admin', 'settings'] as const,
+  smsSettings: ['admin', 'smsSettings'] as const,
 };
 
 /**
@@ -164,6 +181,20 @@ export function useAdminExpenses() {
 }
 
 /**
+ * Hook to fetch single expense by ID.
+ */
+export function useAdminExpense(id?: string | number) {
+  return useQuery<AdminExpense | null>({
+    queryKey: ADMIN_QUERY_KEYS.expense(id),
+    queryFn: async () => {
+      if (!id) return null;
+      return expensesApi.getById(id);
+    },
+    enabled: Boolean(id),
+  });
+}
+
+/**
  * Hook to fetch tax invoices and metrics.
  */
 export function useAdminTaxInvoices(params?: { status?: string; search?: string }) {
@@ -190,6 +221,153 @@ export function useAdminStatements() {
   return useQuery<MonthlyStatement[]>({
     queryKey: ADMIN_QUERY_KEYS.statements,
     queryFn: () => statementsApi.getAllStatements(),
+  });
+}
+
+/**
+ * Hook to fetch single statement details.
+ */
+export function useAdminStatementDetails(id?: string | number) {
+  return useQuery<StatementDetails | null>({
+    queryKey: ADMIN_QUERY_KEYS.statement(id),
+    queryFn: async () => {
+      if (!id) return null;
+      return statementsApi.getStatementDetails(Number(id));
+    },
+    enabled: Boolean(id),
+  });
+}
+
+/**
+ * Hook to fetch audit logs with auto-polling.
+ */
+export function useAdminAuditLogs(limit = 100, options?: { refetchInterval?: number; enabled?: boolean }) {
+  return useQuery<AuditLogsResponse>({
+    queryKey: ADMIN_QUERY_KEYS.auditLogs(limit),
+    queryFn: () => dashboardApi.getAuditLogs(limit),
+    refetchInterval: options?.refetchInterval ?? 30000,
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * Hook to fetch all payroll records.
+ */
+export function useAdminPayroll() {
+  return useQuery<PayrollRecord[]>({
+    queryKey: ADMIN_QUERY_KEYS.payroll,
+    queryFn: () => payrollApi.getAll(),
+  });
+}
+
+/**
+ * Hook to fetch single payroll record by ID.
+ */
+export function useAdminPayrollRecord(id?: string | number) {
+  return useQuery<PayrollRecord | null>({
+    queryKey: ADMIN_QUERY_KEYS.payrollRecord(id),
+    queryFn: async () => {
+      if (!id) return null;
+      return payrollApi.getById(id);
+    },
+    enabled: Boolean(id),
+  });
+}
+
+/**
+ * Hook to fetch operational reports by tab and filters.
+ */
+export function useAdminReports(tab: ReportTab, params?: ReportFilterParams) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.reports(tab, params),
+    queryFn: async () => {
+      switch (tab) {
+        case 'billing-issues':
+          return reportsApi.getBillingIssues(params);
+        case 'driver-delays':
+          return reportsApi.getDriverDelays(params);
+        case 'company-performance':
+          return reportsApi.getCompanyPerformance(params);
+        case 'driver-payouts':
+          return reportsApi.getDriverPayouts(params);
+        case 'trips':
+          return reportsApi.getTripReport(params);
+        case 'orders':
+          return reportsApi.getOrderReport(params);
+        case 'driver-work':
+          return reportsApi.getDriverWork(params);
+        default:
+          return [];
+      }
+    },
+  });
+}
+
+/**
+ * Hook to fetch platform settings.
+ */
+export function useAdminSettings() {
+  return useQuery<AdminSettingsResponse>({
+    queryKey: ADMIN_QUERY_KEYS.settings,
+    queryFn: () => settingsService.getSettings(),
+  });
+}
+
+/**
+ * Hook to fetch SMS gateway settings.
+ */
+export function useAdminSmsSettings() {
+  return useQuery<SmsGatewaySettingsResponse>({
+    queryKey: ADMIN_QUERY_KEYS.smsSettings,
+    queryFn: () => settingsService.getSmsGatewaySettings(),
+  });
+}
+
+/**
+ * Hook to fetch compliance documents for a company.
+ */
+export function useAdminCompanyDocuments(companyId?: number | string) {
+  return useQuery<CompanyDocument[]>({
+    queryKey: ADMIN_QUERY_KEYS.companyDocuments(companyId),
+    queryFn: async () => {
+      if (!companyId) return [];
+      return companiesApi.getDocuments(Number(companyId));
+    },
+    enabled: Boolean(companyId),
+  });
+}
+
+/**
+ * Hook to fetch driver wallet summary and transaction ledger.
+ */
+export function useAdminDriverWalletBundle(driverId?: number | string) {
+  return useQuery<{ wallet: DriverWalletSummary; transactions: WalletTransaction[] }>({
+    queryKey: ADMIN_QUERY_KEYS.driverWalletBundle(driverId),
+    queryFn: async () => {
+      if (!driverId) throw new Error('No driver ID provided');
+      const [wallet, transactions] = await Promise.all([
+        walletApi.getDriverWallet(driverId),
+        walletApi.getDriverTransactions(driverId),
+      ]);
+      return { wallet, transactions };
+    },
+    enabled: Boolean(driverId),
+  });
+}
+
+/**
+ * Mutation hook for 1-click admin expense reimbursement.
+ */
+export function useReimburseExpenseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number | string) => expensesApi.reimburse(id),
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.expenses });
+      queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.expense(id) });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'driverWallets'] });
+      queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.dashboard });
+    },
   });
 }
 

@@ -1,10 +1,10 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { DataTable, Column } from '../../../components/common/DataTable/DataTable';
 import { Pagination } from '../../../components/common/Pagination/Pagination';
-import { reportsApi } from '../services/reportsApi';
+import { useAdminReports } from '../../../hooks/queries/useAdminQueries';
 import {
   ReportTab,
   DateRangePreset,
@@ -97,17 +97,7 @@ export const ReportsPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 10;
 
-  // Data states
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [billingIssues, setBillingIssues] = useState<BillingIssueReportItem[]>([]);
-  const [driverDelays, setDriverDelays] = useState<DriverDelayReportItem[]>([]);
-  const [companyPerformance, setCompanyPerformance] = useState<CompanyPerformanceReportItem[]>([]);
-  const [driverPayouts, setDriverPayouts] = useState<DriverPayoutReportItem[]>([]);
-  const [tripReport, setTripReport] = useState<TripReportItem[]>([]);
-  const [orderReport, setOrderReport] = useState<OrderReportItem[]>([]);
-  const [driverWork, setDriverWork] = useState<DriverWorkReportItem[]>([]);
+  // TanStack Query Report State
 
   // Build API parameters based on active filters
   const getFilterParams = useCallback((): ReportFilterParams => {
@@ -143,63 +133,21 @@ export const ReportsPage: React.FC = () => {
     return params;
   }, [datePreset, customStartDate, customEndDate, statusFilter, activeTab, tripFilterMode, orderSourceFilter]);
 
-  // Fetch data for the active tab
-  const fetchReportData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setCurrentPage(1);
+  const filterParams = getFilterParams();
+  const { data: rawReportData, isLoading: loading, error: queryError, refetch } = useAdminReports(activeTab, filterParams);
+  const error = queryError ? ((queryError as any)?.message || 'Failed to retrieve report data from backend server.') : null;
 
-    const params = getFilterParams();
+  const billingIssues = useMemo(() => (activeTab === 'billing-issues' && Array.isArray(rawReportData) ? (rawReportData as BillingIssueReportItem[]) : []), [activeTab, rawReportData]);
+  const driverDelays = useMemo(() => (activeTab === 'driver-delays' && Array.isArray(rawReportData) ? (rawReportData as DriverDelayReportItem[]) : []), [activeTab, rawReportData]);
+  const companyPerformance = useMemo(() => (activeTab === 'company-performance' && Array.isArray(rawReportData) ? (rawReportData as CompanyPerformanceReportItem[]) : []), [activeTab, rawReportData]);
+  const driverPayouts = useMemo(() => (activeTab === 'driver-payouts' && Array.isArray(rawReportData) ? (rawReportData as DriverPayoutReportItem[]) : []), [activeTab, rawReportData]);
+  const tripReport = useMemo(() => (activeTab === 'trips' && Array.isArray(rawReportData) ? (rawReportData as TripReportItem[]) : []), [activeTab, rawReportData]);
+  const orderReport = useMemo(() => (activeTab === 'orders' && Array.isArray(rawReportData) ? (rawReportData as OrderReportItem[]) : []), [activeTab, rawReportData]);
+  const driverWork = useMemo(() => (activeTab === 'driver-work' && Array.isArray(rawReportData) ? (rawReportData as DriverWorkReportItem[]) : []), [activeTab, rawReportData]);
 
-    try {
-      switch (activeTab) {
-        case 'billing-issues': {
-          const data = await reportsApi.getBillingIssues(params);
-          setBillingIssues(data);
-          break;
-        }
-        case 'driver-delays': {
-          const data = await reportsApi.getDriverDelays(params);
-          setDriverDelays(data);
-          break;
-        }
-        case 'company-performance': {
-          const data = await reportsApi.getCompanyPerformance(params);
-          setCompanyPerformance(data);
-          break;
-        }
-        case 'driver-payouts': {
-          const data = await reportsApi.getDriverPayouts(params);
-          setDriverPayouts(data);
-          break;
-        }
-        case 'trips': {
-          const data = await reportsApi.getTripReport(params);
-          setTripReport(data);
-          break;
-        }
-        case 'orders': {
-          const data = await reportsApi.getOrderReport(params);
-          setOrderReport(data);
-          break;
-        }
-        case 'driver-work': {
-          const data = await reportsApi.getDriverWork(params);
-          setDriverWork(data);
-          break;
-        }
-      }
-    } catch (err: any) {
-      console.error(`Failed to fetch report [${activeTab}]:`, err);
-      setError(err?.message || 'Failed to retrieve report data from backend server.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeTab, getFilterParams]);
-
-  useEffect(() => {
-    fetchReportData();
-  }, [fetchReportData]);
+  const fetchReportData = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   // Reset tab-specific filters when switching tabs
   const handleTabChange = (tab: ReportTab) => {

@@ -9,9 +9,24 @@ import {
 import { getDriverWallet, getDriverExpenses, DriverWalletData } from '../../services/wallet.service';
 import { getAvailabilitySlots, createAvailabilitySlot } from '../../services/availability.service';
 import { getDriverProfile } from '../../services/profile.service';
+import {
+  getKycState,
+  saveKycPersonal,
+  saveKycSelfie,
+  saveKycDocument,
+  saveKycNominee,
+  submitKyc,
+} from '../../services/kyc.service';
 import type { Trip, StartTripPayload, CloseTripPayload, AddExpensePayload } from '../../types/trip';
 import type { DriverAvailabilitySlot, CreateAvailabilityPayload } from '../../types/availability';
 import type { DriverProfile } from '../../types/profile';
+import type {
+  KycState,
+  KycPersonalPayload,
+  KycSelfiePayload,
+  KycDocumentPayload,
+  KycNomineePayload,
+} from '../../types/kyc';
 
 export const DRIVER_QUERY_KEYS = {
   trips: ['driver', 'trips'] as const,
@@ -20,6 +35,7 @@ export const DRIVER_QUERY_KEYS = {
   expenses: ['driver', 'expenses'] as const,
   availability: (start?: string, end?: string) => ['driver', 'availability', start, end] as const,
   profile: ['driver', 'profile'] as const,
+  kyc: ['driver', 'kyc'] as const,
 };
 
 /**
@@ -109,6 +125,20 @@ export function useDriverExpensesQuery(enabled = true) {
 }
 
 /**
+ * Hook to fetch driver's KYC status and verification documents.
+ */
+export function useDriverKycQuery(enabled = true) {
+  return useQuery<KycState | null>({
+    queryKey: DRIVER_QUERY_KEYS.kyc,
+    queryFn: async () => {
+      const res = await getKycState();
+      return res?.data || null;
+    },
+    enabled,
+  });
+}
+
+/**
  * Mutation hook for starting a trip.
  */
 export function useStartTripMutation() {
@@ -163,6 +193,77 @@ export function useCreateAvailabilityMutation() {
     mutationFn: (payload: CreateAvailabilityPayload) => createAvailabilitySlot(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['driver', 'availability'] });
+    },
+  });
+}
+
+/**
+ * Mutation hook for saving KYC personal details.
+ */
+export function useSaveKycPersonalMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: KycPersonalPayload) => saveKycPersonal(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.kyc });
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.profile });
+    },
+  });
+}
+
+/**
+ * Mutation hook for saving KYC profile selfie.
+ */
+export function useSaveKycSelfieMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: KycSelfiePayload) => saveKycSelfie(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.kyc });
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.profile });
+    },
+  });
+}
+
+/**
+ * Mutation hook for saving a KYC document slot.
+ */
+export function useSaveKycDocumentMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ type, payload }: { type: string; payload: KycDocumentPayload }) =>
+      saveKycDocument(type, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.kyc });
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.profile });
+    },
+  });
+}
+
+/**
+ * Mutation hook for saving KYC nominee details.
+ */
+export function useSaveKycNomineeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: KycNomineePayload) => saveKycNominee(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.kyc });
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.profile });
+    },
+  });
+}
+
+/**
+ * Mutation hook for submitting final KYC dossier for admin review.
+ */
+export function useSubmitKycMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => submitKyc(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.kyc });
+      queryClient.invalidateQueries({ queryKey: DRIVER_QUERY_KEYS.profile });
     },
   });
 }
