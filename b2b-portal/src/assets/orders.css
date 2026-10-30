@@ -34,7 +34,9 @@
 .order-fields textarea { resize: vertical; }
 .order-fields textarea:focus, .order-fields select:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
 .order-fields [aria-invalid="true"] { border-color: var(--error); }
-.order-fields input[type="date"], .order-fields input[type="time"] { min-height: 48px; color: var(--on-surface); color-scheme: inherit; }
+.order-fields input[type="date"], .order-fields input[type="time"] { min-height: 48px; color: var(--on-surface); color-scheme: inherit; cursor: pointer; }
+.order-fields input[type="date"]::-webkit-calendar-picker-indicator, .order-fields input[type="time"]::-webkit-calendar-picker-indicator { cursor: pointer; }
+.input-wrap--picker, .input-wrap--picker input, .input-wrap--picker .input-icon { cursor: pointer; }
 .order-form-actions { align-items: center; }
 .order-form-actions > p { margin: 0 auto 0 0; max-width: 360px; color: var(--on-surface-variant); font-size: 12px; line-height: 1.7; }
 .order-submit-error { margin-bottom: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }

@@ -25,8 +25,6 @@ export interface CreateOrderModalProps {
   onSuccess: (order: AdminOrder) => void;
 }
 
-const HOURS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 export function parse24to12(time24: string): { hour12: string; minute: string; period: 'AM' | 'PM' } {
   if (!time24) return { hour12: '', minute: '', period: 'AM' };
@@ -574,133 +572,30 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 value={values.requested_date}
                 onChange={(e) => setField('requested_date', e.target.value)}
                 error={fieldErrors.requested_date}
-                leftIcon={<span className="material-symbols-outlined text-[18px]">calendar_today</span>}
                 required
+                className="h-12 min-h-[48px] rounded-[10px] bg-surface-container-lowest text-sm font-semibold cursor-pointer [color-scheme:inherit]"
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {}
+                }}
               />
 
-              {/* 12-Hour Pickup Time Selector with AM/PM */}
-              <div className="flex flex-col gap-1.5 w-full">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="manual-order-time-hour" className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1">
-                    <span>Pickup Time</span>
-                    <span className="text-error">*</span>
-                  </label>
-                  {values.requested_time && (
-                    <span className="text-[11px] font-semibold text-primary font-telemetry-num">
-                      {parse24to12(values.requested_time).hour12}:{parse24to12(values.requested_time).minute} {parse24to12(values.requested_time).period}
-                    </span>
-                  )}
-                </div>
-
-                <div
-                  className={`flex items-center gap-1.5 h-10 px-2.5 bg-surface-container-high rounded-lg border transition-colors ${
-                    fieldErrors.requested_time
-                      ? 'border-error focus-within:border-error focus-within:ring-1 focus-within:ring-error'
-                      : 'border-border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">
-                    schedule
-                  </span>
-
-                  {/* Hour Dropdown */}
-                  <select
-                    id="manual-order-time-hour"
-                    aria-label="Pickup Hour (12-hour format)"
-                    disabled={isSubmitting}
-                    value={parse24to12(values.requested_time).hour12}
-                    onChange={(e) => {
-                      const newHour = e.target.value;
-                      const current = parse24to12(values.requested_time);
-                      const min = current.minute || '00';
-                      setField('requested_time', newHour ? format12to24(newHour, min, current.period) : '');
-                    }}
-                    className="bg-transparent text-on-surface font-body-sm text-body-sm font-semibold focus:outline-none cursor-pointer py-1"
-                  >
-                    <option value="" disabled className="bg-surface text-on-surface">HH</option>
-                    {HOURS_12.map((h) => (
-                      <option key={h} value={h} className="bg-surface text-on-surface">
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-
-                  <span className="text-on-surface-variant font-bold text-xs select-none">:</span>
-
-                  {/* Minute Dropdown */}
-                  <select
-                    id="manual-order-time-minute"
-                    aria-label="Pickup Minute"
-                    disabled={isSubmitting}
-                    value={parse24to12(values.requested_time).minute}
-                    onChange={(e) => {
-                      const newMin = e.target.value;
-                      const current = parse24to12(values.requested_time);
-                      const hour = current.hour12 || '12';
-                      setField('requested_time', newMin ? format12to24(hour, newMin, current.period) : '');
-                    }}
-                    className="bg-transparent text-on-surface font-body-sm text-body-sm font-semibold focus:outline-none cursor-pointer py-1"
-                  >
-                    <option value="" disabled className="bg-surface text-on-surface">MM</option>
-                    {MINUTES_60.map((m) => (
-                      <option key={m} value={m} className="bg-surface text-on-surface">
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="h-4 w-px bg-border mx-1 shrink-0" />
-
-                  {/* AM / PM Toggle Controls */}
-                  <div className="inline-flex rounded-md p-0.5 bg-surface-container border border-border/80 shrink-0 ml-auto select-none">
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        const current = parse24to12(values.requested_time);
-                        const hour = current.hour12 || '12';
-                        const min = current.minute || '00';
-                        setField('requested_time', format12to24(hour, min, 'AM'));
-                      }}
-                      className={`px-2 py-0.5 text-[11px] font-bold rounded transition-all ${
-                        parse24to12(values.requested_time).period === 'AM' && values.requested_time
-                          ? 'bg-primary text-on-primary shadow-xs'
-                          : 'text-on-surface-variant hover:text-on-surface'
-                      }`}
-                    >
-                      AM
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        const current = parse24to12(values.requested_time);
-                        const hour = current.hour12 || '12';
-                        const min = current.minute || '00';
-                        setField('requested_time', format12to24(hour, min, 'PM'));
-                      }}
-                      className={`px-2 py-0.5 text-[11px] font-bold rounded transition-all ${
-                        parse24to12(values.requested_time).period === 'PM' && values.requested_time
-                          ? 'bg-primary text-on-primary shadow-xs'
-                          : 'text-on-surface-variant hover:text-on-surface'
-                      }`}
-                    >
-                      PM
-                    </button>
-                  </div>
-                </div>
-
-                {fieldErrors.requested_time && (
-                  <span className="font-label-sm text-label-sm text-error">
-                    {fieldErrors.requested_time}
-                  </span>
-                )}
-                {!fieldErrors.requested_time && (
-                  <span className="font-label-sm text-label-sm text-on-surface-variant">
-                    Choose a scheduled pickup time in 12-hour AM/PM format.
-                  </span>
-                )}
-              </div>
+              <Input
+                label="Pickup Time *"
+                type="time"
+                value={values.requested_time}
+                onChange={(e) => setField('requested_time', e.target.value)}
+                error={fieldErrors.requested_time}
+                helperText={`Time zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}. Choose a future pickup time.`}
+                required
+                className="h-12 min-h-[48px] rounded-[10px] bg-surface-container-lowest text-sm font-semibold cursor-pointer [color-scheme:inherit]"
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {}
+                }}
+              />
             </div>
           </div>
         </div>
@@ -738,24 +633,31 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
 
             <Input
               label="Passengers / Capacity"
-              type="number"
-              min={1}
-              max={100}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               placeholder="e.g. 1"
-              value={values.passenger_count}
-              onChange={(e) => setField('passenger_count', e.target.value)}
+              value={values.passenger_count !== undefined && values.passenger_count !== '' ? String(values.passenger_count) : ''}
+              onChange={(e) => {
+                const val = e.target.value.replace(/[^0-9]/g, '');
+                setField('passenger_count', val);
+              }}
               error={fieldErrors.passenger_count}
               leftIcon={<span className="material-symbols-outlined text-[18px]">groups</span>}
             />
 
             <Input
               label="Agreed Fare (₹) (Optional)"
-              type="number"
-              min={0}
-              step="any"
+              type="text"
+              inputMode="decimal"
               placeholder="e.g. 1500"
-              value={values.estimated_amount}
-              onChange={(e) => setField('estimated_amount', e.target.value)}
+              value={values.estimated_amount !== undefined && values.estimated_amount !== '' ? String(values.estimated_amount) : ''}
+              onChange={(e) => {
+                const val = e.target.value.replace(/[^0-9.]/g, '');
+                const parts = val.split('.');
+                const sanitized = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : val;
+                setField('estimated_amount', sanitized);
+              }}
               error={fieldErrors.estimated_amount}
               helperText="Can also be set when accepting"
               leftIcon={<span className="material-symbols-outlined text-[18px]">currency_rupee</span>}
