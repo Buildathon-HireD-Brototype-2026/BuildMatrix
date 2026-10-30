@@ -67,49 +67,85 @@ export function useAdminDashboard(options?: { refetchInterval?: number; enabled?
 
 /**
  * Hook to fetch and cache admin orders with automatic search & filter params.
+ * Automatically polls every 20 seconds in foreground so new incoming orders appear live.
  */
-export function useAdminOrders(params?: OrderQueryParams) {
+export function useAdminOrders(params?: OrderQueryParams, options?: { refetchInterval?: number | false; enabled?: boolean }) {
   return useQuery<AdminOrder[]>({
     queryKey: ADMIN_QUERY_KEYS.orders(params),
     queryFn: () => ordersApi.getAll(params),
+    refetchInterval: options?.refetchInterval ?? 20000,
+    refetchOnWindowFocus: true,
+    enabled: options?.enabled ?? true,
   });
 }
 
 /**
  * Hook to fetch single order by ID.
+ * Features smart conditional polling: polls every 10 seconds while the order is active/transitional.
  */
-export function useAdminOrder(id?: string | number) {
+export function useAdminOrder(
+  id?: string | number,
+  options?: { refetchInterval?: number | false | ((query: any) => number | false); enabled?: boolean }
+) {
   return useQuery<AdminOrder | null>({
     queryKey: ADMIN_QUERY_KEYS.order(id),
     queryFn: async () => {
       if (!id) return null;
       return ordersApi.getById(id);
     },
-    enabled: Boolean(id),
+    enabled: options?.enabled ?? Boolean(id),
+    refetchInterval: options?.refetchInterval ?? ((query) => {
+      const data = query.state.data as AdminOrder | null | undefined;
+      if (!data) return 10000;
+      const status = data.status?.toLowerCase();
+      if (status === 'received' || status === 'accepted' || status === 'assigned' || status === 'in_progress') {
+        return 10000;
+      }
+      return false;
+    }),
+    refetchOnWindowFocus: true,
   });
 }
 
 /**
  * Hook to fetch and cache ongoing and upcoming trips.
+ * Automatically polls every 20 seconds in foreground to track live trips.
  */
-export function useAdminTrips() {
+export function useAdminTrips(options?: { refetchInterval?: number | false; enabled?: boolean }) {
   return useQuery<AdminTrip[]>({
     queryKey: ADMIN_QUERY_KEYS.trips,
     queryFn: () => tripsApi.getAll(),
+    refetchInterval: options?.refetchInterval ?? 20000,
+    refetchOnWindowFocus: true,
+    enabled: options?.enabled ?? true,
   });
 }
 
 /**
  * Hook to fetch single trip by ID.
+ * Features smart conditional polling: polls every 10 seconds while trip is active/ongoing.
  */
-export function useAdminTrip(id?: string | number) {
+export function useAdminTrip(
+  id?: string | number,
+  options?: { refetchInterval?: number | false | ((query: any) => number | false); enabled?: boolean }
+) {
   return useQuery<AdminTrip | null>({
     queryKey: ADMIN_QUERY_KEYS.trip(id),
     queryFn: async () => {
       if (!id) return null;
       return tripsApi.getById(id);
     },
-    enabled: Boolean(id),
+    enabled: options?.enabled ?? Boolean(id),
+    refetchInterval: options?.refetchInterval ?? ((query) => {
+      const data = query.state.data as AdminTrip | null | undefined;
+      if (!data) return 10000;
+      const status = data.status?.toLowerCase();
+      if (status === 'assigned' || status === 'ongoing' || status === 'in_progress') {
+        return 10000;
+      }
+      return false;
+    }),
+    refetchOnWindowFocus: true,
   });
 }
 

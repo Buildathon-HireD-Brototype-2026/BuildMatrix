@@ -65,49 +65,90 @@ export function useCompanyDocuments(companyId?: number | null, enabled = true) {
 
 /**
  * Hook to fetch company orders with pagination and filtering.
+ * Automatically polls every 20 seconds in foreground to keep order statuses up to date.
  */
-export function useCompanyOrders(params?: {
-  page?: number;
-  limit?: number;
-  status?: string;
-  from_date?: string;
-  to_date?: string;
-}) {
+export function useCompanyOrders(
+  params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    from_date?: string;
+    to_date?: string;
+  },
+  options?: { refetchInterval?: number | false; enabled?: boolean }
+) {
   return useQuery<CompanyOrderList>({
     queryKey: B2B_QUERY_KEYS.orders(params),
     queryFn: ({ signal }) => companyOrdersService.list(params, signal),
+    refetchInterval: options?.refetchInterval ?? 20000,
+    refetchOnWindowFocus: true,
+    enabled: options?.enabled ?? true,
   });
 }
 
 /**
  * Hook to fetch single company order by ID.
+ * Features smart conditional polling: polls every 10 seconds while the order
+ * is in an active/transitional state ('received', 'accepted', 'assigned', 'in_progress'),
+ * and automatically pauses polling when in terminal states ('completed', 'cancelled', 'rejected').
  */
-export function useCompanyOrder(orderId: number | string) {
+export function useCompanyOrder(
+  orderId: number | string,
+  options?: { refetchInterval?: number | false | ((query: any) => number | false); enabled?: boolean }
+) {
   return useQuery<CompanyOrder>({
     queryKey: B2B_QUERY_KEYS.order(orderId),
     queryFn: ({ signal }) => companyOrdersService.getById(orderId, signal),
-    enabled: Boolean(orderId),
+    enabled: options?.enabled ?? Boolean(orderId),
+    refetchInterval: options?.refetchInterval ?? ((query) => {
+      const data = query.state.data as CompanyOrder | undefined;
+      if (!data) return 10000;
+      const status = data.status?.toLowerCase();
+      if (status === 'received' || status === 'accepted' || status === 'assigned' || status === 'in_progress') {
+        return 10000;
+      }
+      return false;
+    }),
+    refetchOnWindowFocus: true,
   });
 }
 
 /**
  * Hook to fetch company trips.
+ * Automatically polls every 20 seconds in foreground to track live trips.
  */
-export function useCompanyTrips() {
+export function useCompanyTrips(options?: { refetchInterval?: number | false; enabled?: boolean }) {
   return useQuery<CompanyTrip[]>({
     queryKey: B2B_QUERY_KEYS.trips,
     queryFn: ({ signal }) => companyTripsService.list(signal),
+    refetchInterval: options?.refetchInterval ?? 20000,
+    refetchOnWindowFocus: true,
+    enabled: options?.enabled ?? true,
   });
 }
 
 /**
  * Hook to fetch single company trip by ID.
+ * Features smart conditional polling: polls every 10 seconds while the trip is ongoing/active.
  */
-export function useCompanyTrip(tripId: number | string) {
+export function useCompanyTrip(
+  tripId: number | string,
+  options?: { refetchInterval?: number | false | ((query: any) => number | false); enabled?: boolean }
+) {
   return useQuery<CompanyTrip>({
     queryKey: B2B_QUERY_KEYS.trip(tripId),
     queryFn: ({ signal }) => companyTripsService.getById(tripId, signal),
-    enabled: Boolean(tripId),
+    enabled: options?.enabled ?? Boolean(tripId),
+    refetchInterval: options?.refetchInterval ?? ((query) => {
+      const data = query.state.data as CompanyTrip | undefined;
+      if (!data) return 10000;
+      const status = data.status?.toLowerCase();
+      if (status === 'assigned' || status === 'ongoing' || status === 'in_progress') {
+        return 10000;
+      }
+      return false;
+    }),
+    refetchOnWindowFocus: true,
   });
 }
 
