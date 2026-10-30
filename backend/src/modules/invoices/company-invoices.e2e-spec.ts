@@ -154,7 +154,7 @@ describe('COM-303 company invoice HTTP access', () => {
     await request(app.getHttpServer()).get(route).set('Authorization', 'Bearer invalid').expect(401);
   });
 
-  it.each(['driver', 'admin', 'manager', 'unknown'])('rejects %s on the company invoices API', async (role) => {
+  it.each(['driver', 'admin', 'unknown'])('rejects %s on the company invoices API', async (role) => {
     for (const suffix of ['', '/301']) {
       await request(app.getHttpServer())
         .get(route + suffix)

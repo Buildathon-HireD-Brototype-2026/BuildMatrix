@@ -17,7 +17,7 @@ import { MESSAGES } from '../../../shared/constants/messages';
 import { EXPENSES_ROUTES } from '../routes/expenses.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'manager', 'driver', 'partner')
+@Roles('admin', 'driver', 'partner')
 @Controller([EXPENSES_ROUTES.ROOT, EXPENSES_ROUTES.ADMIN_ROOT, EXPENSES_ROUTES.DRIVER_ROOT])
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
@@ -76,7 +76,7 @@ export class ExpensesController {
    * Endpoint: POST /api/v1/admin/expenses/:id/reimburse
    */
   @Post(EXPENSES_ROUTES.REIMBURSE)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async reimburseExpense(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: any,

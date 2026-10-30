@@ -1,3 +1,4 @@
+import 'dotenv/config';
 export interface EnvConfig {
   NODE_ENV: string;
   PORT: number;
@@ -17,10 +18,18 @@ export const envConfig = (): EnvConfig => {
     process.env.DATABASE_URL ||
     'postgresql://postgres:postgres@localhost:5432/hired_db';
 
+  const rawAccessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+  const rawRefreshSecret = process.env.JWT_REFRESH_SECRET;
+
+  if (nodeEnv === 'production' && (!rawAccessSecret || !rawRefreshSecret)) {
+    throw new Error('[Security Exception] JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be configured in production!');
+  }
+
   const jwtAccessSecret =
-    process.env.JWT_ACCESS_SECRET ||
-    process.env.JWT_SECRET ||
-    'super_secret_access_jwt_key_hired_2026_x87q92z';
+    rawAccessSecret ||
+    (nodeEnv === 'test'
+      ? `test_ephemeral_jwt_access_secret_${process.env.JEST_WORKER_ID || '0'}`
+      : '');
 
   const jwtAccessExpiresIn =
     process.env.JWT_ACCESS_EXPIRES_IN ||
@@ -28,8 +37,16 @@ export const envConfig = (): EnvConfig => {
     '15m';
 
   const jwtRefreshSecret =
-    process.env.JWT_REFRESH_SECRET ||
-    'super_secret_refresh_jwt_key_hired_2026_m94p51k';
+    rawRefreshSecret ||
+    (nodeEnv === 'test'
+      ? `test_ephemeral_jwt_refresh_secret_${process.env.JEST_WORKER_ID || '0'}`
+      : '');
+
+  if (!jwtAccessSecret || !jwtRefreshSecret) {
+    throw new Error(
+      '[Security Exception] Missing required JWT secrets. Set JWT_ACCESS_SECRET and JWT_REFRESH_SECRET in your environment or Infisical.',
+    );
+  }
 
   const jwtRefreshExpiresIn =
     process.env.JWT_REFRESH_EXPIRES_IN ||

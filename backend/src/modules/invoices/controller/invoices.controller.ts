@@ -20,6 +20,7 @@ export class InvoicesController {
   constructor(private readonly invoicesService: InvoicesService) {}
 
   @Get()
+  @Roles('admin', 'partner')
   async getAllStatements(@Req() req: any) {
     if (req.user?.role === 'partner' && req.user?.company_id) {
       const data = await this.invoicesService.getCompanyStatements(Number(req.user.company_id), true);
@@ -36,6 +37,7 @@ export class InvoicesController {
   }
 
   @Get('company')
+  @Roles('admin', 'partner')
   async getMyCompanyStatements(@Req() req: any) {
     const companyId = req.user?.company_id;
     if (!companyId) {
@@ -54,6 +56,7 @@ export class InvoicesController {
   }
 
   @Get('company/:companyId')
+  @Roles('admin', 'partner')
   async getCompanyStatements(
     @Param('companyId', ParseIntPipe) companyId: number,
     @Req() req: any,
@@ -68,6 +71,7 @@ export class InvoicesController {
   }
 
   @Get(['tax-invoices', 'tax-invoices/all'])
+  @Roles('admin')
   async getTaxInvoices(
     @Query('status') status?: string,
     @Query('search') search?: string,
@@ -80,6 +84,7 @@ export class InvoicesController {
   }
 
   @Get('tax-invoices/:invoiceId/receipt')
+  @Roles('admin')
   async downloadTaxInvoiceReceipt(
     @Param('invoiceId') invoiceId: string,
     @Res() res: Response,
@@ -96,6 +101,7 @@ export class InvoicesController {
   }
 
   @Get('tax-invoices/:invoiceId')
+  @Roles('admin')
   async getTaxInvoice(@Param('invoiceId') invoiceId: string, @Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -108,6 +114,7 @@ export class InvoicesController {
   }
 
   @Post(['tax-invoices/:invoiceId/verify-payment', ':invoiceId/verify-payment'])
+  @Roles('admin')
   async verifyInvoicePayment(
     @Param('invoiceId') invoiceId: string,
     @Body() dto: VerifyPaymentDto,
@@ -125,6 +132,7 @@ export class InvoicesController {
   }
 
   @Get([':statementId/verification', ':id/verification'])
+  @Roles('admin')
   async getVerificationDetails(
     @Param('statementId') paramStatementId: string,
     @Param('id') paramId: string,
@@ -140,6 +148,7 @@ export class InvoicesController {
   }
 
   @Get(':id/details')
+  @Roles('admin', 'partner')
   async getStatementDetails(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     const data = await this.invoicesService.getStatementDetails(id, req.user);
     return {
@@ -149,6 +158,7 @@ export class InvoicesController {
   }
 
   @Post('consolidate')
+  @Roles('admin')
   async consolidateStatements(
     @Body() body: { company_id?: number; month?: number; year?: number },
     @Req() req: any,
@@ -169,6 +179,7 @@ export class InvoicesController {
   }
 
   @Get(INVOICES_ROUTES.BY_ID)
+  @Roles('admin', 'partner')
   async getStatementById(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     if (req.user?.role === 'partner') {
       const data = await this.invoicesService.getCompanyStatement(id, req.user?.company_id);
@@ -185,6 +196,7 @@ export class InvoicesController {
   }
 
   @Post(INVOICES_ROUTES.GENERATE)
+  @Roles('admin')
   async generateInvoice(@Body() dto: GenerateInvoiceDto, @Req() req: any) {
     const adminUserId = req.user?.sub || req.user?.id || 1;
     const data = await this.invoicesService.generateInvoice({
@@ -198,6 +210,7 @@ export class InvoicesController {
   }
 
   @Post([':statementId/verify', ':id/verify'])
+  @Roles('admin')
   async verifyInvoice(
     @Param('statementId') paramStatementId: string,
     @Param('id') paramId: string,
