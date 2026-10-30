@@ -8,12 +8,12 @@ import { Field } from '../../../components/ui/Field';
 import { PlacesAutocomplete } from '../../../components/ui/PlacesAutocomplete';
 import { useAuth } from '../../auth/hooks/useAuth';
 import type { CompanyUser } from '../../auth/types';
-import { canAccessCompanyProfile, companyProfileService } from '../../profile/services/companyProfile.service';
-import type { CompanyProfile } from '../../profile/types';
+import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
+import { useCompanyProfile, useCreateOrderMutation } from '../../../hooks/queries/useB2bQueries';
 import { errorMessage } from '../../../utils/errors';
 import { initialOrderValues, orderSchema, validatePickupDateTime } from '../order.schema';
 import { orderSubmissionError } from '../orderErrors';
-import { companyOrdersService, UncertainOrderCreationError } from '../services/companyOrders.service';
+import { UncertainOrderCreationError } from '../services/companyOrders.service';
 import {
   fetchRouteEstimate,
   formatDuration,
@@ -22,11 +22,6 @@ import {
 import type { OrderFieldErrors, OrderValues } from '../types';
 import '../../../assets/profile.css';
 import '../../../assets/orders.css';
-
-type ProfileState =
-  | { status: 'loading' }
-  | { status: 'ready'; profile: CompanyProfile | null }
-  | { status: 'error'; message: string };
 
 type EtaState =
   | { status: 'idle' }
@@ -59,34 +54,25 @@ export function CreateOrderPage() {
 }
 
 function VerifiedOrderForm({ user }: { user: CompanyUser }) {
-  const [state, setState] = useState<ProfileState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { data: profile, isLoading, error, refetch } = useCompanyProfile(user);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    companyProfileService.get(user, controller.signal)
-      .then(profile => { if (!controller.signal.aborted) setState({ status: 'ready', profile }); })
-      .catch(error  => { if (!controller.signal.aborted) setState({ status: 'error', message: errorMessage(error) }); });
-    return () => controller.abort();
-  }, [user.id, user.company_id, attempt]);
-
-  if (state.status === 'loading') return (
+  if (isLoading) return (
     <section className="company-profile-state" aria-busy="true">
       <LoaderCircle className="spinner" size={28} aria-hidden="true" />
       <p role="status">Checking company verification status...</p>
     </section>
   );
 
-  if (state.status === 'error') return (
+  if (error) return (
     <section className="company-profile-state">
       <CircleAlert size={32} aria-hidden="true" />
       <h2>Could not check company verification</h2>
-      <p role="alert">{state.message}</p>
-      <button type="button" className="company-profile-button secondary" onClick={() => setAttempt(v => v + 1)}>Try again</button>
+      <p role="alert">{errorMessage(error)}</p>
+      <button type="button" className="company-profile-button secondary" onClick={() => refetch()}>Try again</button>
     </section>
   );
 
-  const status = state.profile?.status?.toLowerCase() || 'onboarding';
+  const status = profile?.status?.toLowerCase() || 'onboarding';
   if (status !== 'verified' && status !== 'active') {
     const underReview = status === 'under_review';
     const suspended   = status === 'suspended';
@@ -114,7 +100,7 @@ function VerifiedOrderForm({ user }: { user: CompanyUser }) {
     );
   }
 
-  return <OrderForm companyId={state.profile!.id} />;
+  return <OrderForm companyId={profile!.id} />;
 }
 
 function OrderForm({ companyId }: { companyId: number }) {
@@ -128,6 +114,7 @@ function OrderForm({ companyId }: { companyId: number }) {
   const [message, setMessage]   = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [eta, setEta]           = useState<EtaState>({ status: 'idle' });
+  const createOrderMutation = useCreateOrderMutation();
 
   const inFlight   = useRef(false);
   const mounted    = useRef(true);
@@ -268,7 +255,7 @@ function OrderForm({ companyId }: { companyId: number }) {
     try {
       // Pass the read-only estimate — admin decides final amount
       const estimate = eta.status === 'ready' ? eta.estimate : null;
-      const order = await companyOrdersService.create(result.data, estimate);
+      const order = await createOrderMutation.mutateAsync({ values: result.data, estimate });
       if (!mounted.current) return;
       if (order.company_id && companyId && order.company_id !== companyId) {
         throw new Error('We could not confirm this order belongs to your company. Check My Orders before submitting again.');

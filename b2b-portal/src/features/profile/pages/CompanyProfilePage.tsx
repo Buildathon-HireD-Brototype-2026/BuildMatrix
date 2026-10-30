@@ -6,8 +6,8 @@ import { Field } from '../../../components/ui/Field';
 import { profileSchema } from '../profile.schema';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useZodForm } from '../../../hooks/useZodForm';
-import { canAccessCompanyProfile, companyProfileService } from '../services/companyProfile.service';
-import { useCompanyProfile } from '../../../hooks/queries/useB2bQueries';
+import { canAccessCompanyProfile } from '../services/companyProfile.service';
+import { useCompanyProfile, useUpdateCompanyProfileMutation } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyUser } from '../../auth/types';
 import type { CompanyProfile, ProfileValues } from '../types';
 import { errorMessage } from '../../../utils/errors';
@@ -130,7 +130,8 @@ function ProfileForm({ profile, user, onCancel, onSaved }: {
 }) {
   const initialValues: ProfileValues = { name: profile.name, contact_name: profile.contact_name || '', phone: profile.phone || '', address: profile.address || '' };
   const { values, errors, setField, validate } = useZodForm(profileSchema(profile), initialValues);
-  const [saving, setSaving] = useState(false);
+  const updateMutation = useUpdateCompanyProfileMutation();
+  const saving = updateMutation.isPending;
   const [error, setError] = useState('');
   const submitting = useRef(false);
   const mounted = useRef(true);
@@ -147,15 +148,13 @@ function ProfileForm({ profile, user, onCancel, onSaved }: {
       return;
     }
     submitting.current = true;
-    setSaving(true);
     try {
-      const updated = await companyProfileService.update(user, validated, profile);
+      const updated = await updateMutation.mutateAsync({ user, values: validated, current: profile });
       if (mounted.current) onSaved(updated, 'Profile updated successfully.');
     } catch (err) {
       if (mounted.current) setError(profileError(err));
     } finally {
       submitting.current = false;
-      if (mounted.current) setSaving(false);
     }
   }
 

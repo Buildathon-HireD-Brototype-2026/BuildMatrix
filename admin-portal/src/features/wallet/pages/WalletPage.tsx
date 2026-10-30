@@ -5,8 +5,9 @@ import { Button } from '../../../components/common/Button/Button';
 import { Badge } from '../../../components/common/Badge/Badge';
 import { EmptyState } from '../../../components/common/EmptyState/EmptyState';
 import { Pagination } from '../../../components/common/Pagination/Pagination';
-import { walletApi } from '../services/walletApi';
-import { useAdminDriverWallets } from '../../../hooks/queries/useAdminQueries';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAdminDriverWallets, useAdminDriverWalletBundle, ADMIN_QUERY_KEYS } from '../../../hooks/queries/useAdminQueries';
+
 import {
   DriverWalletSummary,
   WalletTransaction,
@@ -45,11 +46,21 @@ export const WalletPage: React.FC = () => {
     refetch: refetchWallets,
   } = useAdminDriverWallets(walletParams);
 
-  // Selected Driver Wallet & Ledger state
-  const [wallet, setWallet] = useState<DriverWalletSummary | null>(null);
-  const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
-  const [isLoadingWallet, setIsLoadingWallet] = useState<boolean>(false);
-  const [walletError, setWalletError] = useState<string | null>(null);
+  // Selected Driver Wallet & Ledger query via TanStack Query
+  const queryClient = useQueryClient();
+  const {
+    data: driverBundleData,
+    isLoading: isLoadingWalletQuery,
+    error: walletQueryError,
+    refetch: refetchSelectedWallet,
+  } = useAdminDriverWalletBundle(selectedDriverId ?? undefined);
+
+  const [localWallet, setWallet] = useState<DriverWalletSummary | null>(null);
+  const [localTransactions, setTransactions] = useState<WalletTransaction[]>([]);
+  const wallet = localWallet || driverBundleData?.wallet || null;
+  const transactions = localTransactions.length > 0 ? localTransactions : (driverBundleData?.transactions || []);
+  const isLoadingWallet = Boolean(selectedDriverId && isLoadingWalletQuery);
+  const walletError = walletQueryError ? ((walletQueryError as any)?.message || 'Failed to retrieve wallet summary and transaction history.') : null;
 
   // Ledger Filters & Pagination
   const [txTypeFilter, setTxTypeFilter] = useState<WalletFilterType>('all');
@@ -84,34 +95,10 @@ export const WalletPage: React.FC = () => {
     await refetchWallets();
   }, [refetchWallets]);
 
-  // Load wallet & ledger details when driver is selected
+  // Refresh driver wallet ledger
   const loadSelectedDriverWallet = useCallback(async () => {
-    if (!selectedDriverId) return;
-
-    setIsLoadingWallet(true);
-    setWalletError(null);
-
-    try {
-      const [walletRes, txsRes] = await Promise.all([
-        walletApi.getDriverWallet(selectedDriverId),
-        walletApi.getDriverTransactions(selectedDriverId),
-      ]);
-
-      setWallet(walletRes);
-      setTransactions(txsRes);
-    } catch (err: any) {
-      console.error('[WalletPage] Failed to load driver wallet ledger:', err);
-      setWalletError(err?.message || 'Failed to retrieve wallet summary and transaction history.');
-    } finally {
-      setIsLoadingWallet(false);
-    }
-  }, [selectedDriverId]);
-
-  useEffect(() => {
-    if (selectedDriverId) {
-      loadSelectedDriverWallet();
-    }
-  }, [selectedDriverId, loadSelectedDriverWallet]);
+    await refetchSelectedWallet();
+  }, [refetchSelectedWallet]);
 
   // Navigation handlers
   const handleSelectDriver = (driverId: number) => {
@@ -175,6 +162,10 @@ export const WalletPage: React.FC = () => {
       };
     });
 
+    if (selectedDriverId) {
+      queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.driverWalletBundle(selectedDriverId) });
+    }
+    queryClient.invalidateQueries({ queryKey: ['admin', 'driverWallets'] });
     // 3. Update driver in directory list in background
     loadDriverWallets();
 
