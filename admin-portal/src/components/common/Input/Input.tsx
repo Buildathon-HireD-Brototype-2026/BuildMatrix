@@ -22,7 +22,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         <div className="relative flex items-center w-full">
           {leftIcon && (
-            <div className="absolute left-3 flex items-center pointer-events-none text-outline">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline">
               {leftIcon}
             </div>
           )}
@@ -31,15 +31,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             className={twMerge(
               'w-full h-10 bg-surface-container rounded-xl text-on-surface placeholder:text-outline font-body-sm text-xs sm:text-sm transition-all border border-border shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 [color-scheme:inherit]',
-              leftIcon ? 'pl-9' : 'px-3.5',
-              rightIcon ? 'pr-9' : 'px-3.5',
+              leftIcon ? 'pl-10' : 'pl-3.5',
+              rightIcon ? 'pr-10' : 'pr-3.5',
               error ? 'border-error focus:border-error focus:ring-error/20' : '',
               className
             )}
             {...props}
           />
           {rightIcon && (
-            <div className="absolute right-3 flex items-center text-outline">
+            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-outline">
               {rightIcon}
             </div>
           )}
