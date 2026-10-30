@@ -39,6 +39,16 @@ const COMMAND_ITEMS: CommandItem[] = [
     keywords: ['order', 'booking', 'shipment', 'dispatch', 'customer'],
   },
   {
+    id: 'create-order',
+    title: 'Create Manual Order',
+    subtitle: 'Manually raise a new transport order on behalf of a company',
+    path: `${ADMIN_ROUTES.ORDERS}?create=true`,
+    category: 'Operations',
+    icon: 'add_box',
+    badge: 'Quick Action',
+    keywords: ['create order', 'new order', 'manual order', 'raise order', 'add order', 'dispatch', 'booking'],
+  },
+  {
     id: 'trips',
     title: 'Live Trips Radar',
     subtitle: 'Ongoing fleet trips, live GPS telemetry & ETA updates',
