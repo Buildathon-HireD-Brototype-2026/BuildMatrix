@@ -55,7 +55,7 @@ export class PlacesService {
     countryCode = 'in',
   ): Promise<PlaceSuggestion[]> {
     const trimmed = input.trim();
-    if (trimmed.length < 4) return [];
+    if (trimmed.length < 3) return [];
 
     const cacheKey = `${countryCode}:${trimmed.toLowerCase()}`;
 

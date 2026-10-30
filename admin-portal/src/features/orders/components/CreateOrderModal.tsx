@@ -25,6 +25,45 @@ export interface CreateOrderModalProps {
   onSuccess: (order: AdminOrder) => void;
 }
 
+const HOURS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
+export function parse24to12(time24: string): { hour12: string; minute: string; period: 'AM' | 'PM' } {
+  if (!time24) return { hour12: '', minute: '', period: 'AM' };
+  const ampmMatch = time24.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ampmMatch) {
+    return {
+      hour12: ampmMatch[1].padStart(2, '0'),
+      minute: ampmMatch[2].padStart(2, '0'),
+      period: ampmMatch[3].toUpperCase() as 'AM' | 'PM',
+    };
+  }
+  const match = time24.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return { hour12: '', minute: '', period: 'AM' };
+  const h24 = parseInt(match[1], 10);
+  const minute = match[2];
+  const period: 'AM' | 'PM' = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 || 12;
+  return {
+    hour12: String(h12).padStart(2, '0'),
+    minute,
+    period,
+  };
+}
+
+export function format12to24(hour12: string, minute: string, period: 'AM' | 'PM'): string {
+  if (!hour12) return '';
+  let h = parseInt(hour12, 10);
+  if (isNaN(h) || h < 1 || h > 12) return '';
+  const min = (minute || '00').padStart(2, '0');
+  if (period === 'AM') {
+    h = h === 12 ? 0 : h;
+  } else {
+    h = h === 12 ? 12 : h + 12;
+  }
+  return `${String(h).padStart(2, '0')}:${min}`;
+}
+
 type EtaState =
   | { status: 'idle' }
   | { status: 'loading' }
@@ -187,6 +226,11 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
     }
 
     const validData = validationResult.data;
+    if (currentEstimate && currentEstimate.duration_minutes < 1) {
+      setGeneralError('Estimated trip duration must be at least 1 minute. Please select distinct pickup and drop locations.');
+      return;
+    }
+
     const scheduledAtDate = localPickupDate(validData.requested_date, validData.requested_time);
 
     setIsSubmitting(true);
@@ -205,7 +249,10 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
         notes: validData.notes || undefined,
         estimated_amount: validData.estimated_amount,
         estimated_distance_km: currentEstimate?.distance_km,
-        estimated_duration_minutes: currentEstimate?.duration_minutes,
+        estimated_duration_minutes:
+          currentEstimate?.duration_minutes && currentEstimate.duration_minutes >= 1
+            ? currentEstimate.duration_minutes
+            : undefined,
       };
 
       const createdOrder = await ordersApi.create(payload);
@@ -215,7 +262,12 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
     } catch (err: unknown) {
       console.error('[CreateOrderModal Error]:', err);
       if (err instanceof Error) {
-        setGeneralError(err.message);
+        const msg = err.message;
+        if (msg.includes('estimated_duration_minutes') || (msg.toLowerCase().includes('duration') && msg.includes('1'))) {
+          setGeneralError('Estimated trip duration must be at least 1 minute. Please select distinct pickup and drop locations.');
+        } else {
+          setGeneralError(msg);
+        }
       } else {
         setGeneralError('Failed to create order. Please verify input fields.');
       }
@@ -498,6 +550,15 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               </div>
             )}
 
+            {eta.status === 'ready' && currentEstimate && currentEstimate.duration_minutes < 1 && (
+              <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400 flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px] text-amber-600 dark:text-amber-400 shrink-0">
+                  warning
+                </span>
+                <span>Trip duration is less than 1 minute. Please select distinct pickup and drop locations.</span>
+              </div>
+            )}
+
             {eta.status === 'error' && (
               <p className="text-xs text-on-surface-variant italic px-1">
                 Route estimate unavailable — you can still submit the order.
@@ -517,16 +578,129 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 required
               />
 
-              <Input
-                label="Pickup Time *"
-                type="time"
-                value={values.requested_time}
-                onChange={(e) => setField('requested_time', e.target.value)}
-                error={fieldErrors.requested_time}
-                helperText="Choose a scheduled pickup time in the future."
-                leftIcon={<span className="material-symbols-outlined text-[18px]">schedule</span>}
-                required
-              />
+              {/* 12-Hour Pickup Time Selector with AM/PM */}
+              <div className="flex flex-col gap-1.5 w-full">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="manual-order-time-hour" className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1">
+                    <span>Pickup Time</span>
+                    <span className="text-error">*</span>
+                  </label>
+                  {values.requested_time && (
+                    <span className="text-[11px] font-semibold text-primary font-telemetry-num">
+                      {parse24to12(values.requested_time).hour12}:{parse24to12(values.requested_time).minute} {parse24to12(values.requested_time).period}
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  className={`flex items-center gap-1.5 h-10 px-2.5 bg-surface-container-high rounded-lg border transition-colors ${
+                    fieldErrors.requested_time
+                      ? 'border-error focus-within:border-error focus-within:ring-1 focus-within:ring-error'
+                      : 'border-border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">
+                    schedule
+                  </span>
+
+                  {/* Hour Dropdown */}
+                  <select
+                    id="manual-order-time-hour"
+                    aria-label="Pickup Hour (12-hour format)"
+                    disabled={isSubmitting}
+                    value={parse24to12(values.requested_time).hour12}
+                    onChange={(e) => {
+                      const newHour = e.target.value;
+                      const current = parse24to12(values.requested_time);
+                      const min = current.minute || '00';
+                      setField('requested_time', newHour ? format12to24(newHour, min, current.period) : '');
+                    }}
+                    className="bg-transparent text-on-surface font-body-sm text-body-sm font-semibold focus:outline-none cursor-pointer py-1"
+                  >
+                    <option value="" disabled className="bg-surface text-on-surface">HH</option>
+                    {HOURS_12.map((h) => (
+                      <option key={h} value={h} className="bg-surface text-on-surface">
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+
+                  <span className="text-on-surface-variant font-bold text-xs select-none">:</span>
+
+                  {/* Minute Dropdown */}
+                  <select
+                    id="manual-order-time-minute"
+                    aria-label="Pickup Minute"
+                    disabled={isSubmitting}
+                    value={parse24to12(values.requested_time).minute}
+                    onChange={(e) => {
+                      const newMin = e.target.value;
+                      const current = parse24to12(values.requested_time);
+                      const hour = current.hour12 || '12';
+                      setField('requested_time', newMin ? format12to24(hour, newMin, current.period) : '');
+                    }}
+                    className="bg-transparent text-on-surface font-body-sm text-body-sm font-semibold focus:outline-none cursor-pointer py-1"
+                  >
+                    <option value="" disabled className="bg-surface text-on-surface">MM</option>
+                    {MINUTES_60.map((m) => (
+                      <option key={m} value={m} className="bg-surface text-on-surface">
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="h-4 w-px bg-border mx-1 shrink-0" />
+
+                  {/* AM / PM Toggle Controls */}
+                  <div className="inline-flex rounded-md p-0.5 bg-surface-container border border-border/80 shrink-0 ml-auto select-none">
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        const current = parse24to12(values.requested_time);
+                        const hour = current.hour12 || '12';
+                        const min = current.minute || '00';
+                        setField('requested_time', format12to24(hour, min, 'AM'));
+                      }}
+                      className={`px-2 py-0.5 text-[11px] font-bold rounded transition-all ${
+                        parse24to12(values.requested_time).period === 'AM' && values.requested_time
+                          ? 'bg-primary text-on-primary shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      AM
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        const current = parse24to12(values.requested_time);
+                        const hour = current.hour12 || '12';
+                        const min = current.minute || '00';
+                        setField('requested_time', format12to24(hour, min, 'PM'));
+                      }}
+                      className={`px-2 py-0.5 text-[11px] font-bold rounded transition-all ${
+                        parse24to12(values.requested_time).period === 'PM' && values.requested_time
+                          ? 'bg-primary text-on-primary shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      PM
+                    </button>
+                  </div>
+                </div>
+
+                {fieldErrors.requested_time && (
+                  <span className="font-label-sm text-label-sm text-error">
+                    {fieldErrors.requested_time}
+                  </span>
+                )}
+                {!fieldErrors.requested_time && (
+                  <span className="font-label-sm text-label-sm text-on-surface-variant">
+                    Choose a scheduled pickup time in 12-hour AM/PM format.
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>

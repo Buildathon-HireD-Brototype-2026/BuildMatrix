@@ -57,16 +57,24 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const sessionTokenRef = useRef(crypto.randomUUID());
   const abortRef = useRef<AbortController | null>(null);
+  const isUserTypingRef = useRef(false);
 
   useEffect(() => {
-    setInputValue(value);
+    // Sync from props only when value changes externally (initial mount, form reset, swap)
+    if (value !== inputValue) {
+      setInputValue(value || '');
+      isUserTypingRef.current = false;
+      setSuggestions([]);
+      setIsOpen(false);
+    }
   }, [value]);
 
-  const debouncedInput = useDebounce(inputValue, 400);
+  const debouncedInput = useDebounce(inputValue, 300);
 
   const fetchSuggestions = useCallback(
     async (query: string) => {
-      if (!query || query.trim().length < 3) {
+      const q = query.trim();
+      if (!q || q.length < 3) {
         setSuggestions([]);
         setIsOpen(false);
         return;
@@ -80,7 +88,7 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
         const res = await apiClient.get<{ success: boolean; data: PlaceSuggestion[] } | PlaceSuggestion[]>(
           '/geo/places/autocomplete',
           {
-            input: query.trim(),
+            input: q,
             sessiontoken: sessionTokenRef.current,
             country: 'in',
           }
@@ -108,10 +116,20 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
   );
 
   useEffect(() => {
-    if (debouncedInput !== value) {
-      fetchSuggestions(debouncedInput);
+    // Only search when input was changed through user typing
+    if (!isUserTypingRef.current) {
+      return;
     }
-  }, [debouncedInput, value, fetchSuggestions]);
+
+    const trimmed = debouncedInput.trim();
+    if (trimmed.length < 3) {
+      setSuggestions([]);
+      setIsOpen(false);
+      return;
+    }
+
+    fetchSuggestions(trimmed);
+  }, [debouncedInput, fetchSuggestions]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -126,7 +144,9 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
 
   const handleSelectSuggestion = (suggestion: PlaceSuggestion) => {
     const address = suggestion.description || suggestion.main_text;
+    isUserTypingRef.current = false;
     setInputValue(address);
+    setSuggestions([]);
     setIsOpen(false);
     sessionTokenRef.current = crypto.randomUUID(); // reset token after selection
 
@@ -186,11 +206,14 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
           value={inputValue}
           onChange={(e) => {
             const val = e.target.value;
+            isUserTypingRef.current = true;
             setInputValue(val);
             onChange(val, null);
           }}
           onFocus={() => {
-            if (suggestions.length > 0) setIsOpen(true);
+            if (suggestions.length > 0) {
+              setIsOpen(true);
+            }
           }}
           onKeyDown={handleKeyDown}
           className={`w-full h-10 pl-9 pr-10 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary ${
@@ -208,6 +231,7 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
               type="button"
               disabled={disabled}
               onClick={() => {
+                isUserTypingRef.current = false;
                 setInputValue('');
                 setSuggestions([]);
                 setIsOpen(false);

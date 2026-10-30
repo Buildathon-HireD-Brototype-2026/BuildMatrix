@@ -384,7 +384,13 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       if (isOverridingDuration) {
         const h = parseInt(overrideHours, 10) || 0;
         const m = parseInt(overrideMinutes, 10) || 0;
-        finalDuration = h * 60 + m;
+        const duration = h * 60 + m;
+        if (duration < 1) {
+          setError('Estimated trip duration must be at least 1 minute.');
+          setIsSubmitting(false);
+          return;
+        }
+        finalDuration = duration;
       }
 
       let dispatchNotes = notes.trim();
@@ -404,7 +410,16 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       onSuccess(result.order);
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to accept order. Please try again.');
+      if (err instanceof Error) {
+        const msg = err.message;
+        if (msg.includes('estimated_duration_minutes') || (msg.toLowerCase().includes('duration') && msg.includes('1'))) {
+          setError('Estimated trip duration must be at least 1 minute.');
+        } else {
+          setError(msg);
+        }
+      } else {
+        setError('Failed to accept order. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
