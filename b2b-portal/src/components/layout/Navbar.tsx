@@ -131,11 +131,14 @@ export function Navbar({ onOpenMenu, menuOpen, onSignOut, signingOut }: NavbarPr
             type="button"
             onClick={() => setCommandOpen(true)}
             className="portal-search-pill"
-            aria-label="Quick search or jump to (Cmd+K)"
+            aria-label="Quick search or jump to (Ctrl+K)"
           >
             <Search size={15} className="portal-search-pill-icon" aria-hidden="true" />
             <span className="portal-search-pill-text">Quick jump to...</span>
-            <kbd className="portal-search-pill-kbd">⌘K</kbd>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, marginLeft: 12 }}>
+              <kbd className="portal-search-pill-kbd" style={{ margin: 0 }}>Ctrl</kbd>
+              <kbd className="portal-search-pill-kbd" style={{ margin: 0 }}>K</kbd>
+            </span>
           </button>
 
           {/* Mobile Search Icon Button */}

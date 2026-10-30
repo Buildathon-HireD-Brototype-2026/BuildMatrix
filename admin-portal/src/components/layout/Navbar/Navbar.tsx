@@ -139,8 +139,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               search
             </span>
             <span className="text-outline truncate">Quick find or jump to...</span>
-            <kbd className="ml-auto px-1.5 py-0.5 rounded bg-surface-container-highest border border-border text-[10px] font-mono text-outline font-semibold select-none">
-              ⌘K
+            <kbd className="ml-auto flex items-center gap-0.5 shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-surface-container-highest border border-border text-[10px] font-mono text-outline font-semibold select-none">Ctrl</span>
+              <span className="px-1.5 py-0.5 rounded bg-surface-container-highest border border-border text-[10px] font-mono text-outline font-semibold select-none">K</span>
             </kbd>
           </button>
 
