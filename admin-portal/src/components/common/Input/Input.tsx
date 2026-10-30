@@ -30,7 +30,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             ref={ref}
             className={twMerge(
-              'w-full h-10 bg-surface-container rounded-xl text-on-surface placeholder:text-outline font-body-sm text-xs sm:text-sm transition-all border border-border shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20',
+              'w-full h-10 bg-surface-container rounded-xl text-on-surface placeholder:text-outline font-body-sm text-xs sm:text-sm transition-all border border-border shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 [color-scheme:inherit]',
               leftIcon ? 'pl-9' : 'px-3.5',
               rightIcon ? 'pr-9' : 'px-3.5',
               error ? 'border-error focus:border-error focus:ring-error/20' : '',
