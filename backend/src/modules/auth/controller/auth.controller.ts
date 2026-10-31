@@ -122,7 +122,8 @@ export class AdminAuthController {
     if (data.refreshToken) {
       CookieUtil.setAdminRefreshTokenCookie(res, data.refreshToken);
     }
-    return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+    const { refreshToken, ...responsePayload } = data;
+    return ResponseUtil.success(responsePayload, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @Post(AUTH_ROUTES.REFRESH)
@@ -134,7 +135,8 @@ export class AdminAuthController {
     if (data.refreshToken) {
       CookieUtil.setAdminRefreshTokenCookie(res, data.refreshToken);
     }
-    return ResponseUtil.success(data, 'Token refreshed successfully');
+    const { refreshToken, ...responsePayload } = data;
+    return ResponseUtil.success(responsePayload, 'Token refreshed successfully');
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -193,7 +195,8 @@ export class CompanyAuthController {
     if (data.refreshToken) {
       CookieUtil.setCompanyRefreshTokenCookie(res, data.refreshToken);
     }
-    return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
+    const { refreshToken, ...responsePayload } = data;
+    return ResponseUtil.success(responsePayload, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @Throttle({ default: { limit: 3, ttl: 60000 } })
@@ -241,7 +244,8 @@ export class CompanyAuthController {
     if (data.refreshToken) {
       CookieUtil.setCompanyRefreshTokenCookie(res, data.refreshToken);
     }
-    return ResponseUtil.success(data, 'Token refreshed successfully');
+    const { refreshToken, ...responsePayload } = data;
+    return ResponseUtil.success(responsePayload, 'Token refreshed successfully');
   }
 
   @ApiBearerAuth('JWT-auth')

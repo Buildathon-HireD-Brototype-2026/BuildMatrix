@@ -248,7 +248,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('should create manual order with scheduled_at, passenger_count and receiver_phone', async () => {
+    it('should create manual order with scheduled_at, passenger_count and contact details', async () => {
       const futureDate = new Date(Date.now() + 86400000).toISOString();
       const result = await service.createOrder({
         company_id: 10,
@@ -259,7 +259,6 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
         vehicle_type: 'suv',
         contact_person: 'Anil Kumar',
         contact_phone: '+91 9876543210',
-        receiver_phone: '+91 9876543211',
         notes: 'VIP client from WhatsApp booking',
       });
       expect(result).toBeDefined();
@@ -272,7 +271,6 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
           vehicle_type: 'suv',
           contact_person: 'Anil Kumar',
           contact_phone: '+91 9876543210',
-          receiver_phone: '+91 9876543211',
           notes: 'VIP client from WhatsApp booking',
           source: 'admin',
         }),

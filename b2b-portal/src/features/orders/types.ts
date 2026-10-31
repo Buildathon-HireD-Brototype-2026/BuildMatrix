@@ -7,7 +7,6 @@ export interface OrderValues {
   passenger_count?: number | string;
   contact_person: string;
   contact_phone: string;
-  receiver_phone?: string;
   notes: string;
 }
 
@@ -23,7 +22,6 @@ export interface CreateCompanyOrderRequest {
   passenger_count?: number;
   contact_person?: string;
   contact_phone?: string;
-  receiver_phone?: string;
   notes?: string;
   estimated_distance_km?: number;
   estimated_duration_minutes?: number;
@@ -42,7 +40,6 @@ export interface CompanyOrder {
   passenger_count?: number | null;
   contact_person?: string | null;
   contact_phone?: string | null;
-  receiver_phone?: string | null;
   notes?: string | null;
   source?: 'portal' | 'admin' | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';

@@ -69,7 +69,6 @@ export interface Trip {
   passenger_count?: number | null;
   contact_person?: string | null;
   contact_phone?: string | null;
-  receiver_phone?: string | null;
   order_notes?: string | null;
   company_id?: number | null;
   expenses?: TripExpense[];

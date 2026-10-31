@@ -218,7 +218,6 @@ Mounted under: `/api/v1/admin`
   "message": "Admin authenticated successfully",
   "data": {
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "user": {
       "id": 1,
       "email": "admin@hired.com",
@@ -266,7 +265,6 @@ Mounted under: `/api/v1/company`
   "message": "Login successful",
   "data": {
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "user": {
       "id": 5,
       "email": "ops@apexcargo.com",
@@ -380,9 +378,10 @@ Mounted under: `/api/v1/driver`
 ### 4.4 Unified Token Refresh
 Mounted under: `/api/v1/admin/refresh`, `/api/v1/company/refresh`, `/api/v1/driver/refresh`
 
-Clients can supply the refresh token via either an HTTP-Only cookie (`admin_refreshToken`, `company_refreshToken`, `driver_refreshToken`) or directly in the JSON body:
+* **Web Browsers (Admin & Company/B2B Portals)**: The browser sends the request with credentials/cookies (`admin_refreshToken`, `company_refreshToken`) and empty body `{}`. The backend rotates the `HttpOnly` cookie and returns `{ accessToken, user }`. To prevent XSS token theft, the refresh token is strictly prohibited from leaking into the JSON body on web portals.
+* **Mobile Apps (Driver App)**: Supplies the token directly in the JSON body from encrypted hardware storage (`expo-secure-store`) and receives the rotated tokens in the response body.
 
-- **Request Body (Optional if cookie is present)**:
+- **Request Body (Optional for Web Clients)**:
 ```json
 {
   "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
@@ -401,6 +400,7 @@ Clients can supply the refresh token via either an HTTP-Only cookie (`admin_refr
   }
 }
 ```
+*(Note: `refreshToken` is omitted from the JSON response for web portals to preserve cookie security; it is returned for mobile apps).*
 
 ---
 
@@ -665,7 +665,6 @@ Mounted under: `/api/v1/company/orders`
   "passenger_count": 2,
   "contact_person": "Arjun Menon",
   "contact_phone": "9876543210",
-  "receiver_phone": "9876543211",
   "notes": "Flight AI-512 passenger arrival. Hold name sign at Gate 4.",
   "estimated_distance_km": 28.5,
   "estimated_duration_minutes": 55
@@ -726,7 +725,6 @@ Mounted under: `/api/v1/orders` and `/api/v1/admin/orders`
   "estimated_distance_km": 22.5,
   "contact_person": "Rahul Sharma",
   "contact_phone": "9876543210",
-  "receiver_phone": "9876543211",
   "notes": "Handle with care",
   "source": "admin"
 }

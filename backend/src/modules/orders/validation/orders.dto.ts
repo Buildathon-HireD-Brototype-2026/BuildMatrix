@@ -92,12 +92,6 @@ export class CreateOrderDto {
   @MaxLength(20)
   contact_phone?: string;
 
-  @ApiPropertyOptional({ description: "Receiver phone at drop (optional, no strict format validation)", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  receiver_phone?: string;
-
   @ApiPropertyOptional({ description: "Special instructions / dispatch notes", example: "Handle with care" })
   @IsOptional()
   @IsString()
@@ -223,12 +217,6 @@ export class CreateCompanyOrderDto {
   @MaxLength(20)
   contact_phone?: string;
 
-  @ApiPropertyOptional({ description: "Receiver phone at drop", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  receiver_phone?: string;
-
   @ApiPropertyOptional({
     description: "Special delivery instructions (max 1000 chars)",
     example: "Fragile items - handle with care. Call before arrival.",
@@ -306,12 +294,6 @@ export class UpdateCompanyOrderDto {
   @IsString()
   @MaxLength(20)
   contact_phone?: string;
-
-  @ApiPropertyOptional({ description: "Updated receiver phone", example: "9000000002" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  receiver_phone?: string;
 
   @ApiPropertyOptional({ description: "Updated notes", example: "Changed drop to Gate 2" })
   @IsOptional()

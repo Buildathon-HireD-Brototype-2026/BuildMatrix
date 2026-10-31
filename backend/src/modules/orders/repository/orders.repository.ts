@@ -117,10 +117,10 @@ export class OrdersRepository {
       INSERT INTO orders (
         order_number, company_id, pickup_location, drop_location, requested_date, requested_time,
         vehicle_type, passenger_count, estimated_amount, estimated_duration_minutes,
-        estimated_distance_km, contact_person, contact_phone, receiver_phone,
+        estimated_distance_km, contact_person, contact_phone,
         notes, scheduled_at, status, source
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'received', $17)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'received', $16)
       RETURNING *
     `;
     const values = [
@@ -137,7 +137,6 @@ export class OrdersRepository {
       data.estimated_distance_km || null,
       data.contact_person || null,
       data.contact_phone || null,
-      data.receiver_phone || null,
       data.notes || null,
       data.scheduled_at || null,
       source,
@@ -263,7 +262,6 @@ export class OrdersRepository {
       passenger_count?: number;
       contact_person?: string;
       contact_phone?: string;
-      receiver_phone?: string;
       notes?: string;
       estimated_distance_km?: number;
       estimated_duration_minutes?: number;
@@ -287,7 +285,6 @@ export class OrdersRepository {
     if (data.passenger_count !== undefined) setField('passenger_count', data.passenger_count);
     if (data.contact_person !== undefined) setField('contact_person', data.contact_person);
     if (data.contact_phone !== undefined) setField('contact_phone', data.contact_phone);
-    if (data.receiver_phone !== undefined) setField('receiver_phone', data.receiver_phone);
     if (data.notes !== undefined) setField('notes', data.notes);
     if (data.estimated_distance_km !== undefined) setField('estimated_distance_km', data.estimated_distance_km);
     if (data.estimated_duration_minutes !== undefined) setField('estimated_duration_minutes', data.estimated_duration_minutes);

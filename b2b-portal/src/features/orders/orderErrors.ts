@@ -27,7 +27,6 @@ export function orderSubmissionError(error: unknown): { message: string; fields:
       ['passenger_count', /passenger_count|passenger/i],
       ['contact_person', /contact_person|contact name|contact_name/i],
       ['contact_phone', /contact_phone|contact number|contact_phone/i],
-      ['receiver_phone', /receiver_phone|receiver phone/i],
       ['notes', /\bnotes\b/i],
     ];
     const rawMessage = error.response?.data?.error?.message ?? error.response?.data?.message;

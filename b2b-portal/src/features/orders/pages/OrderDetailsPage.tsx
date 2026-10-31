@@ -409,12 +409,6 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                 <div className="journey-text">
                   <span className="journey-sub">FINAL DESTINATION</span>
                   <p className="journey-address">{order.drop_location}</p>
-                  {order.receiver_phone && (
-                    <div className="journey-stop-contact">
-                      <span>Drop Contact:</span>
-                      <strong>{order.receiver_phone}</strong>
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -588,16 +582,6 @@ function OrderDetailsView({ order }: { order: CompanyOrder }) {
                     <p className="contact-muted">Not provided</p>
                   )}
                 </div>
-
-                {order.receiver_phone && (
-                  <div className="contact-phone-item">
-                    <span className="contact-sub">DESTINATION RECEIVER PHONE</span>
-                    <a href={`tel:${order.receiver_phone}`} className="phone-call-btn">
-                      <Phone size={14} aria-hidden="true" />
-                      <span>{order.receiver_phone}</span>
-                    </a>
-                  </div>
-                )}
               </div>
             </div>
           </section>
