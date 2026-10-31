@@ -616,5 +616,69 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
         assert.equal(result.success, true);
       });
     });
+
+    describe('Contact Phone Number Validation and Formatting', () => {
+      it('accepts valid 10-digit Indian mobile numbers with "+91 " prefix', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '+91 9876543210',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, true);
+      });
+
+      it('accepts valid 10-digit Indian mobile numbers without country code', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '9876543210',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, true);
+      });
+
+      it('rejects contact phone numbers starting with invalid digits (1-5)', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '4876543210',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, false);
+        if (!result.success) {
+          const phoneError = result.error.issues.find((i) => i.path.includes('contact_phone'));
+          assert.ok(phoneError);
+          assert.match(phoneError.message, /Please enter a valid 10-digit contact mobile number/);
+        }
+      });
+
+      it('rejects contact phone numbers with incomplete digits', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '98765',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, false);
+        if (!result.success) {
+          const phoneError = result.error.issues.find((i) => i.path.includes('contact_phone'));
+          assert.ok(phoneError);
+          assert.match(phoneError.message, /Please enter a valid 10-digit contact mobile number/);
+        }
+      });
+    });
   });
 });

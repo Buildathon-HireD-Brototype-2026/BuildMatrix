@@ -76,10 +76,10 @@ export class OrdersService {
       });
     }
 
-    if (company.status !== 'verified' && company.status !== 'active') {
+    if (company.status === 'suspended' || (company.status as string) === 'blocked') {
       throw new BadRequestException({
-        code: ERROR_CODES.COMPANY_NOT_VERIFIED,
-        message: `Company must be verified before creating orders. Current account status: '${company.status}'. Please upload compliance documents and wait for verification.`,
+        code: ERROR_CODES.BAD_REQUEST,
+        message: `Orders cannot be created for a blocked or suspended company. Current account status: '${company.status}'.`,
       });
     }
 
@@ -140,7 +140,23 @@ export class OrdersService {
       });
     }
 
-    const updatedOrder = await this.ordersRepository.updateStatus(order.id, 'accepted');
+    const finalPickupLocation = dto.pickup_location || order.pickup_location;
+    const finalDropLocation = dto.drop_location || order.drop_location;
+    const finalDistanceKm = dto.estimated_distance_km !== undefined ? dto.estimated_distance_km : order.estimated_distance_km;
+    const finalDurationMinutes = dto.estimated_duration_minutes !== undefined ? dto.estimated_duration_minutes : order.estimated_duration_minutes;
+
+    const updatedOrder = await this.ordersRepository.updateStatus(
+      order.id,
+      'accepted',
+      undefined,
+      undefined,
+      {
+        pickup_location: dto.pickup_location,
+        drop_location: dto.drop_location,
+        estimated_distance_km: dto.estimated_distance_km,
+        estimated_duration_minutes: dto.estimated_duration_minutes,
+      },
+    );
 
     const initialTripStatus = dto.driver_id ? 'assigned' : 'unassigned';
     const trip = await this.tripsRepository.create({
@@ -148,8 +164,8 @@ export class OrdersService {
       driver_id: dto.driver_id || null,
       trip_amount: Number(dto.trip_amount ?? order.estimated_amount ?? 0),
       notes: dto.notes || `Generated from Order #${order.order_number || order.id}`,
-      estimated_duration_minutes: dto.estimated_duration_minutes ?? order.estimated_duration_minutes,
-      estimated_distance_km: order.estimated_distance_km,
+      estimated_duration_minutes: finalDurationMinutes,
+      estimated_distance_km: finalDistanceKm,
       status: initialTripStatus,
     });
 
@@ -167,8 +183,8 @@ export class OrdersService {
           tripId: trip.id,
           companyName: company?.name || (order as any).company_name || 'Valued Partner',
           contactName: order.contact_person || company?.contact_name,
-          pickupLocation: order.pickup_location,
-          dropLocation: order.drop_location,
+          pickupLocation: finalPickupLocation,
+          dropLocation: finalDropLocation,
           requestedDate: order.requested_date,
           requestedTime: order.requested_time,
           vehicleType: order.vehicle_type,

@@ -150,8 +150,14 @@ export class CompaniesController {
   @ApiBody({ type: CreateCompanyDto })
   @ApiResponse({ status: 201, description: 'Company created successfully' })
   @ApiResponse({ status: 409, description: 'Company with this email already exists' })
-  async createCompany(@Body() dto: CreateCompanyDto) {
-    const data = await this.companiesService.createCompany(dto);
+  async createCompany(
+    @Body() dto: CreateCompanyDto,
+    @Req() req?: any,
+  ) {
+    const adminUserId = req?.user?.sub || req?.user?.id;
+    const data = adminUserId !== undefined
+      ? await this.companiesService.createCompany(dto, adminUserId)
+      : await this.companiesService.createCompany(dto);
     return ResponseUtil.success(data, MESSAGES.COMPANIES.CREATED);
   }
 

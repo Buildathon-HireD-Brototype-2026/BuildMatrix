@@ -207,15 +207,28 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
   const [amountTouched, setAmountTouched] = useState(false);
   const [selectedDriverId, setSelectedDriverId] = useState('');
   const [driverSearch, setDriverSearch] = useState('');
+  const [debouncedDriverSearch, setDebouncedDriverSearch] = useState('');
   const [proximityFilter, setProximityFilter] = useState<'all' | '0' | '1' | '2'>('all');
   const [availabilityFilter, setAvailabilityFilter] = useState<'all' | 'available'>('all');
   const [calendarDriver, setCalendarDriver] = useState<{ id: number; name: string } | null>(null);
   const [notes, setNotes] = useState('');
 
+  // Debounce driver search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedDriverSearch(driverSearch);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [driverSearch]);
+
   // ── Override Duration State ──
   const [isOverridingDuration, setIsOverridingDuration] = useState(false);
   const [overrideHours, setOverrideHours] = useState('3');
   const [overrideMinutes, setOverrideMinutes] = useState('15');
+
+  // ── Override Distance State ──
+  const [isOverridingDistance, setIsOverridingDistance] = useState(false);
+  const [overrideDistanceKm, setOverrideDistanceKm] = useState('');
 
   // ── Route Edit State ──
   const [isEditingRoute, setIsEditingRoute] = useState(false);
@@ -240,10 +253,11 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !order) return;
-    setTripAmount(order.estimated_amount ? String(order.estimated_amount) : '1500.00');
+    setTripAmount('');
     setAmountTouched(false);
     setSelectedDriverId('');
     setDriverSearch('');
+    setDebouncedDriverSearch('');
     setProximityFilter('all');
     setAvailabilityFilter('all');
     setNotes(order.notes ? `Instructions: ${order.notes}` : '');
@@ -258,6 +272,9 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     setOverrideHours(String(initHours || 3));
     setOverrideMinutes(String(initMins || 15));
     setIsOverridingDuration(false);
+
+    setOverrideDistanceKm(order.estimated_distance_km ? String(order.estimated_distance_km) : '92');
+    setIsOverridingDistance(false);
 
     // Extract clean date (YYYY-MM-DD) and time (HH:mm)
     const orderDate = order.requested_date || (order.scheduled_at ? order.scheduled_at.split('T')[0] : undefined);
@@ -323,7 +340,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       list = list.filter((d) => getDriverProximity(d, pickup).score === targetScore);
     }
 
-    const q = driverSearch.toLowerCase().trim();
+    const q = debouncedDriverSearch.toLowerCase().trim();
     if (q) {
       list = list.filter(
         (d) =>
@@ -357,7 +374,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     });
 
     return list;
-  }, [drivers, availabilityFilter, proximityFilter, driverSearch, pickup]);
+  }, [drivers, availabilityFilter, proximityFilter, debouncedDriverSearch, pickup]);
 
   const isFareValid = useMemo(() => {
     const num = Number(tripAmount);
@@ -393,8 +410,20 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
         finalDuration = duration;
       }
 
+      let finalDistance: number | undefined = undefined;
+      if (isOverridingDistance) {
+        const d = parseFloat(overrideDistanceKm);
+        if (isNaN(d) || d < 0) {
+          setError('Estimated distance must be a valid number of 0 km or more.');
+          setIsSubmitting(false);
+          return;
+        }
+        finalDistance = d;
+      }
+
       let dispatchNotes = notes.trim();
-      if (isEditingRoute && (pickupLocation !== order.pickup_location || dropLocation !== order.drop_location)) {
+      const hasRouteChanged = isEditingRoute && (pickupLocation !== order.pickup_location || dropLocation !== order.drop_location);
+      if (hasRouteChanged) {
         const routeNote = `[Route Adjusted] Pickup: ${pickupLocation} | Drop: ${dropLocation}`;
         dispatchNotes = dispatchNotes ? `${dispatchNotes} | ${routeNote}` : routeNote;
       }
@@ -404,6 +433,9 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
         driver_id: selectedDriverId ? Number(selectedDriverId) : undefined,
         notes: dispatchNotes || undefined,
         estimated_duration_minutes: finalDuration,
+        estimated_distance_km: finalDistance,
+        pickup_location: hasRouteChanged ? pickupLocation.trim() : undefined,
+        drop_location: hasRouteChanged ? dropLocation.trim() : undefined,
       };
 
       const result = await ordersApi.accept(order.order_number || order.id, payload);
@@ -543,7 +575,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   step="0.01"
                   min="0"
                   required
-                  placeholder="1500.00"
+                  placeholder={order.estimated_amount ? String(order.estimated_amount) : 'Enter trip fare'}
                   className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-base font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   value={tripAmount}
                   onChange={(e) => {
@@ -554,6 +586,25 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   onBlur={() => setAmountTouched(true)}
                 />
               </div>
+
+              {order.estimated_amount && !tripAmount && (
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <span className="text-[11px] text-on-surface-variant">
+                    System estimate: <span className="font-semibold text-on-surface">₹{Number(order.estimated_amount).toLocaleString('en-IN')}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTripAmount(String(order.estimated_amount));
+                      setAmountTouched(true);
+                      if (error) setError(null);
+                    }}
+                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    Use Estimated Fare (₹{Number(order.estimated_amount).toLocaleString('en-IN')})
+                  </button>
+                </div>
+              )}
 
               {/* Suggested range callout banner - High Contrast & Palette Consistent */}
               <div className="p-3 bg-[#eff6ff] dark:bg-[#172554]/60 border border-[#bfdbfe] dark:border-[#1e40af]/60 rounded-xl flex items-start gap-2.5">
@@ -971,43 +1022,68 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                 </div>
               </div>
 
-              {/* Distance Read-only Field */}
+              {/* Distance Field with System Estimate & Override */}
               <div>
-                <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 mb-1">
-                  <span className="material-symbols-outlined text-[16px] text-on-surface-variant">route</span>
-                  <span>Distance (km)</span>
-                </label>
-                <div className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface-container-low dark:bg-surface-container-lowest text-xs font-bold text-on-surface">
-                  {distanceKm}
-                </div>
-                <span className="text-[10px] font-medium text-primary mt-1 block">
-                  System estimate (read-only)
-                </span>
-              </div>
-
-              {/* Estimated Duration Read-only Field */}
-              <div>
-                <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 mb-1">
-                  <span className="material-symbols-outlined text-[16px] text-on-surface-variant">schedule</span>
-                  <span>Estimated Duration</span>
-                </label>
-                <div className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface-container-low dark:bg-surface-container-lowest text-xs font-bold text-on-surface">
-                  {formattedMapDuration}
-                </div>
-                <span className="text-[10px] font-medium text-primary mt-1 block">
-                  System estimate from maps
-                </span>
-              </div>
-
-              {/* Override Duration (Optional) with Toggle */}
-              <div className="pt-2 border-t border-border space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 cursor-pointer" onClick={() => setIsOverridingDuration(!isOverridingDuration)}>
-                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant">edit</span>
-                    <span>Override Duration (Optional)</span>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 cursor-pointer" onClick={() => setIsOverridingDistance(!isOverridingDistance)}>
+                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant">route</span>
+                    <span>Distance (km)</span>
                   </label>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOverridingDistance}
+                    onClick={() => setIsOverridingDistance(!isOverridingDistance)}
+                    className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      isOverridingDistance ? 'bg-primary' : 'bg-surface-container-highest'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        isOverridingDistance ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
 
-                  {/* Toggle Switch */}
+                {isOverridingDistance ? (
+                  <div className="space-y-1 animate-in fade-in duration-150">
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        placeholder={order.estimated_distance_km ? String(order.estimated_distance_km) : '0'}
+                        value={overrideDistanceKm}
+                        onChange={(e) => setOverrideDistanceKm(e.target.value)}
+                        className="w-full pl-3.5 pr-10 py-2 text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                      />
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant font-medium pointer-events-none">km</span>
+                    </div>
+                    <span className="text-[10px] font-medium text-primary block">
+                      Admin distance override active
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface-container-low dark:bg-surface-container-lowest text-xs font-bold text-on-surface">
+                      {distanceKm}
+                    </div>
+                    <span className="text-[10px] font-medium text-primary mt-1 block">
+                      System estimate (toggle to override)
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Estimated Duration Field with System Estimate & Override */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5 cursor-pointer" onClick={() => setIsOverridingDuration(!isOverridingDuration)}>
+                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant">schedule</span>
+                    <span>Estimated Duration</span>
+                  </label>
                   <button
                     type="button"
                     role="switch"
@@ -1026,52 +1102,44 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   </button>
                 </div>
 
-                {/* Overridden Hours & Minutes inputs */}
-                {isOverridingDuration && (
-                  <div className="space-y-2 animate-in fade-in duration-150">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1.5 flex-1">
+                {isOverridingDuration ? (
+                  <div className="space-y-1 animate-in fade-in duration-150">
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
                         <input
                           type="number"
                           min="0"
                           max="72"
                           value={overrideHours}
                           onChange={(e) => setOverrideHours(e.target.value)}
-                          className="w-full p-2 text-center text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                          className="w-full pl-3.5 pr-8 py-2 text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                         />
-                        <span className="text-xs text-on-surface-variant font-medium">hr</span>
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant font-medium pointer-events-none">hr</span>
                       </div>
-
-                      <div className="flex items-center gap-1.5 flex-1">
+                      <div className="relative flex-1">
                         <input
                           type="number"
                           min="0"
                           max="59"
                           value={overrideMinutes}
                           onChange={(e) => setOverrideMinutes(e.target.value)}
-                          className="w-full p-2 text-center text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                          className="w-full pl-3.5 pr-8 py-2 text-xs font-bold rounded-xl border border-border bg-surface dark:bg-surface-container-lowest text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                         />
-                        <span className="text-xs text-on-surface-variant font-medium">min</span>
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant font-medium pointer-events-none">min</span>
                       </div>
                     </div>
-
-                    {/* Info Callout - High Contrast & Palette Consistent */}
-                    <div className="p-3 bg-[#eff6ff] dark:bg-[#172554]/60 border border-[#bfdbfe] dark:border-[#1e40af]/60 rounded-xl flex items-start gap-2">
-                      <div className="w-4 h-4 rounded-full bg-[#2563eb] dark:bg-[#3b82f6] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                        <span className="material-symbols-outlined text-[12px]">info</span>
-                      </div>
-                      <div className="text-[11px] leading-snug">
-                        <span className="font-bold text-[#1e3a8a] dark:text-[#dbeafe] block">
-                          You are overriding the map estimate.
-                        </span>
-                        <span className="text-[#1d4ed8] dark:text-[#93c5fd] font-medium block">
-                          Original estimate: {formattedMapDuration}
-                        </span>
-                        <span className="text-[#2563eb] dark:text-[#93c5fd]/90 font-normal block mt-0.5">
-                          This value will be used for trip planning and driver assignment.
-                        </span>
-                      </div>
+                    <span className="text-[10px] font-medium text-primary block">
+                      Admin duration override active
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface-container-low dark:bg-surface-container-lowest text-xs font-bold text-on-surface">
+                      {formattedMapDuration}
                     </div>
+                    <span className="text-[10px] font-medium text-primary mt-1 block">
+                      System estimate (toggle to override)
+                    </span>
                   </div>
                 )}
               </div>
