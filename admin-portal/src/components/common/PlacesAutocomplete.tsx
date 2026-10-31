@@ -18,7 +18,7 @@ export interface PlaceSuggestion {
 
 export interface PlacesAutocompleteProps {
   id: string;
-  label: string;
+  label?: string;
   value: string;
   onChange: (address: string, coords?: PlaceCoords | null) => void;
   error?: string;
@@ -26,6 +26,7 @@ export interface PlacesAutocompleteProps {
   required?: boolean;
   disabled?: boolean;
   pinType?: 'pickup' | 'drop';
+  hideLabel?: boolean;
 }
 
 function useDebounce<T>(value: T, ms: number): T {
@@ -47,6 +48,7 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
   required,
   disabled,
   pinType = 'pickup',
+  hideLabel = false,
 }) => {
   const [inputValue, setInputValue] = useState(value);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
@@ -176,17 +178,19 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
 
   return (
     <div ref={containerRef} className="relative flex flex-col gap-1.5 w-full">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5">
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              pinType === 'pickup' ? 'bg-emerald-500' : 'bg-rose-500'
-            }`}
-          />
-          <span>{label}</span>
-          {required && <span className="text-error">*</span>}
-        </label>
-      </div>
+      {!hideLabel && label && (
+        <div className="flex items-center justify-between">
+          <label htmlFor={id} className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                pinType === 'pickup' ? 'bg-emerald-500' : 'bg-rose-500'
+              }`}
+            />
+            <span>{label}</span>
+            {required && <span className="text-error">*</span>}
+          </label>
+        </div>
+      )}
 
       <div className="relative flex items-center w-full">
         <span

@@ -140,6 +140,13 @@ export class OrdersService {
       });
     }
 
+    if ((dto.pickup_location || dto.drop_location) && order.source !== 'admin') {
+      throw new BadRequestException({
+        code: ERROR_CODES.BAD_REQUEST,
+        message: 'Pickup and drop-off locations can only be modified for orders created by Admin.',
+      });
+    }
+
     const finalPickupLocation = dto.pickup_location || order.pickup_location;
     const finalDropLocation = dto.drop_location || order.drop_location;
     const finalDistanceKm = dto.estimated_distance_km !== undefined ? dto.estimated_distance_km : order.estimated_distance_km;

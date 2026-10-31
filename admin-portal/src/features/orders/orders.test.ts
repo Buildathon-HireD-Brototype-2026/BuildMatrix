@@ -680,5 +680,29 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
         }
       });
     });
+
+    describe('Admin vs Client Portal Route Edit Eligibility', () => {
+      it('identifies admin-created orders as eligible for route location editing', () => {
+        const adminOrder: Partial<AdminOrder> = {
+          id: 1,
+          source: 'admin',
+          pickup_location: 'Station A',
+          drop_location: 'Station B',
+        };
+        const canEditRoute = adminOrder.source === 'admin';
+        assert.equal(canEditRoute, true);
+      });
+
+      it('locks route location editing for client portal orders', () => {
+        const portalOrder: Partial<AdminOrder> = {
+          id: 2,
+          source: 'portal',
+          pickup_location: 'Client Warehouse',
+          drop_location: 'Customer Store',
+        };
+        const canEditRoute = portalOrder.source === 'admin';
+        assert.equal(canEditRoute, false);
+      });
+    });
   });
 });

@@ -156,6 +156,10 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
     });
 
     it('should persist overridden pickup, drop, distance, and duration on order and trip', async () => {
+      jest.spyOn(service, 'getOrderById').mockResolvedValueOnce({
+        ...mockOrder,
+        source: 'admin',
+      });
       const result = await service.acceptOrder(1, {
         pickup_location: 'New Pickup Hub, Kochi',
         drop_location: 'New Drop Depot, Aluva',
@@ -189,6 +193,18 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
           dropLocation: 'New Drop Depot, Aluva',
         }),
       );
+    });
+
+    it('should throw BadRequestException if attempting to override pickup or drop locations for non-admin order', async () => {
+      jest.spyOn(service, 'getOrderById').mockResolvedValueOnce({
+        ...mockOrder,
+        source: 'portal',
+      });
+      await expect(
+        service.acceptOrder(1, {
+          pickup_location: 'Different Hub',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should throw BadRequestException if order is not in received status', async () => {

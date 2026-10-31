@@ -503,11 +503,17 @@ export function formatAuditDiff(prev: any, next: any): AuditDiffResult | null {
   }
 
   // 3. Driver Assignment / Reassignment
-  const hasPrevDriver = prev && typeof prev === 'object' && 'driver_id' in prev;
-  const hasNextDriver = next && typeof next === 'object' && 'driver_id' in next;
+  const hasPrevDriver = prev && typeof prev === 'object' && ('driver_id' in prev || 'driver_name' in prev);
+  const hasNextDriver = next && typeof next === 'object' && ('driver_id' in next || 'driver_name' in next);
   if (hasPrevDriver || hasNextDriver) {
-    const prevDriver = hasPrevDriver && prev.driver_id ? `Driver #${prev.driver_id}` : 'Unassigned';
-    const nextDriver = hasNextDriver && next.driver_id ? `Driver #${next.driver_id}` : 'Unassigned';
+    const getDriverLabel = (obj: any, fallback = 'Unassigned'): string => {
+      if (!obj || (!obj.driver_id && !obj.driver_name)) return fallback;
+      if (obj.driver_name && obj.driver_id) return `${obj.driver_name} (Driver #${obj.driver_id})`;
+      if (obj.driver_name) return obj.driver_name;
+      return `Driver #${obj.driver_id}`;
+    };
+    const prevDriver = getDriverLabel(prev, 'Unassigned');
+    const nextDriver = getDriverLabel(next, 'Unassigned');
     if (prevDriver === nextDriver) return null;
     return {
       prevText: prevDriver,
@@ -654,7 +660,11 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       linkTo = `/admin/trips/${entry.entity_id}`;
       actionLabel = 'View Dispatch';
       referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.entity_id}`;
-      const newDrv = entry.new_value?.driver_id != null ? `Driver #${entry.new_value.driver_id}` : 'Driver';
+      const newDrvId = entry.new_value?.driver_id ?? entry.metadata?.driver_id;
+      const newDrvName = entry.metadata?.driver_name || entry.new_value?.driver_name;
+      const newDrv = newDrvName && newDrvId != null
+        ? `${newDrvName} (Driver #${newDrvId})`
+        : newDrvName || (newDrvId != null ? `Driver #${newDrvId}` : 'Driver');
       description = `Assigned ${newDrv} to dispatch.`;
       fullDescription = `${actor} assigned ${newDrv} to ${referenceNumber}.${entry.metadata?.notes ? ` Notes: ${entry.metadata.notes}` : ''}`;
       break;
@@ -670,8 +680,18 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       linkTo = `/admin/trips/${entry.entity_id}`;
       actionLabel = 'View Dispatch';
       referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.entity_id}`;
-      const prevDrv = entry.previous_value?.driver_id != null ? `Driver #${entry.previous_value.driver_id}` : 'None';
-      const newDrv = entry.new_value?.driver_id != null ? `Driver #${entry.new_value.driver_id}` : 'Unassigned';
+      const prevDrvId = entry.previous_value?.driver_id ?? entry.metadata?.previous_driver_id;
+      const prevDrvName = entry.metadata?.previous_driver_name || entry.previous_value?.driver_name;
+      const prevDrv = prevDrvName && prevDrvId != null
+        ? `${prevDrvName} (Driver #${prevDrvId})`
+        : prevDrvName || (prevDrvId != null ? `Driver #${prevDrvId}` : 'None');
+
+      const newDrvId = entry.new_value?.driver_id ?? entry.metadata?.driver_id;
+      const newDrvName = entry.metadata?.driver_name || entry.new_value?.driver_name;
+      const newDrv = newDrvName && newDrvId != null
+        ? `${newDrvName} (Driver #${newDrvId})`
+        : newDrvName || (newDrvId != null ? `Driver #${newDrvId}` : 'Unassigned');
+
       description = `Reassigned driver from ${prevDrv} to ${newDrv}.`;
       fullDescription = `${actor} reassigned ${referenceNumber} from ${prevDrv} to ${newDrv}.${entry.metadata?.notes ? ` Notes: ${entry.metadata.notes}` : ''}`;
       break;
@@ -768,13 +788,17 @@ export function convertAuditLogEntryToEvent(entry: any): ActivityEvent {
       iconColorClass = 'text-emerald-500';
       metaHighlight = 'TRIP PAYOUT';
       metaBadgeVariant = 'success';
-      const targetDriverId = entry.metadata?.driver_id ?? (entry.entity_type === 'driver' ? entry.entity_id : undefined);
+      const targetDriverId = entry.metadata?.driver_id ?? (entry.entity_type === 'driver' || entry.entity_type === 'wallet' ? entry.entity_id : undefined);
       linkTo = targetDriverId ? `/admin/wallet?driverId=${targetDriverId}` : '/admin/wallet';
       actionLabel = 'Inspect Wallet';
       referenceNumber = entry.metadata?.trip_number || `#TRP-${entry.metadata?.trip_id || entry.entity_id}`;
       const payoutAmt = Number(entry.new_value?.amount || 0).toLocaleString('en-IN');
-      description = `Credited ₹${payoutAmt} earnings to Driver #${entry.metadata?.driver_id || entry.entity_id} for ${referenceNumber}.`;
-      fullDescription = `Automated trip payout of ₹${payoutAmt} (${entry.new_value?.rate || 0}% driver share) credited to Driver #${entry.metadata?.driver_id || entry.entity_id} for ${referenceNumber}.`;
+      const driverName = entry.metadata?.driver_name || entry.new_value?.driver_name;
+      const driverLabel = driverName && targetDriverId != null
+        ? `${driverName} (Driver #${targetDriverId})`
+        : driverName || (targetDriverId != null ? `Driver #${targetDriverId}` : 'Driver');
+      description = `Credited ₹${payoutAmt} earnings to ${driverLabel} for ${referenceNumber}.`;
+      fullDescription = `Automated trip payout of ₹${payoutAmt} (${entry.new_value?.rate || 0}% driver share) credited to ${driverLabel} for ${referenceNumber}.`;
       break;
     }
     case 'DRIVER_KYC_VERIFIED': {

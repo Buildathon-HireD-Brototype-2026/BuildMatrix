@@ -383,6 +383,83 @@ describe('Admin Operations Dashboard Telemetry & Overhaul (Issue #74)', () => {
       }
     });
 
+    it('formats DRIVER_ASSIGNED, DRIVER_REASSIGNED, and WALLET_TRIP_PAYOUT with human-readable driver names instead of anonymous IDs', async () => {
+      const originalGet = apiClient.get;
+      apiClient.get = (async (endpoint: string) => {
+        if (endpoint === '/admin/audit-logs') {
+          return {
+            success: true,
+            data: [
+              {
+                id: 30,
+                user_id: 1,
+                user_name: 'Admin Verifier 1',
+                action: 'DRIVER_ASSIGNED',
+                entity_type: 'trip',
+                entity_id: 101,
+                previous_value: { driver_id: null },
+                new_value: { driver_id: 4, driver_name: 'Kiran Kumar' },
+                metadata: { trip_number: 'TRP-VUPD5Y', driver_id: 4, driver_name: 'Kiran Kumar' },
+                created_at: new Date().toISOString(),
+              },
+              {
+                id: 31,
+                user_id: 1,
+                user_name: 'Admin Verifier 1',
+                action: 'DRIVER_REASSIGNED',
+                entity_type: 'trip',
+                entity_id: 101,
+                previous_value: { driver_id: 4, driver_name: 'Kiran Kumar' },
+                new_value: { driver_id: 12, driver_name: 'Rahul Sharma' },
+                metadata: {
+                  trip_number: 'TRP-VUPD5Y',
+                  previous_driver_id: 4,
+                  previous_driver_name: 'Kiran Kumar',
+                  driver_id: 12,
+                  driver_name: 'Rahul Sharma',
+                },
+                created_at: new Date().toISOString(),
+              },
+              {
+                id: 32,
+                user_id: 1,
+                action: 'WALLET_TRIP_PAYOUT',
+                entity_type: 'wallet',
+                entity_id: 11,
+                previous_value: null,
+                new_value: { amount: 450, rate: 30, driver_id: 11, driver_name: 'Kiran Kumar' },
+                metadata: { trip_number: 'TRP-S3NG95', driver_id: 11, driver_name: 'Kiran Kumar' },
+                created_at: new Date().toISOString(),
+              },
+            ],
+          };
+        }
+        return { data: [] };
+      }) as any;
+
+      try {
+        const auditLogs = await dashboardApi.getAuditLogs();
+        const assignEvent = auditLogs.events.find((e) => e.title === 'Driver Assigned to Trip');
+        assert.ok(assignEvent);
+        assert.match(assignEvent.fullDescription, /Admin Verifier 1 assigned Kiran Kumar \(Driver #4\) to TRP-VUPD5Y/);
+
+        const diffAssign = formatAuditDiff(assignEvent.previousValue, assignEvent.newValue);
+        assert.ok(diffAssign);
+        assert.strictEqual(diffAssign.prevText, 'Unassigned');
+        assert.strictEqual(diffAssign.nextText, 'Kiran Kumar (Driver #4)');
+
+        const reassignEvent = auditLogs.events.find((e) => e.title === 'Driver Reassigned');
+        assert.ok(reassignEvent);
+        assert.match(reassignEvent.fullDescription, /from Kiran Kumar \(Driver #4\) to Rahul Sharma \(Driver #12\)/);
+
+        const payoutEvent = auditLogs.events.find((e) => e.title === 'Trip Earnings Credited');
+        assert.ok(payoutEvent);
+        assert.match(payoutEvent.fullDescription, /credited to Kiran Kumar \(Driver #11\) for TRP-S3NG95/);
+      } finally {
+        apiClient.get = originalGet;
+      }
+    });
+
     it('verifies that sidebar navigation includes Audit Logs under Analytics & Audit', async () => {
       const { ADMIN_NAV_SECTIONS } = await import('../../utils/constants');
       const analyticsSection = ADMIN_NAV_SECTIONS.find((s) => s.title === 'Analytics & Audit');

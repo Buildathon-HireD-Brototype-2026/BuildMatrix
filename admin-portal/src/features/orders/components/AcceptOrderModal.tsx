@@ -4,6 +4,8 @@ import { Button } from '../../../components/common/Button';
 import { AdminOrder, AcceptOrderPayload } from '../types';
 import { ordersApi, AssignableDriver } from '../services/ordersApi';
 import { DriverCalendarModal } from '../../drivers/components/DriverCalendarModal';
+import { PlacesAutocomplete, PlaceCoords } from '../../../components/common/PlacesAutocomplete';
+import { fetchRouteEstimate } from '../services/routeEstimate.service';
 
 interface AcceptOrderModalProps {
   isOpen: boolean;
@@ -234,6 +236,10 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
   const [isEditingRoute, setIsEditingRoute] = useState(false);
   const [pickupLocation, setPickupLocation] = useState('');
   const [dropLocation, setDropLocation] = useState('');
+  const [pickupCoords, setPickupCoords] = useState<PlaceCoords | null>(null);
+  const [dropCoords, setDropCoords] = useState<PlaceCoords | null>(null);
+
+  const isAdminCreatedOrder = order?.source === 'admin';
 
   // ── Driver State ──
   const [drivers, setDrivers] = useState<AssignableDriver[]>([]);
@@ -265,6 +271,8 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
     setIsEditingRoute(false);
     setPickupLocation(order.pickup_location);
     setDropLocation(order.drop_location);
+    setPickupCoords(null);
+    setDropCoords(null);
 
     const defaultMins = order.estimated_duration_minutes ?? 168; // 2h 48m
     const initHours = Math.floor(defaultMins / 60);
@@ -293,6 +301,32 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       .catch(() => setDrivers([]))
       .finally(() => setIsLoadingDrivers(false));
   }, [isOpen, order, pickup.pincode, pickup.district, pickup.state]);
+
+  // Auto-recalculate route estimate when pickup or drop locations are edited via PlacesAutocomplete
+  useEffect(() => {
+    if (!isEditingRoute) return;
+    const pickupStr = pickupLocation.trim();
+    const dropStr = dropLocation.trim();
+
+    if (pickupStr.length < 5 || dropStr.length < 5) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const result = await fetchRouteEstimate(pickupStr, dropStr, { pickupCoords, dropCoords });
+        if (result) {
+          setOverrideDistanceKm(String(result.distance_km));
+          const hrs = Math.floor(result.duration_minutes / 60);
+          const mins = result.duration_minutes % 60;
+          setOverrideHours(String(hrs));
+          setOverrideMinutes(String(mins));
+        }
+      } catch (err) {
+        console.warn('[AcceptOrderModal] Route estimate recalculation failed:', err);
+      }
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [pickupLocation, dropLocation, pickupCoords, dropCoords, isEditingRoute]);
 
   // Suggested range computation (based on estimated fare)
   const suggestedRange = useMemo(() => {
@@ -422,7 +456,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
       }
 
       let dispatchNotes = notes.trim();
-      const hasRouteChanged = isEditingRoute && (pickupLocation !== order.pickup_location || dropLocation !== order.drop_location);
+      const hasRouteChanged = isAdminCreatedOrder && isEditingRoute && (pickupLocation !== order.pickup_location || dropLocation !== order.drop_location);
       if (hasRouteChanged) {
         const routeNote = `[Route Adjusted] Pickup: ${pickupLocation} | Drop: ${dropLocation}`;
         dispatchNotes = dispatchNotes ? `${dispatchNotes} | ${routeNote}` : routeNote;
@@ -945,14 +979,21 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                   <h3 className="font-bold text-sm text-on-surface">Route & Schedule</h3>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setIsEditingRoute(!isEditingRoute)}
-                  className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 rounded-lg border border-primary/20 transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[15px]">edit</span>
-                  <span>{isEditingRoute ? 'Done' : 'Edit'}</span>
-                </button>
+                {isAdminCreatedOrder ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingRoute(!isEditingRoute)}
+                    className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 rounded-lg border border-primary/20 transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">{isEditingRoute ? 'check' : 'edit'}</span>
+                    <span>{isEditingRoute ? 'Done' : 'Edit'}</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-md border border-border">
+                    <span className="material-symbols-outlined text-[13px] text-outline">lock</span>
+                    Client Order (Route Locked)
+                  </span>
+                )}
               </div>
 
               {/* Visual Route Timeline */}
@@ -964,7 +1005,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                     <span className="w-0.5 h-6 border-l-2 border-dotted border-border my-1" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 mb-1">
                       <span className="font-bold text-xs text-on-surface">Pickup Location</span>
                       {pickup.pincode && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface-container text-on-surface border border-border">
@@ -973,11 +1014,16 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                       )}
                     </div>
                     {isEditingRoute ? (
-                      <input
-                        type="text"
-                        className="w-full mt-1 p-1.5 text-xs rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                      <PlacesAutocomplete
+                        id="accept-order-pickup-autocomplete"
+                        hideLabel
+                        pinType="pickup"
+                        placeholder="Search pickup address suggestions…"
                         value={pickupLocation}
-                        onChange={(e) => setPickupLocation(e.target.value)}
+                        onChange={(addr, coords) => {
+                          setPickupLocation(addr);
+                          setPickupCoords(coords || null);
+                        }}
                       />
                     ) : (
                       <p className="text-xs text-on-surface-variant mt-0.5 leading-snug">
@@ -998,7 +1044,7 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                 <div className="flex items-start gap-2.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-4 ring-rose-500/20 shrink-0 mt-1" />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 mb-1">
                       <span className="font-bold text-xs text-on-surface">Drop-off Destination</span>
                       {drop.pincode && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-surface-container text-on-surface border border-border">
@@ -1007,11 +1053,16 @@ export const AcceptOrderModal: React.FC<AcceptOrderModalProps> = ({
                       )}
                     </div>
                     {isEditingRoute ? (
-                      <input
-                        type="text"
-                        className="w-full mt-1 p-1.5 text-xs rounded-lg border border-border bg-surface text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                      <PlacesAutocomplete
+                        id="accept-order-drop-autocomplete"
+                        hideLabel
+                        pinType="drop"
+                        placeholder="Search drop-off destination suggestions…"
                         value={dropLocation}
-                        onChange={(e) => setDropLocation(e.target.value)}
+                        onChange={(addr, coords) => {
+                          setDropLocation(addr);
+                          setDropCoords(coords || null);
+                        }}
                       />
                     ) : (
                       <p className="text-xs text-on-surface-variant mt-0.5 leading-snug">
