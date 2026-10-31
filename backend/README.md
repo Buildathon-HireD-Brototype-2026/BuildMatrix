@@ -311,7 +311,9 @@ When using Neon Serverless Postgres, ensure `?sslmode=require` or `?sslmode=veri
 
 ## 11. Related Documentation
 
-- 📖 **[Root Documentation](../README.md)**: Overall architecture, quick start, and demo accounts.
+- 📖 **[Root Documentation](../README.md)**: Overall architecture, quick start, and onboarding.
 - 📖 **[Admin Portal Documentation](../admin-portal/README.md)**: Web interface for dispatch and compliance.
 - 📖 **[B2B Company Portal Documentation](../b2b-portal/README.md)**: Web interface for corporate orders.
 - 📖 **[Driver App Documentation](../driver-app/README.md)**: Mobile app for trip execution and wallet.
+- 📖 **[Roles & Permissions Guide](../docs/roles-and-permissions.md)**: RBAC architecture and data isolation rules.
+- 📖 **[REST API Documentation](../docs/api-documentation.md)**: Complete endpoint catalogue and DTO schemas.

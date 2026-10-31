@@ -177,9 +177,21 @@ curl http://localhost:5000/api/v1/health
 
 ---
 
-## 10. Related Documentation
+## 10. Phase 1 Scope & Operational Constraints
 
-- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and demo accounts.
+In accordance with the verified HireD Phase 1 PRD:
+- **No Admin Tiers**: All Admin accounts have equal full access across all operational modules.
+- **Two-Person Verification**: At least two distinct Admin accounts must exist to complete monthly corporate statement sign-off (created_by != verified_by).
+- **Manual Payout Splits**: Admin manually configures company payout split percentages (e.g., 30% Driver / 70% Company).
+- **Direct Dispatch Assignment**: Admin directly assigns drivers to trips; drivers do not accept or reject assigned trips.
+- **Document Verification**: A formal external verification checklist is out of scope for Phase 1.
+
+---
+
+## 11. Related Documentation
+
+- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and onboarding.
 - 📖 **[Backend API Server Documentation](../backend/README.md)**: API routes and database schema.
 - 📖 **[B2B Company Portal Documentation](../b2b-portal/README.md)**: Corporate client booking portal.
 - 📖 **[Driver App Documentation](../driver-app/README.md)**: Driver mobile application.
+- 📖 **[Roles & Permissions Guide](../docs/roles-and-permissions.md)**: RBAC architecture and data isolation rules.

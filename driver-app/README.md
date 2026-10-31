@@ -206,9 +206,19 @@ npx tsc --noEmit
 
 ---
 
-## 10. Related Documentation
+## 10. Phase 1 Scope & Operational Constraints
 
-- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and demo accounts.
+In accordance with the verified HireD Phase 1 PRD:
+- **Direct Trip Assignment**: Drivers do not have an accept/reject gate for assigned trips; dispatches are assigned directly by Administrators.
+- **Display-Only Wallet**: The mobile wallet displays earnings and ledger transactions; in-app payment withdrawals or transfers are handled offline through bank payroll settlements outside the app.
+- **OTP Delivery Verification**: Trips are completed only when the driver enters the client's 6-digit completion OTP alongside an arrival selfie.
+
+---
+
+## 11. Related Documentation
+
+- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and onboarding.
 - 📖 **[Backend API Server Documentation](../backend/README.md)**: REST API routes and database schema.
 - 📖 **[Admin Portal Documentation](../admin-portal/README.md)**: Fleet dispatch and KYC review portal.
 - 📖 **[B2B Company Portal Documentation](../b2b-portal/README.md)**: Corporate transport booking portal.
+- 📖 **[Roles & Permissions Guide](../docs/roles-and-permissions.md)**: RBAC architecture and data isolation rules.
