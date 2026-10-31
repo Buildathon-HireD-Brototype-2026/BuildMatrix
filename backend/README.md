@@ -120,29 +120,38 @@ Copy the example file to `.env`:
 cp .env.example .env
 ```
 
-### Complete Environment Variables Reference
+### Environment Variables Reference
 
-| Variable | Required | Default / Example | Purpose |
-|---|---|---|---|
-| `PORT` | No | `5000` | Port on which the HTTP server listens |
-| `NODE_ENV` | No | `development` | Runtime environment (`development`, `production`, `test`) |
-| `DATABASE_URL` | Yes | `postgresql://postgres:postgres@localhost:5432/hired_db` | PostgreSQL connection string |
-| `JWT_ACCESS_SECRET` | Yes | `your_jwt_access_secret_min_32_chars` | Secret key used to sign access JWTs |
-| `JWT_ACCESS_EXPIRES_IN` | No | `15m` | Lifetime of access tokens |
-| `JWT_REFRESH_SECRET` | Yes | `your_jwt_refresh_secret_min_32_chars`| Secret key used to sign refresh JWTs |
-| `JWT_REFRESH_EXPIRES_IN`| No | `7d` | Lifetime of refresh tokens |
-| `MAX_FILE_SIZE` | No | `5242880` (5MB) | Maximum file upload size in bytes |
-| `UPLOAD_DIR` | No | `uploads/driver-documents` | Local directory for uploaded files |
-| `SMTP_HOST` | No | `smtp.gmail.com` | SMTP email server hostname |
-| `SMTP_PORT` | No | `587` | SMTP port |
-| `SMTP_USER` | No | `your_email@gmail.com` | SMTP username / email address |
-| `SMTP_PASS` | No | `your_app_password` | SMTP password or app password |
-| `SMTP_FROM` | No | `"HireD Support <noreply@hired.com>"` | Outgoing sender header |
-| `R2_ACCOUNT_ID` | No | `your_cloudflare_account_id` | Cloudflare R2 Account ID |
-| `R2_ACCESS_KEY_ID` | No | `your_r2_access_key_id` | R2 storage access key |
-| `R2_SECRET_ACCESS_KEY` | No | `your_r2_secret_access_key` | R2 storage secret key |
-| `R2_BUCKET_NAME` | No | `hired-documents` | Bucket name for document files |
-| `GOOGLE_MAPS_API_KEY` | No | `AIza...` | Google Maps API key (used for server-side address autocomplete proxy) |
+#### Required Variables
+These variables must be configured for the backend to start and authenticate users:
+
+| Variable | Example Value | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/hired_db` | PostgreSQL connection string |
+| `JWT_ACCESS_SECRET` | `your_jwt_access_secret_min_32_chars` | Secret key used to sign access JWTs |
+| `JWT_REFRESH_SECRET` | `your_jwt_refresh_secret_min_32_chars` | Secret key used to sign refresh JWTs |
+
+#### Optional / Non-Required Variables (With Defaults / Fallbacks)
+These variables have pre-configured defaults in code or activate optional integrations:
+
+| Variable | Default / Fallback | Purpose |
+|---|---|---|
+| `PORT` | `5000` | Port on which the HTTP server listens |
+| `NODE_ENV` | `development` | Runtime environment (`development`, `production`, `test`) |
+| `JWT_ACCESS_EXPIRES_IN` | `15m` | Lifetime of access tokens |
+| `JWT_REFRESH_EXPIRES_IN` | `7d` | Lifetime of refresh tokens |
+| `MAX_FILE_SIZE` | `5242880` (5MB) | Maximum file upload size in bytes |
+| `UPLOAD_DIR` | `uploads/driver-documents` | Local directory for uploaded files |
+| `SMTP_HOST` | `smtp.gmail.com` | SMTP email server hostname |
+| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_USER` | `your_email@gmail.com` | SMTP username / email address |
+| `SMTP_PASS` | `your_app_password` | SMTP password or app password |
+| `SMTP_FROM` | `"HireD Support <noreply@hired.com>"` | Outgoing sender header |
+| `R2_ACCOUNT_ID` | `your_cloudflare_account_id` | Cloudflare R2 Account ID |
+| `R2_ACCESS_KEY_ID` | `your_r2_access_key_id` | R2 storage access key |
+| `R2_SECRET_ACCESS_KEY` | `your_r2_secret_access_key` | R2 storage secret key |
+| `R2_BUCKET_NAME` | `hired-documents` | Bucket name for document files |
+| `GOOGLE_MAPS_API_KEY` | `AIza...` | Google Maps API key (server-side address autocomplete proxy) |
 
 ---
 
