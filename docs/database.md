@@ -37,7 +37,7 @@ The HireD database consists of **25 relational tables (collections)** designed t
 > - **017–020**: 6-digit trip completion OTP, platform vs. driver payroll schema alignment, and historical wallet reconciliations.
 > - **021–026**: Dual-admin statement verification, invoice statement linking, order source tracking, published metadata, financial breakdowns, and state machine alignment.
 > - **027–030**: Terminal state standardization (`closed`), B2B offline payment submissions (UTR proof), statement/invoice reference codes (`STM-`, `INV-`), and item quantities.
-> - **031–033**: Immutable audit logs, wallet manual adjustment provenance, 100% split constraint enforcement, and 1-click trip expense reimbursement.
+> - **031–035**: Immutable audit logs, wallet manual adjustment provenance, 100% split constraint enforcement, 1-click trip expense reimbursement, demo OTP bypass mode, and receiver_phone removal.
 
 ---
 
@@ -80,6 +80,8 @@ The HireD database consists of **25 relational tables (collections)** designed t
 | `033` | `031_wallet_manual_adjustments_audit.sql` | Extends wallet transactions with admin manual adjustment audit tracking and provenance |
 | `034` | `032_enforce_company_split_constraint.sql` | Check constraint enforcing `driver_share_percent + platform_share_percent = 100` |
 | `035` | `033_trip_expenses_reimbursement.sql` | 1-click trip expense reimbursement status tracking and wallet transaction linking |
+| `036` | `034_disable_strict_mode_otp_bypass.sql` | Disables strict OTP mode by default, activating demo OTP bypass mode for development |
+| `037` | `035_drop_receiver_phone_from_orders.sql` | Drops unused and deprecated receiver_phone column from orders table |
 
 ---
 

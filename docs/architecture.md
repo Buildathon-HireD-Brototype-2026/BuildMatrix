@@ -56,9 +56,10 @@ backend/src/
 ├── config/                             # App, database pool, JWT & mailer configs
 ├── shared/                             # Cross-cutting infrastructure
 │   ├── constants/                      # Centralized Message & Route constants (messages.ts)
-│   ├── database/                       # PostgreSQL pool, 35 SQL migrations & seeders
-│   │   ├── migrations/                 # Incremental schema scripts (001 - 033)
+│   ├── database/                       # PostgreSQL pool, 37 SQL migrations & seeders
+│   │   ├── migrations/                 # Incremental schema scripts (001 - 035)
 │   │   ├── seeders/                    # Initial demo seeder (seed.ts)
+│   │   ├── migrate.ts                  # Schema migration runner (executes migrations on boot)
 │   │   └── pool.ts                     # pg Pool with automated in-memory fallback
 │   ├── filters/                        # Global HttpExceptionFilter
 │   ├── interceptors/                   # Global TransformInterceptor (uniform JSON envelope)

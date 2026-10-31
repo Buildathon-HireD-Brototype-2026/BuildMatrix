@@ -81,8 +81,8 @@ backend/
 │   │
 │   ├── shared/                      # Cross-Cutting Infrastructure
 │   │   ├── constants/               # Standardized error codes & messages
-│   │   ├── database/                # Database pool, migrations (001-033), seeders
-│   │   │   ├── migrations/          # 35 incremental SQL migration scripts
+│   │   ├── database/                # Database pool, 37 migrations (001-035), seeders
+│   │   │   ├── migrations/          # 37 incremental SQL migration scripts
 │   │   │   ├── seeders/             # Initial demo database seeder
 │   │   │   ├── migrate.ts           # Schema migration runner
 │   │   │   └── pool.ts              # pg Pool with built-in in-memory fallback
@@ -265,6 +265,7 @@ npm run db:seed
 | `034` | `032_enforce_company_split_constraint.sql` | Check constraint enforcing `driver_share_percent + platform_share_percent = 100` |
 | `035` | `033_trip_expenses_reimbursement.sql` | 1-click trip expense reimbursement status tracking and wallet transaction linking |
 | `036` | `034_disable_strict_mode_otp_bypass.sql` | Disables strict OTP mode by default, activating demo OTP bypass mode for development |
+| `037` | `035_drop_receiver_phone_from_orders.sql` | Drops unused and deprecated receiver_phone column from orders table |
 
 ---
 
