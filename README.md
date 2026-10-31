@@ -237,5 +237,3 @@ This repository implements **HireD Phase 1** (verified September 30, 2026). The 
 | **Driver accept/reject trip** | Out of scope; drivers are assigned directly without an accept/reject gate |
 | **Admin permission tiers** | Out of scope; all Admin accounts have equal full access |
 | **WhatsApp booking automation** | Out of scope |
-
-Features outside the verified Phase 1 PRD should not be considered part of the release unless they have been separately approved and documented.
