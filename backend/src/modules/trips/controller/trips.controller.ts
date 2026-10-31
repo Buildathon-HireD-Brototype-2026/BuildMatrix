@@ -9,7 +9,7 @@ import { ResponseUtil } from '../../../shared/utils/response.util';
 import { TRIPS_ROUTES } from '../routes/trips.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'manager', 'driver', 'partner')
+@Roles('admin', 'driver', 'partner')
 @Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT])
 export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
@@ -58,7 +58,7 @@ export class TripsController {
   }
 
   @Post()
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async createTrip(@Body() dto: CreateTripDto) {
     const data = await this.tripsService.createTrip(dto);
     return {
@@ -68,7 +68,7 @@ export class TripsController {
   }
 
   @Patch(TRIPS_ROUTES.ASSIGN)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async assignDriver(
     @Param('id') id: string,
     @Body() dto: AssignDriverDto,
@@ -84,7 +84,7 @@ export class TripsController {
   }
 
   @Patch(TRIPS_ROUTES.AMOUNT)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async updateTripAmount(
     @Param('id') id: string,
     @Body() dto: UpdateTripAmountDto,
@@ -98,7 +98,7 @@ export class TripsController {
   }
 
   @Patch(TRIPS_ROUTES.ETA)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async overrideTripEta(
     @Param('id') id: string,
     @Body() dto: UpdateTripEtaDto,
@@ -109,7 +109,7 @@ export class TripsController {
   }
 
   @Patch(TRIPS_ROUTES.BY_ID)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async updateTrip(
     @Param('id') id: string,
     @Body() dto: any,
@@ -127,7 +127,7 @@ export class TripsController {
   }
 
   @Post(TRIPS_ROUTES.START)
-  @Roles('admin', 'manager', 'driver')
+  @Roles('admin', 'driver')
   async startTrip(
     @Param('id') id: string,
     @Body() dto: StartTripDto,
@@ -141,7 +141,7 @@ export class TripsController {
   }
 
   @Post(TRIPS_ROUTES.SELFIE)
-  @Roles('admin', 'manager', 'driver')
+  @Roles('admin', 'driver')
   async uploadTripSelfie(
     @Param('id') id: string,
     @Body() dto: { selfie_url?: string; start_selfie_url?: string },
@@ -162,7 +162,7 @@ export class TripsController {
   }
 
   @Post(TRIPS_ROUTES.CLOSE)
-  @Roles('admin', 'manager', 'driver')
+  @Roles('admin', 'driver')
   async closeTrip(
     @Param('id') id: string,
     @Body() dto: CloseTripDto,
@@ -176,7 +176,7 @@ export class TripsController {
   }
 
   @Post(':id/expenses')
-  @Roles('admin', 'manager', 'driver')
+  @Roles('admin', 'driver')
   async addTripExpense(
     @Param('id') id: string,
     @Body() dto: { expense_type: 'toll' | 'parking' | 'fuel' | 'other'; amount: number; description?: string; receipt_url?: string },
@@ -199,7 +199,7 @@ export class TripsController {
   }
 
   @Patch(':id/cancel')
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async cancelTrip(
     @Param('id') id: string,
     @Body() body: { reason?: string },

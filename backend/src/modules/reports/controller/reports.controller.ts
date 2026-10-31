@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { ReportsService } from '../service/reports.service';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES } from '../../../shared/constants/messages';
 import { REPORTS_ROUTES } from '../routes/reports.routes';
 import {
@@ -18,6 +19,7 @@ import {
 @ApiTags('Reports & Analytics')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin')
 @Controller([REPORTS_ROUTES.ROOT, REPORTS_ROUTES.ADMIN_ROOT])
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}

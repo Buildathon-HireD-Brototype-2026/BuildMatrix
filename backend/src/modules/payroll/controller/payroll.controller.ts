@@ -2,10 +2,12 @@ import { Controller, Get, Param, UseGuards, ParseIntPipe } from '@nestjs/common'
 import { PayrollService } from '../service/payroll.service';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES } from '../../../shared/constants/messages';
 import { PAYROLL_ROUTES } from '../routes/payroll.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin')
 @Controller([PAYROLL_ROUTES.ROOT, PAYROLL_ROUTES.ADMIN_ROOT])
 export class PayrollController {
   constructor(private readonly payrollService: PayrollService) {}

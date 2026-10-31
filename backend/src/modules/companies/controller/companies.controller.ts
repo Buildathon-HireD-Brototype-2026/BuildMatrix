@@ -115,7 +115,7 @@ export class CompaniesController {
    * Lists all companies with optional status and search filters
    */
   @Get()
-  @Roles('admin', 'manager', 'company')
+  @Roles('admin')
   @ApiOperation({ summary: 'List all companies', description: 'Returns all companies. Supports optional status and search filters.' })
   @ApiQuery({ name: 'status', required: false, enum: ['onboarding','under_review','verified','active','inactive','suspended'] })
   @ApiQuery({ name: 'search', required: false, description: 'Search by name, email, phone or contact', example: 'LogiCorp' })
@@ -130,7 +130,7 @@ export class CompaniesController {
    * Retrieves single company details by ID
    */
   @Get(COMPANIES_ROUTES.BY_ID)
-  @Roles('admin', 'manager', 'company')
+  @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Get company by ID' })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
   @ApiResponse({ status: 200, description: 'Company retrieved successfully' })
@@ -221,7 +221,7 @@ export class CompaniesController {
    * Lists all uploaded compliance documents for a company (ADM-011)
    */
   @Get(COMPANIES_ROUTES.DOCUMENTS)
-  @Roles('admin', 'manager', 'company')
+  @Roles('admin', 'partner')
   @ApiOperation({ summary: 'List all documents for a company (ADM-011)' })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
   @ApiResponse({ status: 200, description: 'Documents retrieved successfully' })
@@ -236,7 +236,7 @@ export class CompaniesController {
    * Uploads a compliance document for a company (ADM-012)
    */
   @Post(COMPANIES_ROUTES.DOCUMENTS)
-  @Roles('admin', 'manager')
+  @Roles('admin', 'partner')
   @UseInterceptors(FileInterceptor('file', multerOptions))
   @ApiOperation({ summary: 'Upload a compliance document for a company (ADM-012)', description: 'Accepts PDF, JPG, or PNG. Max 10MB.' })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
@@ -278,7 +278,7 @@ export class CompaniesController {
    * Updates verification status of a company document (ADM-012)
    */
   @Patch(COMPANIES_ROUTES.DOCUMENT_STATUS)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Update document verification status (ADM-012)', description: "Set to 'verified' or 'rejected'. Verified documents are locked from further status changes. A rejection notes field is required when rejecting." })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
   @ApiParam({ name: 'documentId', description: 'Document ID', example: 5 })
@@ -299,7 +299,7 @@ export class CompaniesController {
    * Downloads a specific company document
    */
   @Get(COMPANIES_ROUTES.DOCUMENT_DOWNLOAD)
-  @Roles('admin', 'manager', 'company')
+  @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Download a company document file' })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
   @ApiParam({ name: 'documentId', description: 'Document ID', example: 5 })
@@ -323,7 +323,7 @@ export class CompaniesController {
    * Deletes a company document
    */
   @Delete(COMPANIES_ROUTES.DOCUMENT_BY_ID)
-  @Roles('admin', 'manager')
+  @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Delete a company document' })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
   @ApiParam({ name: 'documentId', description: 'Document ID', example: 5 })
@@ -342,7 +342,7 @@ export class CompaniesController {
    * Transitions company onboarding status to under_review after compliance docs are submitted
    */
   @Post(COMPANIES_ROUTES.SUBMIT_REVIEW)
-  @Roles('admin', 'manager', 'company')
+  @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Submit company for compliance review', description: "Transitions company status from 'onboarding' to 'under_review'. Requires at least one document uploaded." })
   @ApiParam({ name: 'id', description: 'Company ID', example: 1 })
   @ApiResponse({ status: 201, description: 'Submitted for review' })

@@ -119,7 +119,7 @@ export class DriversController {
   ) {}
 
   @Get()
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'List all driver profiles (admin)', description: 'Returns drivers sorted by proximity to the pickup location and enriched with real-time availability.' })
   @ApiQuery({ name: 'pickup_pincode',  required: false, description: 'Pickup pincode — drivers in same pincode ranked #1', example: '670641' })
   @ApiQuery({ name: 'pickup_district', required: false, description: 'Pickup district — fallback tier 2', example: 'Kannur' })
@@ -154,7 +154,7 @@ export class DriversController {
   }
 
   @Get([DRIVERS_ROUTES.ROSTER, 'admin/roster'])
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Get daily driver availability roster (admin)' })
   @ApiQuery({ name: 'date',     required: false, description: 'Target date (YYYY-MM-DD)', example: '2026-10-15' })
   @ApiQuery({ name: 'district', required: false, description: 'Filter by district', example: 'Kannur' })
@@ -177,7 +177,7 @@ export class DriversController {
   // ==========================================
 
   @Get(DRIVERS_ROUTES.AVAILABILITY)
-  @Roles('driver', 'admin', 'manager')
+  @Roles('driver', 'admin')
   @ApiOperation({ summary: 'Get driver availability calendar slots' })
   @ApiQuery({ name: 'startDate', required: false, description: 'Filter from date (YYYY-MM-DD)', example: '2026-10-01' })
   @ApiQuery({ name: 'endDate', required: false, description: 'Filter to date (YYYY-MM-DD)', example: '2026-10-31' })
@@ -191,8 +191,8 @@ export class DriversController {
   ) {
     const user = req.user as any;
 
-    // If admin/manager, allow fetching for specified driverId
-    if (user.role === 'admin' || user.role === 'manager') {
+    // If admin, allow fetching for specified driverId
+    if (user.role === 'admin') {
       if (driverId) {
         const slots = await this.driversService.getDriverMonthlyCalendar(Number(driverId));
         return {
@@ -265,7 +265,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.BY_ID)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Get driver profile by ID (admin)' })
   @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
   @ApiResponse({ status: 200, description: 'Driver retrieved' })
@@ -341,7 +341,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.DOCUMENTS)
-  @Roles('admin', 'manager', 'driver')
+  @Roles('admin', 'driver')
   @ApiOperation({ summary: 'List driver documents' })
   @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
   @ApiResponse({ status: 200, description: 'Documents retrieved' })
@@ -358,7 +358,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.DOCUMENT_DOWNLOAD)
-  @Roles('admin', 'manager', 'driver')
+  @Roles('admin', 'driver')
   @ApiOperation({ summary: 'Download a driver document file' })
   @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
   @ApiParam({ name: 'documentId', description: 'Document ID', example: 8 })
@@ -728,7 +728,7 @@ export class DriversController {
 
 
   @Get([DRIVERS_ROUTES.ADMIN_DRIVER_CALENDAR, 'admin/:id/calendar'])
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Get monthly calendar of shifts and trips for an individual driver (admin)' })
   @ApiParam({ name: 'id', description: 'Driver ID', example: 11 })
   @ApiQuery({ name: 'month', required: false, description: 'Target month (YYYY-MM)', example: '2026-10' })
@@ -751,7 +751,7 @@ export class DriversController {
   // ==========================================
 
   @Get(DRIVERS_ROUTES.ADMIN_KYC_QUEUE)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Admin: Get pending KYC queue', description: 'Returns paginated list of drivers with under_review status awaiting admin dossier inspection.' })
   @ApiQuery({ name: 'page', required: false, example: 1, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, example: 20, description: 'Results per page' })
@@ -770,7 +770,7 @@ export class DriversController {
   }
 
   @Get(DRIVERS_ROUTES.ADMIN_KYC_DOSSIER)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Admin: Get full driver KYC dossier', description: 'Returns all KYC steps, documents with signed viewing URLs, selfie, nominee, and rejection history.' })
   @ApiParam({ name: 'id', description: 'Driver ID', example: 4 })
   @ApiResponse({ status: 200, description: 'Dossier retrieved' })

@@ -3,10 +3,12 @@ import { UsersService } from '../service/users.service';
 import { UpdateUserStatusDto, UpdateUserCompanyDto } from '../validation/users.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
+import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES } from '../../../shared/constants/messages';
 import { USERS_ROUTES } from '../routes/users.routes';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin')
 @Controller([USERS_ROUTES.ROOT, USERS_ROUTES.ADMIN_ROOT])
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}

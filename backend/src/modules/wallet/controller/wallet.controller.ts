@@ -7,12 +7,13 @@ import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { WALLET_ROUTES } from '../routes/wallet.routes';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller([WALLET_ROUTES.ROOT, WALLET_ROUTES.ADMIN_ROOT, WALLET_ROUTES.ADMIN_DRIVERS, 'driver/wallet'])
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}
 
   @Get()
+  @Roles('driver', 'admin')
   async getMyWallet(@Req() req: any) {
     const userIdOrDriverId = req.user?.id || req.user?.sub;
     const driverId = await this.walletService.resolveDriverId(userIdOrDriverId);
@@ -30,6 +31,7 @@ export class WalletController {
   }
 
   @Get('transactions')
+  @Roles('driver', 'admin')
   async getMyTransactions(@Req() req: any) {
     const userIdOrDriverId = req.user?.id || req.user?.sub;
     const driverId = await this.walletService.resolveDriverId(userIdOrDriverId);
@@ -51,6 +53,7 @@ export class WalletController {
    * Also alias on GET /api/v1/admin/drivers/wallets
    */
   @Get(['drivers', 'wallets'])
+  @Roles('admin')
   async getAllDriverWallets(
     @Query('status') status?: string,
     @Query('search') search?: string,
@@ -66,6 +69,7 @@ export class WalletController {
    * Endpoint: GET /api/v1/admin/drivers/:driverId/wallet
    */
   @Get(':driverId/wallet')
+  @Roles('admin')
   async getAdminDriverWallet(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -78,6 +82,7 @@ export class WalletController {
    * Endpoint: GET /api/v1/admin/drivers/:driverId/wallet/transactions
    */
   @Get(':driverId/wallet/transactions')
+  @Roles('admin')
   async getAdminDriverWalletTransactions(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -90,6 +95,7 @@ export class WalletController {
    * Endpoint: GET /api/v1/admin/wallet/driver/:driverId (Legacy & Direct)
    */
   @Get(WALLET_ROUTES.DRIVER_WALLET)
+  @Roles('admin')
   async getDriverWallet(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -102,6 +108,7 @@ export class WalletController {
    * Endpoint: GET /api/v1/admin/wallet/driver/:driverId/transactions
    */
   @Get('driver/:driverId/transactions')
+  @Roles('admin')
   async getDriverWalletTransactionsDirect(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -115,8 +122,7 @@ export class WalletController {
    * Allows administrators to issue governed manual credits with immutable audit logging.
    */
   @Post([WALLET_ROUTES.CREDIT, 'credit/manual'])
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async creditWallet(
     @Body() dto: AdminCreditWalletDto | AdminAdjustWalletDto | CreditWalletDto,
     @Req() req: any,
@@ -155,8 +161,7 @@ export class WalletController {
    * Allows administrators to issue governed manual debits / deductions with immutable audit logging.
    */
   @Post([WALLET_ROUTES.DEBIT, 'debit/manual'])
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async debitWallet(
     @Body() dto: AdminDebitWalletDto | AdminAdjustWalletDto | DebitWalletDto,
     @Req() req: any,
@@ -195,8 +200,7 @@ export class WalletController {
    * Unified endpoint for governed manual credit and debit balance adjustments.
    */
   @Post('adjust')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   async adjustWallet(
     @Body() dto: AdminAdjustWalletDto,
     @Req() req: any,
