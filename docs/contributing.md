@@ -26,19 +26,39 @@ main (Protected, production-ready releases)
   │ (Release PRs & Tagged Versions)
 dev (Protected, primary integration branch)
   ▲
-  ├── feature/xxx (New features and enhancements)
-  ├── fix/xxx     (Bug fixes and vulnerability remediations)
-  ├── refactor/xxx(Code quality, cleanup, and structural improvements)
-  └── docs/xxx    (Documentation updates and guides)
+  ├── <issue-number>-<type><scope>-<slug> (Issue resolution branches from GitHub Issues)
+  ├── feature/<slug>                       (Standalone new features and enhancements)
+  ├── fix/<slug>                           (Standalone bug fixes and hotfixes)
+  ├── refactor/<slug>                      (Code quality, cleanup, and structural improvements)
+  └── docs/<slug>                          (Documentation updates and guides)
 ```
 
 ### Branch Naming Conventions
 
 Always branch from the latest `dev` branch:
 
+#### A. Issue-Driven Branches (Recommended for Issue Solving)
+When resolving tracked GitHub issues or bug tickets, branch names start with the issue number to automatically link PRs, commits, and discussion threads:
+
 ```bash
 git checkout dev
 git pull origin dev
+git checkout -b <issue-number>-<type><scope>-<short-descriptive-slug>
+```
+
+**Real Examples from Active Repository Workflow:**
+- `54-feature-add-driver-reassignment-and-trip-amount-editing-in-admin-portal`
+- `59-fixorders-add-missing-source-field-in-orders-schema-and-apis-to-track-portal-vs-admin-bookings`
+- `60-fixtrips-enforce-expense-logging-validation-before-trip-closure-via-otp`
+- `76-featb2b-portal-add-payment-completion-submission-and-proof-receipt-upload-on-invoice-details-page`
+- `95-fixadmin-portal-remove-no-preference-vehicle-type-option-in-create-manual-order-modal`
+- `107-featexpenses-1-click-admin-wallet-reimbursement-and-centralized-driver-expense-claims-view`
+- `124-styleorders-harmonize-admin-pickup-time-dropdown-design-with-b2b-input-theme`
+
+#### B. Standalone / Category Branches
+For self-contained work not tied to a specific tracked issue number:
+
+```bash
 git checkout -b <type>/<short-descriptive-slug>
 ```
 
@@ -47,7 +67,7 @@ git checkout -b <type>/<short-descriptive-slug>
 | `feature/` | New functional capability | `feature/order-delivery-notes` |
 | `fix/` | Bug fix or vulnerability remediation | `fix/driver-onboarding-pincode` |
 | `refactor/` | Code structure without altering behavior | `refactor/centralize-route-constants` |
-| `docs/` | Documentation additions or updates | `docs/api-documentation-update` |
+| `docs/` | Documentation additions or updates | `docs/phase-1-prd-alignment-and-api-overhaul` |
 | `test/` | Adding or updating unit/integration tests | `test/company-invoices-e2e` |
 
 ---
