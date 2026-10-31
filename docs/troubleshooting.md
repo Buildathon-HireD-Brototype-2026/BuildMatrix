@@ -29,7 +29,7 @@ This guide provides rapid diagnostics and tested resolutions for common setup, d
      ```
   2. Verify your `DATABASE_URL` in `backend/.env`:
      ```env
-     DATABASE_URL=postgresql://postgres:postgres@localhost:5432/hired_db
+     DATABASE_URL=postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db
      ```
 
 ### Symptom: Migration fails with `relation already exists` or `table not found`

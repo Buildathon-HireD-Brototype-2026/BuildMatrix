@@ -97,7 +97,7 @@ cp driver-app/.env.example driver-app/.env
 
 Review `backend/.env` to confirm your database connection string:
 ```env
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/hired_db
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db
 ```
 
 ### Option B: Centralized Secrets via Infisical

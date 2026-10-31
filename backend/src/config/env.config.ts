@@ -16,7 +16,7 @@ export const envConfig = (): EnvConfig => {
   const port = parseInt(process.env.PORT || '5000', 10);
   const databaseUrl =
     process.env.DATABASE_URL ||
-    'postgresql://postgres:postgres@localhost:5432/hired_db';
+    'postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db';
 
   const rawAccessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
   const rawRefreshSecret = process.env.JWT_REFRESH_SECRET;

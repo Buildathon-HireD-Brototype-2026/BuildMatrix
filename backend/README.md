@@ -127,7 +127,7 @@ These variables must be configured for the backend to start and authenticate use
 
 | Variable | Example Value | Purpose |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/hired_db` | PostgreSQL connection string |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db` | PostgreSQL connection string |
 | `JWT_ACCESS_SECRET` | `your_jwt_access_secret_min_32_chars` | Secret key used to sign access JWTs |
 | `JWT_REFRESH_SECRET` | `your_jwt_refresh_secret_min_32_chars` | Secret key used to sign refresh JWTs |
 

@@ -86,7 +86,7 @@ These variables must be configured for the backend to run and authenticate users
 
 | Variable | Example Value | Description |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/hired_db` | Relational PostgreSQL connection string with SSL parameters if remote. |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db` | Relational PostgreSQL connection string with SSL parameters if remote. |
 | `JWT_ACCESS_SECRET` | `your_jwt_access_secret_min_32_chars_long` | High-entropy secret key for signing short-lived JWT access tokens. |
 | `JWT_REFRESH_SECRET` | `your_jwt_refresh_secret_min_32_chars_long` | High-entropy secret key for signing rotatable JWT refresh tokens. |
 
