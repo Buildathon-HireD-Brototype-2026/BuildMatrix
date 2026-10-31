@@ -1260,5 +1260,5 @@ Mounted under: `/api/v1/otps`
 
 ## 18. Related Documentation & Verification Scorecard
 
-- [docs/security.md](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/security.md) — Complete 15-Item Security Audit Register & Cryptographic Hardening Roadmap.
-- [docs/architecture.md](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md) — Modular Monolith Architecture, RBAC Specification, and Database ERD.
+- [docs/security.md](./security.md) — Complete 15-Item Security Audit Register & Cryptographic Hardening Roadmap.
+- [docs/architecture.md](./architecture.md) — Modular Monolith Architecture, RBAC Specification, and Database ERD.

@@ -6,12 +6,12 @@ This document details the software architecture, NestJS modular monolith backend
 
 ## 🔗 Documentation Links
 
-- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
-- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
-- [Database Schema Documentation](database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
-- [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
-- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
-- [RESTful API Documentation](api-documentation.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/api-documentation.md))
+- [Root Project README](../README.md)
+- [Backend NestJS API README](../backend/README.md)
+- [Database Schema Documentation](./database.md)
+- [Entity-Relationship (ER) Diagram](./er-diagram.md)
+- [Naming Conventions Document](./naming-conventions.md)
+- [RESTful API Documentation](./api-documentation.md)
 
 ---
 

@@ -6,11 +6,11 @@ This document describes the database schema, collection/table purposes, foreign 
 
 ## 🔗 Documentation Links
 
-- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
-- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
-- [Architecture & System Design Document](architecture.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md))
-- [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
-- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
+- [Root Project README](../README.md)
+- [Backend NestJS API README](../backend/README.md)
+- [Architecture & System Design Document](./architecture.md)
+- [Entity-Relationship (ER) Diagram](./er-diagram.md)
+- [Naming Conventions Document](./naming-conventions.md)
 
 ---
 
@@ -558,7 +558,7 @@ Cryptographic refresh token storage enabling stateless access token authenticati
 
 ## 4. Foreign Key Relationships
 
-See the visual relationships diagram in [er-diagram.md](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md)).
+See the visual relationships diagram in [er-diagram.md](./er-diagram.md).
 
 | Parent Collection / Table | Parent Field | Child Collection / Table | Child Field | Constraint Type |
 |---|---|---|---|---|
