@@ -116,14 +116,31 @@ cp .env.example .env
 npm install
 ```
 
-### 2. Start Development Server
+### 2. Infisical Secrets Setup (Recommended)
+
+The Admin Portal is mapped to Infisical via `.infisical.json` and `.infisical.yaml` using the `--env=front` environment scope.
+
+1. **Install Infisical CLI** (if not already installed):
+   - **Windows**: `winget install Infisical.Infisical` or `npm install -g @infisical/cli`
+   - **macOS**: `brew install infisical/get-cli/infisical`
+   - **Linux**: `curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash && sudo apt-get install -y infisical`
+2. **Authenticate with Vault**:
+   ```bash
+   infisical login
+   ```
+3. **Pull Local `.env` (Optional / Offline)**:
+   ```bash
+   npm run pull:env
+   ```
+
+### 3. Start Development Server
 
 ```bash
-# Standard development mode (runs on http://localhost:5173)
-npm run dev
-
-# Development mode with Infisical secrets injection
+# Recommended: Development mode with Infisical secrets injection (port 5173)
 npm run dev:infisical
+
+# Standalone development mode with local .env file
+npm run dev
 ```
 
 Open your browser at: **[http://localhost:5173](http://localhost:5173)**.

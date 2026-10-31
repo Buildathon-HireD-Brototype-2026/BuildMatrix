@@ -110,7 +110,8 @@ Install the following tools before starting development:
 - **Node.js**: `v20.x` LTS or `v22.x` (`v18.x+` supported)
 - **npm**: `v9.x` or `v10.x`
 - **Git**: Installed and configured
-- **PostgreSQL**: `v14.x` or higher, if using a local database *(or use the built-in automated in-memory SQL fallback)*
+- **Infisical CLI** *(Recommended)*: For centralized secrets injection across backend and frontends (`winget install Infisical.Infisical`, `brew install infisical/get-cli/infisical`, or `npm install -g @infisical/cli`)
+- **PostgreSQL**: `v14.x` or higher, if using a local database *(or cloud PostgreSQL / automated fallback)*
 - **Expo Go**: Or an appropriate native mobile development environment for the Driver App
 
 ---
@@ -132,37 +133,53 @@ cd ../driver-app && npm install
 cd ..
 ```
 
-### 3. Configure environment variables:
-Configure each application's environment variables using its `.env.example` file (or via Infisical). Refer to [Environment Setup](docs/environment.md) for full configuration details:
+### 3. Environment & Secrets Setup:
+
+#### Option A: Infisical (Recommended — Zero Manual Configuration)
+The repository contains pre-configured `.infisical.json` project mappings for all four applications.
+1. Authenticate with Infisical once:
+   ```bash
+   infisical login
+   ```
+2. Run applications with `npm run dev:infisical`. Runtime secrets are automatically injected from the centralized vault.
+
+> [!NOTE]
+> **Auto-Migration on Boot — No Manual Seeding Needed**:
+> Starting the backend via `npm run dev:infisical` automatically executes all pending database migrations on startup (`await runMigration()` in `src/main.ts`).
+> Database seeding (`npm run db:seed`) is **not required** because the database already contains all operational data.
+
+#### Option B: Standalone `.env` Files (Offline Fallback)
+If developing offline without access to the central Infisical vault:
 ```bash
 cp backend/.env.example backend/.env
 cp admin-portal/.env.example admin-portal/.env
 cp b2b-portal/.env.example b2b-portal/.env
 cp driver-app/.env.example driver-app/.env
 ```
+*(Refer to [Environment Setup](docs/environment.md) for full configuration details).*
 
-### 4. Run database migrations & seed:
-```bash
-cd backend
-npm run db:migrate
-npm run db:seed
-cd ..
-```
+### 4. Start the applications:
 
-### 5. Start the applications:
 Open separate terminals for each service:
+
 ```bash
 # Terminal 1 — Backend API (Port 5000)
-cd backend && npm run start:dev
+# (Automatically runs database migrations on startup with injected secrets)
+cd backend && npm run dev:infisical
+# Fallback without Infisical: npm run start:dev
 
 # Terminal 2 — Admin Portal (Port 5173)
-cd admin-portal && npm run dev
+cd admin-portal && npm run dev:infisical
+# Fallback without Infisical: npm run dev
 
 # Terminal 3 — B2B Company Portal (Port 5174)
-cd b2b-portal && npm run dev
+cd b2b-portal && npm run dev:infisical
+# Fallback without Infisical: npm run dev
 
 # Terminal 4 — Driver App Web Mode (Port 8081)
-cd driver-app && npm run web
+cd driver-app && npm run web:infisical
+# For Expo Go mobile QR code: npm run start:infisical
+# Fallback without Infisical: npm run web
 ```
 
 ---

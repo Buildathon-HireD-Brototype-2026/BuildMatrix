@@ -124,11 +124,32 @@ cp .env.example .env
 npm install
 ```
 
-### 2. Choose Your Execution Target
+### 2. Infisical Secrets Setup (Recommended)
+
+The Driver App is mapped to Infisical via `.infisical.json` and `.infisical.yaml` using the `--env=front` scope.
+
+1. **Install Infisical CLI** (if not already installed):
+   - **Windows**: `winget install Infisical.Infisical` or `npm install -g @infisical/cli`
+   - **macOS**: `brew install infisical/get-cli/infisical`
+   - **Linux**: `curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash && sudo apt-get install -y infisical`
+2. **Authenticate with Vault**:
+   ```bash
+   infisical login
+   ```
+3. **Pull Local `.env` (Optional / Offline)**:
+   ```bash
+   npm run pull:env
+   ```
+
+### 3. Choose Your Execution Target
 
 #### Option A: Web Browser (Fastest for Development)
 Runs the application as a responsive Progressive Web App in your browser:
 ```bash
+# Recommended with Infisical secrets injection:
+npm run web:infisical
+
+# Standalone mode with local .env file:
 npm run web
 ```
 Open your browser at: **[http://localhost:8081](http://localhost:8081)**.
@@ -136,6 +157,10 @@ Open your browser at: **[http://localhost:8081](http://localhost:8081)**.
 #### Option B: Expo Go on Mobile (iOS / Android)
 Starts Metro Bundler and outputs a QR code:
 ```bash
+# Recommended with Infisical secrets injection:
+npm run start:infisical
+
+# Standalone mode with local .env file:
 npm run start
 ```
 - **Android**: Open the **Expo Go** app and scan the terminal QR code.

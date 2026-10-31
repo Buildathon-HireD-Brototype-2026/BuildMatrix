@@ -163,17 +163,34 @@ These variables have pre-configured defaults in code or activate optional integr
 npm install
 ```
 
-### 2. Run in Development Mode
+### 2. Infisical Secrets Setup (Recommended)
+
+The backend is pre-configured with `.infisical.json` and `.infisical.yaml` for centralized secret management.
+
+1. **Install Infisical CLI** (if not already installed):
+   - **Windows**: `winget install Infisical.Infisical` or `npm install -g @infisical/cli`
+   - **macOS**: `brew install infisical/get-cli/infisical`
+   - **Linux**: `curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash && sudo apt-get install -y infisical`
+2. **Authenticate with Vault**:
+   ```bash
+   infisical login
+   ```
+3. **Pull Local `.env` (Optional / Offline)**:
+   ```bash
+   npm run env:pull
+   ```
+
+### 3. Run in Development Mode
 
 ```bash
-# Standard dev with live file-watching
-npm run start:dev
-
-# Dev mode with Infisical secrets injection
+# Recommended: Dev mode with Infisical secrets injection (auto-migrates on startup)
 npm run dev:infisical
+
+# Standalone dev with local .env file
+npm run start:dev
 ```
 
-### 3. Production Build & Execution
+### 4. Production Build & Execution
 
 ```bash
 # Compile TypeScript to dist/
@@ -187,15 +204,26 @@ npm run start:prod
 
 ## 7. Database Schema, Migrations & Seeding
 
-Migrations are located in `src/shared/database/migrations/` and run in numerical order.
+Migrations are located in `src/shared/database/migrations/` and run in strict numerical order.
+
+> [!NOTE]
+> **Auto-Migration on Boot — No Manual Seeding Required**:
+> Running **`npm run dev:infisical`** automatically executes all pending database migrations on startup (`await runMigration()` in `src/main.ts`).
+> Seeding (`npm run db:seed`) is **not needed** because the database already contains all required initial data.
+
+<details>
+<summary>Manual Utilities (Optional / Clean DB Setup Only)</summary>
+
+If you are initializing a brand-new local PostgreSQL instance from scratch:
 
 ```bash
-# Run all pending migrations
+# Execute all schema migrations manually
 npm run db:migrate
 
-# Seed demo development data
+# Seed demo development data (only if starting with empty DB)
 npm run db:seed
 ```
+</details>
 
 ### Migration History
 
@@ -236,6 +264,7 @@ npm run db:seed
 | `033` | `031_wallet_manual_adjustments_audit.sql` | Extends wallet transactions with admin manual adjustment audit tracking and provenance |
 | `034` | `032_enforce_company_split_constraint.sql` | Check constraint enforcing `driver_share_percent + platform_share_percent = 100` |
 | `035` | `033_trip_expenses_reimbursement.sql` | 1-click trip expense reimbursement status tracking and wallet transaction linking |
+| `036` | `034_disable_strict_mode_otp_bypass.sql` | Disables strict OTP mode by default, activating demo OTP bypass mode for development |
 
 ---
 
