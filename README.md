@@ -65,36 +65,14 @@ The platform connects partner companies, administrators, and drivers through thr
 
 ## System Architecture
 
-HireD uses a centralized backend API to connect the three applications:
+HireD uses a centralized backend API to connect the three client applications:
 
 ```mermaid
 flowchart TD
-    Admin["Admin Web Portal<br/>(Port 5173)"] -->|REST / JWT| Backend["HireD Backend API<br/>(Port 5000 / NestJS)"]
-    B2B["B2B Company Portal<br/>(Port 5174)"] -->|REST / JWT| Backend
-    Driver["Driver Mobile App<br/>(Port 8081 / Expo)"] -->|REST / JWT| Backend
-    Backend --> DB[("PostgreSQL Database<br/>(Port 5432)")]
-```
-
-```text
-┌─────────────────────────┐      ┌─────────────────────────┐      ┌─────────────────────────┐
-│    Admin Web Portal     │      │   B2B Company Portal    │      │    Driver Mobile App    │
-│ (React 19 / Port 5173)  │      │ (React 19 / Port 5174)  │      │ (Expo 57 / Port 8081)   │
-└────────────┬────────────┘      └────────────┬────────────┘      └────────────┬────────────┘
-             │                                │                                │
-             └────────────────────────────────┼────────────────────────────────┘
-                                              │ REST API (JSON / Bearer JWT)
-                                              ▼
-                             ┌───────────────────────────────────┐
-                             │         HireD Backend API         │
-                             │      NestJS Modular Monolith      │
-                             │            (Port 5000)            │
-                             └─────────────────┬─────────────────┘
-                                               │ SQL Pool (pg)
-                                               ▼
-                             ┌───────────────────────────────────┐
-                             │       PostgreSQL 14+ Database     │
-                             │             (Port 5432)           │
-                             └───────────────────────────────────┘
+    Admin["Admin Web Portal<br/>(React 19 • Port 5173)"] -->|REST / JWT| Backend["HireD Backend API<br/>(NestJS Modular Monolith • Port 5000)"]
+    B2B["B2B Company Portal<br/>(React 19 • Port 5174)"] -->|REST / JWT| Backend
+    Driver["Driver Mobile App<br/>(React Native / Expo 57 • Port 8081)"] -->|REST / JWT| Backend
+    Backend -->|SQL Connection Pool| DB[("PostgreSQL 14+ Database<br/>(Port 5432)")]
 ```
 
 ---
