@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Param, Query, Body, UseGuards, ParseIntPipe, Req, NotFoundException } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { WalletService } from '../service/wallet.service';
 import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto, AdminDebitWalletDto, AdminAdjustWalletDto } from '../validation/wallet.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -147,6 +147,7 @@ export class WalletController {
   @Post(WALLET_ROUTES.CREDIT)
   @Roles('admin')
   @ApiOperation({ summary: 'Credit driver wallet with mandatory category and justification (admin)' })
+  @ApiBody({ type: AdminCreditWalletDto })
   @ApiResponse({ status: 201, description: 'Wallet credited successfully' })
   async creditWallet(
     @Body() dto: AdminCreditWalletDto | AdminAdjustWalletDto | CreditWalletDto,
@@ -188,6 +189,7 @@ export class WalletController {
   @Post(WALLET_ROUTES.DEBIT)
   @Roles('admin')
   @ApiOperation({ summary: 'Debit driver wallet deduction with mandatory justification (admin)' })
+  @ApiBody({ type: AdminDebitWalletDto })
   @ApiResponse({ status: 201, description: 'Wallet debited successfully' })
   async debitWallet(
     @Body() dto: AdminDebitWalletDto | AdminAdjustWalletDto | DebitWalletDto,

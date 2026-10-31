@@ -1,7 +1,17 @@
 import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Req, BadRequestException } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { TripsService } from '../service/trips.service';
-import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
+import {
+  CreateTripDto,
+  AssignDriverDto,
+  UpdateTripAmountDto,
+  UpdateTripEtaDto,
+  StartTripDto,
+  CloseTripDto,
+  TripSelfieDto,
+  LogTripExpenseDto,
+  CancelTripDto,
+} from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
@@ -135,6 +145,7 @@ export class TripsController {
   @Roles('admin')
   @ApiOperation({ summary: 'Update trip general properties (amount, notes, or ETA) (admin)' })
   @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiBody({ type: UpdateTripAmountDto, description: 'Trip amount, notes, or ETA update payload' })
   @ApiResponse({ status: 200, description: 'Trip updated successfully' })
   async updateTrip(
     @Param('id') id: string,
@@ -176,7 +187,7 @@ export class TripsController {
   @ApiResponse({ status: 200, description: 'Selfie uploaded successfully' })
   async uploadTripSelfie(
     @Param('id') id: string,
-    @Body() dto: { selfie_url?: string; start_selfie_url?: string },
+    @Body() dto: TripSelfieDto,
     @Req() req: any,
   ) {
     const url = dto?.selfie_url || dto?.start_selfie_url;
@@ -217,7 +228,7 @@ export class TripsController {
   @ApiResponse({ status: 201, description: 'Trip expense recorded successfully' })
   async addTripExpense(
     @Param('id') id: string,
-    @Body() dto: { expense_type: 'toll' | 'parking' | 'fuel' | 'other'; amount: number; description?: string; receipt_url?: string },
+    @Body() dto: LogTripExpenseDto,
     @Req() req: any,
   ) {
     if (!dto.amount || Number(dto.amount) <= 0) {
@@ -243,7 +254,7 @@ export class TripsController {
   @ApiResponse({ status: 200, description: 'Trip cancelled successfully' })
   async cancelTrip(
     @Param('id') id: string,
-    @Body() body: { reason?: string },
+    @Body() body: CancelTripDto,
   ) {
     const data = await this.tripsService.cancelTrip(id, body?.reason);
     return {

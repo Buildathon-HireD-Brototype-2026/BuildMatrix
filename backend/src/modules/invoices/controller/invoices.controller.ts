@@ -2,7 +2,7 @@ import { Controller, Get, Post, Param, Body, Query, Res, UseGuards, ParseIntPipe
 import { Response } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { InvoicesService } from '../service/invoices.service';
-import { GenerateInvoiceDto, VerifyInvoiceDto, VerifyPaymentDto } from '../validation/invoices.dto';
+import { GenerateInvoiceDto, GenerateStatementDto, VerifyInvoiceDto, VerifyPaymentDto } from '../validation/invoices.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
@@ -191,7 +191,7 @@ export class InvoicesController {
   @ApiOperation({ summary: 'Consolidate unbilled periodic statements into a formalized invoice (admin)' })
   @ApiResponse({ status: 201, description: 'Statements consolidated into invoice successfully' })
   async consolidateStatements(
-    @Body() body: { company_id?: number; month?: number; year?: number },
+    @Body() body: GenerateStatementDto,
     @Req() req: any,
   ) {
     const now = new Date();
