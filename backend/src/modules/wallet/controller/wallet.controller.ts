@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Param, Query, Body, UseGuards, ParseIntPipe, Req, NotFoundException } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { WalletService } from '../service/wallet.service';
 import { CreditWalletDto, DebitWalletDto, AdminCreditWalletDto, AdminDebitWalletDto, AdminAdjustWalletDto } from '../validation/wallet.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -7,6 +8,8 @@ import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { WALLET_ROUTES } from '../routes/wallet.routes';
 
+@ApiTags('Wallet')
+@ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller([WALLET_ROUTES.ROOT, WALLET_ROUTES.ADMIN_ROOT, WALLET_ROUTES.ADMIN_DRIVERS, 'driver/wallet'])
 export class WalletController {
@@ -14,6 +17,8 @@ export class WalletController {
 
   @Get()
   @Roles('driver', 'admin')
+  @ApiOperation({ summary: 'Get current authenticated driver wallet balance' })
+  @ApiResponse({ status: 200, description: 'Wallet balance retrieved successfully' })
   async getMyWallet(@Req() req: any) {
     const userIdOrDriverId = req.user?.id || req.user?.sub;
     const driverId = await this.walletService.resolveDriverId(userIdOrDriverId);
@@ -32,6 +37,8 @@ export class WalletController {
 
   @Get('transactions')
   @Roles('driver', 'admin')
+  @ApiOperation({ summary: 'Get current authenticated driver transaction history' })
+  @ApiResponse({ status: 200, description: 'Wallet transaction statements retrieved' })
   async getMyTransactions(@Req() req: any) {
     const userIdOrDriverId = req.user?.id || req.user?.sub;
     const driverId = await this.walletService.resolveDriverId(userIdOrDriverId);
@@ -54,6 +61,10 @@ export class WalletController {
    */
   @Get(['drivers', 'wallets'])
   @Roles('admin')
+  @ApiOperation({ summary: 'List all driver wallets across the fleet (admin)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by driver status (active, blocked, etc.)' })
+  @ApiQuery({ name: 'search', required: false, description: 'Search by driver name or phone' })
+  @ApiResponse({ status: 200, description: 'Driver wallets retrieved successfully' })
   async getAllDriverWallets(
     @Query('status') status?: string,
     @Query('search') search?: string,
@@ -70,6 +81,9 @@ export class WalletController {
    */
   @Get(':driverId/wallet')
   @Roles('admin')
+  @ApiOperation({ summary: 'Get driver wallet balance by driver ID (admin)' })
+  @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
+  @ApiResponse({ status: 200, description: 'Driver wallet retrieved successfully' })
   async getAdminDriverWallet(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -83,6 +97,9 @@ export class WalletController {
    */
   @Get(':driverId/wallet/transactions')
   @Roles('admin')
+  @ApiOperation({ summary: 'Get transaction history for driver wallet (admin)' })
+  @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
+  @ApiResponse({ status: 200, description: 'Driver wallet transactions retrieved' })
   async getAdminDriverWalletTransactions(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -96,6 +113,9 @@ export class WalletController {
    */
   @Get(WALLET_ROUTES.DRIVER_WALLET)
   @Roles('admin')
+  @ApiOperation({ summary: 'Get driver wallet overview by driver ID (admin)' })
+  @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
+  @ApiResponse({ status: 200, description: 'Driver wallet overview retrieved' })
   async getDriverWallet(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -109,6 +129,9 @@ export class WalletController {
    */
   @Get('driver/:driverId/transactions')
   @Roles('admin')
+  @ApiOperation({ summary: 'Direct lookup for driver wallet transactions (admin)' })
+  @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
+  @ApiResponse({ status: 200, description: 'Driver transactions retrieved' })
   async getDriverWalletTransactionsDirect(@Param('driverId', ParseIntPipe) driverId: number) {
     const data = await this.walletService.getDriverWallet(driverId);
     return {
@@ -123,6 +146,8 @@ export class WalletController {
    */
   @Post([WALLET_ROUTES.CREDIT, 'credit/manual'])
   @Roles('admin')
+  @ApiOperation({ summary: 'Credit driver wallet with mandatory category and justification (admin)' })
+  @ApiResponse({ status: 201, description: 'Wallet credited successfully' })
   async creditWallet(
     @Body() dto: AdminCreditWalletDto | AdminAdjustWalletDto | CreditWalletDto,
     @Req() req: any,
@@ -162,6 +187,8 @@ export class WalletController {
    */
   @Post([WALLET_ROUTES.DEBIT, 'debit/manual'])
   @Roles('admin')
+  @ApiOperation({ summary: 'Debit driver wallet deduction with mandatory justification (admin)' })
+  @ApiResponse({ status: 201, description: 'Wallet debited successfully' })
   async debitWallet(
     @Body() dto: AdminDebitWalletDto | AdminAdjustWalletDto | DebitWalletDto,
     @Req() req: any,
@@ -201,6 +228,8 @@ export class WalletController {
    */
   @Post('adjust')
   @Roles('admin')
+  @ApiOperation({ summary: 'Governed credit or debit balance adjustment with audit trail (admin)' })
+  @ApiResponse({ status: 201, description: 'Wallet balance adjusted successfully' })
   async adjustWallet(
     @Body() dto: AdminAdjustWalletDto,
     @Req() req: any,

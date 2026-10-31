@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards, Req, BadRequestException } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { TripsService } from '../service/trips.service';
 import { CreateTripDto, AssignDriverDto, UpdateTripAmountDto, UpdateTripEtaDto, StartTripDto, CloseTripDto } from '../validation/trips.dto';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -8,6 +9,8 @@ import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 import { ResponseUtil } from '../../../shared/utils/response.util';
 import { TRIPS_ROUTES } from '../routes/trips.routes';
 
+@ApiTags('Trips')
+@ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin', 'driver', 'partner')
 @Controller([TRIPS_ROUTES.ROOT, TRIPS_ROUTES.ADMIN_ROOT, TRIPS_ROUTES.DRIVER_ROOT])
@@ -15,6 +18,9 @@ export class TripsController {
   constructor(private readonly tripsService: TripsService) {}
 
   @Get()
+  @ApiOperation({ summary: 'List trips (scoped by role: driver gets personal dispatches, partner gets company trips, admin gets all)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by trip status (assigned, started, in_transit, closed, cancelled)' })
+  @ApiResponse({ status: 200, description: 'Trips retrieved successfully' })
   async getAllTrips(@Req() req: any, @Query('status') status?: string) {
     if (req?.user?.role === 'driver') {
       const data = await this.tripsService.getDriverTrips(req.user.id);
@@ -40,6 +46,9 @@ export class TripsController {
   }
 
   @Get(TRIPS_ROUTES.BY_ID)
+  @ApiOperation({ summary: 'Get trip details and milestones by ID' })
+  @ApiParam({ name: 'id', description: 'Numeric Trip ID or Reference Code', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip details retrieved successfully' })
   async getTripById(@Param('id') id: string, @Req() req: any) {
     const data = await this.tripsService.getTripById(id, req?.user);
     return {
@@ -49,6 +58,9 @@ export class TripsController {
   }
 
   @Get(TRIPS_ROUTES.REPORT)
+  @ApiOperation({ summary: 'Generate detailed transit execution and fare report for a trip' })
+  @ApiParam({ name: 'id', description: 'Numeric Trip ID or Reference Code', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip report generated successfully' })
   async getTripReport(@Param('id') id: string, @Req() req: any) {
     const data = await this.tripsService.getTripReport(id, req?.user);
     return {
@@ -59,6 +71,8 @@ export class TripsController {
 
   @Post()
   @Roles('admin')
+  @ApiOperation({ summary: 'Manually create an active trip record (admin)' })
+  @ApiResponse({ status: 201, description: 'Trip record created successfully' })
   async createTrip(@Body() dto: CreateTripDto) {
     const data = await this.tripsService.createTrip(dto);
     return {
@@ -69,6 +83,9 @@ export class TripsController {
 
   @Patch(TRIPS_ROUTES.ASSIGN)
   @Roles('admin')
+  @ApiOperation({ summary: 'Assign or reassign commercial driver to a trip (admin)' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Driver assigned to trip successfully' })
   async assignDriver(
     @Param('id') id: string,
     @Body() dto: AssignDriverDto,
@@ -85,6 +102,9 @@ export class TripsController {
 
   @Patch(TRIPS_ROUTES.AMOUNT)
   @Roles('admin')
+  @ApiOperation({ summary: 'Update trip billing fare amount before closure (admin)' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip billing amount updated successfully' })
   async updateTripAmount(
     @Param('id') id: string,
     @Body() dto: UpdateTripAmountDto,
@@ -99,6 +119,9 @@ export class TripsController {
 
   @Patch(TRIPS_ROUTES.ETA)
   @Roles('admin')
+  @ApiOperation({ summary: 'Dispatcher manual override for trip ETA and estimated transit duration' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip ETA updated successfully' })
   async overrideTripEta(
     @Param('id') id: string,
     @Body() dto: UpdateTripEtaDto,
@@ -110,6 +133,9 @@ export class TripsController {
 
   @Patch(TRIPS_ROUTES.BY_ID)
   @Roles('admin')
+  @ApiOperation({ summary: 'Update trip general properties (amount, notes, or ETA) (admin)' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip updated successfully' })
   async updateTrip(
     @Param('id') id: string,
     @Body() dto: any,
@@ -128,6 +154,9 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.START)
   @Roles('admin', 'driver')
+  @ApiOperation({ summary: 'Start transit for a trip; captures start odometer or biometric selfie' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip transitioned to started/in_transit' })
   async startTrip(
     @Param('id') id: string,
     @Body() dto: StartTripDto,
@@ -142,6 +171,9 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.SELFIE)
   @Roles('admin', 'driver')
+  @ApiOperation({ summary: 'Upload driver verification selfie during transit' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Selfie uploaded successfully' })
   async uploadTripSelfie(
     @Param('id') id: string,
     @Body() dto: { selfie_url?: string; start_selfie_url?: string },
@@ -163,6 +195,9 @@ export class TripsController {
 
   @Post(TRIPS_ROUTES.CLOSE)
   @Roles('admin', 'driver')
+  @ApiOperation({ summary: 'Close trip using passenger verification OTP; triggers automatic settlement calculations' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip successfully closed' })
   async closeTrip(
     @Param('id') id: string,
     @Body() dto: CloseTripDto,
@@ -177,6 +212,9 @@ export class TripsController {
 
   @Post(':id/expenses')
   @Roles('admin', 'driver')
+  @ApiOperation({ summary: 'Log operational expense (toll, parking, fuel) directly against active trip' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 201, description: 'Trip expense recorded successfully' })
   async addTripExpense(
     @Param('id') id: string,
     @Body() dto: { expense_type: 'toll' | 'parking' | 'fuel' | 'other'; amount: number; description?: string; receipt_url?: string },
@@ -200,6 +238,9 @@ export class TripsController {
 
   @Patch(':id/cancel')
   @Roles('admin')
+  @ApiOperation({ summary: 'Cancel trip with audit cancellation reason (admin)' })
+  @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
+  @ApiResponse({ status: 200, description: 'Trip cancelled successfully' })
   async cancelTrip(
     @Param('id') id: string,
     @Body() body: { reason?: string },

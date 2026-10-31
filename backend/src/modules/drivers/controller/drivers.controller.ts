@@ -617,6 +617,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
+  @ApiOperation({ summary: 'KYC Step 1 — Update personal details' })
   async updateKycPersonal(@Req() req: Request, @Body() dto: KycStepPersonalDto) {
     return this.saveKycPersonal(req, dto);
   }
@@ -636,6 +637,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_SELFIE)
+  @ApiOperation({ summary: 'KYC Step 2 — Update profile selfie' })
   async updateKycSelfie(@Req() req: Request, @Body() dto: KycStepSelfieDto) {
     return this.saveKycSelfie(req, dto);
   }
@@ -664,6 +666,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
+  @ApiOperation({ summary: 'KYC Step 3 — Update core document' })
   async updateKycDocument(
     @Req() req: Request,
     @Param('type') type: string,
@@ -687,6 +690,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
+  @ApiOperation({ summary: 'KYC Step 4 — Update nominee & emergency contact' })
   async updateKycNominee(@Req() req: Request, @Body() dto: KycStepNomineeDto) {
     return this.saveKycNominee(req, dto);
   }
