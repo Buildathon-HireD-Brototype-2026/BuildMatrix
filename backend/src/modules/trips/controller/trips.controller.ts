@@ -210,7 +210,7 @@ export class TripsController {
     };
   }
 
-  @Post(':id/expenses')
+  @Post(TRIPS_ROUTES.EXPENSES)
   @Roles('admin', 'driver')
   @ApiOperation({ summary: 'Log operational expense (toll, parking, fuel) directly against active trip' })
   @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })
@@ -236,7 +236,7 @@ export class TripsController {
     };
   }
 
-  @Patch(':id/cancel')
+  @Patch(TRIPS_ROUTES.CANCEL)
   @Roles('admin')
   @ApiOperation({ summary: 'Cancel trip with audit cancellation reason (admin)' })
   @ApiParam({ name: 'id', description: 'Trip ID', example: '201' })

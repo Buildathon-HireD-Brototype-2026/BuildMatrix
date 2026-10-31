@@ -78,7 +78,7 @@ export class CompanyInvoicesController {
     };
   }
 
-  @Get(':invoiceId')
+  @Get(INVOICES_ROUTES.INVOICE_BY_ID)
   @ApiOperation({ summary: 'Get details for a specific corporate invoice (partner)' })
   @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
   @ApiResponse({ status: 200, description: 'Invoice details retrieved successfully' })
@@ -93,7 +93,7 @@ export class CompanyInvoicesController {
     };
   }
 
-  @Post(':invoiceId/payment')
+  @Post(INVOICES_ROUTES.INVOICE_PAYMENT)
   @ApiOperation({ summary: 'Submit bank transfer payment proof / UTR receipt for an invoice (partner)' })
   @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
   @ApiConsumes('multipart/form-data')
@@ -126,7 +126,7 @@ export class CompanyInvoicesController {
     };
   }
 
-  @Get(':invoiceId/receipt')
+  @Get(INVOICES_ROUTES.INVOICE_RECEIPT)
   @ApiOperation({ summary: 'Download payment receipt voucher for an invoice (partner)' })
   @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
   @ApiResponse({ status: 200, description: 'Receipt file stream' })

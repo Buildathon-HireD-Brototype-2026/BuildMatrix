@@ -11,5 +11,16 @@ export const INVOICES_ROUTES = {
   PUBLISH: ':statementId/publish',
   VERIFICATION: ':statementId/verification',
   TRIPS: ':statementId/trips',
+  DETAILS: ':id/details',
+  CONSOLIDATE: 'consolidate',
+  COMPANY: 'company',
+  COMPANY_BY_ID: 'company/:companyId',
+  TAX_INVOICES: 'tax-invoices',
+  TAX_INVOICE_RECEIPT: 'tax-invoices/:invoiceId/receipt',
+  TAX_INVOICE_BY_ID: 'tax-invoices/:invoiceId',
+  TAX_INVOICE_VERIFY_PAYMENT: 'tax-invoices/:invoiceId/verify-payment',
+  INVOICE_BY_ID: ':invoiceId',
+  INVOICE_PAYMENT: ':invoiceId/payment',
+  INVOICE_RECEIPT: ':invoiceId/receipt',
+  STATEMENT_BY_ID: ':statementId',
 } as const;
-

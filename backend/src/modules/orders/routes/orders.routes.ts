@@ -3,6 +3,7 @@ export const ORDERS_ROUTES = {
   ROOT: 'orders',
   ADMIN_ROOT: 'admin/orders',
   BY_ID: ':id',
+  TRIP: ':id/trip',
   ACCEPT: ':id/accept',
   REJECT: ':id/reject',
 

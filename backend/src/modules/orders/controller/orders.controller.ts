@@ -84,7 +84,7 @@ export class OrdersController {
    * GET /api/v1/admin/orders/:id/trip
    * Returns the linked trip with assigned driver details for a given order.
    */
-  @Get(':id/trip')
+  @Get(ORDERS_ROUTES.TRIP)
   @Roles('admin')
   @ApiOperation({ summary: 'Get linked trip + driver for an order (admin)' })
   @ApiParam({ name: 'id', description: 'Order ID or Reference Code', example: 'ORD-9K2M4X' })

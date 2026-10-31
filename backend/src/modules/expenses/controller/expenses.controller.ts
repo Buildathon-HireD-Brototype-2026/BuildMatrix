@@ -68,7 +68,7 @@ export class ExpensesController {
   /**
    * Endpoint: GET /api/v1/admin/expenses/:id or /api/v1/expenses/:id
    */
-  @Get(':id')
+  @Get(EXPENSES_ROUTES.BY_ID)
   @ApiOperation({ summary: 'Get expense by numeric ID' })
   @ApiParam({ name: 'id', description: 'Numeric Expense ID', example: 55 })
   @ApiResponse({ status: 200, description: 'Expense retrieved successfully' })

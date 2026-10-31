@@ -11,4 +11,6 @@ export const TRIPS_ROUTES = {
   CLOSE: ':id/close',
   REPORT: ':id/report',
   SELFIE: ':id/selfie',
+  EXPENSES: ':id/expenses',
+  CANCEL: ':id/cancel',
 } as const;

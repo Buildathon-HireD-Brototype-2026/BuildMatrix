@@ -35,7 +35,7 @@ export class WalletController {
     };
   }
 
-  @Get('transactions')
+  @Get(WALLET_ROUTES.TRANSACTIONS)
   @Roles('driver', 'admin')
   @ApiOperation({ summary: 'Get current authenticated driver transaction history' })
   @ApiResponse({ status: 200, description: 'Wallet transaction statements retrieved' })
@@ -59,7 +59,7 @@ export class WalletController {
    * Endpoint: GET /api/v1/admin/wallet/drivers
    * Also alias on GET /api/v1/admin/drivers/wallets
    */
-  @Get(['drivers', 'wallets'])
+  @Get(WALLET_ROUTES.DRIVERS)
   @Roles('admin')
   @ApiOperation({ summary: 'List all driver wallets across the fleet (admin)' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by driver status (active, blocked, etc.)' })
@@ -79,7 +79,7 @@ export class WalletController {
   /**
    * Endpoint: GET /api/v1/admin/drivers/:driverId/wallet
    */
-  @Get(':driverId/wallet')
+  @Get(WALLET_ROUTES.DRIVER_WALLET_BY_ID)
   @Roles('admin')
   @ApiOperation({ summary: 'Get driver wallet balance by driver ID (admin)' })
   @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
@@ -95,7 +95,7 @@ export class WalletController {
   /**
    * Endpoint: GET /api/v1/admin/drivers/:driverId/wallet/transactions
    */
-  @Get(':driverId/wallet/transactions')
+  @Get(WALLET_ROUTES.DRIVER_TRANSACTIONS_BY_ID)
   @Roles('admin')
   @ApiOperation({ summary: 'Get transaction history for driver wallet (admin)' })
   @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
@@ -127,7 +127,7 @@ export class WalletController {
   /**
    * Endpoint: GET /api/v1/admin/wallet/driver/:driverId/transactions
    */
-  @Get('driver/:driverId/transactions')
+  @Get(WALLET_ROUTES.DIRECT_DRIVER_TRANSACTIONS)
   @Roles('admin')
   @ApiOperation({ summary: 'Direct lookup for driver wallet transactions (admin)' })
   @ApiParam({ name: 'driverId', description: 'Numeric Driver ID', example: 14 })
@@ -144,7 +144,7 @@ export class WalletController {
    * Endpoint: POST /api/v1/admin/wallet/credit
    * Allows administrators to issue governed manual credits with immutable audit logging.
    */
-  @Post([WALLET_ROUTES.CREDIT, 'credit/manual'])
+  @Post(WALLET_ROUTES.CREDIT)
   @Roles('admin')
   @ApiOperation({ summary: 'Credit driver wallet with mandatory category and justification (admin)' })
   @ApiResponse({ status: 201, description: 'Wallet credited successfully' })
@@ -185,7 +185,7 @@ export class WalletController {
    * Endpoint: POST /api/v1/admin/wallet/debit
    * Allows administrators to issue governed manual debits / deductions with immutable audit logging.
    */
-  @Post([WALLET_ROUTES.DEBIT, 'debit/manual'])
+  @Post(WALLET_ROUTES.DEBIT)
   @Roles('admin')
   @ApiOperation({ summary: 'Debit driver wallet deduction with mandatory justification (admin)' })
   @ApiResponse({ status: 201, description: 'Wallet debited successfully' })
@@ -226,7 +226,7 @@ export class WalletController {
    * Endpoint: POST /api/v1/admin/wallet/adjust
    * Unified endpoint for governed manual credit and debit balance adjustments.
    */
-  @Post('adjust')
+  @Post(WALLET_ROUTES.ADJUST)
   @Roles('admin')
   @ApiOperation({ summary: 'Governed credit or debit balance adjustment with audit trail (admin)' })
   @ApiResponse({ status: 201, description: 'Wallet balance adjusted successfully' })

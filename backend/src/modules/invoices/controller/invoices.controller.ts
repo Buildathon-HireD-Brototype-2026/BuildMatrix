@@ -41,7 +41,7 @@ export class InvoicesController {
     };
   }
 
-  @Get('company')
+  @Get(INVOICES_ROUTES.COMPANY)
   @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Get statements for the authenticated company account' })
   @ApiResponse({ status: 200, description: 'Company statements retrieved successfully' })
@@ -62,7 +62,7 @@ export class InvoicesController {
     };
   }
 
-  @Get('company/:companyId')
+  @Get(INVOICES_ROUTES.COMPANY_BY_ID)
   @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Get statements for a specific corporate company ID (admin)' })
   @ApiParam({ name: 'companyId', description: 'Numeric Company ID', example: 5 })
@@ -80,7 +80,7 @@ export class InvoicesController {
     };
   }
 
-  @Get(['tax-invoices', 'tax-invoices/all'])
+  @Get(INVOICES_ROUTES.TAX_INVOICES)
   @Roles('admin')
   @ApiOperation({ summary: 'List dedicated GST Tax Invoices across all companies (admin)' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by invoice status (unpaid, pending, paid, overdue)' })
@@ -97,7 +97,7 @@ export class InvoicesController {
     };
   }
 
-  @Get('tax-invoices/:invoiceId/receipt')
+  @Get(INVOICES_ROUTES.TAX_INVOICE_RECEIPT)
   @Roles('admin')
   @ApiOperation({ summary: 'Download payment confirmation receipt for a tax invoice (admin)' })
   @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
@@ -117,7 +117,7 @@ export class InvoicesController {
     res.sendFile(filePath);
   }
 
-  @Get('tax-invoices/:invoiceId')
+  @Get(INVOICES_ROUTES.TAX_INVOICE_BY_ID)
   @Roles('admin')
   @ApiOperation({ summary: 'Get details for a specific GST Tax Invoice (admin)' })
   @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
@@ -133,7 +133,7 @@ export class InvoicesController {
     };
   }
 
-  @Post(['tax-invoices/:invoiceId/verify-payment', ':invoiceId/verify-payment'])
+  @Post(INVOICES_ROUTES.TAX_INVOICE_VERIFY_PAYMENT)
   @Roles('admin')
   @ApiOperation({ summary: 'Admin approve or reject partner bank transfer payment proof' })
   @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
@@ -154,7 +154,7 @@ export class InvoicesController {
     };
   }
 
-  @Get([':statementId/verification', ':id/verification'])
+  @Get(INVOICES_ROUTES.VERIFICATION)
   @Roles('admin')
   @ApiOperation({ summary: 'Get dual-admin statement verification status and approvals audit' })
   @ApiParam({ name: 'statementId', description: 'Statement ID', example: '12' })
@@ -173,7 +173,7 @@ export class InvoicesController {
     };
   }
 
-  @Get(':id/details')
+  @Get(INVOICES_ROUTES.DETAILS)
   @Roles('admin', 'partner')
   @ApiOperation({ summary: 'Get detailed statement calculations and financial breakdowns' })
   @ApiParam({ name: 'id', description: 'Statement ID', example: 12 })
@@ -186,7 +186,7 @@ export class InvoicesController {
     };
   }
 
-  @Post('consolidate')
+  @Post(INVOICES_ROUTES.CONSOLIDATE)
   @Roles('admin')
   @ApiOperation({ summary: 'Consolidate unbilled periodic statements into a formalized invoice (admin)' })
   @ApiResponse({ status: 201, description: 'Statements consolidated into invoice successfully' })
@@ -245,7 +245,7 @@ export class InvoicesController {
     };
   }
 
-  @Post([':statementId/verify', ':id/verify'])
+  @Post(INVOICES_ROUTES.VERIFY)
   @Roles('admin')
   @ApiOperation({ summary: 'Admin dual-verification approval or rejection for billing statement' })
   @ApiParam({ name: 'statementId', description: 'Statement ID', example: '12' })
@@ -271,7 +271,7 @@ export class InvoicesController {
     };
   }
 
-  @Post([':statementId/publish', ':id/publish'])
+  @Post(INVOICES_ROUTES.PUBLISH)
   @Roles('admin')
   @ApiOperation({ summary: 'Publish verified statement to partner portal (admin)' })
   @ApiParam({ name: 'statementId', description: 'Statement ID', example: '12' })

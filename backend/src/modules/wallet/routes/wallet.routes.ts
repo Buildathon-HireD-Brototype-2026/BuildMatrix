@@ -4,6 +4,12 @@ export const WALLET_ROUTES = {
   ADMIN_DRIVERS: 'admin/drivers',
   ADMIN_DRIVERS_LIST: 'drivers',
   DRIVER_WALLET: 'driver/:driverId',
+  TRANSACTIONS: 'transactions',
+  DRIVERS: 'drivers',
+  DRIVER_WALLET_BY_ID: ':driverId/wallet',
+  DRIVER_TRANSACTIONS_BY_ID: ':driverId/wallet/transactions',
+  DIRECT_DRIVER_TRANSACTIONS: 'driver/:driverId/transactions',
   CREDIT: 'credit',
   DEBIT: 'debit',
+  ADJUST: 'adjust',
 } as const;

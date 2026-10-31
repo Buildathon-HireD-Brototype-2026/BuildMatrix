@@ -26,7 +26,7 @@ export class CompanyStatementsController {
     };
   }
 
-  @Get(':statementId')
+  @Get(INVOICES_ROUTES.STATEMENT_BY_ID)
   @ApiOperation({ summary: 'Get details for a specific billing statement (partner)' })
   @ApiParam({ name: 'statementId', description: 'Statement ID', example: '12' })
   @ApiResponse({ status: 200, description: 'Statement details retrieved successfully' })
