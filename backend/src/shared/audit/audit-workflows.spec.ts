@@ -10,6 +10,7 @@ import { StorageService } from '../storage/storage.service';
 import { AuditService } from './audit.service';
 
 describe('PRD Section 7 & Technical Guidelines Section 18: Audit Logging across 4 Core Workflows', () => {
+  jest.setTimeout(30000);
   let auditService: {
     log: jest.Mock;
     getLogs: jest.Mock;

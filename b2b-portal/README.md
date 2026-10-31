@@ -189,6 +189,10 @@ npm run preview
 ### 3. Account Enumeration Protection
 - The password recovery flow at `/forgot-password` always returns a generic success confirmation to prevent malicious scanning of registered enterprise emails.
 
+### 4. Authentication & Automated Cookie Token Refresh
+- Access tokens are stored in runtime JavaScript memory (Zustand store) to safeguard against XSS exfiltration.
+- Refresh token rotation (`POST /api/v1/company/refresh`) is conducted using Axios with `withCredentials: true`. The web browser sends the request without a body; the backend automatically reads the `company_refreshToken` `HttpOnly` cookie and issues a fresh token pair. Outbound requests automatically attach the active `Authorization: Bearer <token>` header.
+
 ---
 
 ## 9. Troubleshooting & Common Issues

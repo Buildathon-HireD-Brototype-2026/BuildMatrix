@@ -207,6 +207,11 @@ npx tsc --noEmit
 4. **Completion**: Driver arrives at delivery destination and requests the 6-digit closing OTP from the client receiver.
 5. **Wallet Credit**: Driver submits the OTP and final closure photo. The backend verifies the code, closes the trip, and automatically credits the driver's wallet with their designated share (`driver_share_amount`).
 
+### 4. Mobile Token Refresh Architecture
+- **JSON Body Supply**: Unlike web browsers that rely on cookies, native mobile apps store the rotatable `refreshToken` directly in encrypted storage (`expo-secure-store` / `storage.ts`) from the login JSON response (`data.refreshToken`).
+- **Automatic Background Rotation**: When the 15-minute access token expires, `token.service.ts` supplies the token directly in the JSON body (`POST /api/v1/driver/refresh` with `{ "refreshToken": "..." }`), receives rotated tokens, and securely persists the new refresh token.
+- **Web Browser Fallback**: When running in Web Browser Mode (`npm run web`), the app also benefits from the backend's `driver_refreshToken` `HttpOnly` cookie for automatic cookie-based rotation.
+
 ---
 
 ## 9. Mobile Device Networking & Troubleshooting

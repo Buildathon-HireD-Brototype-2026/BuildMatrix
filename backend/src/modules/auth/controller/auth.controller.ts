@@ -128,8 +128,8 @@ export class AdminAuthController {
   @Post(AUTH_ROUTES.REFRESH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh admin tokens (POST /api/v1/admin/refresh)' })
-  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.[CookieUtil.ADMIN_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
+  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto?: RefreshTokenDto) {
+    const token = dto?.refreshToken || req.cookies?.[CookieUtil.ADMIN_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.admin_refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'admin');
     if (data.refreshToken) {
       CookieUtil.setAdminRefreshTokenCookie(res, data.refreshToken);
@@ -235,8 +235,8 @@ export class CompanyAuthController {
   @Post(AUTH_ROUTES.REFRESH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh company tokens (POST /api/v1/company/refresh)' })
-  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.[CookieUtil.COMPANY_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.company_refreshToken;
+  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto?: RefreshTokenDto) {
+    const token = dto?.refreshToken || req.cookies?.[CookieUtil.COMPANY_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.company_refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'partner');
     if (data.refreshToken) {
       CookieUtil.setCompanyRefreshTokenCookie(res, data.refreshToken);
@@ -471,26 +471,35 @@ export class DriverAuthController {
   @Post(AUTH_ROUTES.LOGIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver mobile app login via phone (POST /api/v1/driver/login)' })
-  async login(@Req() req: any, @Body() dto: DriverLoginDto) {
+  async login(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: DriverLoginDto) {
     console.log(`📱 [Driver Auth Controller] Received login request for phone: "${dto?.phone}" (IP: ${req.ip})`);
     const data = await this.authService.loginDriver(dto, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      CookieUtil.setDriverRefreshTokenCookie(res, data.refreshToken);
+    }
     return ResponseUtil.success(data, MESSAGES.AUTH.LOGIN_SUCCESS);
   }
 
   @Post(AUTH_ROUTES.REGISTER)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Driver registration (POST /api/v1/driver/register)' })
-  async register(@Req() req: any, @Body() dto: DriverRegisterDto) {
+  async register(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto: DriverRegisterDto) {
     const data = await this.authService.registerDriver(dto, req.ip, req.get('user-agent'));
+    if (data.refreshToken) {
+      CookieUtil.setDriverRefreshTokenCookie(res, data.refreshToken);
+    }
     return ResponseUtil.success(data, MESSAGES.AUTH.REGISTER_SUCCESS);
   }
 
   @Post(AUTH_ROUTES.REFRESH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh driver tokens (POST /api/v1/driver/refresh)' })
-  async refresh(@Req() req: any, @Body() dto: RefreshTokenDto) {
-    const token = dto.refreshToken || req.cookies?.[CookieUtil.DRIVER_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.driver_refreshToken || req.cookies?.refreshToken;
+  async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response, @Body() dto?: RefreshTokenDto) {
+    const token = dto?.refreshToken || req.cookies?.[CookieUtil.DRIVER_REFRESH_TOKEN_COOKIE_NAME] || req.cookies?.driver_refreshToken || req.cookies?.refreshToken;
     const data = await this.authService.refreshTokens(token, req.ip, req.get('user-agent'), 'driver');
+    if (data.refreshToken) {
+      CookieUtil.setDriverRefreshTokenCookie(res, data.refreshToken);
+    }
     return ResponseUtil.success(data, 'Token refreshed successfully');
   }
 
@@ -499,8 +508,9 @@ export class DriverAuthController {
   @Post(AUTH_ROUTES.LOGOUT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Driver logout (POST /api/v1/driver/logout)' })
-  async logout(@Req() req: any) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     await this.authService.logout(req.user.id);
+    CookieUtil.clearDriverRefreshTokenCookie(res);
     return ResponseUtil.success(null, 'Logged out successfully');
   }
 

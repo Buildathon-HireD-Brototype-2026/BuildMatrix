@@ -294,6 +294,13 @@ All endpoints return a uniform JSON envelope:
 }
 ```
 
+### Token Refresh & Session Architecture
+
+The backend implements a dual-mode session management strategy across all roles (`admin`, `partner`, `driver`):
+- **Web Browsers (Admin & B2B Portals)**: Refresh tokens are transmitted and rotated via `HttpOnly`, `SameSite=Lax`, `Secure` browser cookies (`admin_refreshToken`, `company_refreshToken`). Browsers send refresh requests (`POST /api/v1/admin/refresh` or `POST /api/v1/company/refresh`) without a body (`body: {}`); the backend automatically extracts and validates the cookie, protecting against XSS token theft.
+- **Mobile Native Applications (Driver App on iOS / Android)**: Native mobile apps receive the rotatable refresh token directly in the JSON response body (`data.refreshToken`) during login. The app stores it securely in device storage (`expo-secure-store`) and supplies it directly in the JSON body (`{ "refreshToken": "..." }`) when invoking `POST /api/v1/driver/refresh`.
+- **Driver Web Mode**: When running the Driver app in web browser mode (`npm run web`), the backend also issues the `driver_refreshToken` `HttpOnly` cookie, enabling automatic cookie-based rotation in addition to the JSON payload.
+
 ### Core API Groups
 
 | Domain | Method & Route | Access | Purpose |

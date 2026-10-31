@@ -169,9 +169,10 @@ npm run preview
 
 The Admin Portal interacts with the backend exclusively through `src/services/apiClient.ts`:
 
-- **JWT Session Persistence**: On successful login (`POST /api/v1/auth/admin/login`), the access token is stored securely in `sessionStorage` / `localStorage`.
-- **Automatic Bearer Injection**: Every outbound request automatically attaches the `Authorization: Bearer <token>` header.
-- **Automatic Session Expiry**: When receiving a `401 Unauthorized` response, the client clears the expired token and redirects to `/admin/login`.
+- **In-Memory Access Token Storage**: On successful login (`POST /api/v1/admin/login`), short-lived access tokens are held in JavaScript runtime memory (Zustand auth store) to prevent XSS exfiltration.
+- **Automated HttpOnly Cookie Token Refresh**: Token rotation (`POST /api/v1/admin/refresh`) is executed via `credentials: 'include'`. The web browser sends the request without a body; the backend automatically reads the `admin_refreshToken` `HttpOnly` cookie and re-issues refreshed tokens.
+- **Automatic Bearer Injection**: Every outbound API request automatically attaches the active `Authorization: Bearer <token>` header via request interceptors.
+- **Seamless 401 Session Recovery**: When an API call receives a `401 Unauthorized`, `apiClient` queues concurrent requests, triggers background token refresh via the cookie, and replays failed calls transparently. If refresh fails, it redirects to `/login`.
 
 ---
 
