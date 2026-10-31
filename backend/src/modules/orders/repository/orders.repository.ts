@@ -151,26 +151,56 @@ export class OrdersRepository {
     status: string,
     rejectionReason?: string,
     rejectedBy?: number,
+    overrides?: {
+      pickup_location?: string;
+      drop_location?: string;
+      estimated_distance_km?: number;
+      estimated_duration_minutes?: number;
+    },
   ): Promise<Order | null> {
     const isRejected = status === 'rejected';
     const isNum = !isNaN(Number(id));
-    const whereId = isNum ? '(id::text = $4 OR order_number = $4)' : 'order_number = $4';
-    const query = `
-      UPDATE orders
-      SET status = $1::varchar,
-          rejection_reason = $2::text,
-          rejected_by = $3::bigint,
-          rejected_at = ${isRejected ? 'NOW()' : 'NULL'},
-          updated_at = NOW()
-      WHERE ${whereId}
-      RETURNING *
-    `;
-    const res = await pool.query<Order>(query, [
+    const setClauses = [
+      'status = $1::varchar',
+      'rejection_reason = $2::text',
+      'rejected_by = $3::bigint',
+      `rejected_at = ${isRejected ? 'NOW()' : 'NULL'}`,
+      'updated_at = NOW()',
+    ];
+    const values: any[] = [
       status,
       isRejected ? (rejectionReason || null) : null,
       isRejected ? (rejectedBy ? Number(rejectedBy) : null) : null,
-      String(id),
-    ]);
+    ];
+    let idx = 4;
+
+    if (overrides?.pickup_location !== undefined) {
+      setClauses.push(`pickup_location = $${idx++}`);
+      values.push(overrides.pickup_location);
+    }
+    if (overrides?.drop_location !== undefined) {
+      setClauses.push(`drop_location = $${idx++}`);
+      values.push(overrides.drop_location);
+    }
+    if (overrides?.estimated_distance_km !== undefined) {
+      setClauses.push(`estimated_distance_km = $${idx++}`);
+      values.push(overrides.estimated_distance_km);
+    }
+    if (overrides?.estimated_duration_minutes !== undefined) {
+      setClauses.push(`estimated_duration_minutes = $${idx++}`);
+      values.push(overrides.estimated_duration_minutes);
+    }
+
+    const whereId = isNum ? `(id::text = $${idx} OR order_number = $${idx})` : `order_number = $${idx}`;
+    values.push(String(id));
+
+    const query = `
+      UPDATE orders
+      SET ${setClauses.join(', ')}
+      WHERE ${whereId}
+      RETURNING *
+    `;
+    const res = await pool.query<Order>(query, values);
     return res.rows[0] ? mapOrderRow(res.rows[0]) : null;
   }
 

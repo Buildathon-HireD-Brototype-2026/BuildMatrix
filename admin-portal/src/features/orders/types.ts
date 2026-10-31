@@ -52,6 +52,9 @@ export interface AcceptOrderPayload {
   trip_amount?: number;
   notes?: string;
   estimated_duration_minutes?: number;
+  pickup_location?: string;
+  drop_location?: string;
+  estimated_distance_km?: number;
 }
 
 export interface RejectOrderPayload {

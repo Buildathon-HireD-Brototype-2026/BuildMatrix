@@ -8,6 +8,7 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
   let service: CompaniesService;
   let mockRepo: Partial<CompaniesRepository>;
   let mockStorage: Partial<StorageService>;
+  let mockAuditService: any;
 
   const mockCompany: Company = {
     id: 1,
@@ -99,7 +100,15 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       deleteFile: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new CompaniesService(mockRepo as CompaniesRepository, mockStorage as StorageService);
+    mockAuditService = {
+      log: jest.fn().mockResolvedValue({ id: 1 }),
+    };
+
+    service = new CompaniesService(
+      mockRepo as CompaniesRepository,
+      mockStorage as StorageService,
+      mockAuditService as any,
+    );
   });
 
   describe('getAllCompanies', () => {
@@ -239,6 +248,26 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       };
       await expect(service.createCompany(dto)).rejects.toThrow(ConflictException);
     });
+
+    it('should create audit log with COMPANY_CREATED when company is created', async () => {
+      const dto = {
+        name: 'Audit New Corp',
+        email: 'audit@newcorp.com',
+        driver_share_percent: 30,
+        platform_share_percent: 70,
+      };
+      await service.createCompany(dto, 42);
+      expect(mockAuditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 42,
+          action: 'COMPANY_CREATED',
+          entityType: 'company',
+          newValue: expect.objectContaining({
+            name: 'Audit New Corp',
+          }),
+        }),
+      );
+    });
   });
 
   describe('updateCompany', () => {
@@ -251,6 +280,30 @@ describe('CompaniesService (BEA-003 & ADM-011/ADM-012)', () => {
       const result = await service.updateCompany(1, dto);
       expect(result.name).toBe('Apollo Global Logistics');
       expect(mockRepo.updateCompany).toHaveBeenCalledWith(1, dto);
+    });
+
+    it('should create audit log with COMPANY_UPDATED when metadata changes', async () => {
+      const dto = {
+        name: 'Apollo Worldwide Logistics',
+        phone: '+91 9999988888',
+      };
+      await service.updateCompany(1, dto, 42);
+      expect(mockAuditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 42,
+          action: 'COMPANY_UPDATED',
+          entityType: 'company',
+          entityId: 1,
+          previousValue: expect.objectContaining({
+            name: 'Apollo Freight Corp',
+            phone: '+91 9876543210',
+          }),
+          newValue: expect.objectContaining({
+            name: 'Apollo Worldwide Logistics',
+            phone: '+91 9999988888',
+          }),
+        }),
+      );
     });
 
     it('should throw NotFoundException if updating non-existent company', async () => {

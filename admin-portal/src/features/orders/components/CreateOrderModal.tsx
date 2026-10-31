@@ -89,6 +89,27 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [phoneDigits, setPhoneDigits] = useState('');
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  const scrollToTop = () => {
+    setTimeout(() => {
+      const scrollContainer = formRef.current?.closest('.overflow-y-auto') || formRef.current?.parentElement;
+      if (scrollContainer) {
+        scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 50);
+  };
+
+  useEffect(() => {
+    if (generalError) {
+      scrollToTop();
+    }
+  }, [generalError]);
 
   const currentEstimate = eta.status === 'ready' ? eta.estimate : null;
 
@@ -99,9 +120,9 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
       companiesApi
         .getAll()
         .then((data) => {
-          // Filter to only verified or active companies
+          // Filter to all companies except blocked / suspended
           const eligible = data.filter(
-            (c) => c.status === 'verified' || c.status === 'active'
+            (c) => c.status !== 'suspended' && (c.status as string) !== 'blocked'
           );
           setCompanies(eligible);
         })
@@ -155,6 +176,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
     setValues(initialManualOrderValues);
     setSelectedCompany(null);
     setCompanySearch('');
+    setPhoneDigits('');
     setPickupCoords(null);
     setDropCoords(null);
     setEta({ status: 'idle' });
@@ -195,6 +217,30 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
     }
   };
 
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    const clean = raw.replace(/\D/g, '');
+    const digits = clean.startsWith('91') && clean.length > 10 ? clean.slice(2, 12) : clean.slice(0, 10);
+    setPhoneDigits(digits);
+    setField('contact_phone', digits ? `+91 ${digits}` : '');
+    if (fieldErrors.contact_phone) {
+      setFieldErrors((prev) => ({ ...prev, contact_phone: '' }));
+    }
+  };
+
+  const isPhone10Digits = phoneDigits.length === 10;
+  const isPhoneValidIndianPrefix = !phoneDigits || /^[6-9]/.test(phoneDigits);
+
+  const timeObj = parse24to12(values.requested_time);
+
+  const handleTimeChange = (hour: string, min: string, period: 'AM' | 'PM') => {
+    const h = hour !== undefined && hour !== '' ? hour : (timeObj.hour12 || '12');
+    const m = min !== undefined && min !== '' ? min : (timeObj.minute || '00');
+    const p = period || timeObj.period || 'AM';
+    const formatted24 = format12to24(h, m, p);
+    setField('requested_time', formatted24);
+  };
+
   // Filter companies for the search dropdown
   const filteredCompanies = companies.filter((c) => {
     if (!companySearch.trim()) return true;
@@ -210,6 +256,27 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
     e.preventDefault();
     setGeneralError(null);
 
+    if (phoneDigits) {
+      if (phoneDigits.length !== 10) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          contact_phone: 'Please enter a complete 10-digit mobile number.',
+        }));
+        setGeneralError('Please enter a complete 10-digit contact mobile number.');
+        scrollToTop();
+        return;
+      }
+      if (!isPhoneValidIndianPrefix) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          contact_phone: 'Indian mobile numbers must begin with 6, 7, 8, or 9.',
+        }));
+        setGeneralError('Indian mobile numbers must begin with 6, 7, 8, or 9.');
+        scrollToTop();
+        return;
+      }
+    }
+
     const validationResult = manualOrderSchema.safeParse(values);
     if (!validationResult.success) {
       const errors: Record<string, string> = {};
@@ -219,13 +286,19 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
           errors[pathKey] = issue.message;
         }
       });
+      if (errors.contact_phone) {
+        errors.contact_phone = 'Please enter a valid 10-digit contact mobile number.';
+      }
       setFieldErrors(errors);
+      setGeneralError('Please correct the highlighted fields in the form.');
+      scrollToTop();
       return;
     }
 
     const validData = validationResult.data;
     if (currentEstimate && currentEstimate.duration_minutes < 1) {
       setGeneralError('Estimated trip duration must be at least 1 minute. Please select distinct pickup and drop locations.');
+      scrollToTop();
       return;
     }
 
@@ -263,12 +336,16 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
         const msg = err.message;
         if (msg.includes('estimated_duration_minutes') || (msg.toLowerCase().includes('duration') && msg.includes('1'))) {
           setGeneralError('Estimated trip duration must be at least 1 minute. Please select distinct pickup and drop locations.');
+        } else if (msg.toLowerCase().includes('contact_phone') || msg.toLowerCase().includes('phone number') || msg.toLowerCase().includes('phone')) {
+          setGeneralError('Please enter a valid 10-digit contact mobile number.');
+          setFieldErrors((prev) => ({ ...prev, contact_phone: 'Please enter a valid 10-digit contact mobile number.' }));
         } else {
           setGeneralError(msg);
         }
       } else {
         setGeneralError('Failed to create order. Please verify input fields.');
       }
+      scrollToTop();
     } finally {
       setIsSubmitting(false);
     }
@@ -314,11 +391,13 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
       }
     >
       <form
+        ref={formRef}
         id="create-order-form"
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 text-left"
         noValidate
       >
+        <div ref={errorRef} />
         {generalError && (
           <div className="p-3.5 rounded-xl bg-error/10 border border-error/20 flex items-center gap-2.5 text-error text-xs font-medium animate-in fade-in">
             <span className="material-symbols-outlined text-[20px] shrink-0">error</span>
@@ -412,8 +491,11 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                         if (!values.contact_person && c.contact_name) {
                           setField('contact_person', c.contact_name);
                         }
-                        if (!values.contact_phone && c.phone) {
-                          setField('contact_phone', c.phone);
+                        if (!phoneDigits && c.phone) {
+                          const clean = c.phone.replace(/\D/g, '');
+                          const digits = clean.startsWith('91') && clean.length > 10 ? clean.slice(2, 12) : clean.slice(-10);
+                          setPhoneDigits(digits);
+                          setField('contact_phone', digits ? `+91 ${digits}` : '');
                         }
                       }}
                       className="px-3 py-2 cursor-pointer hover:bg-surface-container-highest flex items-center justify-between text-xs transition-colors"
@@ -581,21 +663,95 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
                 }}
               />
 
-              <Input
-                label="Pickup Time *"
-                type="time"
-                value={values.requested_time}
-                onChange={(e) => setField('requested_time', e.target.value)}
-                error={fieldErrors.requested_time}
-                helperText={`Time zone: ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}. Choose a future pickup time.`}
-                required
-                className="h-12 min-h-[48px] rounded-[10px] bg-surface-container-lowest text-sm font-semibold cursor-pointer [color-scheme:inherit]"
-                onClick={(e) => {
-                  try {
-                    e.currentTarget.showPicker?.();
-                  } catch {}
-                }}
-              />
+              <div className="flex flex-col gap-1.5 w-full">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="time-hour-select" className="font-label-md text-label-md text-on-surface flex items-center gap-1">
+                    Pickup Time *
+                  </label>
+                  {values.requested_time && (
+                    <span className="font-mono text-xs text-primary font-bold">
+                      {timeObj.hour12}:{timeObj.minute} {timeObj.period}
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  className={`h-12 min-h-[48px] px-3 bg-surface-container-lowest rounded-[10px] border flex items-center gap-2 transition-colors ${
+                    fieldErrors.requested_time
+                      ? 'border-error focus-within:ring-1 focus-within:ring-error'
+                      : 'border-border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0">
+                    schedule
+                  </span>
+
+                  {/* Hour dropdown */}
+                  <div className="flex items-center gap-1">
+                    <select
+                      id="time-hour-select"
+                      aria-label="Pickup Hour"
+                      value={timeObj.hour12}
+                      onChange={(e) => handleTimeChange(e.target.value, timeObj.minute || '00', timeObj.period)}
+                      className="bg-transparent text-on-surface font-semibold text-sm focus:outline-none cursor-pointer py-1"
+                    >
+                      <option value="" disabled>Hour</option>
+                      {['12', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'].map((h) => (
+                        <option key={h} value={h} className="bg-surface-container text-on-surface">{h}</option>
+                      ))}
+                    </select>
+
+                    <span className="font-bold text-on-surface text-sm select-none">:</span>
+
+                    {/* Minute dropdown */}
+                    <select
+                      aria-label="Pickup Minute"
+                      value={timeObj.minute}
+                      onChange={(e) => handleTimeChange(timeObj.hour12 || '12', e.target.value, timeObj.period)}
+                      className="bg-transparent text-on-surface font-semibold text-sm focus:outline-none cursor-pointer py-1"
+                    >
+                      <option value="" disabled>Min</option>
+                      {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((m) => (
+                        <option key={m} value={m} className="bg-surface-container text-on-surface">{m}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* AM / PM Segmented Buttons */}
+                  <div className="ml-auto flex items-center bg-surface-container-high rounded-lg p-0.5 border border-border/50 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleTimeChange(timeObj.hour12 || '12', timeObj.minute || '00', 'AM')}
+                      className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
+                        timeObj.period === 'AM'
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      AM
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleTimeChange(timeObj.hour12 || '12', timeObj.minute || '00', 'PM')}
+                      className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${
+                        timeObj.period === 'PM'
+                          ? 'bg-primary text-white shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      PM
+                    </button>
+                  </div>
+                </div>
+
+                {fieldErrors.requested_time ? (
+                  <span className="font-label-sm text-label-sm text-error">{fieldErrors.requested_time}</span>
+                ) : (
+                  <span className="font-label-sm text-label-sm text-outline">
+                    Time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}. 12-hour format (AM/PM).
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -683,15 +839,88 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({
               leftIcon={<span className="material-symbols-outlined text-[18px]">person</span>}
             />
 
-            <Input
-              label="Contact Phone"
-              type="tel"
-              placeholder="e.g. 9876543210"
-              value={values.contact_phone}
-              onChange={(e) => setField('contact_phone', e.target.value)}
-              error={fieldErrors.contact_phone}
-              leftIcon={<span className="material-symbols-outlined text-[18px]">phone</span>}
-            />
+            {/* Contact Phone (AddCompany style) */}
+            <div className="flex flex-col gap-1.5 w-full">
+              <div className="flex items-center justify-between">
+                <label htmlFor="manual-order-contact-phone" className="font-label-md text-label-md text-on-surface">
+                  Contact Phone
+                </label>
+                <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                  {phoneDigits.length === 0 ? (
+                    <span className="text-outline">0/10 digits</span>
+                  ) : isPhone10Digits ? (
+                    isPhoneValidIndianPrefix ? (
+                      <span className="inline-flex items-center gap-0.5 text-emerald-400 font-semibold">
+                        <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                        10/10 reached
+                      </span>
+                    ) : (
+                      <span className="text-red-400 font-semibold">Must start with 6-9</span>
+                    )
+                  ) : (
+                    <span className="text-amber-400 font-medium">
+                      {phoneDigits.length}/10 digits ({10 - phoneDigits.length} more)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative flex items-center w-full">
+                {/* Country Code Prefix */}
+                <div className="absolute left-3 flex items-center gap-1 text-on-surface-variant font-medium text-xs pointer-events-none select-none border-r border-border pr-2 py-0.5">
+                  <span>🇮🇳</span>
+                  <span className="font-mono text-on-surface">+91</span>
+                </div>
+
+                <input
+                  id="manual-order-contact-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={10}
+                  placeholder="98765 43210"
+                  value={phoneDigits}
+                  onChange={handlePhoneChange}
+                  className={`w-full h-10 pl-20 pr-10 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-mono text-sm tracking-wider transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary ${
+                    fieldErrors.contact_phone
+                      ? 'border-error focus:border-error focus:ring-error'
+                      : isPhone10Digits && isPhoneValidIndianPrefix
+                      ? 'border-emerald-500/50 focus:border-emerald-500 focus:ring-emerald-500'
+                      : ''
+                  }`}
+                />
+
+                {/* Status icon inside input */}
+                <div className="absolute right-3 flex items-center pointer-events-none">
+                  {isPhone10Digits && isPhoneValidIndianPrefix ? (
+                    <span className="material-symbols-outlined text-emerald-400 text-[18px]">
+                      check_circle
+                    </span>
+                  ) : phoneDigits.length > 0 ? (
+                    <span className="material-symbols-outlined text-amber-400 text-[18px]">
+                      pending
+                    </span>
+                  ) : (
+                    <span className="material-symbols-outlined text-outline text-[18px]">
+                      call
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Error or validation guide message */}
+              {fieldErrors.contact_phone ? (
+                <span className="font-label-sm text-label-sm text-error">{fieldErrors.contact_phone}</span>
+              ) : phoneDigits.length > 0 && !isPhoneValidIndianPrefix ? (
+                <span className="font-label-sm text-label-sm text-error">
+                  Indian mobile numbers must begin with 6, 7, 8, or 9.
+                </span>
+              ) : phoneDigits.length > 0 && !isPhone10Digits ? (
+                <span className="font-label-sm text-label-sm text-amber-400">
+                  Please enter {10 - phoneDigits.length} more digit{10 - phoneDigits.length > 1 ? 's' : ''} to complete the 10-digit number.
+                </span>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5 w-full mt-1">
