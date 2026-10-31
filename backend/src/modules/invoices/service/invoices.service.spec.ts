@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { InvoicesService } from './invoices.service';
 import { InvoicesRepository } from '../repository/invoices.repository';
 import { MonthlyStatement, StatementVerification } from '../model/invoices.model';
@@ -61,6 +61,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
       findAll: jest.fn().mockResolvedValue([mockStatement]),
       findById: jest.fn().mockResolvedValue(mockStatement),
       findByCompanyId: jest.fn().mockResolvedValue([mockStatement]),
+      findByCompanyAndPeriod: jest.fn().mockResolvedValue(null),
       findStatementDetails: jest.fn().mockResolvedValue(mockDetails),
       findVerifications: jest.fn().mockResolvedValue([]),
       consolidateStatement: jest.fn().mockResolvedValue(mockStatement),
@@ -630,8 +631,9 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         status: 'verified',
       });
 
-      const published = await service.publishStatement(101, 2);
-      expect(repository.publishStatement).toHaveBeenCalledWith(101, 2);
+      const published = await service.publishStatement(101, 1);
+      expect(repository.publishStatement).toHaveBeenCalledWith(101, 1);
+
       expect(published.status).toBe('published');
     });
 
@@ -675,7 +677,7 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         company_contact_name: 'John Doe',
       });
 
-      await serviceWithMail.publishStatement(101, 2);
+      await serviceWithMail.publishStatement(101, 1);
       expect(mockMailService.sendStatementPublishedEmail).toHaveBeenCalledWith(
         'finance@apexlogistics.com',
         expect.objectContaining({
@@ -706,9 +708,55 @@ describe('InvoicesService - ADM-305 & ADM-306 Statement Management & Dual Verifi
         company_email: 'finance@apexlogistics.com',
       });
 
-      const published = await serviceWithMail.publishStatement(101, 2);
+      const published = await serviceWithMail.publishStatement(101, 1);
       expect(published.status).toBe('published');
       expect(mockMailService.sendStatementPublishedEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects publishing if the administrator is not the statement creator (403 Forbidden)', async () => {
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+        created_by: 1,
+      });
+
+      await expect(service.publishStatement(101, 2)).rejects.toThrow(ForbiddenException);
+
+      repository.findById.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'verified',
+        created_by: 1,
+      });
+
+      try {
+        await service.publishStatement(101, 2);
+      } catch (err: any) {
+        expect(err.message).toBe('Only the statement creator (Author) is authorized to publish verified statements to the client portal.');
+      }
+    });
+
+    it('rejects statement re-consolidation for verified, published, or pending verification periods (400 Bad Request)', async () => {
+      const lockedStatuses: MonthlyStatement['status'][] = ['pending_second_verification', 'verified', 'published', 'sent'];
+
+      for (const status of lockedStatuses) {
+        repository.findByCompanyAndPeriod.mockResolvedValueOnce({
+          ...mockStatement,
+          status,
+        });
+
+        await expect(service.consolidateStatement(1, 10, 2026, 1)).rejects.toThrow(BadRequestException);
+      }
+    });
+
+    it('allows statement re-consolidation for draft periods (revision state)', async () => {
+      repository.findByCompanyAndPeriod.mockResolvedValueOnce({
+        ...mockStatement,
+        status: 'draft',
+      });
+
+      const res = await service.consolidateStatement(1, 10, 2026, 1);
+      expect(repository.consolidateStatement).toHaveBeenCalledWith(1, 10, 2026, 1);
+      expect(res.id).toBe(101);
     });
 
     it('blocks company partner from accessing verified (pre-published) statement via getCompanyStatement', async () => {

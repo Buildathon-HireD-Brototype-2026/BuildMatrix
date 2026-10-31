@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 import { MonthlyStatement, StatementVerification, Statement, Invoice, InvoiceItem } from '../model/invoices.model';
 import { generateReferenceCode } from '../../../shared/utils/reference-code.util';
@@ -34,6 +34,20 @@ export class InvoicesRepository {
     query += ` ORDER BY ms.year DESC, ms.month DESC, ms.id DESC`;
     const res = await pool.query<MonthlyStatement>(query, [companyId]);
     return res.rows;
+  }
+
+  async findByCompanyAndPeriod(companyId: number, month: number, year: number): Promise<MonthlyStatement | null> {
+    const res = await pool.query<MonthlyStatement>(
+      `SELECT ms.*, c.name AS company_name, c.email AS company_email, c.contact_name AS company_contact_name,
+              u.name AS creator_name, u.email AS creator_email,
+              (SELECT COUNT(*) FROM statement_verifications sv WHERE sv.statement_id = ms.id) AS verification_count
+         FROM monthly_statements ms
+         JOIN companies c ON ms.company_id = c.id
+         LEFT JOIN users u ON ms.created_by = u.id
+        WHERE ms.company_id = $1 AND ms.month = $2 AND ms.year = $3`,
+      [companyId, month, year],
+    );
+    return res.rows[0] || null;
   }
 
   async findStatementDetails(id: number | string): Promise<any | null> {
@@ -259,6 +273,11 @@ export class InvoicesRepository {
 
       let statement: MonthlyStatement;
       if (existingRes.rows.length > 0) {
+        const existingStmt = existingRes.rows[0];
+        const lockedStatuses = ['pending_second_verification', 'verified', 'published', 'sent'];
+        if (lockedStatuses.includes(existingStmt.status)) {
+          throw new BadRequestException('Statement has already been verified or published and cannot be re-generated.');
+        }
         const updateRes = await client.query<MonthlyStatement>(
           `UPDATE monthly_statements
               SET total_trips = $1, total_amount = $2, total_expenses = $3, net_amount = $4,

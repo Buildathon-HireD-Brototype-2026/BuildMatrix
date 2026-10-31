@@ -3,6 +3,7 @@ import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { statementsApi } from '../services/statementsApi';
 import { MonthlyStatement, StatementDetails } from '../types';
+import { useAuth } from '../../auth/hooks/useAuth';
 
 const MONTH_NAMES = [
   '',
@@ -35,6 +36,8 @@ export const StatementPublishModal: React.FC<StatementPublishModalProps> = ({
 }) => {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const isCreator = !statement.created_by || !user?.id || Number(statement.created_by) === Number(user.id);
 
   const formatCurrency = (val: number | string | undefined) =>
     `₹${Number(val || 0).toLocaleString('en-IN', {
@@ -46,6 +49,10 @@ export const StatementPublishModal: React.FC<StatementPublishModalProps> = ({
   const refCode = statement.statement_number || `#STM-${String(statement.id).padStart(4, '0')}`;
 
   const handlePublish = async () => {
+    if (!isCreator) {
+      setError('Only the statement creator (Author) is authorized to publish verified statements to the client portal.');
+      return;
+    }
     try {
       setSubmitting(true);
       setError(null);
@@ -78,6 +85,7 @@ export const StatementPublishModal: React.FC<StatementPublishModalProps> = ({
             size="sm"
             onClick={handlePublish}
             isLoading={submitting}
+            disabled={submitting || !isCreator}
             leftIcon={<span className="material-symbols-outlined text-[18px]">publish</span>}
             id="confirm-publish-btn"
           >
@@ -93,6 +101,20 @@ export const StatementPublishModal: React.FC<StatementPublishModalProps> = ({
             <div>
               <p className="font-semibold">Publication Failed</p>
               <p className="opacity-90 mt-0.5">{error}</p>
+            </div>
+          </div>
+        )}
+
+        {!isCreator && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+            <span className="material-symbols-outlined text-[20px] text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
+              lock
+            </span>
+            <div>
+              <p className="font-bold">Segregation of Duties Enforced</p>
+              <p className="opacity-90 mt-0.5">
+                Only the statement creator (Author) is authorized to publish verified statements to the client portal.
+              </p>
             </div>
           </div>
         )}
