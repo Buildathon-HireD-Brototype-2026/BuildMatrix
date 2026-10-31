@@ -96,23 +96,19 @@ Mounted under: `/api/v1/health`
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/health` | Public | Master platform health check; confirms database and server availability. |
+| `GET` | `/health` | Public | Master platform health check; confirms server uptime, timestamp, and environment. |
 
 #### `GET /health`
 - **Response (`200 OK`):**
 ```json
 {
-  "status": "ok",
-  "info": {
-    "database": {
-      "status": "up"
-    }
-  },
-  "error": {},
-  "details": {
-    "database": {
-      "status": "up"
-    }
+  "success": true,
+  "message": "HireD API is running",
+  "data": {
+    "status": "ok",
+    "uptime": 3387.12,
+    "timestamp": "2026-10-31T07:18:18.666Z",
+    "environment": "development"
   }
 }
 ```

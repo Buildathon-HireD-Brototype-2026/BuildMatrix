@@ -208,8 +208,13 @@ Verify your setup by checking these core endpoints:
    ```json
    {
      "success": true,
-     "message": "Operation completed successfully",
-     "data": { "status": "ok", "uptime": 12.34, "timestamp": "..." }
+     "message": "HireD API is running",
+     "data": {
+       "status": "ok",
+       "uptime": 3387.12,
+       "timestamp": "2026-10-31T07:18:18.666Z",
+       "environment": "development"
+     }
    }
    ```
 2. **Interactive Swagger Explorer**:
