@@ -11,8 +11,8 @@ CREATE TABLE IF NOT EXISTS system_settings (
 -- Seed default settings
 INSERT INTO system_settings (key, value, description)
 VALUES 
-  ('driver_signup_otp_verification_enabled', 'true', 'Require OTP verification for driver mobile signup. When disabled, strict mode is off and demo/test OTP is enabled.'),
+  ('driver_signup_otp_verification_enabled', 'false', 'Require OTP verification for driver mobile signup. When disabled, strict mode is off and demo/test OTP is enabled.'),
   ('driver_signup_demo_otp', '123456', 'Configured demonstration/bypass OTP code when verification is disabled'),
-  ('company_otp_verification_enabled', 'true', 'Require OTP verification for company forgot and reset password flow. When disabled, strict mode is off and demo/test OTP is enabled.'),
+  ('company_otp_verification_enabled', 'false', 'Require OTP verification for company forgot and reset password flow. When disabled, strict mode is off and demo/test OTP is enabled.'),
   ('company_demo_otp', '123456', 'Configured demonstration/bypass OTP code for company password reset when verification is disabled')
 ON CONFLICT (key) DO NOTHING;
