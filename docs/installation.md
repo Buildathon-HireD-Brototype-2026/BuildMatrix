@@ -121,14 +121,14 @@ If your team uses Infisical:
 
 ## 4. Database Migrations & Initial Seeding
 
-Before starting the backend, apply all 16 schema migrations and populate initial demo data:
+Before starting the backend, apply all 35 schema migrations and populate initial demo data:
 
 ### Standard Local Mode:
 
 ```bash
 cd backend
 
-# Execute all schema migrations (001 - 016)
+# Execute all schema migrations (001 - 033)
 npm run db:migrate
 
 # Populate initial seed data (admin verifiers, demo B2B company, active drivers, wallet)

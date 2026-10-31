@@ -28,22 +28,58 @@ This document describes the database schema, collection/table purposes, foreign 
 
 The HireD database consists of **25 relational tables (collections)** designed to manage user authentication, B2B enterprise client accounts, compliance documentation, Indian postal PIN code lookups, driver onboarding & KYC dossier approval, dynamic availability slots, transport order intake, real-time trip execution with biometric selfie verification, immutable driver & company historical snapshots, operational expense logging, report generation audit logs, driver wallet balances, financial payroll settlements, month-end corporate invoicing with mandatory dual-admin verifications, and secure **OTP verification management**.
 
-> **Schema Updates & Migration Evolution**:
-> - **Migration 001**: Baseline schema defining core users, companies, drivers, driver documents, orders, trips, expenses, payroll, and `refresh_tokens`. Direct `company_id` on `users` replaces legacy junction tables. Dedicated `otps` table for secure OTP lifecycle management.
-> - **Migration 002**: Upload metadata extension for driver documents (original filename, MIME type, file size).
-> - **Migration 003**: Enhanced financial schema, wallets, wallet transactions, payroll records, and monthly invoicing verifications.
-> - **Migration 004 (Strict Auth Uniqueness)**: Decoupled driver and company uniqueness rules. For **Drivers**, the primary unique key is strictly the **mobile phone number** (normalized 10-digit uniqueness; driver email is optional/nullable and does not block registration). For **Admins & Partners**, the unique key is strictly **email**. For **Admin Company Creation**, the company **email** is strictly required (`NOT NULL`) and globally unique.
-> - **Migration 004 (Review Feedback Enhancements)**: Adds driver availability calendar scheduling, report generation tracking, audit rejections, and dynamic trip lifecycle fields (unassigned trips & selfies).
-> - **Migration 005 & 006**: Corporate compliance documents (`company_documents`) table with strict document type uniqueness per enterprise client.
-> - **Migration 007**: Full Driver KYC Onboarding & Dossier Review schema, adding address, gender, nominee profile & ID metadata, multi-step KYC progress (`kyc_current_step`), and admin review audit trails.
-> - **Migration 008**: Indian Postal PIN code resolution caching table (`postal_pincode_cache`) preventing redundant external API calls.
-> - **Migration 009**: Company lifecycle status state machine (`active`, `suspended`, `inactive`, `blocked`).
-> - **Migration 010**: Global system configuration key-value storage (`system_settings`) with driver OTP bypass toggle and demo OTP configuration.
-> - **Migration 011 & 012**: Driver nominee phone number and Expo push notification token registration (`expo_push_token`) for real-time mobile notifications.
-> - **Migration 013**: Corporate order management enhancements: `notes`, combined `scheduled_at`, company cancellation tracking (`cancelled_at`, `cancelled_by`, `cancellation_reason`), and removal of drop passenger count & destination receiver phone.
-> - **Migration 014**: Immutable historical driver credential snapshot (`driver_name`, `driver_phone`, `driver_license_number`, `driver_license_expiry`, `driver_address`, `driver_snapshot` JSONB) captured at trip creation/assignment.
-> - **Migration 015**: Human-friendly, unguessable public reference codes (`order_number` e.g., `ORD-9K2M4X`, `trip_number` e.g., `TRP-7B3P1Q`).
-> - **Migration 016**: Immutable historical corporate snapshot & revenue share rights (`company_name`, `company_phone`, `company_email`, `company_address`, `driver_share_percent`, `company_share_percent`, `driver_share_amount`, `company_share_amount`, `company_snapshot` JSONB) locked at trip creation.
+> **Schema Updates & Complete Migration History (35 Migrations)**:
+> See the complete migration index below for detailed execution order. The schema evolved through 35 incremental scripts:
+> - **001–003**: Relational baseline (users, companies, drivers, orders, trips, wallets, payroll, documents, and financial schemas).
+> - **004–006**: Strict phone/email uniqueness constraints, driver availability calendar, and corporate compliance documents.
+> - **007–012**: Multi-step driver KYC onboarding dossier, postal pincode cache, company lifecycle states, dynamic OTP bypass, and push notification tokens.
+> - **013–016**: Company order scheduling, immutable driver & company credential snapshots, public reference codes (`ORD-`, `TRP-`), and automated revenue splits.
+> - **017–020**: 6-digit trip completion OTP, platform vs. driver payroll schema alignment, and historical wallet reconciliations.
+> - **021–026**: Dual-admin statement verification, invoice statement linking, order source tracking, published metadata, financial breakdowns, and state machine alignment.
+> - **027–030**: Terminal state standardization (`closed`), B2B offline payment submissions (UTR proof), statement/invoice reference codes (`STM-`, `INV-`), and item quantities.
+> - **031–033**: Immutable audit logs, wallet manual adjustment provenance, 100% split constraint enforcement, and 1-click trip expense reimbursement.
+
+---
+
+### Migration History
+
+| # | Migration File | Description |
+|---|---|---|
+| `001` | `001_initial_schema.sql` | Base schema: `users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll` |
+| `002` | `002_driver_documents_upload_metadata.sql` | Document upload metadata and file path tracking (`original_filename`, `stored_filename`, `file_size`) |
+| `003` | `003_be004_financial_schema.sql` | Financial ledger statements and settlement transactions |
+| `004` | `004_auth_strict_uniqueness_validation.sql` | Strict phone (drivers) and email (admins/companies) uniqueness constraints |
+| `005` | `004_review_feedback_schema_enhancements.sql` | Driver calendar, rejection notes, pre-trip selfie fields |
+| `006` | `005_company_documents.sql` | Corporate registration and compliance document storage |
+| `007` | `006_company_documents_constraints.sql` | Company document type uniqueness constraints (`company_id`, `document_type`) |
+| `008` | `007_driver_kyc_onboarding_schema.sql` | Multi-step driver KYC dossier tracking (`kyc_current_step`, address, nominee) |
+| `009` | `008_postal_pincode_cache.sql` | Indian postal pincode cache for instant city/state resolution |
+| `010` | `009_company_lifecycle_status.sql` | Company lifecycle status tracking (`under_review`, `active`, `suspended`, `inactive`) |
+| `011` | `010_system_settings.sql` | Dynamic driver signup OTP bypass toggle & demo OTP settings |
+| `012` | `011_driver_nominee_phone.sql` | Nominee contact fields on driver profiles |
+| `013` | `012_driver_push_token.sql` | Push notification device token storage for driver mobile app |
+| `014` | `013_orders_company_enhancements.sql` | Company order scheduling, delivery notes, and cancellation tracking |
+| `015` | `014_trip_driver_snapshot.sql` | Immutable driver credential snapshot at assignment time |
+| `016` | `015_public_reference_codes.sql` | Public alphanumeric identifiers (`ORD-XXXXXX`, `TRP-XXXXXX`) |
+| `017` | `016_trip_company_snapshot_and_shares.sql` | Immutable company snapshot, revenue split rights & auto-wallet payout |
+| `018` | `017_trip_closing_otp.sql` | Dynamic 6-digit trip closing OTP column on trips table for delivery verification |
+| `019` | `018_platform_shares_and_payroll_schema.sql` | Platform vs driver revenue split percentages and amounts in payroll schema |
+| `020` | `019_fix_historical_payroll_and_platform_shares.sql` | Repairs historical payroll records and aligns trip share calculations with applied rates |
+| `021` | `020_reconcile_driver_wallets_for_completed_trips.sql` | Backfills and reconciles driver wallet balances and ledger transactions for completed trips |
+| `022` | `021_monthly_statements_creator_and_verification.sql` | Statement creator tracking (`created_by`) and dual-admin verification guard |
+| `023` | `022_invoices_statement_link.sql` | Direct relational foreign key linking invoices to monthly statements (`statement_id`) |
+| `024` | `023_add_order_source.sql` | Tracks order intake origin (`b2b_portal` vs `admin_manual`) |
+| `025` | `024_monthly_statements_published_metadata.sql` | Records statement publication timestamp (`published_at`) and releasing administrator (`published_by`) |
+| `026` | `025_add_statement_financial_breakdowns.sql` | Adds aggregated statement breakdowns (`total_driver_share`, `total_platform_share`) |
+| `027` | `026_align_statement_status_enum.sql` | Standardizes statement state machine: `draft` → `pending_verification` → `verified` → `published` |
+| `028` | `027_standardize_trip_closed_status.sql` | Standardizes terminal trip state to `closed` per PRD state machine |
+| `029` | `028_invoice_payment_submission.sql` | Corporate offline payment submission tracking (UTR number, payment receipt proof URL) |
+| `030` | `029_statement_and_invoice_reference_codes.sql` | Public human-friendly reference codes for statements (`STM-XXXXXX`) and invoices (`INV-XXXXXX`) |
+| `031` | `030_accurate_invoice_item_quantities.sql` | Aligns invoice line-item quantities and unit prices with actual statement trip totals |
+| `032` | `031_create_audit_logs_table.sql` | Immutable audit log table recording platform events, entity diffs, and admin actions |
+| `033` | `031_wallet_manual_adjustments_audit.sql` | Extends wallet transactions with admin manual adjustment audit tracking and provenance |
+| `034` | `032_enforce_company_split_constraint.sql` | Check constraint enforcing `driver_share_percent + platform_share_percent = 100` |
+| `035` | `033_trip_expenses_reimbursement.sql` | 1-click trip expense reimbursement status tracking and wallet transaction linking |
 
 ---
 

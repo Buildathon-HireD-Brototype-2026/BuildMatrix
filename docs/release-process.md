@@ -73,7 +73,7 @@ npm --prefix driver-app run test
 
 Before initiating deployment:
 
-- [ ] All 16 database migrations (`001` through `016`) execute sequentially on a fresh PostgreSQL instance without errors.
+- [ ] All 35 database migrations (`001` through `033`) execute sequentially on a fresh PostgreSQL instance without errors.
 - [ ] No hardcoded route strings exist in controllers (verified via canonical `*.routes.ts` constants).
 - [ ] Swagger API spec contains **0 untagged operations** and **0 missing summaries** at `/api/docs`.
 - [ ] No references to the out-of-scope `manager` role remain in the codebase.

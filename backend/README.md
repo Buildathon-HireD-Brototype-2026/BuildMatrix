@@ -81,8 +81,8 @@ backend/
 │   │
 │   ├── shared/                      # Cross-Cutting Infrastructure
 │   │   ├── constants/               # Standardized error codes & messages
-│   │   ├── database/                # Database pool, migrations (001-016), seeders
-│   │   │   ├── migrations/          # 16 incremental SQL migration scripts
+│   │   ├── database/                # Database pool, migrations (001-033), seeders
+│   │   │   ├── migrations/          # 35 incremental SQL migration scripts
 │   │   │   ├── seeders/             # Initial demo database seeder
 │   │   │   ├── migrate.ts           # Schema migration runner
 │   │   │   └── pool.ts              # pg Pool with built-in in-memory fallback
@@ -202,10 +202,10 @@ npm run db:seed
 | # | Migration File | Description |
 |---|---|---|
 | `001` | `001_initial_schema.sql` | Base schema: `users`, `companies`, `drivers`, `orders`, `trips`, `wallets`, `payroll` |
-| `002` | `002_driver_documents_upload_metadata.sql` | Document upload metadata and file path tracking |
+| `002` | `002_driver_documents_upload_metadata.sql` | Document upload metadata and file path tracking (`original_filename`, `stored_filename`, `file_size`) |
 | `003` | `003_be004_financial_schema.sql` | Financial ledger statements and settlement transactions |
-| `004` | `004_auth_strict_uniqueness_validation.sql` | Strict phone and email uniqueness constraints |
-| `005` | `004_review_feedback_schema_enhancements.sql`| Driver calendar, rejection notes, pre-trip selfie fields |
+| `004` | `004_auth_strict_uniqueness_validation.sql` | Strict phone (drivers) and email (admins/companies) uniqueness constraints |
+| `005` | `004_review_feedback_schema_enhancements.sql` | Driver calendar, rejection notes, pre-trip selfie fields |
 | `006` | `005_company_documents.sql` | Corporate registration and tax document storage |
 | `007` | `006_company_documents_constraints.sql` | Company document type uniqueness constraints |
 | `008` | `007_driver_kyc_onboarding_schema.sql` | Multi-step driver KYC dossier tracking |
@@ -218,6 +218,24 @@ npm run db:seed
 | `015` | `014_trip_driver_snapshot.sql` | Immutable driver credential snapshot at assignment time |
 | `016` | `015_public_reference_codes.sql` | Public alphanumeric identifiers (`ORD-1001`, `TRP-2001`) |
 | `017` | `016_trip_company_snapshot_and_shares.sql` | Immutable company snapshot, revenue split rights & auto-wallet payout |
+| `018` | `017_trip_closing_otp.sql` | Dynamic 6-digit trip closing OTP column on trips table for delivery verification |
+| `019` | `018_platform_shares_and_payroll_schema.sql` | Platform vs driver revenue split percentages and amounts in payroll schema |
+| `020` | `019_fix_historical_payroll_and_platform_shares.sql` | Repairs historical payroll records and aligns trip share calculations with applied rates |
+| `021` | `020_reconcile_driver_wallets_for_completed_trips.sql` | Backfills and reconciles driver wallet balances and ledger transactions for completed trips |
+| `022` | `021_monthly_statements_creator_and_verification.sql` | Statement creator tracking (`created_by`) and dual-admin verification guard |
+| `023` | `022_invoices_statement_link.sql` | Direct relational foreign key linking invoices to monthly statements (`statement_id`) |
+| `024` | `023_add_order_source.sql` | Tracks order intake origin (`b2b_portal` vs `admin_manual`) |
+| `025` | `024_monthly_statements_published_metadata.sql` | Records statement publication timestamp (`published_at`) and releasing administrator (`published_by`) |
+| `026` | `025_add_statement_financial_breakdowns.sql` | Adds aggregated statement breakdowns (`total_driver_share`, `total_platform_share`) |
+| `027` | `026_align_statement_status_enum.sql` | Standardizes statement state machine: `draft` → `pending_verification` → `verified` → `published` |
+| `028` | `027_standardize_trip_closed_status.sql` | Standardizes terminal trip state to `closed` per PRD state machine |
+| `029` | `028_invoice_payment_submission.sql` | Corporate offline payment submission tracking (UTR number, payment receipt proof URL) |
+| `030` | `029_statement_and_invoice_reference_codes.sql` | Public human-friendly reference codes for statements (`STM-XXXXXX`) and invoices (`INV-XXXXXX`) |
+| `031` | `030_accurate_invoice_item_quantities.sql` | Aligns invoice line-item quantities and unit prices with actual statement trip totals |
+| `032` | `031_create_audit_logs_table.sql` | Immutable audit log table recording platform events, entity diffs, and admin actions |
+| `033` | `031_wallet_manual_adjustments_audit.sql` | Extends wallet transactions with admin manual adjustment audit tracking and provenance |
+| `034` | `032_enforce_company_split_constraint.sql` | Check constraint enforcing `driver_share_percent + platform_share_percent = 100` |
+| `035` | `033_trip_expenses_reimbursement.sql` | 1-click trip expense reimbursement status tracking and wallet transaction linking |
 
 ---
 
