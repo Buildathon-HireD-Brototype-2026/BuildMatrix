@@ -211,12 +211,14 @@ Mounted under: `/api/v1/admin`
 }
 ```
 - **Response (`200 OK`)**:
+> **Headers**: `Set-Cookie: admin_refreshToken=eyJhbGci...; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`
 ```json
 {
   "success": true,
   "message": "Admin authenticated successfully",
   "data": {
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "user": {
       "id": 1,
       "email": "admin@hired.com",
@@ -249,10 +251,30 @@ Mounted under: `/api/v1/company`
 | `POST` | `/company/submit-review` | Partner | Submits company dossier for admin review; transitions to `under_review`. |
 
 #### `POST /company/login`
+- **Request Body**:
 ```json
 {
   "email": "ops@apexcargo.com",
   "password": "SecurePartnerPass123!"
+}
+```
+- **Response (`200 OK`)**:
+> **Headers**: `Set-Cookie: company_refreshToken=eyJhbGci...; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`
+```json
+{
+  "success": true,
+  "message": "Login successful",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+      "id": 5,
+      "email": "ops@apexcargo.com",
+      "name": "Apex Partner Account",
+      "role": "partner",
+      "company_id": 1
+    }
+  }
 }
 ```
 
@@ -318,10 +340,29 @@ Mounted under: `/api/v1/driver`
 ```
 
 #### `POST /driver/login`
+- **Request Body**:
 ```json
 {
   "phone": "9876543210",
   "password": "DriverSecretPassword123!"
+}
+```
+- **Response (`200 OK`)**:
+> **Headers**: `Set-Cookie: driver_refreshToken=eyJhbGci...; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`
+```json
+{
+  "success": true,
+  "message": "Login successful",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+      "id": 10,
+      "phone": "+91 9876543210",
+      "name": "Verified Driver 1",
+      "role": "driver"
+    }
+  }
 }
 ```
 
@@ -339,10 +380,25 @@ Mounted under: `/api/v1/driver`
 ### 4.4 Unified Token Refresh
 Mounted under: `/api/v1/admin/refresh`, `/api/v1/company/refresh`, `/api/v1/driver/refresh`
 
-Clients supply the refresh token via either an HTTP-Only `refreshToken` cookie or in the JSON body:
+Clients can supply the refresh token via either an HTTP-Only cookie (`admin_refreshToken`, `company_refreshToken`, `driver_refreshToken`) or directly in the JSON body:
+
+- **Request Body (Optional if cookie is present)**:
 ```json
 {
   "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+- **Response (`200 OK`)**:
+> **Headers**: Rotates the corresponding `HttpOnly` refresh cookie.
+```json
+{
+  "success": true,
+  "message": "Token refreshed successfully",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
 }
 ```
 
