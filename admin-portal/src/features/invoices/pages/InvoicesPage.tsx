@@ -12,6 +12,7 @@ import { StatementStatusBadge } from '../components/StatementStatusBadge';
 import { StatementDossierModal } from '../components/StatementDossierModal';
 import { ConsolidateStatementModal } from '../components/ConsolidateStatementModal';
 import { StatementPublishModal } from '../components/StatementPublishModal';
+import { useAuth } from '../../auth/hooks/useAuth';
 
 const MONTH_NAMES = [
   '',
@@ -31,6 +32,7 @@ const MONTH_NAMES = [
 
 export const InvoicesPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const {
     data: fetchedStatements,
     isLoading: loading,
@@ -428,6 +430,7 @@ export const InvoicesPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           {stmt.status === 'verified' && (
+                            Number(stmt.created_by) === Number(user?.id) ? (
                             <Button
                               variant="primary"
                               size="sm"
@@ -441,6 +444,22 @@ export const InvoicesPage: React.FC = () => {
                             >
                               Publish
                             </Button>
+                            ) : (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled
+                                className="opacity-60 cursor-not-allowed text-xs text-on-surface-variant bg-surface-variant/40"
+                                leftIcon={
+                                  <span className="material-symbols-outlined text-[14px]">
+                                    lock
+                                  </span>
+                                }
+                                title="Only the statement creator (Author) is authorized to publish verified statements to the client portal."
+                              >
+                                Awaiting Creator Release
+                              </Button>
+                            )
                           )}
                           <Button
                             variant={isPendingVerification ? 'primary' : 'secondary'}
@@ -481,6 +500,7 @@ export const InvoicesPage: React.FC = () => {
           isOpen={isConsolidateOpen}
           onClose={() => setIsConsolidateOpen(false)}
           onSuccess={handleConsolidateSuccess}
+          existingStatements={statements}
         />
       )}
 

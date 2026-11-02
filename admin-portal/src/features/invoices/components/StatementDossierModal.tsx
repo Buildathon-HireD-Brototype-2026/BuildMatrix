@@ -182,6 +182,7 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
   const secondVerification = approvedVerifications[1];
 
   const canVerify = Boolean(auditData?.can_verify);
+  const isCreator = auditData?.is_creator ?? (Boolean(details?.created_by && user?.id && Number(details.created_by) === Number(user.id)));
   const currentStep = auditData?.current_step || (approvedVerifications.length === 0 ? 'creator_signoff' : 'second_admin_verification');
 
   return (
@@ -711,9 +712,10 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                   size="md"
                   onClick={() => setIsPublishOpen(true)}
                   className="bg-teal-600 hover:bg-teal-700 text-white shrink-0 shadow-sm"
+                  disabled={!isCreator}
                   leftIcon={<span className="material-symbols-outlined text-[18px]">publish</span>}
                 >
-                  Publish Statement
+                  {isCreator ? 'Publish Statement' : 'Awaiting Creator Release'}
                 </Button>
               </div>
             ) : auditData?.is_rejected ? (
@@ -987,9 +989,10 @@ export const StatementDossierModal: React.FC<StatementDossierModalProps> = ({
                   size="sm"
                   onClick={() => setIsPublishOpen(true)}
                   className="bg-teal-600 hover:bg-teal-700 text-white shadow-sm"
+                  disabled={!isCreator}
                   leftIcon={<span className="material-symbols-outlined text-[16px]">publish</span>}
                 >
-                  Publish Statement
+                  {isCreator ? 'Publish Statement' : 'Awaiting Creator Release'}
                 </Button>
               )}
             </div>

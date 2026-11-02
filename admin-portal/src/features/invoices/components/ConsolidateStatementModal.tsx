@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { statementsApi } from '../services/statementsApi';
@@ -25,12 +25,14 @@ interface ConsolidateStatementModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (statement: MonthlyStatement) => void;
+  existingStatements?: MonthlyStatement[];
 }
 
 export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  existingStatements,
 }) => {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<number>(1);
@@ -39,6 +41,36 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
   const [year, setYear] = useState<number>(now.getFullYear());
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [statements, setStatements] = useState<MonthlyStatement[]>(existingStatements || []);
+
+  const LOCKED_STATUSES = ['pending_second_verification', 'verified', 'published', 'sent'];
+
+  useEffect(() => {
+    if (existingStatements && existingStatements.length > 0) {
+      setStatements(existingStatements);
+    } else if (isOpen) {
+      statementsApi
+        .getAllStatements()
+        .then((list) => {
+          if (list) setStatements(list);
+        })
+        .catch((err) => console.warn('Could not load statements for validation:', err));
+    }
+  }, [isOpen, existingStatements]);
+
+  const matchedStatement = useMemo(() => {
+    return statements.find(
+      (s) =>
+        Number(s.company_id) === Number(selectedCompanyId) &&
+        Number(s.month) === Number(month) &&
+        Number(s.year) === Number(year)
+    );
+  }, [statements, selectedCompanyId, month, year]);
+
+  const isPeriodLocked = useMemo(() => {
+    if (!matchedStatement) return false;
+    return LOCKED_STATUSES.includes(matchedStatement.status);
+  }, [matchedStatement]);
 
   useEffect(() => {
     if (isOpen) {
@@ -56,6 +88,10 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPeriodLocked) {
+      setError('Statement has already been verified or published and cannot be re-generated.');
+      return;
+    }
     try {
       setSubmitting(true);
       setError(null);
@@ -110,6 +146,7 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.email})
                 </option>
+
               ))
             ) : (
               <option value={1}>Apex Logistics Ltd (partner@apexlogistics.com)</option>
@@ -128,11 +165,26 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
               onChange={(e) => setMonth(Number(e.target.value))}
               className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-surface text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             >
-              {MONTHS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
+              {MONTHS.map((m) => {
+                const monthStmt = statements.find(
+                  (s) =>
+                    Number(s.company_id) === Number(selectedCompanyId) &&
+                    Number(s.year) === Number(year) &&
+                    Number(s.month) === Number(m.value)
+                );
+                const isLocked = Boolean(monthStmt && LOCKED_STATUSES.includes(monthStmt.status));
+                const statusLabel = monthStmt?.status?.replace(/_/g, ' ');
+                return (
+                  <option key={m.value} value={m.value} disabled={isLocked}>
+                    {m.label} {isLocked ? `(Locked - ${statusLabel})` : ''}
+                  </option>
+  
+                );
+              })}
+
+
+
+
             </select>
           </div>
 
@@ -150,6 +202,24 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
             />
           </div>
         </div>
+
+        {isPeriodLocked && (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+            <span className="material-symbols-outlined text-[20px] text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
+              lock
+            </span>
+            <div className="space-y-1">
+              <p className="font-bold">Billing Cycle Immutable & Locked</p>
+              <p className="opacity-90">
+                A statement for this company and billing cycle ({MONTHS.find((m) => m.value === month)?.label} {year}) has already been{' '}
+                <strong className="underline uppercase tracking-wider">{matchedStatement?.status?.replace(/_/g, ' ')}</strong>.
+              </p>
+              <p className="text-[11px] opacity-80">
+                Statements that have completed verification or publication are immutable and cannot be re-generated. Please select an unverified period or revision state.
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="p-3 rounded-xl bg-surface-variant/40 border border-border text-xs text-on-surface-variant flex items-start gap-2.5">
           <span className="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">
@@ -169,9 +239,11 @@ export const ConsolidateStatementModal: React.FC<ConsolidateStatementModalProps>
             variant="primary"
             size="md"
             isLoading={submitting}
+            disabled={isPeriodLocked || submitting}
             leftIcon={<span className="material-symbols-outlined text-[18px]">play_arrow</span>}
+            title={isPeriodLocked ? 'Statement has already been verified or published and cannot be re-generated.' : 'Generate Statement'}
           >
-            Generate Statement
+            {isPeriodLocked ? 'Billing Cycle Locked' : 'Generate Statement'}
           </Button>
         </div>
       </form>

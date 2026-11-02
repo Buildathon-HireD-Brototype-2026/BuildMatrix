@@ -1,6 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 
+export function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export interface StatementPublishedEmailPayload {
   statementId: number;
   statementNumber?: string;
@@ -110,10 +120,10 @@ export class MailService {
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
         <h2 style="color: #1a365d;">HireD Password Reset Request</h2>
-        <p>Hello <strong>${nameStr}</strong>,</p>
+        <p>Hello <strong>${escapeHtml(nameStr)}</strong>,</p>
         <p>You recently requested to reset your password for your HireD Company account. Use the OTP code below to complete your password reset:</p>
         <div style="background-color: #f7fafc; padding: 15px; border-radius: 6px; text-align: center; margin: 20px 0;">
-          <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #2b6cb0;">${otpCode}</span>
+          <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #2b6cb0;">${escapeHtml(otpCode)}</span>
         </div>
         <p>This code is valid for <strong>10 minutes</strong>. Do not share this OTP code with anyone.</p>
         <hr style="border: 0; border-top: 1px solid #e0e0e0; margin: 20px 0;" />
@@ -186,15 +196,15 @@ export class MailService {
     const htmlContent = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
         <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
-          <h2 style="color: #e53e3e; margin: 0; font-size: 20px;">Order #${details.orderId} Declined</h2>
+          <h2 style="color: #e53e3e; margin: 0; font-size: 20px;">Order #${escapeHtml(details.orderId)} Declined</h2>
           <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">HireD Freight Dispatch Notification</p>
         </div>
 
         <p style="font-size: 15px; line-height: 1.5; color: #4a5568;">
-          Hello <strong>${nameStr}</strong>,
+          Hello <strong>${escapeHtml(nameStr)}</strong>,
         </p>
         <p style="font-size: 14px; line-height: 1.5; color: #4a5568;">
-          We regret to inform you that freight order <strong>#${details.orderId}</strong> placed by <strong>${details.companyName}</strong> could not be accepted by our dispatch team.
+          We regret to inform you that freight order <strong>#${escapeHtml(details.orderId)}</strong> placed by <strong>${escapeHtml(details.companyName)}</strong> could not be accepted by our dispatch team.
         </p>
 
         <div style="background-color: #fff5f5; border-left: 4px solid #e53e3e; padding: 14px 18px; border-radius: 6px; margin: 20px 0;">
@@ -202,7 +212,7 @@ export class MailService {
             Reason for Rejection
           </div>
           <div style="font-size: 14px; color: #742a2a; font-weight: 600;">
-            ${details.rejectionReason}
+            ${escapeHtml(details.rejectionReason)}
           </div>
         </div>
 
@@ -213,25 +223,25 @@ export class MailService {
           <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <tr>
               <td style="padding: 6px 0; color: #718096; width: 35%;">Order ID</td>
-              <td style="padding: 6px 0; color: #1a202c; font-weight: 600;">#${details.orderId}</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 600;">#${escapeHtml(details.orderId)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #718096;">Pickup</td>
-              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.pickupLocation}</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${escapeHtml(details.pickupLocation)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #718096;">Drop-off</td>
-              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.dropLocation}</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${escapeHtml(details.dropLocation)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #718096;">Requested Schedule</td>
-              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.requestedDate} at ${details.requestedTime}</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${escapeHtml(formattedDate)} at ${escapeHtml(details.requestedTime)}</td>
             </tr>
             ${
               details.vehicleType
                 ? `<tr>
                     <td style="padding: 6px 0; color: #718096;">Vehicle Type</td>
-                    <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${details.vehicleType}</td>
+                    <td style="padding: 6px 0; color: #1a202c; font-weight: 500;">${escapeHtml(details.vehicleType)}</td>
                   </tr>`
                 : ''
             }
@@ -306,13 +316,13 @@ export class MailService {
     const htmlContent = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1a202c;">
         <div style="margin-bottom: 20px; border-bottom: 1px solid #edf2f7; padding-bottom: 16px;">
-          <h2 style="color: #2b6cb0; margin: 0; font-size: 20px;">Order #${details.orderId} Accepted</h2>
-          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">Trip #${details.tripId} Dispatched</p>
+          <h2 style="color: #2b6cb0; margin: 0; font-size: 20px;">Order #${escapeHtml(details.orderId)} Accepted</h2>
+          <p style="margin: 4px 0 0 0; font-size: 13px; color: #718096;">Trip #${escapeHtml(details.tripId)} Dispatched</p>
         </div>
 
-        <p style="font-size: 15px; color: #4a5568;">Hello <strong>${nameStr}</strong>,</p>
+        <p style="font-size: 15px; color: #4a5568;">Hello <strong>${escapeHtml(nameStr)}</strong>,</p>
         <p style="font-size: 14px; color: #4a5568;">
-          Your freight order placed by <strong>${details.companyName}</strong> has been accepted and dispatched as <strong>Trip #${details.tripId}</strong>.
+          Your freight order placed by <strong>${escapeHtml(details.companyName)}</strong> has been accepted and dispatched as <strong>Trip #${escapeHtml(details.tripId)}</strong>.
         </p>
 
         <div style="background-color: #ebf8ff; border-left: 4px solid #3182ce; padding: 14px 18px; border-radius: 6px; margin: 20px 0;">
@@ -324,19 +334,19 @@ export class MailService {
           <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <tr>
               <td style="padding: 6px 0; color: #718096; width: 35%;">Order / Trip</td>
-              <td style="padding: 6px 0; color: #1a202c; font-weight: 600;">Order #${details.orderId} → Trip #${details.tripId}</td>
+              <td style="padding: 6px 0; color: #1a202c; font-weight: 600;">Order #${escapeHtml(details.orderId)} → Trip #${escapeHtml(details.tripId)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #718096;">Pickup</td>
-              <td style="padding: 6px 0; color: #1a202c;">${details.pickupLocation}</td>
+              <td style="padding: 6px 0; color: #1a202c;">${escapeHtml(details.pickupLocation)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #718096;">Drop-off</td>
-              <td style="padding: 6px 0; color: #1a202c;">${details.dropLocation}</td>
+              <td style="padding: 6px 0; color: #1a202c;">${escapeHtml(details.dropLocation)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #718096;">Schedule</td>
-              <td style="padding: 6px 0; color: #1a202c;">${details.requestedDate} at ${details.requestedTime}</td>
+              <td style="padding: 6px 0; color: #1a202c;">${escapeHtml(formattedDate)} at ${escapeHtml(details.requestedTime)}</td>
             </tr>
           </table>
         </div>
@@ -447,25 +457,25 @@ export class MailService {
         </div>
 
         <p style="font-size: 15px; line-height: 1.5; color: #4a5568;">
-          Hello <strong>${nameStr}</strong>,
+          Hello <strong>${escapeHtml(nameStr)}</strong>,
         </p>
         <p style="font-size: 14px; line-height: 1.6; color: #4a5568;">
-          Your monthly statement <strong>${refCode}</strong> for <strong>${details.companyName}</strong> (${periodStr}) was rejected during peer verification by <strong>${details.rejectedByName}</strong>.
+          Your monthly statement <strong>${escapeHtml(refCode)}</strong> for <strong>${escapeHtml(details.companyName)}</strong> (${escapeHtml(periodStr)}) was rejected during peer verification by <strong>${escapeHtml(details.rejectedByName)}</strong>.
         </p>
 
         <div style="background-color: #fff5f5; border-left: 4px solid #e53e3e; padding: 14px 16px; margin: 20px 0; border-radius: 0 8px 8px 0;">
           <div style="font-size: 12px; font-weight: bold; color: #c53030; text-transform: uppercase; margin-bottom: 4px;">Rejection Reason</div>
-          <div style="font-size: 14px; color: #2d3748; line-height: 1.5;">${details.rejectionReason}</div>
+          <div style="font-size: 14px; color: #2d3748; line-height: 1.5;">${escapeHtml(details.rejectionReason)}</div>
         </div>
 
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;">
           <tr>
             <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Company</td>
-            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${details.companyName}</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${escapeHtml(details.companyName)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Billing Period</td>
-            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${periodStr}</td>
+            <td style="padding: 8px 0; font-weight: 600; text-align: right; border-bottom: 1px solid #edf2f7;">${escapeHtml(periodStr)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #718096; border-bottom: 1px solid #edf2f7;">Net Amount</td>
@@ -570,25 +580,25 @@ export class MailService {
         </div>
 
         <p style="font-size: 15px; line-height: 1.5; color: #334155;">
-          Dear <strong>${nameStr}</strong>,
+          Dear <strong>${escapeHtml(nameStr)}</strong>,
         </p>
         <p style="font-size: 14px; line-height: 1.6; color: #334155;">
-          Your verified monthly billing statement for <strong>${periodStr}</strong> has been finalized and published.
+          Your verified monthly billing statement for <strong>${escapeHtml(periodStr)}</strong> has been finalized and published.
         </p>
 
         <div style="background-color: #f8fafc; border-radius: 8px; padding: 16px; margin: 20px 0; border: 1px solid #e2e8f0;">
           <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Statement Reference:</td>
-              <td style="font-weight: bold; text-align: right; color: #1e293b;">${refCode}</td>
+              <td style="font-weight: bold; text-align: right; color: #1e293b;">${escapeHtml(refCode)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Billing Period:</td>
-              <td style="font-weight: 500; text-align: right; color: #1e293b;">${periodStr}</td>
+              <td style="font-weight: 500; text-align: right; color: #1e293b;">${escapeHtml(periodStr)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Total Fulfilled Trips:</td>
-              <td style="font-weight: bold; text-align: right; color: #1e293b;">${payload.totalTrips}</td>
+              <td style="font-weight: bold; text-align: right; color: #1e293b;">${escapeHtml(payload.totalTrips)}</td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Freight Gross:</td>
@@ -606,7 +616,7 @@ export class MailService {
         </div>
 
         <p style="font-size: 13px; color: #334155; line-height: 1.6;">
-          You can download your itemized trip statements and tax invoices directly from the <a href="${portalUrl}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">B2B Partner Portal</a>.
+          You can download your itemized trip statements and tax invoices directly from the <a href="${escapeHtml(portalUrl)}" style="color: #4f46e5; text-decoration: underline; font-weight: 600;">B2B Partner Portal</a>.
         </p>
 
         <div style="background-color: #f1f5f9; border-left: 3px solid #64748b; padding: 10px 14px; border-radius: 4px; margin: 18px 0;">

@@ -132,7 +132,21 @@ export const manualOrderSchema = z
       .optional()
       .default(1),
     contact_person: z.string().trim().max(255, 'Use 255 characters or fewer.').optional().default(''),
-    contact_phone: z.string().trim().max(20, 'Use 20 characters or fewer.').optional().default(''),
+    contact_phone: z
+      .string()
+      .trim()
+      .max(20, 'Use 20 characters or fewer.')
+      .refine(
+        (val) => {
+          if (!val) return true;
+          const clean = val.replace(/\D/g, '');
+          const digits = clean.startsWith('91') && clean.length > 10 ? clean.slice(2, 12) : clean;
+          return digits.length === 10 && /^[6-9]/.test(digits);
+        },
+        'Please enter a valid 10-digit contact mobile number.'
+      )
+      .optional()
+      .default(''),
     notes: z.string().trim().max(1000, 'Use 1000 characters or fewer for notes.').optional().default(''),
     estimated_amount: z
       .union([

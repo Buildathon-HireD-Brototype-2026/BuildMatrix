@@ -1,4 +1,5 @@
 import { InvoicesRepository } from './invoices.repository';
+import { BadRequestException } from '@nestjs/common';
 import { pool } from '../../../shared/database/pool';
 
 jest.mock('../../../shared/database/pool', () => ({
@@ -162,6 +163,21 @@ describe('InvoicesRepository - Financial Breakdowns on Monthly Statements (Issue
       const statement = await repository.consolidateStatement(1, 10, 2026, 1);
       expect(statement.total_driver_share).toBe(8000.00);
       expect(statement.total_platform_share).toBe(2000.00);
+    });
+
+    it('throws BadRequestException when attempting to re-consolidate a verified or published statement', async () => {
+      mockClient.query.mockImplementation(async (sql: string) => {
+        if (sql.includes('SELECT t.id, t.trip_number, t.trip_amount')) {
+          return { rows: [] };
+        }
+        if (sql.includes('SELECT * FROM monthly_statements WHERE company_id = $1')) {
+          return { rows: [{ id: 99, status: 'verified' }] };
+        }
+        return { rows: [] };
+      });
+
+      await expect(repository.consolidateStatement(1, 10, 2026, 1)).rejects.toThrow(BadRequestException);
+      expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
     });
   });
 

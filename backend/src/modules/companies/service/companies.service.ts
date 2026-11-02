@@ -59,7 +59,7 @@ export class CompaniesService {
     return company;
   }
 
-  async createCompany(dto: CreateCompanyDto): Promise<Company> {
+  async createCompany(dto: CreateCompanyDto, adminUserId?: number): Promise<Company> {
     const normalizedEmail = dto.email.trim().toLowerCase();
     const existingCompany = await this.companiesRepository.findByEmail(normalizedEmail);
     if (existingCompany) {
@@ -114,6 +114,31 @@ export class CompaniesService {
         password_hash: passwordHash,
       });
       this.logger.log(`[Company] Created partner user account for ${normalizedEmail} (Company ID: ${company.id})`);
+    }
+
+    if (this.auditService) {
+      await this.auditService.log({
+        userId: adminUserId ? Number(adminUserId) : null,
+        action: 'COMPANY_CREATED',
+        entityType: 'company',
+        entityId: Number(company.id),
+        previousValue: null,
+        newValue: {
+          name: company.name,
+          email: company.email,
+          status: company.status,
+          contact_name: company.contact_name,
+          phone: company.phone,
+          address: company.address,
+          driver_share_percent: company.driver_share_percent,
+          company_share_percent: company.company_share_percent,
+          platform_share_percent: company.platform_share_percent,
+        },
+        metadata: {
+          company_name: company.name,
+          contact_name: company.contact_name,
+        },
+      });
     }
 
     return company;
@@ -251,6 +276,38 @@ export class CompaniesService {
           newValue: { status: dto.status },
           metadata: {
             company_name: updated.name,
+          },
+        });
+      }
+    }
+
+    // General company details audit logging
+    if (this.auditService) {
+      const prevVals: Record<string, any> = {};
+      const newVals: Record<string, any> = {};
+      const metadataFields: string[] = ['name', 'contact_name', 'email', 'phone', 'address'];
+
+      for (const field of metadataFields) {
+        if (
+          (dto as any)[field] !== undefined &&
+          (existing as any)[field] !== (updated as any)[field]
+        ) {
+          prevVals[field] = (existing as any)[field];
+          newVals[field] = (updated as any)[field];
+        }
+      }
+
+      if (Object.keys(newVals).length > 0) {
+        await this.auditService.log({
+          userId: adminUserId ? Number(adminUserId) : null,
+          action: 'COMPANY_UPDATED',
+          entityType: 'company',
+          entityId: Number(id),
+          previousValue: prevVals,
+          newValue: newVals,
+          metadata: {
+            company_name: updated.name,
+            updated_fields: Object.keys(newVals),
           },
         });
       }
