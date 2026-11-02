@@ -5,6 +5,7 @@
   "entryFile": "main",
   "compilerOptions": {
     "deleteOutDir": false,
-    "assets": ["**/*.sql"]
+    "assets": ["**/*.sql"],
+    "plugins": ["@nestjs/swagger"]
   }
 }

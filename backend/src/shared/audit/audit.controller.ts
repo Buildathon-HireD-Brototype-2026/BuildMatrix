@@ -13,13 +13,14 @@ import { Roles } from '../decorators/roles.decorator';
 import { ResponseUtil } from '../utils/response.util';
 import { MESSAGES } from '../constants/messages';
 import { AuditService } from './audit.service';
+import { AUDIT_ROUTES } from './routes/audit.routes';
 import { QueryAuditLogsDto } from './audit.dto';
 
 @ApiTags('Audit Logs')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')
-@Controller(['admin/audit-logs', 'audit-logs'])
+@Controller([AUDIT_ROUTES.ROOT, AUDIT_ROUTES.ROOT_ALIAS])
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
@@ -34,7 +35,7 @@ export class AuditController {
     return ResponseUtil.success(data, MESSAGES.SUCCESS.DATA_RETRIEVED);
   }
 
-  @Get(':entityType/:entityId')
+  @Get(AUDIT_ROUTES.BY_ENTITY)
   @ApiOperation({
     summary: 'Retrieve audit logs for a specific entity',
     description: 'Returns chronological history of changes for a specific company, trip, statement, invoice, or driver.',

@@ -44,6 +44,7 @@ async function seed() {
     const existingAdmin2 = await pool.query(
       `SELECT id FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM('admin2@hired.com')) AND role = 'admin'`
     );
+    
     if (existingAdmin2.rows.length === 0) {
       await pool.query(
         `INSERT INTO users (name, email, phone, password_hash, role, status)
@@ -179,6 +180,18 @@ async function seed() {
         }
       }
     }
+
+    // 6. Seed / ensure system settings (Strict mode OFF / OTP bypass enabled with demo OTP 123456)
+    await pool.query(
+      `INSERT INTO system_settings (key, value, description)
+       VALUES 
+         ('driver_signup_otp_verification_enabled', 'false', 'Require OTP verification for driver mobile signup. When disabled, strict mode is off and demo/test OTP is enabled.'),
+         ('driver_signup_demo_otp', '123456', 'Configured demonstration/bypass OTP code when verification is disabled'),
+         ('company_otp_verification_enabled', 'false', 'Require OTP verification for company forgot and reset password flow. When disabled, strict mode is off and demo/test OTP is enabled.'),
+         ('company_demo_otp', '123456', 'Configured demonstration/bypass OTP code for company password reset when verification is disabled')
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
+    );
+    console.log('✅ Configured system settings: Strict OTP mode disabled (Bypass active with OTP 123456)');
 
     console.log('✅ Database Seeding Completed Successfully!');
   } catch (error) {

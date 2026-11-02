@@ -97,7 +97,7 @@ cp driver-app/.env.example driver-app/.env
 
 Review `backend/.env` to confirm your database connection string:
 ```env
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/hired_db
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db
 ```
 
 ### Option B: Centralized Secrets via Infisical
@@ -119,39 +119,35 @@ If your team uses Infisical:
 
 ---
 
-## 4. Database Migrations & Initial Seeding
+## 4. Database Schema & Startup Auto-Migration
 
-Before starting the backend, apply all 16 schema migrations and populate initial demo data:
+> [!NOTE]
+> **Auto-Migration on Boot — No Manual Seeding Required**:
+> You do **not** need to manually execute migrations or seed data. Starting the backend via:
+> ```bash
+> cd backend
+> npm run dev:infisical
+> ```
+> automatically executes all pending database migrations on startup (`await runMigration()` in `src/main.ts`).
+> Database seeding (`npm run db:seed`) is **not needed** because the database already contains all required initial data.
 
-### Standard Local Mode:
+<details>
+<summary>Manual Utilities (Optional / Clean DB Setup Only)</summary>
+
+If you are initializing a brand-new, completely empty database from scratch:
 
 ```bash
 cd backend
 
-# Execute all schema migrations (001 - 016)
+# Execute all schema migrations manually
 npm run db:migrate
 
-# Populate initial seed data (admin verifiers, demo B2B company, active drivers, wallet)
+# Seed demo development data (only if starting with empty DB)
 npm run db:seed
 
 cd ..
 ```
-
-### Infisical Mode:
-
-```bash
-cd backend
-
-# Windows PowerShell:
-cmd /c "infisical.cmd run --env=dev -- npm run db:migrate"
-cmd /c "infisical.cmd run --env=dev -- npm run db:seed"
-
-# Linux / macOS:
-infisical run --env=dev -- npm run db:migrate
-infisical run --env=dev -- npm run db:seed
-
-cd ..
-```
+</details>
 
 ---
 
@@ -212,8 +208,13 @@ Verify your setup by checking these core endpoints:
    ```json
    {
      "success": true,
-     "message": "Operation completed successfully",
-     "data": { "status": "ok", "uptime": 12.34, "timestamp": "..." }
+     "message": "HireD API is running",
+     "data": {
+       "status": "ok",
+       "uptime": 3387.12,
+       "timestamp": "2026-10-31T07:18:18.666Z",
+       "environment": "development"
+     }
    }
    ```
 2. **Interactive Swagger Explorer**:

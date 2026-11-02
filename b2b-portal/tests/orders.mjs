@@ -55,7 +55,7 @@ try {
   ]) assert.equal(orderSchema.safeParse({ ...values, ...invalid }).success, false, JSON.stringify(invalid));
   for (const [field, limit] of [
     ['pickup_location', 500], ['drop_location', 500], ['contact_person', 255],
-    ['contact_phone', 20], ['receiver_phone', 20], ['notes', 1000],
+    ['contact_phone', 20], ['notes', 1000],
   ]) {
     assert.equal(orderSchema.safeParse({ ...values, [field]: 'x'.repeat(limit) }).success, true, `${field} accepts its backend maximum`);
     assert.equal(orderSchema.safeParse({ ...values, [field]: 'x'.repeat(limit + 1) }).success, false, `${field} rejects values beyond its backend maximum`);
@@ -63,11 +63,11 @@ try {
   assert.deepEqual(toOrderRequest({ ...values, passenger_count: '  ', notes: '  ', contact_phone: '  ' }), expectedBody);
   const optionalValues = {
     ...values, vehicle_type: 'truck', passenger_count: ' 3 ', contact_person: '  Priya Sharma  ',
-    contact_phone: ' 9876543210 ', receiver_phone: ' 9876543211 ', notes: ' Call before arrival. ',
+    contact_phone: ' 9876543210 ', notes: ' Call before arrival. ',
   };
   const optionalBody = {
     ...expectedBody, vehicle_type: 'truck', passenger_count: 3, contact_person: 'Priya Sharma',
-    contact_phone: '9876543210', receiver_phone: '9876543211', notes: 'Call before arrival.',
+    contact_phone: '9876543210', notes: 'Call before arrival.',
   };
   assert.deepEqual(toOrderRequest(optionalValues), optionalBody);
   assert.deepEqual(toOrderRequest({ ...values, company_id: 999, id: 999, status: 'accepted', estimated_amount: 0 }), expectedBody, 'Only company-create fields can enter the request');

@@ -119,7 +119,6 @@ export class OrdersService {
       estimated_distance_km: dto.estimated_distance_km,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
-      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
       source: dto.source || 'admin',
     });
@@ -376,7 +375,6 @@ export class OrdersService {
       passenger_count: dto.passenger_count,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
-      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
       estimated_distance_km: dto.estimated_distance_km,
       estimated_duration_minutes: dto.estimated_duration_minutes,
@@ -490,7 +488,6 @@ export class OrdersService {
       passenger_count: dto.passenger_count,
       contact_person: dto.contact_person,
       contact_phone: dto.contact_phone,
-      receiver_phone: dto.receiver_phone,
       notes: dto.notes,
       estimated_distance_km: dto.estimated_distance_km,
       estimated_duration_minutes: dto.estimated_duration_minutes,

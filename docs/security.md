@@ -34,7 +34,10 @@ User passwords across all platform roles (`admin`, `partner`, `driver`) are hash
 
 ### 1.2 Dual-Token Architecture & In-Memory Storage
 - **Access Tokens**: Short-lived (15 minutes), signed with `JWT_ACCESS_SECRET`. Encodes user claims: `sub` (user ID), `role`, `company_id`, and `driver_id`. Verified statelessly on every HTTP request via `JwtAuthGuard`. Access tokens are stored purely in client runtime memory (Zustand memory store on web portals, encrypted `Expo SecureStore` on driver mobile app) rather than vulnerable browser `localStorage`.
-- **Refresh Tokens**: Long-lived (7 days), signed with `JWT_REFRESH_SECRET`. Transmitted in secure web clients via `SameSite=Strict; Secure; HttpOnly` browser cookies with automatic rotation.
+- **Refresh Tokens (Dual-Mode Delivery & Rotation)**:
+  - **Web Browsers (Admin & B2B Company Portals)**: Handled automatically via `HttpOnly`, `SameSite=Lax`, `Secure` (production) browser cookies (`admin_refreshToken`, `company_refreshToken`). Web browsers send token refresh requests (`POST /api/v1/admin/refresh` or `POST /api/v1/company/refresh`) without a body; the backend reads the refresh token from the cookie automatically. This eliminates JavaScript exposure and ensures complete immunity to XSS exfiltration.
+  - **Mobile Native Applications (Driver App on iOS / Android)**: React Native and Expo native mobile runtimes do not rely on browser cookie jars. The backend returns the `refreshToken` in the JSON response payload (`data.refreshToken`) during login. The driver app securely persists it in encrypted device storage (`expo-secure-store` / `AsyncStorage`) and supplies it directly in the JSON body (`{ "refreshToken": "..." }`) when invoking `POST /api/v1/driver/refresh`.
+  - **Driver Web Mode**: When running the Driver app in web browser mode (`npm run web`), the backend also issues the `driver_refreshToken` `HttpOnly` cookie, enabling automatic cookie-based rotation in addition to the JSON payload.
 
 ### 1.3 Anti-Replay Refresh Token Hashing
 When a refresh token is issued, its cryptographic **SHA-256 hash** is persisted to the `refresh_tokens` database table. On token refresh:

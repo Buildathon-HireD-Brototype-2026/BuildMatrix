@@ -18,6 +18,7 @@ import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { ResponseUtil } from '../../../shared/utils/response.util';
 import { MESSAGES } from '../../../shared/constants/messages';
+import { SETTINGS_ROUTES } from '../routes/settings.routes';
 import {
   UpdateAuthSettingsDto,
   UpdateSmsGatewaySettingsDto,
@@ -36,7 +37,7 @@ export class SettingsController {
    * Public endpoint for driver app to get current signup OTP configuration
    * GET /api/v1/driver/auth-settings
    */
-  @Get('driver/auth-settings')
+  @Get(SETTINGS_ROUTES.DRIVER_AUTH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get driver signup authentication settings (GET /api/v1/driver/auth-settings)' })
   async getDriverAuthSettings() {
@@ -48,7 +49,7 @@ export class SettingsController {
    * Public endpoint for company portal to get current forgot/reset password OTP configuration
    * GET /api/v1/company/auth-settings
    */
-  @Get('company/auth-settings')
+  @Get(SETTINGS_ROUTES.COMPANY_AUTH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get company authentication settings (GET /api/v1/company/auth-settings)' })
   async getCompanyAuthSettings() {
@@ -60,7 +61,7 @@ export class SettingsController {
    * Public endpoint to get platform auth mode (strict vs bypass)
    * GET /api/v1/public/auth-settings
    */
-  @Get('public/auth-settings')
+  @Get(SETTINGS_ROUTES.PUBLIC_AUTH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get public platform auth mode settings (strict vs bypass)' })
   async getPublicAuthSettings() {
@@ -84,7 +85,7 @@ export class SettingsController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  @Get('admin/settings')
+  @Get(SETTINGS_ROUTES.ADMIN_SETTINGS)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin get all platform settings (GET /api/v1/admin/settings)' })
   async getAdminSettings() {
@@ -114,7 +115,7 @@ export class SettingsController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  @Patch('admin/settings/driver-auth')
+  @Patch(SETTINGS_ROUTES.ADMIN_DRIVER_AUTH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin update driver signup OTP settings (PATCH /api/v1/admin/settings/driver-auth)' })
   async updateDriverAuthSettings(@Body() dto: UpdateAuthSettingsDto) {
@@ -140,7 +141,7 @@ export class SettingsController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  @Patch('admin/settings/company-auth')
+  @Patch(SETTINGS_ROUTES.ADMIN_COMPANY_AUTH)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin update company auth OTP settings (PATCH /api/v1/admin/settings/company-auth)' })
   async updateCompanyAuthSettings(@Body() dto: UpdateAuthSettingsDto) {
@@ -166,7 +167,7 @@ export class SettingsController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  @Get('admin/settings/sms-gateway')
+  @Get(SETTINGS_ROUTES.ADMIN_SMS_GATEWAY)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin get SMS gateway settings (GET /api/v1/admin/settings/sms-gateway)' })
   async getSmsGatewaySettings() {
@@ -181,7 +182,7 @@ export class SettingsController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  @Patch('admin/settings/sms-gateway')
+  @Patch(SETTINGS_ROUTES.ADMIN_SMS_GATEWAY)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin update SMS gateway settings (PATCH /api/v1/admin/settings/sms-gateway)' })
   async updateSmsGatewaySettings(@Req() req: any, @Body() dto: UpdateSmsGatewaySettingsDto) {
@@ -196,7 +197,7 @@ export class SettingsController {
   @ApiBearerAuth('JWT-auth')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
-  @Post('admin/settings/sms-gateway/test')
+  @Post(SETTINGS_ROUTES.ADMIN_SMS_TEST)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin send test SMS via configured gateway (POST /api/v1/admin/settings/sms-gateway/test)' })
   async testSmsGateway(@Body() dto: TestSmsDispatchDto) {

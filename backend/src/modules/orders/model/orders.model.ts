@@ -16,7 +16,6 @@ export interface Order {
   estimated_distance_km?: number;
   contact_person?: string;
   contact_phone?: string;
-  receiver_phone?: string;
   notes?: string | null;
   status: 'received' | 'accepted' | 'rejected' | 'cancelled';
   source: OrderSource;

@@ -153,7 +153,7 @@ export class DriversController {
     return { message: MESSAGES.SUCCESS.DATA_RETRIEVED, data };
   }
 
-  @Get([DRIVERS_ROUTES.ROSTER, 'admin/roster'])
+  @Get(DRIVERS_ROUTES.ROSTER)
   @Roles('admin')
   @ApiOperation({ summary: 'Get daily driver availability roster (admin)' })
   @ApiQuery({ name: 'date',     required: false, description: 'Target date (YYYY-MM-DD)', example: '2026-10-15' })
@@ -617,6 +617,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_PERSONAL)
+  @ApiOperation({ summary: 'KYC Step 1 — Update personal details' })
   async updateKycPersonal(@Req() req: Request, @Body() dto: KycStepPersonalDto) {
     return this.saveKycPersonal(req, dto);
   }
@@ -636,6 +637,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_SELFIE)
+  @ApiOperation({ summary: 'KYC Step 2 — Update profile selfie' })
   async updateKycSelfie(@Req() req: Request, @Body() dto: KycStepSelfieDto) {
     return this.saveKycSelfie(req, dto);
   }
@@ -664,6 +666,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_DOCUMENT)
+  @ApiOperation({ summary: 'KYC Step 3 — Update core document' })
   async updateKycDocument(
     @Req() req: Request,
     @Param('type') type: string,
@@ -687,6 +690,7 @@ export class DriversController {
   }
 
   @Put(DRIVERS_ROUTES.KYC_STEP_NOMINEE)
+  @ApiOperation({ summary: 'KYC Step 4 — Update nominee & emergency contact' })
   async updateKycNominee(@Req() req: Request, @Body() dto: KycStepNomineeDto) {
     return this.saveKycNominee(req, dto);
   }
@@ -727,7 +731,7 @@ export class DriversController {
   // ==========================================
 
 
-  @Get([DRIVERS_ROUTES.ADMIN_DRIVER_CALENDAR, 'admin/:id/calendar'])
+  @Get(DRIVERS_ROUTES.ADMIN_DRIVER_CALENDAR)
   @Roles('admin')
   @ApiOperation({ summary: 'Get monthly calendar of shifts and trips for an individual driver (admin)' })
   @ApiParam({ name: 'id', description: 'Driver ID', example: 11 })

@@ -124,11 +124,32 @@ cp .env.example .env
 npm install
 ```
 
-### 2. Choose Your Execution Target
+### 2. Infisical Secrets Setup (Recommended)
+
+The Driver App is mapped to Infisical via `.infisical.json` and `.infisical.yaml` using the `--env=front` scope.
+
+1. **Install Infisical CLI** (if not already installed):
+   - **Windows**: `winget install Infisical.Infisical` or `npm install -g @infisical/cli`
+   - **macOS**: `brew install infisical/get-cli/infisical`
+   - **Linux**: `curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash && sudo apt-get install -y infisical`
+2. **Authenticate with Vault**:
+   ```bash
+   infisical login
+   ```
+3. **Pull Local `.env` (Optional / Offline)**:
+   ```bash
+   npm run pull:env
+   ```
+
+### 3. Choose Your Execution Target
 
 #### Option A: Web Browser (Fastest for Development)
 Runs the application as a responsive Progressive Web App in your browser:
 ```bash
+# Recommended with Infisical secrets injection:
+npm run web:infisical
+
+# Standalone mode with local .env file:
 npm run web
 ```
 Open your browser at: **[http://localhost:8081](http://localhost:8081)**.
@@ -136,6 +157,10 @@ Open your browser at: **[http://localhost:8081](http://localhost:8081)**.
 #### Option B: Expo Go on Mobile (iOS / Android)
 Starts Metro Bundler and outputs a QR code:
 ```bash
+# Recommended with Infisical secrets injection:
+npm run start:infisical
+
+# Standalone mode with local .env file:
 npm run start
 ```
 - **Android**: Open the **Expo Go** app and scan the terminal QR code.
@@ -182,6 +207,11 @@ npx tsc --noEmit
 4. **Completion**: Driver arrives at delivery destination and requests the 6-digit closing OTP from the client receiver.
 5. **Wallet Credit**: Driver submits the OTP and final closure photo. The backend verifies the code, closes the trip, and automatically credits the driver's wallet with their designated share (`driver_share_amount`).
 
+### 4. Mobile Token Refresh Architecture
+- **JSON Body Supply**: Unlike web browsers that rely on cookies, native mobile apps store the rotatable `refreshToken` directly in encrypted storage (`expo-secure-store` / `storage.ts`) from the login JSON response (`data.refreshToken`).
+- **Automatic Background Rotation**: When the 15-minute access token expires, `token.service.ts` supplies the token directly in the JSON body (`POST /api/v1/driver/refresh` with `{ "refreshToken": "..." }`), receives rotated tokens, and securely persists the new refresh token.
+- **Web Browser Fallback**: When running in Web Browser Mode (`npm run web`), the app also benefits from the backend's `driver_refreshToken` `HttpOnly` cookie for automatic cookie-based rotation.
+
 ---
 
 ## 9. Mobile Device Networking & Troubleshooting
@@ -206,9 +236,19 @@ npx tsc --noEmit
 
 ---
 
-## 10. Related Documentation
+## 10. Phase 1 Scope & Operational Constraints
 
-- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and demo accounts.
+In accordance with the verified HireD Phase 1 PRD:
+- **Direct Trip Assignment**: Drivers do not have an accept/reject gate for assigned trips; dispatches are assigned directly by Administrators.
+- **Display-Only Wallet**: The mobile wallet displays earnings and ledger transactions; in-app payment withdrawals or transfers are handled offline through bank payroll settlements outside the app.
+- **OTP Delivery Verification**: Trips are completed only when the driver enters the client's 6-digit completion OTP alongside an arrival selfie.
+
+---
+
+## 11. Related Documentation
+
+- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and onboarding.
 - 📖 **[Backend API Server Documentation](../backend/README.md)**: REST API routes and database schema.
 - 📖 **[Admin Portal Documentation](../admin-portal/README.md)**: Fleet dispatch and KYC review portal.
 - 📖 **[B2B Company Portal Documentation](../b2b-portal/README.md)**: Corporate transport booking portal.
+- 📖 **[Roles & Permissions Guide](../docs/roles-and-permissions.md)**: RBAC architecture and data isolation rules.

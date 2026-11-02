@@ -81,46 +81,65 @@ cd driver-app && infisical run --env=front -- npm run web
 
 ### 3.1 Backend API Server (`backend/.env`)
 
-| Variable | Required | Default / Example Value | Description |
-|---|---|---|---|
-| `PORT` | No | `5000` | HTTP listening port for the NestJS API server. |
-| `NODE_ENV` | No | `development` | Active runtime environment (`development`, `production`, `test`). |
-| `DATABASE_URL` | Yes | `postgresql://postgres:postgres@localhost:5432/hired_db` | Relational PostgreSQL connection string with SSL parameters if remote. |
-| `JWT_ACCESS_SECRET` | Yes | `your_jwt_access_secret_min_32_chars_long` | High-entropy secret key for signing short-lived JWT access tokens. |
-| `JWT_ACCESS_EXPIRES_IN` | No | `15m` | Lifetime of JWT access tokens. |
-| `JWT_REFRESH_SECRET` | Yes | `your_jwt_refresh_secret_min_32_chars_long` | High-entropy secret key for signing rotatable JWT refresh tokens. |
-| `JWT_REFRESH_EXPIRES_IN`| No | `7d` | Lifetime of rotatable refresh tokens before requiring re-login. |
-| `MAX_FILE_SIZE` | No | `5242880` (5MB) | Maximum allowable payload size for file uploads in bytes. |
-| `UPLOAD_DIR` | No | `uploads/driver-documents` | Local filesystem directory used for document fallback storage. |
-| `SMTP_HOST` | No | `smtp.gmail.com` | SMTP host for sending verification OTPs and invoice alerts. |
-| `SMTP_PORT` | No | `587` | SMTP communication port. |
-| `SMTP_USER` | No | `your_email@gmail.com` | Authenticated SMTP username or mailbox address. |
-| `SMTP_PASS` | No | `your_app_password` | SMTP mailbox password or application-specific password. |
-| `SMTP_FROM` | No | `"HireD Support <noreply@hired.com>"` | Default `From` header value on outgoing system emails. |
-| `R2_ACCOUNT_ID` | No | `your_cloudflare_account_id` | Cloudflare R2 Account ID for S3-compatible document storage. |
-| `R2_ACCESS_KEY_ID` | No | `your_r2_access_key_id` | Cloudflare R2 API access key. |
-| `R2_SECRET_ACCESS_KEY` | No | `your_r2_secret_access_key` | Cloudflare R2 API secret key. |
-| `R2_BUCKET_NAME` | No | `hired-documents` | Cloudflare R2 private bucket name for KYC dossiers and trip selfies. |
-| `GOOGLE_MAPS_API_KEY` | No | `AIza...` | Google Places API key (kept strictly backend-side for address autocomplete proxy). |
+#### Required Variables
+These variables must be configured for the backend to run and authenticate users:
+
+| Variable | Example Value | Description |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db` | Relational PostgreSQL connection string with SSL parameters if remote. |
+| `JWT_ACCESS_SECRET` | `your_jwt_access_secret_min_32_chars_long` | High-entropy secret key for signing short-lived JWT access tokens. |
+| `JWT_REFRESH_SECRET` | `your_jwt_refresh_secret_min_32_chars_long` | High-entropy secret key for signing rotatable JWT refresh tokens. |
+
+#### Optional / Non-Required Variables (With Defaults / Fallbacks)
+These variables have pre-configured fallbacks in code or activate optional integrations:
+
+| Variable | Default / Example Value | Description |
+|---|---|---|
+| `PORT` | `5000` | HTTP listening port for the NestJS API server. |
+| `NODE_ENV` | `development` | Active runtime environment (`development`, `production`, `test`). |
+| `JWT_ACCESS_EXPIRES_IN` | `15m` | Lifetime of JWT access tokens. |
+| `JWT_REFRESH_EXPIRES_IN` | `7d` | Lifetime of rotatable refresh tokens before requiring re-login. |
+| `MAX_FILE_SIZE` | `5242880` (5MB) | Maximum allowable payload size for file uploads in bytes. |
+| `UPLOAD_DIR` | `uploads/driver-documents` | Local filesystem directory used for document fallback storage. |
+| `SMTP_HOST` | `smtp.gmail.com` | SMTP host for sending verification OTPs and invoice alerts. |
+| `SMTP_PORT` | `587` | SMTP communication port. |
+| `SMTP_USER` | `your_email@gmail.com` | Authenticated SMTP username or mailbox address. |
+| `SMTP_PASS` | `your_app_password` | SMTP mailbox password or application-specific password. |
+| `SMTP_FROM` | `"HireD Support <noreply@hired.com>"` | Default `From` header value on outgoing system emails. |
+| `R2_ACCOUNT_ID` | `your_cloudflare_account_id` | Cloudflare R2 Account ID for S3-compatible document storage. |
+| `R2_ACCESS_KEY_ID` | `your_r2_access_key_id` | Cloudflare R2 API access key. |
+| `R2_SECRET_ACCESS_KEY` | `your_r2_secret_access_key` | Cloudflare R2 API secret key. |
+| `R2_BUCKET_NAME` | `hired-documents` | Cloudflare R2 private bucket name for KYC dossiers and trip selfies. |
+| `GOOGLE_MAPS_API_KEY` | `AIza...` | Google Places API key (kept strictly backend-side for address autocomplete proxy). |
 
 ---
 
 ### 3.2 Admin Control Web Portal (`admin-portal/.env`)
 
-| Variable | Required | Default / Example Value | Description |
-|---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | `http://localhost:5000/api/v1` | Base URL of the HireD REST API consumed by the Admin dashboard. |
-| `VITE_API_URL` | No | `http://localhost:5000/api/v1` | Legacy fallback route alias for HTTP client. |
-| `VITE_APP_ENV` | No | `development` | Portal runtime environment identifier (`development`, `staging`, `production`). |
+#### Required Variables
+| Variable | Example Value | Description |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:5000/api/v1` | Base URL of the HireD REST API consumed by the Admin dashboard. |
+
+#### Optional / Non-Required Variables
+| Variable | Default Value | Description |
+|---|---|---|
+| `VITE_APP_ENV` | `development` | Portal runtime environment identifier (`development`, `staging`, `production`). |
+| `VITE_API_URL` | `http://localhost:5000/api/v1` | Legacy fallback route alias for HTTP client. |
 
 ---
 
 ### 3.3 B2B Corporate Partner Portal (`b2b-portal/.env`)
 
-| Variable | Required | Default / Example Value | Description |
-|---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | `http://localhost:5000/api/v1` | Base URL of the HireD REST API consumed by the enterprise client portal. |
-| `VITE_APP_ENV` | No | `development` | Portal runtime environment identifier. |
+#### Required Variables
+| Variable | Example Value | Description |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:5000/api/v1` | Base URL of the HireD REST API consumed by the enterprise client portal. |
+
+#### Optional / Non-Required Variables
+| Variable | Default Value | Description |
+|---|---|---|
+| `VITE_APP_ENV` | `development` | Portal runtime environment identifier. |
 
 > [!NOTE]
 > **No Google Maps API Key in Frontend**: The B2B Portal intentionally omits frontend Google Maps keys. Address autocomplete queries the backend proxy endpoint (`GET /api/v1/geo/places/autocomplete`), preventing client-side key theft.
@@ -129,10 +148,15 @@ cd driver-app && infisical run --env=front -- npm run web
 
 ### 3.4 Driver Cross-Platform Mobile Application (`driver-app/.env`)
 
-| Variable | Required | Default / Example Value | Description |
-|---|---|---|---|
-| `EXPO_PUBLIC_API_BASE_URL` | Yes | `http://localhost:5000/api/v1` | Base URL of the backend API accessible to the Expo mobile app runtime. |
-| `EXPO_PUBLIC_APP_ENV` | No | `development` | Mobile application runtime environment identifier. |
+#### Required Variables
+| Variable | Example Value | Description |
+|---|---|---|
+| `EXPO_PUBLIC_API_BASE_URL` | `http://localhost:5000/api/v1` | Base URL of the backend API accessible to the Expo mobile app runtime. |
+
+#### Optional / Non-Required Variables
+| Variable | Default Value | Description |
+|---|---|---|
+| `EXPO_PUBLIC_APP_ENV` | `development` | Mobile application runtime environment identifier. |
 
 > [!IMPORTANT]
 > **Physical Mobile Wi-Fi Networking**: When testing the Driver App on a physical smartphone using Expo Go, replace `localhost` with your host computer's local Wi-Fi LAN IP address (e.g. `http://192.168.1.105:5000/api/v1`).

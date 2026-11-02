@@ -93,13 +93,6 @@ export class CreateOrderDto {
   @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "Please enter a valid phone number (e.g. +91 9876543210)" })
   contact_phone?: string;
 
-  @ApiPropertyOptional({ description: "Receiver phone at drop (optional)", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "Please enter a valid phone number (e.g. +91 9876543210)" })
-  receiver_phone?: string;
-
   @ApiPropertyOptional({ description: "Special instructions / dispatch notes", example: "Handle with care" })
   @IsOptional()
   @IsString()
@@ -244,13 +237,6 @@ export class CreateCompanyOrderDto {
   @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "contact_phone must be a valid phone number" })
   contact_phone?: string;
 
-  @ApiPropertyOptional({ description: "Receiver phone at drop", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "Please enter a valid phone number (e.g. +91 9876543210)" })
-  receiver_phone?: string;
-
   @ApiPropertyOptional({
     description: "Special delivery instructions (max 1000 chars)",
     example: "Fragile items - handle with care. Call before arrival.",
@@ -329,13 +315,6 @@ export class UpdateCompanyOrderDto {
   @MaxLength(20)
   @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "contact_phone must be a valid phone number" })
   contact_phone?: string;
-
-  @ApiPropertyOptional({ description: "Updated receiver phone", example: "9000000002" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "Please enter a valid phone number (e.g. +91 9876543210)" })
-  receiver_phone?: string;
 
   @ApiPropertyOptional({ description: "Updated notes", example: "Changed drop to Gate 2" })
   @IsOptional()

@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { Response } from 'express';
 import { diskStorage } from 'multer';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
   Controller,
   Get,
@@ -13,10 +13,10 @@ import {
   Res,
   UseGuards,
   UseInterceptors,
-  UploadedFile,
   UploadedFiles,
   BadRequestException,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiParam, ApiConsumes, ApiResponse } from '@nestjs/swagger';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
@@ -59,6 +59,8 @@ const receiptUploadOptions = {
   },
 };
 
+@ApiTags('Company Invoices')
+@ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('partner')
 @Controller(INVOICES_ROUTES.COMPANY_INVOICES)
@@ -66,6 +68,8 @@ export class CompanyInvoicesController {
   constructor(private readonly invoicesService: InvoicesService) {}
 
   @Get()
+  @ApiOperation({ summary: 'List all corporate invoices for authenticated company (partner)' })
+  @ApiResponse({ status: 200, description: 'Company invoices retrieved successfully' })
   async getInvoices(@Req() req: any) {
     const data = await this.invoicesService.getCompanyInvoices(req.user?.company_id);
     return {
@@ -74,7 +78,10 @@ export class CompanyInvoicesController {
     };
   }
 
-  @Get(':invoiceId')
+  @Get(INVOICES_ROUTES.INVOICE_BY_ID)
+  @ApiOperation({ summary: 'Get details for a specific corporate invoice (partner)' })
+  @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
+  @ApiResponse({ status: 200, description: 'Invoice details retrieved successfully' })
   async getInvoice(@Param('invoiceId') invoiceId: string, @Req() req: any, @Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -86,7 +93,11 @@ export class CompanyInvoicesController {
     };
   }
 
-  @Post(':invoiceId/payment')
+  @Post(INVOICES_ROUTES.INVOICE_PAYMENT)
+  @ApiOperation({ summary: 'Submit bank transfer payment proof / UTR receipt for an invoice (partner)' })
+  @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({ status: 201, description: 'Payment proof submitted successfully' })
   @UseInterceptors(
     FileFieldsInterceptor(
       [
@@ -115,7 +126,10 @@ export class CompanyInvoicesController {
     };
   }
 
-  @Get(':invoiceId/receipt')
+  @Get(INVOICES_ROUTES.INVOICE_RECEIPT)
+  @ApiOperation({ summary: 'Download payment receipt voucher for an invoice (partner)' })
+  @ApiParam({ name: 'invoiceId', description: 'Invoice ID or number', example: 'INV-2026-001' })
+  @ApiResponse({ status: 200, description: 'Receipt file stream' })
   async downloadReceipt(
     @Param('invoiceId') invoiceId: string,
     @Req() req: any,

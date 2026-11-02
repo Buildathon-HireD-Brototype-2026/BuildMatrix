@@ -27,13 +27,13 @@ export interface SmsGatewaySettingsResponse {
 @Injectable()
 export class SettingsService {
   private cache: Record<string, string> = {
-    driver_signup_otp_verification_enabled: 'true',
+    driver_signup_otp_verification_enabled: 'false',
     driver_signup_demo_otp: '123456',
-    company_otp_verification_enabled: 'true',
+    company_otp_verification_enabled: 'false',
     company_demo_otp: '123456',
     sms_provider: 'fast2sms',
     fast2sms_api_key: '',
-    sms_force_live_gateway: 'true',
+    sms_force_live_gateway: 'false',
   };
   private cacheTimestamps: Record<string, number> = {};
   private readonly CACHE_TTL_MS = 60000; // 60 seconds TTL
@@ -69,7 +69,7 @@ export class SettingsService {
    * Get driver auth / signup OTP settings
    */
   async getDriverAuthSettings(): Promise<AuthSettingsResponse> {
-    const enabledStr = await this.getSetting('driver_signup_otp_verification_enabled', 'true');
+    const enabledStr = await this.getSetting('driver_signup_otp_verification_enabled', 'false');
     const demoOtp = await this.getSetting('driver_signup_demo_otp', '123456');
 
     return {
@@ -91,12 +91,12 @@ export class SettingsService {
     const envDemoOtp = process.env.COMPANY_DEMO_OTP || process.env.DEMO_OTP;
 
     const dbCompanyEnabledStr = await this.getSetting('company_otp_verification_enabled', '');
-    const dbDriverEnabledStr = await this.getSetting('driver_signup_otp_verification_enabled', 'true');
+    const dbDriverEnabledStr = await this.getSetting('driver_signup_otp_verification_enabled', 'false');
     const dbDemoOtp =
       (await this.getSetting('company_demo_otp', '')) ||
       (await this.getSetting('driver_signup_demo_otp', '123456'));
 
-    let otpVerificationEnabled = true;
+    let otpVerificationEnabled = false;
     if (envGlobalBypass) {
       otpVerificationEnabled = false;
     } else if (envCompanyEnabled !== undefined) {
