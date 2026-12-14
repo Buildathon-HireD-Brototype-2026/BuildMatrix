@@ -10,7 +10,6 @@ export const initialOrderValues: OrderValues = {
   passenger_count: '',
   contact_person: '',
   contact_phone: '',
-  receiver_phone: '',
   notes: '',
 };
 
@@ -80,7 +79,6 @@ export const orderSchema = z.object({
   ]).optional(),
   contact_person: z.string().trim().max(255, 'Use 255 characters or fewer.').optional().default(''),
   contact_phone: z.string().trim().max(20, 'Use 20 characters or fewer.').optional().default(''),
-  receiver_phone: z.string().trim().max(20, 'Use 20 characters or fewer.').optional().default(''),
   notes: z.string().trim().max(1000, 'Use 1000 characters or fewer for the notes.').optional().default(''),
 }).superRefine((values, context) => {
   if (!values.requested_date || !values.requested_time) return;
@@ -104,7 +102,6 @@ export function toOrderRequest(
   if (valid.passenger_count) body.passenger_count = valid.passenger_count;
   if (valid.contact_person) body.contact_person = valid.contact_person;
   if (valid.contact_phone) body.contact_phone = valid.contact_phone;
-  if (valid.receiver_phone) body.receiver_phone = valid.receiver_phone;
   if (valid.notes) body.notes = valid.notes;
 
   // Pass read-only estimates — admin can override on the accept screen

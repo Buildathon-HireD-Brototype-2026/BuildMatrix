@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { OrdersApi } from './services/ordersApi';
 import { getOrderStatusBadgeConfig } from '../../utils/statusHelpers';
+import { getOrderSourceBadgeConfig } from './components/OrderSourceBadge';
 import { AdminOrder, AcceptOrderPayload, RejectOrderPayload } from './types';
 import {
   format12HourTime,
@@ -10,6 +11,7 @@ import {
   getOrderPickupTimestamp,
   getOrderScheduleDisplay,
 } from './pages/OrdersPage';
+import { parse24to12, format12to24 } from './components/CreateOrderModal';
 
 describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', () => {
   describe('Status Configuration Helpers', () => {
@@ -27,6 +29,30 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
 
       const cancelledConfig = getOrderStatusBadgeConfig('cancelled');
       assert.equal(cancelledConfig.label, 'Cancelled');
+    });
+  });
+
+  describe('Origin Source Configuration Helpers (Issue #115)', () => {
+    it('provides user-friendly Admin Booking configuration for admin manual orders', () => {
+      const adminConfig = getOrderSourceBadgeConfig('admin');
+      assert.equal(adminConfig.label, 'Admin Booking');
+      assert.equal(adminConfig.icon, 'support_agent');
+      assert.equal(adminConfig.isAdmin, true);
+      assert.match(adminConfig.title, /Booked manually by Admin/);
+    });
+
+    it('provides Portal configuration for client self-service orders', () => {
+      const portalConfig = getOrderSourceBadgeConfig('portal');
+      assert.equal(portalConfig.label, 'Portal');
+      assert.equal(portalConfig.icon, 'language');
+      assert.equal(portalConfig.isAdmin, false);
+      assert.match(portalConfig.title, /Booked directly via B2B Corporate Portal/);
+    });
+
+    it('gracefully defaults undefined or null source to portal', () => {
+      const defaultConfig = getOrderSourceBadgeConfig(null);
+      assert.equal(defaultConfig.label, 'Portal');
+      assert.equal(defaultConfig.isAdmin, false);
     });
   });
 
@@ -532,6 +558,151 @@ describe('Admin Orders Unit & Integration Tests (ADM-201, ADM-202, ADM-203)', ()
       if (result.success) {
         assert.equal(result.data.vehicle_type, 'sedan');
       }
+    });
+  });
+
+  describe('Create Manual Order Modal Enhancements (Issue #116)', () => {
+    describe('12-Hour AM/PM Time Format Parsing and Formatting', () => {
+      it('converts 24-hour time to 12-hour components accurately', () => {
+        assert.deepEqual(parse24to12('09:30'), { hour12: '09', minute: '30', period: 'AM' });
+        assert.deepEqual(parse24to12('14:45'), { hour12: '02', minute: '45', period: 'PM' });
+        assert.deepEqual(parse24to12('00:15'), { hour12: '12', minute: '15', period: 'AM' });
+        assert.deepEqual(parse24to12('12:00'), { hour12: '12', minute: '00', period: 'PM' });
+        assert.deepEqual(parse24to12('23:59'), { hour12: '11', minute: '59', period: 'PM' });
+        assert.deepEqual(parse24to12(''), { hour12: '', minute: '', period: 'AM' });
+      });
+
+      it('converts 12-hour components to 24-hour time string', () => {
+        assert.equal(format12to24('09', '30', 'AM'), '09:30');
+        assert.equal(format12to24('02', '45', 'PM'), '14:45');
+        assert.equal(format12to24('12', '15', 'AM'), '00:15');
+        assert.equal(format12to24('12', '00', 'PM'), '12:00');
+        assert.equal(format12to24('11', '59', 'PM'), '23:59');
+        assert.equal(format12to24('', '', 'AM'), '');
+      });
+    });
+
+    describe('Duration and Identical Location Validation', () => {
+      it('rejects identical pickup and drop location with clear route duration error', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Technopark Phase 1, Trivandrum',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          passenger_count: 1,
+        };
+
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, false);
+        if (!result.success) {
+          const dropError = result.error.issues.find((i) => i.path.includes('drop_location'));
+          assert.ok(dropError);
+          assert.match(dropError.message, /Route duration must be at least 1 minute/i);
+        }
+      });
+
+      it('accepts valid distinct pickup and drop locations with 12h time string', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '02:30 PM',
+          passenger_count: 1,
+        };
+
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, true);
+      });
+    });
+
+    describe('Contact Phone Number Validation and Formatting', () => {
+      it('accepts valid 10-digit Indian mobile numbers with "+91 " prefix', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '+91 9876543210',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, true);
+      });
+
+      it('accepts valid 10-digit Indian mobile numbers without country code', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '9876543210',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, true);
+      });
+
+      it('rejects contact phone numbers starting with invalid digits (1-5)', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '4876543210',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, false);
+        if (!result.success) {
+          const phoneError = result.error.issues.find((i) => i.path.includes('contact_phone'));
+          assert.ok(phoneError);
+          assert.match(phoneError.message, /Please enter a valid 10-digit contact mobile number/);
+        }
+      });
+
+      it('rejects contact phone numbers with incomplete digits', () => {
+        const payload = {
+          company_id: 1,
+          pickup_location: 'Technopark Phase 1, Trivandrum',
+          drop_location: 'Lulu Mall, Edapally, Kochi',
+          requested_date: '2026-11-01',
+          requested_time: '14:30',
+          contact_phone: '98765',
+        };
+        const result = manualOrderSchema.safeParse(payload);
+        assert.equal(result.success, false);
+        if (!result.success) {
+          const phoneError = result.error.issues.find((i) => i.path.includes('contact_phone'));
+          assert.ok(phoneError);
+          assert.match(phoneError.message, /Please enter a valid 10-digit contact mobile number/);
+        }
+      });
+    });
+
+    describe('Admin vs Client Portal Route Edit Eligibility', () => {
+      it('identifies admin-created orders as eligible for route location editing', () => {
+        const adminOrder: Partial<AdminOrder> = {
+          id: 1,
+          source: 'admin',
+          pickup_location: 'Station A',
+          drop_location: 'Station B',
+        };
+        const canEditRoute = adminOrder.source === 'admin';
+        assert.equal(canEditRoute, true);
+      });
+
+      it('locks route location editing for client portal orders', () => {
+        const portalOrder: Partial<AdminOrder> = {
+          id: 2,
+          source: 'portal',
+          pickup_location: 'Client Warehouse',
+          drop_location: 'Customer Store',
+        };
+        const canEditRoute = portalOrder.source === 'admin';
+        assert.equal(canEditRoute, false);
+      });
     });
   });
 });

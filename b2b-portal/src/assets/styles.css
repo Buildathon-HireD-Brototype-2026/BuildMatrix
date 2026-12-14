@@ -359,6 +359,22 @@ input {
     color-scheme: inherit;
 }
 
+input[type="date"],
+input[type="time"] {
+    cursor: pointer;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+}
+
+.input-wrap--picker,
+.input-wrap--picker input,
+.input-wrap--picker .input-icon {
+    cursor: pointer;
+}
+
 input:focus {
     outline: none;
 }

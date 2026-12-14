@@ -47,10 +47,10 @@ export class OrdersController {
    * List all orders across all companies (admin view).
    */
   @Get()
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({
     summary: 'List all orders (admin)',
-    description: 'Returns every order across all companies. Restricted to admin and manager roles.',
+    description: 'Returns every order across all companies. Restricted to admin role.',
   })
   @ApiResponse({ status: 200, description: 'Orders retrieved successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized — invalid or missing JWT' })
@@ -70,7 +70,7 @@ export class OrdersController {
    * Get a specific order by ID.
    */
   @Get(ORDERS_ROUTES.BY_ID)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({ summary: 'Get order by ID (admin)' })
   @ApiParam({ name: 'id', description: 'Order ID', example: 12 })
   @ApiResponse({ status: 200, description: 'Order retrieved successfully' })
@@ -84,8 +84,8 @@ export class OrdersController {
    * GET /api/v1/admin/orders/:id/trip
    * Returns the linked trip with assigned driver details for a given order.
    */
-  @Get(':id/trip')
-  @Roles('admin', 'manager')
+  @Get(ORDERS_ROUTES.TRIP)
+  @Roles('admin')
   @ApiOperation({ summary: 'Get linked trip + driver for an order (admin)' })
   @ApiParam({ name: 'id', description: 'Order ID or Reference Code', example: 'ORD-9K2M4X' })
   @ApiResponse({ status: 200, description: 'Trip retrieved successfully (null if not yet created)' })
@@ -100,7 +100,7 @@ export class OrdersController {
    * For company-initiated orders use POST /api/v1/company/orders instead.
    */
   @Post()
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({
     summary: 'Create order (admin)',
     description:
@@ -122,7 +122,7 @@ export class OrdersController {
    * Optionally assigns a driver at accept time.
    */
   @Post(ORDERS_ROUTES.ACCEPT)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({
     summary: 'Accept order & create trip (admin/BE-202)',
     description:
@@ -147,7 +147,7 @@ export class OrdersController {
    * Admin rejects an order with a structured reason.
    */
   @Post(ORDERS_ROUTES.REJECT)
-  @Roles('admin', 'manager')
+  @Roles('admin')
   @ApiOperation({
     summary: 'Reject order (admin/BE-202)',
     description:

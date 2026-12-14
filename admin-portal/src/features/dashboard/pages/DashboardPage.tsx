@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
@@ -10,34 +10,20 @@ import {
   RecentActivityFeed,
   PendingOrdersQueueCard,
   DashboardSkeleton,
-  dashboardApi,
-  AdminDashboardData,
 } from '../index';
 import { formatCurrency } from '../../../utils/formatters';
+import { useAdminDashboard } from '../../../hooks/queries/useAdminQueries';
 
 export const DashboardPage: React.FC = () => {
-  const [data, setData] = useState<AdminDashboardData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastSynced, setLastSynced] = useState<Date>(new Date());
+  const {
+    data,
+    isLoading,
+    isRefetching: isRefreshing,
+    dataUpdatedAt,
+    refetch,
+  } = useAdminDashboard({ refetchInterval: 30000 });
 
-  const loadDashboard = useCallback(async (showRefreshingSpinner = false) => {
-    if (showRefreshingSpinner) setIsRefreshing(true);
-    try {
-      const dashboardData = await dashboardApi.getDashboardData();
-      setData(dashboardData);
-      setLastSynced(new Date());
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+  const lastSynced = dataUpdatedAt ? new Date(dataUpdatedAt) : new Date();
 
   // Dynamically calculate current reporting period (e.g. Oct 1 – Oct 31, 2026)
   const now = new Date();
@@ -47,7 +33,7 @@ export const DashboardPage: React.FC = () => {
   const currentPeriod = `${monthName} 1 – ${monthName} ${lastDay}, ${year}`;
 
   // World-class Shimmering Skeleton on Initial Loading
-  if (isLoading) {
+  if (isLoading && !data) {
     return <DashboardSkeleton currentPeriod={currentPeriod} />;
   }
 
@@ -105,7 +91,7 @@ export const DashboardPage: React.FC = () => {
                 sync
               </span>
             }
-            onClick={() => loadDashboard(true)}
+            onClick={() => refetch()}
             disabled={isRefreshing}
             title="Refresh live telemetry"
           >
@@ -182,14 +168,14 @@ export const DashboardPage: React.FC = () => {
       {/* Pending Orders 1-Click Action Queue Widget */}
       <PendingOrdersQueueCard
         orders={data?.recentOrders}
-        onOrderActionCompleted={() => loadDashboard(true)}
+        onOrderActionCompleted={() => refetch()}
       />
 
       {/* Live Active Trips Radar Widget / Table */}
       <ActiveTripsTable
         trips={data?.activeTrips}
         totalActiveCount={data?.activeTripsCount}
-        onTripUpdated={() => loadDashboard(true)}
+        onTripUpdated={() => refetch()}
       />
 
       {/* Operational Overview: 2-Column Grid */}

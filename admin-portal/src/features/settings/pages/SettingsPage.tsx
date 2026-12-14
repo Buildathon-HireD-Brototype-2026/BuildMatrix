@@ -3,6 +3,8 @@ import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Badge } from '../../../components/common/Badge';
 import { settingsService } from '../services/settings.service';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAdminSettings, useAdminSmsSettings, ADMIN_QUERY_KEYS } from '../../../hooks/queries/useAdminQueries';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -18,7 +20,11 @@ import {
 } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
-  const [loading, setLoading] = useState<boolean>(true);
+  const queryClient = useQueryClient();
+  const { data: settingsData, isLoading: isSettingsLoading, refetch: refetchSettings } = useAdminSettings();
+  const { data: smsData, isLoading: isSmsLoading, refetch: refetchSms } = useAdminSmsSettings();
+  const loading = isSettingsLoading || isSmsLoading;
+
   const [saving, setSaving] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
@@ -34,53 +40,39 @@ export const SettingsPage: React.FC = () => {
   const [smsProvider, setSmsProvider] = useState<'whatsapp' | 'fast2sms' | 'twilio' | 'console'>('whatsapp');
   const [forceLiveSms, setForceLiveSms] = useState<boolean>(true);
 
-  const fetchSettings = async () => {
-    try {
-      setLoading(true);
-      setNotification(null);
-      const res = await settingsService.getSettings();
-      if (res && res.data) {
-        const d = res.data;
-        const isEnabled =
-          d.driver_signup_otp_verification_enabled !== undefined
-            ? d.driver_signup_otp_verification_enabled
-            : d.driverAuth?.otpVerificationEnabled !== undefined
-            ? d.driverAuth.otpVerificationEnabled
-            : true;
-        const code =
-          d.driver_signup_demo_otp ||
-          d.driverAuth?.demoOtp ||
-          '123456';
+  // Sync server settings into state
+  useEffect(() => {
+    if (settingsData && settingsData.data) {
+      const d = settingsData.data;
+      const isEnabled =
+        d.driver_signup_otp_verification_enabled !== undefined
+          ? d.driver_signup_otp_verification_enabled
+          : d.driverAuth?.otpVerificationEnabled !== undefined
+          ? d.driverAuth.otpVerificationEnabled
+          : true;
+      const code =
+        d.driver_signup_demo_otp ||
+        d.driverAuth?.demoOtp ||
+        '123456';
 
-        setOtpVerificationEnabled(Boolean(isEnabled));
-        setDemoOtp(String(code));
-        setLastUpdated(d.updated_at || null);
-      }
-
-      // Fetch SMS Gateway Settings
-      try {
-        const smsRes = await settingsService.getSmsGatewaySettings();
-        if (smsRes && smsRes.data) {
-          const s = smsRes.data;
-          setSmsProvider((s.provider as any) || 'fast2sms');
-          setForceLiveSms(s.forceLiveSms !== undefined ? s.forceLiveSms : true);
-        }
-      } catch (smsErr) {
-        console.warn('Could not load specific SMS gateway settings:', smsErr);
-      }
-    } catch (err: any) {
-      setNotification({
-        type: 'error',
-        message: err?.message || 'Failed to load system settings from server.',
-      });
-    } finally {
-      setLoading(false);
+      setOtpVerificationEnabled(Boolean(isEnabled));
+      setDemoOtp(String(code));
+      setLastUpdated(d.updated_at || null);
     }
-  };
+  }, [settingsData]);
 
   useEffect(() => {
-    fetchSettings();
-  }, []);
+    if (smsData && smsData.data) {
+      const s = smsData.data;
+      setSmsProvider((s.provider as any) || 'fast2sms');
+      setForceLiveSms(s.forceLiveSms !== undefined ? s.forceLiveSms : true);
+    }
+  }, [smsData]);
+
+  const fetchSettings = () => {
+    refetchSettings();
+    refetchSms();
+  };
 
   const handleSave = async () => {
     if (!otpVerificationEnabled && (!demoOtp.trim() || demoOtp.trim().length < 4)) {
@@ -108,6 +100,8 @@ export const SettingsPage: React.FC = () => {
       });
 
       setLastUpdated(new Date().toISOString());
+      queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.settings });
+      queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.smsSettings });
       setNotification({
         type: 'success',
         message: 'Platform and SMS gateway settings saved successfully. Changes are now active.',

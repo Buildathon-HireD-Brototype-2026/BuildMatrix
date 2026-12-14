@@ -15,10 +15,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { useDriverKycQuery } from "../../hooks/queries/useDriverQueries";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuthStore } from "../../store/auth.store";
 import {
-  getKycState,
   saveKycPersonal,
   saveKycDocument,
   saveKycNominee,
@@ -211,95 +211,94 @@ export default function KycWizardScreen() {
     return kycData?.documents?.find((d) => d.document_type === type);
   };
 
-  const loadKyc = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const res = await getKycState();
-      if (res && res.data) {
-        const d = res.data;
-        setKycData(d);
-        useKycStore.getState().setKycState(d);
+  const { data: serverKyc, isLoading: isQueryLoading, refetch: refetchKyc } = useDriverKycQuery();
 
-        // Populate fields
-        const currentUser = useAuthStore.getState().user;
-        setName(d.name || currentUser?.name || "");
-        setEmail(d.email || currentUser?.email || "");
-        setPhone(d.phone || currentUser?.phone || "");
-        setGender((d.gender as any) || "male");
-
-        if (d.date_of_birth) {
-          setDobIndian(formatToIndianDate(d.date_of_birth));
-        }
-
-        if (d.address) {
-          const parsed = parseStoredAddress(d.address);
-          if (parsed.state) setSelectedState(parsed.state);
-          if (parsed.district) setSelectedDistrict(parsed.district);
-          if (parsed.city) setSelectedCity(parsed.city);
-          if (parsed.pincode) {
-            setPincode(parsed.pincode);
-            setPincodeVerified(true);
-            lookupPincodeHybrid(parsed.pincode).then((res) => {
-              if (res?.localities && res.localities.length > 0) {
-                setAvailableCities(res.localities);
-              }
-            }).catch(() => {});
-          }
-        }
-
-        // Selfie
-        setSelfieUrl(d.selfie_url || null);
-
-        // Documents
-        const dl = d.documents?.find((doc) => doc.document_type === "driving_licence");
-        if (dl) {
-          setDlFrontUrl(dl.document_url || null);
-          setDlBackUrl(dl.back_document_url || null);
-          setDlNumber(dl.document_number || "");
-          setDlExpiry(dl.expiry_date ? formatToIndianDate(dl.expiry_date) : "");
-          if ((dl as any).license_types && (dl as any).license_types.length > 0) {
-            setDlCategories((dl as any).license_types);
-          }
-        }
-
-        const idDoc = d.documents?.find((doc) => doc.document_type === "identity_card");
-        if (idDoc) {
-          setIdFrontUrl(idDoc.document_url || null);
-          setIdBackUrl(idDoc.back_document_url || null);
-          setIdNumber(idDoc.document_number || "");
-        }
-
-        const pan = d.documents?.find((doc) => doc.document_type === "pan_card");
-        if (pan) {
-          setPanFrontUrl(pan.document_url || null);
-          setPanNumber(pan.document_number || "");
-        }
-
-        const pcc = d.documents?.find((doc) => doc.document_type === "police_clearance");
-        if (pcc) {
-          setPccFrontUrl(pcc.document_url || null);
-          setPccNumber(pcc.document_number || "");
-          setPccIssueDate(pcc.issue_date ? formatToIndianDate(pcc.issue_date) : "");
-        }
-
-        // Nominee
-        setNomineeName(d.nominee_name || "");
-        setNomineeRelationship(d.nominee_relationship || (d as any).nominee_relation || "Spouse");
-        setNomineeDob(d.nominee_dob ? formatToIndianDate(d.nominee_dob) : "");
-        setNomineePhone(d.nominee_phone || (d as any).nomineePhone || "");
-        setNomineeIdUrl(d.nominee_id_url || null);
-      }
-    } catch (err: any) {
-      console.error("Failed to load KYC state:", err);
-      Alert.alert("Network Error", "Unable to fetch KYC data. Please check your connection.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const loadKyc = useCallback(() => {
+    refetchKyc();
+  }, [refetchKyc]);
 
   useEffect(() => {
-    loadKyc();
-  }, [loadKyc]);
+    if (serverKyc) {
+      const d = serverKyc;
+      setKycData(d);
+      useKycStore.getState().setKycState(d);
+
+      // Populate fields
+      const currentUser = useAuthStore.getState().user;
+      setName(d.name || currentUser?.name || "");
+      setEmail(d.email || currentUser?.email || "");
+      setPhone(d.phone || currentUser?.phone || "");
+      setGender((d.gender as any) || "male");
+
+      if (d.date_of_birth) {
+        setDobIndian(formatToIndianDate(d.date_of_birth));
+      }
+
+      if (d.address) {
+        const parsed = parseStoredAddress(d.address);
+        if (parsed.state) setSelectedState(parsed.state);
+        if (parsed.district) setSelectedDistrict(parsed.district);
+        if (parsed.city) setSelectedCity(parsed.city);
+        if (parsed.pincode) {
+          setPincode(parsed.pincode);
+          setPincodeVerified(true);
+          lookupPincodeHybrid(parsed.pincode).then((res) => {
+            if (res?.localities && res.localities.length > 0) {
+              setAvailableCities(res.localities);
+            }
+          }).catch(() => {});
+        }
+      }
+
+      // Selfie
+      setSelfieUrl(d.selfie_url || null);
+
+      // Documents
+      const dl = d.documents?.find((doc: KycDocumentItem) => doc.document_type === "driving_licence");
+      if (dl) {
+        setDlFrontUrl(dl.document_url || null);
+        setDlBackUrl(dl.back_document_url || null);
+        setDlNumber(dl.document_number || "");
+        setDlExpiry(dl.expiry_date ? formatToIndianDate(dl.expiry_date) : "");
+        if ((dl as any).license_types && (dl as any).license_types.length > 0) {
+          setDlCategories((dl as any).license_types);
+        }
+      }
+
+      const idCard = d.documents?.find((doc: KycDocumentItem) => doc.document_type === "identity_card");
+      if (idCard) {
+        setIdFrontUrl(idCard.document_url || null);
+        setIdBackUrl(idCard.back_document_url || null);
+        setIdNumber(idCard.document_number || "");
+        if ((idCard as any).document_sub_type) {
+          setIdSubType((idCard as any).document_sub_type);
+        }
+      }
+
+      const pan = d.documents?.find((doc: KycDocumentItem) => doc.document_type === "pan_card");
+      if (pan) {
+        setPanFrontUrl(pan.document_url || null);
+        setPanNumber(pan.document_number || "");
+      }
+
+      const pcc = d.documents?.find((doc: KycDocumentItem) => doc.document_type === "police_clearance");
+      if (pcc) {
+        setPccFrontUrl(pcc.document_url || null);
+        setPccNumber(pcc.document_number || "");
+        setPccIssueDate(pcc.issue_date ? formatToIndianDate(pcc.issue_date) : "");
+      }
+
+      // Nominee
+      setNomineeName(d.nominee_name || "");
+      setNomineeRelationship(d.nominee_relationship || (d as any).nominee_relation || "Spouse");
+      setNomineeDob(d.nominee_dob ? formatToIndianDate(d.nominee_dob) : "");
+      setNomineePhone(d.nominee_phone || (d as any).nomineePhone || "");
+      setNomineeIdUrl(d.nominee_id_url || null);
+      setIsLoading(false);
+    } else if (!isQueryLoading) {
+      setIsLoading(false);
+    }
+  }, [serverKyc, isQueryLoading]);
 
   // Handle Save Step 1: Personal (All fields required, Indian standard)
   const handleSavePersonal = async () => {

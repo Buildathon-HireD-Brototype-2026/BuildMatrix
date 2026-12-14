@@ -31,7 +31,6 @@ export interface AdminOrder {
   estimated_distance_km?: number | null;
   contact_person?: string | null;
   contact_phone?: string | null;
-  receiver_phone?: string | null;
   notes?: string | null;
   source?: OrderSource;
   status: OrderStatus;
@@ -52,6 +51,9 @@ export interface AcceptOrderPayload {
   trip_amount?: number;
   notes?: string;
   estimated_duration_minutes?: number;
+  pickup_location?: string;
+  drop_location?: string;
+  estimated_distance_km?: number;
 }
 
 export interface RejectOrderPayload {
@@ -80,7 +82,6 @@ export interface CreateManualOrderPayload {
   estimated_distance_km?: number;
   contact_person?: string;
   contact_phone?: string;
-  receiver_phone?: string;
   notes?: string;
   source?: OrderSource;
 }

@@ -42,6 +42,10 @@ export class DriversService {
     @Optional() private readonly auditService?: AuditService,
   ) {}
 
+  public getR2StorageService(): R2StorageService {
+    return this.r2StorageService;
+  }
+
   async getAllDrivers(status?: string, search?: string): Promise<any[]> {
     return this.driversRepository.findAllFleet(status, search);
   }

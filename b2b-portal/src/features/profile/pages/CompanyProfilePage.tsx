@@ -1,12 +1,13 @@
 import axios from 'axios';
 import { ArrowLeft, Building2, CheckCircle2, CircleAlert, LoaderCircle, Mail, MapPin, Pencil, Phone, RefreshCw, UserRound } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useMemo, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Field } from '../../../components/ui/Field';
 import { profileSchema } from '../profile.schema';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useZodForm } from '../../../hooks/useZodForm';
-import { canAccessCompanyProfile, companyProfileService } from '../services/companyProfile.service';
+import { canAccessCompanyProfile } from '../services/companyProfile.service';
+import { useCompanyProfile, useUpdateCompanyProfileMutation } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyUser } from '../../auth/types';
 import type { CompanyProfile, ProfileValues } from '../types';
 import { errorMessage } from '../../../utils/errors';
@@ -39,36 +40,27 @@ export function CompanyProfilePage() {
 }
 
 function ProfileContent({ user }: { user: CompanyUser }) {
-  const [state, setState] = useState<ProfileState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { data: profileData, isLoading, error: queryError, refetch } = useCompanyProfile(user);
+  const [localProfile, setLocalProfile] = useState<CompanyProfile | null>(null);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
   const editButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-    setEditing(false);
-    setNotice('');
-    companyProfileService.get(user, controller.signal).then(profile => {
-      if (!controller.signal.aborted) setState(profile ? { status: 'ready', profile } : { status: 'empty' });
-    }).catch(error => {
-      if (controller.signal.aborted) return;
-      if (axios.isAxiosError(error) && error.response?.status === 404) {
-        setState({ status: 'empty' });
-        return;
+  const state: ProfileState = useMemo(() => {
+    if (localProfile) return { status: 'ready', profile: localProfile };
+    if (isLoading) return { status: 'loading' };
+    if (queryError) {
+      if (axios.isAxiosError(queryError) && queryError.response?.status === 404) {
+        return { status: 'empty' };
       }
-      const isUnauthorized =
-        (axios.isAxiosError(error) && error.response?.status === 401) ||
-        (error instanceof Error && (error.message.includes('Session expired') || error.message.toLowerCase().includes('unauthorized')));
-      if (isUnauthorized) return;
-      setState({ status: 'error', message: profileError(error) });
-    });
-    return () => controller.abort();
-  }, [user, attempt]);
+      return { status: 'error', message: profileError(queryError) };
+    }
+    if (!profileData) return { status: 'empty' };
+    return { status: 'ready', profile: profileData };
+  }, [localProfile, isLoading, queryError, profileData]);
 
   function finishEditing(profile?: CompanyProfile, message = '') {
-    if (profile) setState({ status: 'ready', profile });
+    if (profile) setLocalProfile(profile);
     setEditing(false);
     setNotice(message);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -85,7 +77,7 @@ function ProfileContent({ user }: { user: CompanyUser }) {
       {state.status === 'error' ? <CircleAlert size={32} aria-hidden="true" /> : <Building2 size={32} aria-hidden="true" />}
       <h2 id="profile-state-heading">{state.status === 'empty' ? 'No company profile found' : 'Couldn’t load company profile'}</h2>
       <p role={state.status === 'error' ? 'alert' : undefined}>{state.status === 'empty' ? 'Your company details are not available yet. Contact your administrator if this continues.' : state.message}</p>
-      <button type="button" className="company-profile-button secondary" onClick={() => setAttempt(value => value + 1)}><RefreshCw size={16} aria-hidden="true" />Try again</button>
+      <button type="button" className="company-profile-button secondary" onClick={() => refetch()}><RefreshCw size={16} aria-hidden="true" />Try again</button>
     </section>}
     {state.status === 'ready' && <>
       <section className="company-profile-summary" aria-label="Company overview">
@@ -138,7 +130,8 @@ function ProfileForm({ profile, user, onCancel, onSaved }: {
 }) {
   const initialValues: ProfileValues = { name: profile.name, contact_name: profile.contact_name || '', phone: profile.phone || '', address: profile.address || '' };
   const { values, errors, setField, validate } = useZodForm(profileSchema(profile), initialValues);
-  const [saving, setSaving] = useState(false);
+  const updateMutation = useUpdateCompanyProfileMutation();
+  const saving = updateMutation.isPending;
   const [error, setError] = useState('');
   const submitting = useRef(false);
   const mounted = useRef(true);
@@ -155,15 +148,13 @@ function ProfileForm({ profile, user, onCancel, onSaved }: {
       return;
     }
     submitting.current = true;
-    setSaving(true);
     try {
-      const updated = await companyProfileService.update(user, validated, profile);
+      const updated = await updateMutation.mutateAsync({ user, values: validated, current: profile });
       if (mounted.current) onSaved(updated, 'Profile updated successfully.');
     } catch (err) {
       if (mounted.current) setError(profileError(err));
     } finally {
       submitting.current = false;
-      if (mounted.current) setSaving(false);
     }
   }
 

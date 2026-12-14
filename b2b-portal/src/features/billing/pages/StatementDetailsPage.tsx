@@ -7,11 +7,11 @@ import {
   RefreshCw,
   Truck,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyStatementsService } from '../services/companyStatements.service';
+import { useCompanyStatementDetails } from '../../../hooks/queries/useB2bQueries';
 import type { StatementDetails, StatementTrip } from '../types';
 import { errorMessage } from '../../../utils/errors';
 import '../../../assets/order-details.css';
@@ -63,60 +63,36 @@ function formatCurrency(amount: number | string | undefined): string {
 export function StatementDetailsPage() {
   const { session } = useAuth();
   const { statementId } = useParams<{ statementId: string }>();
-  const [state, setState] = useState<StatementDetailsState>({ status: 'loading' });
-  const [retryCount, setRetryCount] = useState(0);
 
-  useEffect(() => {
-    if (!statementId) return;
+  const {
+    data: statementData,
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useCompanyStatementDetails(statementId || '');
 
-    const controller = new AbortController();
-    let isMounted = true;
-
-    setState({ status: 'loading' });
-
-    companyStatementsService
-      .getById(statementId, controller.signal)
-      .then((statement) => {
-        if (!isMounted) return;
-
-        // Cross-company verification guard
-        if (
-          session?.user?.company_id &&
-          statement.company_id &&
-          Number(statement.company_id) !== Number(session.user.company_id)
-        ) {
-          setState({ status: 'forbidden' });
-          return;
-        }
-
-        // Eligibility verification guard: only published statements can be accessed by company
-        if (statement.status !== 'published') {
-          setState({ status: 'not_found' });
-          return;
-        }
-
-        setState({ status: 'ready', statement });
-      })
-      .catch((err) => {
-        if (!isMounted || controller.signal.aborted) return;
-        const status = err.response?.status;
-        if (status === 404) {
-          setState({ status: 'not_found' });
-        } else if (status === 403) {
-          setState({ status: 'forbidden' });
-        } else {
-          setState({
-            status: 'error',
-            message: errorMessage(err),
-          });
-        }
-      });
-
-    return () => {
-      isMounted = false;
-      controller.abort();
-    };
-  }, [statementId, retryCount, session]);
+  const state: StatementDetailsState = useMemo(() => {
+    if (isLoading) return { status: 'loading' };
+    if (queryError) {
+      const err = queryError as any;
+      const status = err?.response?.status;
+      if (status === 404) return { status: 'not_found' };
+      if (status === 403) return { status: 'forbidden' };
+      return { status: 'error', message: errorMessage(err) };
+    }
+    if (!statementData) return { status: 'not_found' };
+    if (
+      session?.user?.company_id &&
+      statementData.company_id &&
+      Number(statementData.company_id) !== Number(session.user.company_id)
+    ) {
+      return { status: 'forbidden' };
+    }
+    if (statementData.status !== 'published') {
+      return { status: 'not_found' };
+    }
+    return { status: 'ready', statement: statementData };
+  }, [isLoading, queryError, statementData, session?.user?.company_id]);
 
   if (!session || !canAccessCompanyProfile(session.user)) {
     return (
@@ -218,7 +194,7 @@ export function StatementDetailsPage() {
           <h2 id="stmt-error-heading">Couldn't load statement details</h2>
           <p>{state.message}</p>
           <button
-            onClick={() => setRetryCount((c) => c + 1)}
+            onClick={() => refetch()}
             className="company-orders-button"
             style={{ marginTop: '14px' }}
           >
@@ -261,7 +237,7 @@ export function StatementDetailsPage() {
         </div>
 
         <button
-          onClick={() => setRetryCount((c) => c + 1)}
+          onClick={() => refetch()}
           className="company-orders-button"
           type="button"
         >

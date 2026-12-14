@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { DataTable, Column } from '../../../components/common/DataTable';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { Pagination } from '../../../components/common/Pagination';
-import { ordersApi } from '../services/ordersApi';
+import { useAdminOrders } from '../../../hooks/queries/useAdminQueries';
 import { AdminOrder, OrderStatus } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderSourceBadge } from '../components/OrderSourceBadge';
@@ -156,10 +156,7 @@ export function getOrderScheduleDisplay(order: AdminOrder): { date: string; time
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
-
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -172,6 +169,23 @@ export const OrdersPage: React.FC = () => {
   // Pagination (5 orders per page)
   const PAGE_SIZE = 5;
   const [currentPage, setCurrentPage] = useState(1);
+
+  const {
+    data: fetchedOrders,
+    isLoading,
+    error: queryError,
+    refetch: fetchOrders,
+  } = useAdminOrders({
+    search: debouncedSearch.trim() || undefined,
+    sort: sortBy,
+  });
+
+  const orders = fetchedOrders || [];
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Failed to fetch orders. Please check your connection.'
+    : null;
 
   // Debounce search
   useEffect(() => {
@@ -191,6 +205,19 @@ export const OrdersPage: React.FC = () => {
   const [acceptingOrder, setAcceptingOrder] = useState<AdminOrder | null>(null);
   const [rejectingOrder, setRejectingOrder] = useState<AdminOrder | null>(null);
 
+  // Auto-open CreateOrderModal when navigated from the command palette (?create=true)
+  useEffect(() => {
+    if (searchParams.get('create') === 'true') {
+      setIsCreateModalOpen(true);
+      // Clean the param from the URL without adding a history entry
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('create');
+        return next;
+      }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -205,29 +232,6 @@ export const OrdersPage: React.FC = () => {
     }
   }, [toastMessage]);
 
-  const fetchOrders = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await ordersApi.getAll({
-        search: debouncedSearch.trim() || undefined,
-        sort: sortBy,
-      });
-      setOrders(data);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Failed to fetch orders. Please check your connection.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [debouncedSearch, sortBy]);
-
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
 
   // Status counts for filter pills & metric cards
   const counts = useMemo(() => {
@@ -371,29 +375,35 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'route',
       header: 'Route (Pickup → Drop)',
-      headerClassName: 'min-w-[200px]',
-      className: 'min-w-[200px]',
+      headerClassName: 'w-[280px] min-w-[220px] max-w-[320px]',
+      className: 'w-[280px] min-w-[220px] max-w-[320px]',
       render: (order) => {
         const durationText = formatDuration(order.estimated_duration_minutes);
         return (
-          <div className="space-y-0.5 py-0.5">
+          <div className="space-y-1 py-0.5 max-w-[320px]">
             {/* Pickup */}
-            <div className="flex items-center gap-1.5 text-xs text-on-surface">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              <span className="truncate font-medium text-[12px]" title={order.pickup_location}>
+            <div className="flex items-start gap-1.5 text-xs text-on-surface">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 mt-1" />
+              <span
+                className="font-medium text-[12px] leading-snug line-clamp-2 break-words"
+                title={order.pickup_location}
+              >
                 {order.pickup_location}
               </span>
             </div>
             {/* Drop-off */}
-            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-              <span className="truncate text-[12px]" title={order.drop_location}>
+            <div className="flex items-start gap-1.5 text-xs text-on-surface-variant">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 mt-1" />
+              <span
+                className="text-[12px] leading-snug line-clamp-2 break-words"
+                title={order.drop_location}
+              >
                 {order.drop_location}
               </span>
             </div>
             {/* Metrics Chips */}
             {(order.estimated_distance_km || durationText) && (
-              <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant pt-0.5">
+              <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant pt-0.5 pl-3">
                 {order.estimated_distance_km && (
                   <span className="inline-flex items-center gap-0.5">
                     <span className="material-symbols-outlined text-[11px] text-primary">route</span>
@@ -449,8 +459,8 @@ export const OrdersPage: React.FC = () => {
     {
       key: 'source',
       header: 'Origin',
-      headerClassName: 'w-[125px]',
-      className: 'w-[125px] whitespace-nowrap',
+      headerClassName: 'w-[140px]',
+      className: 'w-[140px] whitespace-nowrap',
       render: (order) => <OrderSourceBadge source={order.source} />,
     },
     {
@@ -548,7 +558,7 @@ export const OrdersPage: React.FC = () => {
           </Button>
           <Button
             variant="secondary"
-            onClick={fetchOrders}
+            onClick={() => fetchOrders()}
             disabled={isLoading}
             leftIcon={<span className={`material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}`}>refresh</span>}
           >
@@ -775,7 +785,7 @@ export const OrdersPage: React.FC = () => {
             <span className="material-symbols-outlined text-[20px]">error</span>
             <span>{error}</span>
           </div>
-          <Button size="sm" variant="secondary" onClick={fetchOrders}>
+          <Button size="sm" variant="secondary" onClick={() => fetchOrders()}>
             Try again
           </Button>
         </div>
@@ -866,7 +876,7 @@ export const OrdersPage: React.FC = () => {
         onSuccess={handleRejectSuccess}
       />
 
-      {/* Manual Order Intake Modal (Phone / WhatsApp Request) */}
+      {/* Manual Order Intake Modal (Admin Booking) */}
       <CreateOrderModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}

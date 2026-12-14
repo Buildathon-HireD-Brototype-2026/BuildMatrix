@@ -6,7 +6,7 @@ import { DataTable, Column } from '../../../components/common/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { PayoutStatusBadge, PaymentStatusBadge } from '../components/PayrollStatusBadge';
-import { payrollApi } from '../services/payrollApi';
+import { useAdminPayroll } from '../../../hooks/queries/useAdminQueries';
 import { PayrollRecord, PayrollPayoutStatus, PayrollPaymentStatus } from '../types';
 import { ROUTES } from '../../../app/config';
 
@@ -48,9 +48,9 @@ function getInitials(name?: string | null): string {
 export const PayrollPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [records, setRecords] = useState<PayrollRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: recordsData, isLoading, error: queryError, refetch } = useAdminPayroll();
+  const records = recordsData || [];
+  const error = queryError ? ((queryError as any)?.message || 'Failed to load driver payroll records from server.') : null;
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,23 +75,9 @@ export const PayrollPage: React.FC = () => {
     setCurrentPage(1);
   }, [payoutStatusFilter, paymentStatusFilter, debouncedSearch]);
 
-  const loadPayroll = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await payrollApi.getAll();
-      setRecords(data);
-    } catch (err: any) {
-      console.error('Failed to load payroll records:', err);
-      setError(err?.message || 'Failed to load driver payroll records from server.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadPayroll();
-  }, [loadPayroll]);
+  const loadPayroll = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   // Metrics calculation
   const metrics = useMemo(() => {

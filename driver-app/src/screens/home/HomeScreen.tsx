@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useEffect, useCallback, useMemo } from "react";
 import {
   StyleSheet,
   Text,
@@ -16,13 +16,12 @@ import { AppHeader } from "../../components/common/AppHeader";
 import { useKycStore } from "../../store/kyc.store";
 import type { KycState } from "../../types/kyc";
 import type { Trip } from "../../types/trip";
-import type { DriverWalletData } from "../../services/wallet.service";
-import type { DriverAvailabilitySlot } from "../../types/availability";
-import type { DriverProfile } from "../../types/profile";
-import { getDriverTrips } from "../../services/trip.service";
-import { getDriverWallet } from "../../services/wallet.service";
-import { getAvailabilitySlots } from "../../services/availability.service";
-import { getDriverProfile } from "../../services/profile.service";
+import {
+  useDriverTripsQuery,
+  useDriverWalletQuery,
+  useDriverAvailabilityQuery,
+  useDriverProfileQuery,
+} from "../../hooks/queries/useDriverQueries";
 import { LockIcon, ShieldCheckIcon } from "../../components/forms/AuthIcons";
 import { AlertCircleIcon } from "../../components/profile/ProfileIcons";
 import {
@@ -43,13 +42,50 @@ export default function HomeScreen() {
   const kycState = useKycStore((state) => state.kycState);
   const fetchKycState = useKycStore((state) => state.fetchKycState);
 
-  // Live telemetry state
-  const [trips, setTrips] = useState<Trip[]>([]);
-  const [walletData, setWalletData] = useState<DriverWalletData | null>(null);
-  const [availabilitySlots, setAvailabilitySlots] = useState<DriverAvailabilitySlot[]>([]);
-  const [driverProfile, setDriverProfile] = useState<DriverProfile | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  // Live telemetry state managed via TanStack Query
+  const {
+    data: fetchedTrips,
+    isLoading: isTripsLoading,
+    isRefetching: isTripsRefetching,
+    refetch: refetchTrips,
+  } = useDriverTripsQuery();
+
+  const {
+    data: walletData = null,
+    isLoading: isWalletLoading,
+    isRefetching: isWalletRefetching,
+    refetch: refetchWallet,
+  } = useDriverWalletQuery();
+
+  const {
+    data: availabilitySlots = [],
+    isLoading: isSlotsLoading,
+    isRefetching: isSlotsRefetching,
+    refetch: refetchSlots,
+  } = useDriverAvailabilityQuery();
+
+  const {
+    data: driverProfile = null,
+    isLoading: isProfileLoading,
+    isRefetching: isProfileRefetching,
+    refetch: refetchProfile,
+  } = useDriverProfileQuery();
+
+  const trips = fetchedTrips || [];
+  const isLoading = (isTripsLoading && !fetchedTrips) || (isWalletLoading && !walletData);
+  const isRefreshing = isTripsRefetching || isWalletRefetching || isSlotsRefetching || isProfileRefetching;
+
+  useEffect(() => {
+    fetchKycState();
+  }, [fetchKycState]);
+
+  const handleRefresh = useCallback(() => {
+    fetchKycState();
+    refetchTrips();
+    refetchWallet();
+    refetchSlots();
+    refetchProfile();
+  }, [fetchKycState, refetchTrips, refetchWallet, refetchSlots, refetchProfile]);
 
   // Dynamic time-of-day greeting
   const getGreeting = () => {
@@ -58,51 +94,6 @@ export default function HomeScreen() {
     if (hour < 17) return "Good afternoon";
     return "Good evening";
   };
-
-  // Fetch all dashboard live telemetry
-  const loadDashboardData = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-
-    try {
-      const [kycRes, tripsRes, walletRes, slotsRes, profileRes] = await Promise.allSettled([
-        fetchKycState(),
-        getDriverTrips(),
-        getDriverWallet(),
-        getAvailabilitySlots(),
-        getDriverProfile(),
-      ]);
-
-      if (tripsRes.status === "fulfilled" && tripsRes.value?.data) {
-        setTrips(tripsRes.value.data);
-      }
-      if (walletRes.status === "fulfilled" && walletRes.value?.data) {
-        setWalletData(walletRes.value.data);
-      }
-      if (slotsRes.status === "fulfilled" && slotsRes.value) {
-        setAvailabilitySlots(slotsRes.value);
-      }
-      if (profileRes.status === "fulfilled" && profileRes.value?.data) {
-        setDriverProfile(profileRes.value.data);
-      }
-    } catch {
-      // Gracefully retain existing state on error
-    } finally {
-      setIsRefreshing(false);
-      setIsLoading(false);
-    }
-  }, [fetchKycState]);
-
-  useEffect(() => {
-    loadDashboardData(false);
-  }, [loadDashboardData]);
-
-  const handleRefresh = useCallback(() => {
-    loadDashboardData(true);
-  }, [loadDashboardData]);
 
   // Active Dispatch Identification: Find ongoing or assigned trip
   const activeTrip = useMemo(() => {

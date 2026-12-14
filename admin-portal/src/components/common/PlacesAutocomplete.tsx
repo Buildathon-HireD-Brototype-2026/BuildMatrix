@@ -18,7 +18,7 @@ export interface PlaceSuggestion {
 
 export interface PlacesAutocompleteProps {
   id: string;
-  label: string;
+  label?: string;
   value: string;
   onChange: (address: string, coords?: PlaceCoords | null) => void;
   error?: string;
@@ -26,6 +26,7 @@ export interface PlacesAutocompleteProps {
   required?: boolean;
   disabled?: boolean;
   pinType?: 'pickup' | 'drop';
+  hideLabel?: boolean;
 }
 
 function useDebounce<T>(value: T, ms: number): T {
@@ -47,6 +48,7 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
   required,
   disabled,
   pinType = 'pickup',
+  hideLabel = false,
 }) => {
   const [inputValue, setInputValue] = useState(value);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
@@ -57,16 +59,24 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const sessionTokenRef = useRef(crypto.randomUUID());
   const abortRef = useRef<AbortController | null>(null);
+  const isUserTypingRef = useRef(false);
 
   useEffect(() => {
-    setInputValue(value);
+    // Sync from props only when value changes externally (initial mount, form reset, swap)
+    if (value !== inputValue) {
+      setInputValue(value || '');
+      isUserTypingRef.current = false;
+      setSuggestions([]);
+      setIsOpen(false);
+    }
   }, [value]);
 
-  const debouncedInput = useDebounce(inputValue, 400);
+  const debouncedInput = useDebounce(inputValue, 300);
 
   const fetchSuggestions = useCallback(
     async (query: string) => {
-      if (!query || query.trim().length < 3) {
+      const q = query.trim();
+      if (!q || q.length < 3) {
         setSuggestions([]);
         setIsOpen(false);
         return;
@@ -80,7 +90,7 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
         const res = await apiClient.get<{ success: boolean; data: PlaceSuggestion[] } | PlaceSuggestion[]>(
           '/geo/places/autocomplete',
           {
-            input: query.trim(),
+            input: q,
             sessiontoken: sessionTokenRef.current,
             country: 'in',
           }
@@ -108,10 +118,20 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
   );
 
   useEffect(() => {
-    if (debouncedInput !== value) {
-      fetchSuggestions(debouncedInput);
+    // Only search when input was changed through user typing
+    if (!isUserTypingRef.current) {
+      return;
     }
-  }, [debouncedInput, value, fetchSuggestions]);
+
+    const trimmed = debouncedInput.trim();
+    if (trimmed.length < 3) {
+      setSuggestions([]);
+      setIsOpen(false);
+      return;
+    }
+
+    fetchSuggestions(trimmed);
+  }, [debouncedInput, fetchSuggestions]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -126,7 +146,9 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
 
   const handleSelectSuggestion = (suggestion: PlaceSuggestion) => {
     const address = suggestion.description || suggestion.main_text;
+    isUserTypingRef.current = false;
     setInputValue(address);
+    setSuggestions([]);
     setIsOpen(false);
     sessionTokenRef.current = crypto.randomUUID(); // reset token after selection
 
@@ -156,17 +178,19 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
 
   return (
     <div ref={containerRef} className="relative flex flex-col gap-1.5 w-full">
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5">
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              pinType === 'pickup' ? 'bg-emerald-500' : 'bg-rose-500'
-            }`}
-          />
-          <span>{label}</span>
-          {required && <span className="text-error">*</span>}
-        </label>
-      </div>
+      {!hideLabel && label && (
+        <div className="flex items-center justify-between">
+          <label htmlFor={id} className="font-label-md text-label-md text-on-surface-variant flex items-center gap-1.5">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                pinType === 'pickup' ? 'bg-emerald-500' : 'bg-rose-500'
+              }`}
+            />
+            <span>{label}</span>
+            {required && <span className="text-error">*</span>}
+          </label>
+        </div>
+      )}
 
       <div className="relative flex items-center w-full">
         <span
@@ -186,11 +210,14 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
           value={inputValue}
           onChange={(e) => {
             const val = e.target.value;
+            isUserTypingRef.current = true;
             setInputValue(val);
             onChange(val, null);
           }}
           onFocus={() => {
-            if (suggestions.length > 0) setIsOpen(true);
+            if (suggestions.length > 0) {
+              setIsOpen(true);
+            }
           }}
           onKeyDown={handleKeyDown}
           className={`w-full h-10 pl-9 pr-10 bg-surface-container-high rounded-lg text-on-surface placeholder:text-outline font-body-sm text-body-sm transition-colors border border-border focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary ${
@@ -208,6 +235,7 @@ export const PlacesAutocomplete: React.FC<PlacesAutocompleteProps> = ({
               type="button"
               disabled={disabled}
               onClick={() => {
+                isUserTypingRef.current = false;
                 setInputValue('');
                 setSuggestions([]);
                 setIsOpen(false);

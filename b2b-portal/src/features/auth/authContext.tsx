@@ -1,8 +1,9 @@
-import React, { createContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
-import type { CompanyUser, Credentials, Session, AuthContextType } from './types';
+import React, { createContext, useEffect, ReactNode, useCallback, useRef } from 'react';
+import type { Credentials, Session, AuthContextType } from './types';
 import { authApi } from './services/authApi';
 import { setAccessToken } from '../../services/api';
 import { storage, STORAGE_KEYS } from '../../services/storage';
+import { useB2bAuthStore } from './authStore';
 
 export const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -11,31 +12,13 @@ export interface AuthProviderProps {
 }
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<CompanyUser | null>(() => {
-    const hasRefreshToken = storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!hasRefreshToken) return null;
-    return storage.get<CompanyUser>(STORAGE_KEYS.AUTH_USER);
-  });
-  const [token, setToken] = useState<string | null>(() => {
-    const hasRefreshToken = storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!hasRefreshToken) return null;
-    return storage.get<string>(STORAGE_KEYS.AUTH_TOKEN) || storage.cookies.get(STORAGE_KEYS.AUTH_TOKEN);
-  });
-  const [refreshToken, setRefreshToken] = useState<string | null>(() => storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) || storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN));
-
-  // Fast path: if no stored refresh token exists, do not block initial render with loading screen
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    const hasStoredRefreshToken = Boolean(
-      storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) ||
-      storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN)
-    );
-    return hasStoredRefreshToken;
-  });
+  const user = useB2bAuthStore((state) => state.user);
+  const token = useB2bAuthStore((state) => state.accessToken);
+  const isAuthenticated = useB2bAuthStore((state) => state.isAuthenticated);
+  const isLoading = useB2bAuthStore((state) => state.isLoading);
 
   const clearSession = useCallback(() => {
-    setUser(null);
-    setToken(null);
-    setRefreshToken(null);
+    useB2bAuthStore.getState().clearSession();
     setAccessToken();
     storage.remove(STORAGE_KEYS.AUTH_TOKEN);
     storage.cookies.remove(STORAGE_KEYS.AUTH_TOKEN);
@@ -45,15 +28,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, []);
 
   const setSession = useCallback((sessionData: Session) => {
-    setUser(sessionData.user);
-    setToken(sessionData.accessToken);
+    useB2bAuthStore.getState().setSession(sessionData);
     setAccessToken(sessionData.accessToken);
-    if (sessionData.refreshToken) {
-      setRefreshToken(sessionData.refreshToken);
-      storage.set(STORAGE_KEYS.REFRESH_TOKEN, sessionData.refreshToken);
-      storage.cookies.set(STORAGE_KEYS.REFRESH_TOKEN, sessionData.refreshToken);
+    // Eliminate tokens from localStorage and client document.cookie
+    storage.remove(STORAGE_KEYS.AUTH_TOKEN);
+    storage.cookies.remove(STORAGE_KEYS.AUTH_TOKEN);
+    storage.remove(STORAGE_KEYS.REFRESH_TOKEN);
+    storage.cookies.remove(STORAGE_KEYS.REFRESH_TOKEN);
+    if (sessionData.user) {
+      storage.set(STORAGE_KEYS.AUTH_USER, sessionData.user);
     }
-    storage.set(STORAGE_KEYS.AUTH_USER, sessionData.user);
   }, []);
 
   const initializingRef = useRef(false);
@@ -70,31 +54,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [clearSession]);
 
-  // Initialize and restore session on mount using refresh token in storage or cookie
+  // Initialize and restore session on mount using HttpOnly refresh cookie
   useEffect(() => {
     if (initializingRef.current) return;
     initializingRef.current = true;
 
     const initAuth = async () => {
-      const storedRefreshToken =
-        storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN) ||
-        storage.cookies.get(STORAGE_KEYS.REFRESH_TOKEN);
-
-      if (!storedRefreshToken) {
-        clearSession();
-        setIsLoading(false);
-        return;
-      }
-
       const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Auth refresh timed out')), 3500)
       );
 
       try {
-        const refreshPromise = authApi.refreshToken(storedRefreshToken);
+        // Attempt silent refresh via the HttpOnly cookie
+        const refreshPromise = authApi.refreshToken();
         const data = (await Promise.race([refreshPromise, timeoutPromise])) as Session;
 
-        if (data && data.accessToken) {
+        if (data && data.accessToken && data.user?.role === 'partner') {
           setSession(data);
         } else {
           clearSession();
@@ -102,7 +77,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       } catch {
         clearSession();
       } finally {
-        setIsLoading(false);
+        useB2bAuthStore.getState().setIsLoading(false);
       }
     };
 
@@ -111,18 +86,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (credentials: Credentials): Promise<void> => {
     const response = await authApi.login(credentials);
+    if (response.user?.role !== 'partner') {
+      clearSession();
+      throw new Error('This account is not authorized to access the company portal.');
+    }
     setSession(response);
   };
 
   const logout = async (): Promise<void> => {
-    await authApi.logout();
-    clearSession();
+    try {
+      await authApi.logout();
+    } finally {
+      clearSession();
+    }
   };
 
   const refreshProfile = async (): Promise<void> => {
     try {
       const profile = await authApi.getCurrentCompany();
-      setUser((prev) => (prev ? { ...prev, ...profile } : profile));
+      useB2bAuthStore.getState().setUser((prev) => (prev ? { ...prev, ...profile } : profile));
     } catch (error) {
       console.error('Failed to refresh company profile:', error);
     }
@@ -133,18 +115,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       ? {
           user,
           accessToken: token,
-          refreshToken: refreshToken || '',
+          refreshToken: '',
         }
       : null;
-
-  const isAuthenticated = Boolean(user && token);
 
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
-        refreshToken,
+        refreshToken: null,
         session,
         isAuthenticated,
         isLoading,

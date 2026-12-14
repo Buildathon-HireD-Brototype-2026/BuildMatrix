@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { ExpenseCategoryBadge } from '../components/ExpenseCategoryBadge';
-import { expensesApi } from '../services/expensesApi';
+import { useAdminExpense, useReimburseExpenseMutation } from '../../../hooks/queries/useAdminQueries';
 import { AdminExpense } from '../types';
 import { ROUTES } from '../../../app/config';
 
@@ -47,60 +47,31 @@ export const ExpenseDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const [expense, setExpense] = useState<AdminExpense | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isNotFound, setIsNotFound] = useState(false);
+  const { data: fetchedExpense, isLoading, error: queryError, refetch } = useAdminExpense(id);
+  const [localExpense, setExpense] = useState<AdminExpense | null>(null);
+  const expense = localExpense || fetchedExpense || null;
+
+  const errorMsg = queryError ? ((queryError as any)?.message || 'Failed to fetch expense details.') : null;
+  const isNotFound = !isLoading && !queryError && (!id || !expense);
+  const error = !isNotFound ? errorMsg : null;
   const [imageError, setImageError] = useState(false);
 
   // Reimbursement Modal State
   const [isReimburseModalOpen, setIsReimburseModalOpen] = useState(false);
-  const [isReimbursing, setIsReimbursing] = useState(false);
   const [reimburseSuccessMsg, setReimburseSuccessMsg] = useState<string | null>(null);
   const [reimburseError, setReimburseError] = useState<string | null>(null);
+  const reimburseMutation = useReimburseExpenseMutation();
+  const isReimbursing = reimburseMutation.isPending;
 
-  const loadExpense = useCallback(async () => {
-    if (!id || !id.trim()) {
-      setIsNotFound(true);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setIsNotFound(false);
-    setImageError(false);
-
-    try {
-      const data = await expensesApi.getById(id);
-      if (!data) {
-        setIsNotFound(true);
-      } else {
-        setExpense(data);
-      }
-    } catch (err: any) {
-      console.error('Failed to load expense details:', err);
-      const msg = err?.message || 'Failed to fetch expense details.';
-      if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
-        setIsNotFound(true);
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    loadExpense();
-  }, [loadExpense]);
+  const loadExpense = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   const handleReimburseConfirm = async () => {
     if (!expense) return;
-    setIsReimbursing(true);
     setReimburseError(null);
     try {
-      const res = await expensesApi.reimburse(expense.id);
+      const res = await reimburseMutation.mutateAsync(expense.id);
       const updatedExpense = res.expense || {
         ...expense,
         status: 'reimbursed' as const,
@@ -117,8 +88,6 @@ export const ExpenseDetailsPage: React.FC = () => {
       setReimburseError(
         err?.response?.data?.message || err?.message || 'Failed to process driver wallet reimbursement.'
       );
-    } finally {
-      setIsReimbursing(false);
     }
   };
 

@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '../utils/constants';
+import { useAuthStore } from '../features/auth/authStore';
 
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
@@ -17,18 +18,39 @@ export class ApiClient {
 
   setAuthToken(token: string | null): void {
     this.inMemoryToken = token;
+    try {
+      useAuthStore.getState().setAccessToken(token);
+    } catch {
+      // safe fallback if store uninitialized
+    }
+    // Clean up any legacy tokens from localStorage
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+    }
   }
 
   getAuthToken(): string | null {
     if (this.inMemoryToken) return this.inMemoryToken;
-    if (typeof localStorage !== 'undefined') {
-      return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+    try {
+      const storeToken = useAuthStore.getState().accessToken;
+      if (storeToken) {
+        this.inMemoryToken = storeToken;
+        return storeToken;
+      }
+    } catch {
+      // safe fallback
     }
     return null;
   }
 
   public handleUnauthorized(): void {
     this.inMemoryToken = null;
+    try {
+      useAuthStore.getState().clearSession();
+    } catch {
+      // safe fallback
+    }
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
       localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
@@ -54,7 +76,6 @@ export class ApiClient {
   }
 
   private async refreshAccessToken(): Promise<string> {
-    const refreshToken = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN) : null;
     const refreshUrl = this.buildUrl('/admin/refresh');
 
     const res = await fetch(refreshUrl, {
@@ -64,7 +85,7 @@ export class ApiClient {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      body: JSON.stringify({}),
     });
 
     if (!res.ok) {
@@ -74,18 +95,25 @@ export class ApiClient {
     const data = await res.json();
     const tokenPayload = data && typeof data === 'object' && 'data' in data ? data.data : data;
     const newAccessToken = tokenPayload?.accessToken;
-    const newRefreshToken = tokenPayload?.refreshToken;
 
     if (!newAccessToken) {
       throw new Error('No access token returned from refresh');
     }
 
-    this.setAuthToken(newAccessToken);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, newAccessToken);
-      if (newRefreshToken) {
-        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
+    this.inMemoryToken = newAccessToken;
+    try {
+      useAuthStore.getState().setAccessToken(newAccessToken);
+      if (tokenPayload.user) {
+        useAuthStore.getState().setUser(tokenPayload.user);
       }
+    } catch {
+      // safe fallback
+    }
+
+    // Clean up any legacy localStorage tokens
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
     }
 
     return newAccessToken;
@@ -98,55 +126,61 @@ export class ApiClient {
       fullUrlString = endpoint;
     } else if (this.baseUrl.startsWith('http://') || this.baseUrl.startsWith('https://')) {
       const normalizedBase = this.baseUrl.replace(/\/+$/, '');
-      const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-      fullUrlString = `${normalizedBase}${normalizedEndpoint}`;
+      const normalizedEndpoint = endpoint.replace(/^\/+/, '');
+      fullUrlString = `${normalizedBase}/${normalizedEndpoint}`;
     } else {
-      const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'http://localhost';
-      const normalizedBase = this.baseUrl.startsWith('/') ? this.baseUrl : `/${this.baseUrl}`;
-      const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-      fullUrlString = `${origin}${normalizedBase.replace(/\/+$/, '')}${normalizedEndpoint}`;
+      const normalizedBase = this.baseUrl.replace(/^\/+|\/+$/g, '');
+      const normalizedEndpoint = endpoint.replace(/^\/+/, '');
+      fullUrlString = normalizedBase ? `/${normalizedBase}/${normalizedEndpoint}` : `/${normalizedEndpoint}`;
     }
 
-    const url = new URL(fullUrlString);
+    const url = new URL(fullUrlString, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+
     if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          url.searchParams.append(key, String(value));
+      Object.entries(params).forEach(([key, val]) => {
+        if (val !== undefined && val !== null && val !== '') {
+          url.searchParams.set(key, String(val));
         }
       });
     }
-    return url.toString();
+
+    if (endpoint.startsWith('http://') || endpoint.startsWith('https://') || this.baseUrl.startsWith('http://') || this.baseUrl.startsWith('https://')) {
+      return url.toString();
+    }
+
+    return url.pathname + url.search;
   }
 
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const { params, headers, ...restOptions } = options;
-    const url = this.buildUrl(endpoint, params);
-
+    const url = this.buildUrl(endpoint, options.params);
     const token = this.getAuthToken();
-    const isFormData = typeof FormData !== 'undefined' && restOptions.body instanceof FormData;
 
-    const defaultHeaders: Record<string, string> = {
+    const headers: Record<string, string> = {
       Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...((options.headers as Record<string, string>) || {}),
     };
+
+    if (options.body && !(typeof FormData !== 'undefined' && options.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    if (token && !headers['Authorization'] && !headers['authorization']) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
 
     let response: Response;
     try {
       response = await fetch(url, {
+        ...options,
         credentials: 'include',
-        ...restOptions,
-        headers: {
-          ...defaultHeaders,
-          ...headers,
-        },
+        headers,
       });
-    } catch (networkErr: unknown) {
-      const msg = networkErr instanceof Error ? networkErr.message : 'Network request failed';
-      if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('ECONNREFUSED')) {
-        throw new Error('Unable to connect to backend server. Please verify backend is running on port 5000.');
-      }
-      throw new Error(msg);
+    } catch (networkError) {
+      const err: any = new Error(
+        'Unable to connect to the HireD operations server. Please check your network connection.'
+      );
+      err.isNetworkError = true;
+      throw err;
     }
 
     if (!response.ok) {
@@ -159,14 +193,6 @@ export class ApiClient {
       // Intercept 401 Unauthorized for authenticated endpoints
       if (response.status === 401 && !isAuthEndpoint) {
         if (options._retry) {
-          this.handleUnauthorized();
-          throw new Error('Session expired. Please log in again.');
-        }
-
-        const storedRefreshToken =
-          typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN) : null;
-
-        if (!storedRefreshToken) {
           this.handleUnauthorized();
           throw new Error('Session expired. Please log in again.');
         }

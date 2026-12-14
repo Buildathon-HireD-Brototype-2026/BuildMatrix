@@ -49,7 +49,6 @@ describe('Company portal order creation (COM-201 / COM-202)', () => {
     passenger_count: 2,
     contact_person: 'Booking Contact',
     contact_phone: '+91 9876543210',
-    receiver_phone: '+91 9876543211',
     notes: 'Call at the pickup gate.',
   };
 

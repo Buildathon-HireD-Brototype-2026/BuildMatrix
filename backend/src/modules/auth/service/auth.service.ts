@@ -164,8 +164,8 @@ export class AuthService {
 
   async loginCompany(dto: CompanyLoginDto, ipAddress?: string, userAgent?: string): Promise<AuthResponse> {
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const user = await this.authRepository.findByEmail(normalizedEmail, ['partner', 'admin']);
-    if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
+    const user = await this.authRepository.findByEmail(normalizedEmail, 'partner');
+    if (!user || user.role !== 'partner') {
       this.logger.warn(`[Authentication Failure] Company login failed for email: ${dto.email}`);
       throw new UnauthorizedException({
         code: ERROR_CODES.INVALID_CREDENTIALS,
@@ -362,6 +362,7 @@ export class AuthService {
     providedRefreshToken: string,
     ipAddress?: string,
     userAgent?: string,
+    expectedRole?: 'admin' | 'partner' | 'driver' | Array<'admin' | 'partner' | 'driver'>,
   ): Promise<AuthResponse> {
     if (!providedRefreshToken) {
       throw new UnauthorizedException({
@@ -389,6 +390,17 @@ export class AuthService {
         code: ERROR_CODES.NOT_FOUND,
         message: 'User not found.',
       });
+    }
+
+    if (expectedRole) {
+      const allowedRoles = Array.isArray(expectedRole) ? expectedRole : [expectedRole];
+      if (!allowedRoles.includes(user.role)) {
+        this.logger.warn(`[Refresh Token Forbidden] Role mismatch: expected ${allowedRoles.join('/')}, but user has role ${user.role} (User ID: ${user.id})`);
+        throw new ForbiddenException({
+          code: ERROR_CODES.FORBIDDEN,
+          message: `Invalid account type for this portal. Expected ${allowedRoles.join('/')}, but account has role ${user.role}.`,
+        });
+      }
     }
 
     if (user.status === 'suspended' || user.status === 'blocked' || user.status === 'inactive') {

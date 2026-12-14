@@ -1,17 +1,18 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ADMIN_ROUTES } from '../../../utils/constants';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { EmptyState } from '../../../components/common/EmptyState';
-import { statementsApi } from '../services/statementsApi';
+import { useAdminStatements } from '../../../hooks/queries/useAdminQueries';
 import { MonthlyStatement } from '../types';
 import { StatementsMetrics } from '../components/StatementsMetrics';
 import { StatementStatusBadge } from '../components/StatementStatusBadge';
 import { StatementDossierModal } from '../components/StatementDossierModal';
 import { ConsolidateStatementModal } from '../components/ConsolidateStatementModal';
 import { StatementPublishModal } from '../components/StatementPublishModal';
+import { useAuth } from '../../auth/hooks/useAuth';
 
 const MONTH_NAMES = [
   '',
@@ -31,9 +32,20 @@ const MONTH_NAMES = [
 
 export const InvoicesPage: React.FC = () => {
   const navigate = useNavigate();
-  const [statements, setStatements] = useState<MonthlyStatement[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const {
+    data: fetchedStatements,
+    isLoading: loading,
+    error: queryError,
+    refetch: fetchStatements,
+  } = useAdminStatements();
+
+  const statements = fetchedStatements || [];
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Failed to retrieve monthly company statements from backend.'
+    : null;
 
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -57,23 +69,6 @@ export const InvoicesPage: React.FC = () => {
     ).length;
   }, [statements]);
 
-  const fetchStatements = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await statementsApi.getAllStatements();
-      setStatements(data);
-    } catch (err: any) {
-      console.error('Failed to load statements:', err);
-      setError(err.message || 'Failed to retrieve monthly company statements from backend.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchStatements();
-  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -168,7 +163,7 @@ export const InvoicesPage: React.FC = () => {
           <Button
             variant="secondary"
             size="md"
-            onClick={fetchStatements}
+            onClick={() => fetchStatements()}
             leftIcon={<span className="material-symbols-outlined text-[18px]">refresh</span>}
             disabled={loading}
           >
@@ -310,7 +305,7 @@ export const InvoicesPage: React.FC = () => {
                 variant="secondary"
                 size="sm"
                 className="mt-4 text-xs"
-                onClick={fetchStatements}
+                onClick={() => fetchStatements()}
               >
                 Try Again
               </Button>
@@ -435,6 +430,7 @@ export const InvoicesPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           {stmt.status === 'verified' && (
+                            Number(stmt.created_by) === Number(user?.id) ? (
                             <Button
                               variant="primary"
                               size="sm"
@@ -448,6 +444,22 @@ export const InvoicesPage: React.FC = () => {
                             >
                               Publish
                             </Button>
+                            ) : (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled
+                                className="opacity-60 cursor-not-allowed text-xs text-on-surface-variant bg-surface-variant/40"
+                                leftIcon={
+                                  <span className="material-symbols-outlined text-[14px]">
+                                    lock
+                                  </span>
+                                }
+                                title="Only the statement creator (Author) is authorized to publish verified statements to the client portal."
+                              >
+                                Awaiting Creator Release
+                              </Button>
+                            )
                           )}
                           <Button
                             variant={isPendingVerification ? 'primary' : 'secondary'}
@@ -488,6 +500,7 @@ export const InvoicesPage: React.FC = () => {
           isOpen={isConsolidateOpen}
           onClose={() => setIsConsolidateOpen(false)}
           onSuccess={handleConsolidateSuccess}
+          existingStatements={statements}
         />
       )}
 

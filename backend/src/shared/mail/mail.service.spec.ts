@@ -174,6 +174,59 @@ describe('MailService (PRD B-07 Partner Notification)', () => {
       );
     });
 
+    it('escapes user inputs to prevent HTML and script injection in order rejection email', async () => {
+      process.env.SMTP_HOST = 'smtp.example.com';
+      process.env.SMTP_USER = 'user';
+      process.env.SMTP_PASS = 'pass';
+      service = new MailService();
+
+      await service.sendOrderRejectionEmail('client@test.com', {
+        orderId: 99,
+        companyName: '<script>alert("company")</script>',
+        rejectionReason: 'Reason with <img src=x onerror=alert(1)> & quotes "test"',
+        pickupLocation: '<b onmouseover=alert(1)>Pickup</b>',
+        dropLocation: '<iframe src="evil.com"></iframe>',
+        requestedDate: '2026-10-26',
+        requestedTime: '10:00',
+        vehicleType: '<script>evil()</script>',
+      });
+
+      const mailOptions = mockTransporter.sendMail.mock.calls[0][0];
+      expect(mailOptions.html).not.toContain('<script>');
+      expect(mailOptions.html).not.toContain('<img src=x');
+      expect(mailOptions.html).not.toContain('<iframe');
+      expect(mailOptions.html).not.toContain('<b onmouseover');
+      expect(mailOptions.html).toContain('&lt;script&gt;alert(&quot;company&quot;)&lt;/script&gt;');
+      expect(mailOptions.html).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; quotes &quot;test&quot;');
+      expect(mailOptions.html).toContain('&lt;b onmouseover=alert(1)&gt;Pickup&lt;/b&gt;');
+      expect(mailOptions.html).toContain('&lt;iframe src=&quot;evil.com&quot;&gt;&lt;/iframe&gt;');
+    });
+
+    it('escapes user inputs to prevent HTML injection in order acceptance email', async () => {
+      process.env.SMTP_HOST = 'smtp.example.com';
+      process.env.SMTP_USER = 'user';
+      process.env.SMTP_PASS = 'pass';
+      service = new MailService();
+
+      await service.sendOrderAcceptanceEmail('client@test.com', {
+        orderId: 100,
+        tripId: 200,
+        companyName: 'Acme <Corp> & Co',
+        pickupLocation: 'Zone <A> "Warehouse"',
+        dropLocation: 'Zone <B> \'Depot\'',
+        requestedDate: '2026-10-26',
+        requestedTime: '10:00',
+        tripAmount: 1500,
+      });
+
+      const mailOptions = mockTransporter.sendMail.mock.calls[0][0];
+      expect(mailOptions.html).not.toContain('Zone <A>');
+      expect(mailOptions.html).not.toContain('Zone <B>');
+      expect(mailOptions.html).toContain('Acme &lt;Corp&gt; &amp; Co');
+      expect(mailOptions.html).toContain('Zone &lt;A&gt; &quot;Warehouse&quot;');
+      expect(mailOptions.html).toContain('Zone &lt;B&gt; &#39;Depot&#39;');
+    });
+
     it('sends order acceptance email with trip details', async () => {
       process.env.SMTP_HOST = 'smtp.example.com';
       process.env.SMTP_USER = 'user';

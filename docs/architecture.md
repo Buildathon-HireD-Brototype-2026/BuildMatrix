@@ -6,12 +6,12 @@ This document details the software architecture, NestJS modular monolith backend
 
 ## 🔗 Documentation Links
 
-- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
-- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
-- [Database Schema Documentation](database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
-- [Entity-Relationship (ER) Diagram](er-diagram.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/er-diagram.md))
-- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
-- [RESTful API Documentation](api-documentation.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/api-documentation.md))
+- [Root Project README](../README.md)
+- [Backend NestJS API README](../backend/README.md)
+- [Database Schema Documentation](./database.md)
+- [Entity-Relationship (ER) Diagram](./er-diagram.md)
+- [Naming Conventions Document](./naming-conventions.md)
+- [RESTful API Documentation](./api-documentation.md)
 
 ---
 
@@ -56,9 +56,10 @@ backend/src/
 ├── config/                             # App, database pool, JWT & mailer configs
 ├── shared/                             # Cross-cutting infrastructure
 │   ├── constants/                      # Centralized Message & Route constants (messages.ts)
-│   ├── database/                       # PostgreSQL pool, 16 SQL migrations & seeders
-│   │   ├── migrations/                 # Incremental schema scripts (001 - 016)
+│   ├── database/                       # PostgreSQL pool, 37 SQL migrations & seeders
+│   │   ├── migrations/                 # Incremental schema scripts (001 - 035)
 │   │   ├── seeders/                    # Initial demo seeder (seed.ts)
+│   │   ├── migrate.ts                  # Schema migration runner (executes migrations on boot)
 │   │   └── pool.ts                     # pg Pool with automated in-memory fallback
 │   ├── filters/                        # Global HttpExceptionFilter
 │   ├── interceptors/                   # Global TransformInterceptor (uniform JSON envelope)

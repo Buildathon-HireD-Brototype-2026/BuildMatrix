@@ -24,12 +24,12 @@ describe('SettingsService - Company & Driver Auth Settings', () => {
   });
 
   describe('getCompanyAuthSettings()', () => {
-    it('should default to strict mode (otpVerificationEnabled: true) with demo OTP 123456', async () => {
+    it('should default to bypass mode (otpVerificationEnabled: false) with demo OTP 123456', async () => {
       (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [] }); // key: company_otp_verification_enabled
       (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [] }); // key: company_demo_otp
 
       const settings = await settingsService.getCompanyAuthSettings();
-      expect(settings.otpVerificationEnabled).toBe(true);
+      expect(settings.otpVerificationEnabled).toBe(false);
       expect(settings.demoOtp).toBe('123456');
     });
 

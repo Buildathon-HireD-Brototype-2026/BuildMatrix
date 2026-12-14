@@ -363,6 +363,75 @@ describe('Admin Monthly Statements & Dual Verification (ADM-305 & ADM-306)', () 
       } finally {
         globalThis.fetch = originalFetch;
       }
+
+    });
+
+    it('rejects re-generation when statement has already been verified or published', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async () => {
+        return new Response(
+          JSON.stringify({
+            statusCode: 400,
+            message: 'Statement has already been verified or published and cannot be re-generated.',
+            error: 'Bad Request',
+          }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new StatementsApi();
+        await assert.rejects(
+          async () => {
+            await api.consolidateStatement({
+              company_id: 1,
+              month: 10,
+              year: 2026,
+            });
+          },
+          (err: any) => {
+            return err.message.includes('Statement has already been verified or published');
+          }
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+
+    });
+
+    it('rejects publishing when non-creator attempts to publish (segregation of duties)', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async () => {
+        return new Response(
+          JSON.stringify({
+            statusCode: 403,
+            message: 'Only the statement creator (Author) is authorized to publish verified statements to the client portal.',
+            error: 'Forbidden',
+          }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      };
+
+      try {
+        const api = new StatementsApi();
+        await assert.rejects(
+          async () => {
+            await api.publishStatement(1);
+          },
+          (err: any) => {
+            return err.message.includes('Only the statement creator (Author) is authorized to publish');
+          }
+        );
+
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
   });
 

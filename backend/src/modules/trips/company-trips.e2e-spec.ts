@@ -111,7 +111,7 @@ describe('COM-301 company trip HTTP access', () => {
     await request(app.getHttpServer()).get(route).set('Authorization', 'Bearer invalid').expect(401);
   });
 
-  it.each(['driver', 'admin', 'manager', 'unknown'])('rejects %s on the company API', async (role) => {
+  it.each(['driver', 'admin', 'unknown'])('rejects %s on the company API', async (role) => {
     for (const suffix of ['', '/101', '/101/report']) {
       await request(app.getHttpServer()).get(route + suffix)
         .set('Authorization', `Bearer ${token(role)}`).expect(403);

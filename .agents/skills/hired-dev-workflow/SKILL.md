@@ -69,10 +69,14 @@ cd b2b-portal; npm run build
 
 ---
 
-## 3. Database Migration & Seeding
+## 3. Database Startup Auto-Migration
 
+Running the backend with `npm run dev:infisical` automatically runs all pending schema migrations on startup (`await runMigration()` in `src/main.ts`).
+Seeding (`npm run db:seed`) is **not needed** because the database already contains all required initial data.
+
+Manual utilities (only if initializing an empty database from scratch):
 ```powershell
 cd backend
-cmd /c "infisical.cmd run --env=dev -- npm run db:migrate"
-cmd /c "infisical.cmd run --env=dev -- npm run db:seed"
+npm run db:migrate
+npm run db:seed
 ```

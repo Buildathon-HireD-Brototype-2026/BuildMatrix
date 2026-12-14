@@ -1,38 +1,21 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Pagination } from '../../../components/common/Pagination';
-import { dashboardApi, formatAuditDiff, AuditLogsResponse } from '../services/dashboardApi';
+import { formatAuditDiff } from '../services/dashboardApi';
+import { useAdminAuditLogs } from '../../../hooks/queries/useAdminQueries';
 
 type CategoryFilter = 'all' | 'wallet' | 'company' | 'statement' | 'trip' | 'order' | 'driver' | 'system';
 
 export const AuditLogsPage: React.FC = () => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [data, setData] = useState<AuditLogsResponse | null>(null);
+  const { data: auditData, isLoading: loading, isFetching: refreshing, refetch } = useAdminAuditLogs(100);
+  const data = auditData || null;
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-
-  const fetchAuditLogs = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    try {
-      const res = await dashboardApi.getAuditLogs(100);
-      setData(res);
-    } catch (err) {
-      console.error('Failed to load audit logs:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAuditLogs();
-  }, [fetchAuditLogs]);
 
   // Filtered events
   const filteredEvents = useMemo(() => {
@@ -183,7 +166,7 @@ export const AuditLogsPage: React.FC = () => {
           <Button
             variant="outline"
             size="md"
-            onClick={() => fetchAuditLogs(true)}
+            onClick={() => refetch()}
             disabled={refreshing || loading}
             leftIcon={
               <span className={`material-symbols-outlined text-[18px] text-primary ${refreshing ? 'animate-spin' : ''}`}>

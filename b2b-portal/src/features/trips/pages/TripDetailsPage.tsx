@@ -16,11 +16,11 @@ import {
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyTripsService } from '../services/companyTrips.service';
+import { useCompanyTrip } from '../../../hooks/queries/useB2bQueries';
 import type { CompanyTrip } from '../types';
 import { TripReportPanel } from '../components/TripReportPanel';
 import { TripStatusBadge } from '../components/TripStatusBadge';
@@ -123,45 +123,25 @@ function TripDetailsContent({
   companyName: string;
   tripId: string;
 }) {
-  const [state, setState] = useState<TripDetailsState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const { data: tripData, isLoading, error: queryError, refetch } = useCompanyTrip(tripId);
   const [copiedOtp, setCopiedOtp] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-
-    companyTripsService
-      .getById(tripId, controller.signal)
-      .then((trip) => {
-        if (controller.signal.aborted) return;
-        if (trip.company_id != null && Number(trip.company_id) !== companyId) {
-          setState({ status: 'forbidden' });
-          return;
-        }
-        setState({ status: 'ready', trip });
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) return;
-        if (axios.isAxiosError(error)) {
-          if (error.response?.status === 404) {
-            setState({ status: 'not_found' });
-            return;
-          }
-          if (error.response?.status === 403) {
-            setState({ status: 'forbidden' });
-            return;
-          }
-        }
-        setState({ status: 'error', message: errorMessage(error) });
-      });
-
-    return () => controller.abort();
-  }, [tripId, companyId, attempt]);
+  const state: TripDetailsState = useMemo(() => {
+    if (isLoading) return { status: 'loading' };
+    if (queryError) {
+      if (axios.isAxiosError(queryError)) {
+        if (queryError.response?.status === 404) return { status: 'not_found' };
+        if (queryError.response?.status === 403) return { status: 'forbidden' };
+      }
+      return { status: 'error', message: errorMessage(queryError) };
+    }
+    if (!tripData) return { status: 'not_found' };
+    if (tripData.company_id != null && Number(tripData.company_id) !== companyId) return { status: 'forbidden' };
+    return { status: 'ready', trip: tripData };
+  }, [isLoading, queryError, tripData, companyId]);
 
   function refresh() {
-    setState({ status: 'loading' });
-    setAttempt((v) => v + 1);
+    refetch();
   }
 
   if (state.status === 'loading') {
@@ -682,7 +662,7 @@ function TripDetailsContent({
             </div>
           </section>
 
-          <TripReportPanel key={`${tripId}:${attempt}`} tripId={tripId} completed={isCompleted} companyId={companyId} />
+          <TripReportPanel key={tripId} tripId={tripId} completed={isCompleted} companyId={companyId} />
 
           {/* Linked Order Summary */}
           {orderRef && (

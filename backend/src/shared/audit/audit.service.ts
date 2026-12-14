@@ -101,29 +101,46 @@ export class AuditService {
         a.new_value,
         a.metadata,
         a.ip_address,
-        a.created_at
+        a.created_at,
+        du.name AS resolved_driver_name
       FROM audit_logs a
       LEFT JOIN users u ON a.user_id = u.id
+      LEFT JOIN drivers d ON (
+        (a.entity_type IN ('driver', 'wallet') AND a.entity_id = d.id) OR
+        (a.metadata IS NOT NULL AND (a.metadata->>'driver_id') ~ '^[0-9]+$' AND (a.metadata->>'driver_id')::bigint = d.id) OR
+        (a.new_value IS NOT NULL AND (a.new_value->>'driver_id') ~ '^[0-9]+$' AND (a.new_value->>'driver_id')::bigint = d.id)
+      )
+      LEFT JOIN users du ON d.user_id = du.id
       ${whereClause}
       ORDER BY a.created_at DESC
       LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
     `;
 
     const res = await pool.query(query, params);
-    return res.rows.map((row: any) => ({
-      id: Number(row.id),
-      user_id: row.user_id ? Number(row.user_id) : null,
-      user_name: row.user_name || null,
-      user_email: row.user_email || null,
-      action: row.action,
-      entity_type: row.entity_type,
-      entity_id: Number(row.entity_id),
-      previous_value: row.previous_value,
-      new_value: row.new_value,
-      metadata: row.metadata,
-      ip_address: row.ip_address,
-      created_at: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
-    }));
+    return res.rows.map((row: any) => {
+      let metadata = row.metadata;
+      if (row.resolved_driver_name) {
+        if (!metadata) {
+          metadata = { driver_name: row.resolved_driver_name };
+        } else if (typeof metadata === 'object' && !metadata.driver_name) {
+          metadata = { ...metadata, driver_name: row.resolved_driver_name };
+        }
+      }
+      return {
+        id: Number(row.id),
+        user_id: row.user_id ? Number(row.user_id) : null,
+        user_name: row.user_name || null,
+        user_email: row.user_email || null,
+        action: row.action,
+        entity_type: row.entity_type,
+        entity_id: Number(row.entity_id),
+        previous_value: row.previous_value,
+        new_value: row.new_value,
+        metadata,
+        ip_address: row.ip_address,
+        created_at: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+      };
+    });
   }
 
   async getLogsForEntity(entityType: string, entityId: number): Promise<AuditLogEntry[]> {

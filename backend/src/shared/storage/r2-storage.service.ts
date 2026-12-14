@@ -41,6 +41,32 @@ export class R2StorageService {
   }
 
   /**
+   * Generates a cryptographic HMAC-SHA256 signature for local presigned URLs.
+   */
+  public generateLocalSignature(key: string, expires: number): string {
+    const secret =
+      this.configService?.get<string>('JWT_ACCESS_SECRET') ||
+      process.env.JWT_ACCESS_SECRET ||
+      'dev_secret_fallback_key';
+    return crypto.createHmac('sha256', secret).update(`${key}:${expires}`).digest('hex');
+  }
+
+  /**
+   * Verifies an HMAC-SHA256 signature and expiration timestamp for local presigned URLs.
+   */
+  public verifyLocalSignature(key: string, expiresStr: string | number, signature: string): boolean {
+    if (!key || !expiresStr || !signature) return false;
+    const expires = typeof expiresStr === 'number' ? expiresStr : parseInt(expiresStr, 10);
+    if (isNaN(expires) || expires < Date.now()) return false;
+    const expectedSig = this.generateLocalSignature(key, expires);
+    try {
+      return crypto.timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expectedSig, 'hex'));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Generates a pre-signed PUT URL for mobile or web direct upload to R2.
    * @param slot Identifier for the document slot (e.g. 'driving_licence_front', 'selfie')
    * @param driverId ID of the driver uploading
@@ -70,8 +96,10 @@ export class R2StorageService {
       return { uploadUrl, fileKey, key: fileKey };
     }
 
-    // Fallback for local dev when R2 is not configured
-    const localUploadUrl = `/api/v1/drivers/kyc/local-upload?fileKey=${encodeURIComponent(fileKey)}`;
+    // Fallback for local dev when R2 is not configured: sign with tamper-proof HMAC
+    const expires = Date.now() + 15 * 60 * 1000; // 15 minutes validity
+    const signature = this.generateLocalSignature(fileKey, expires);
+    const localUploadUrl = `/api/v1/drivers/kyc/local-upload?fileKey=${encodeURIComponent(fileKey)}&expires=${expires}&signature=${signature}`;
     return { uploadUrl: localUploadUrl, fileKey, key: fileKey };
   }
 
@@ -99,8 +127,10 @@ export class R2StorageService {
       });
     }
 
-    // Local dev fallback URL
-    return `/api/v1/drivers/kyc/view?key=${encodeURIComponent(fileKey)}`;
+    // Local dev fallback URL: sign with tamper-proof HMAC
+    const expires = Date.now() + 60 * 60 * 1000; // 1 hour validity
+    const signature = this.generateLocalSignature(fileKey, expires);
+    return `/api/v1/drivers/kyc/view?key=${encodeURIComponent(fileKey)}&expires=${expires}&signature=${signature}`;
   }
 
   /**

@@ -469,6 +469,13 @@ export class InvoicesService {
   }
 
   async consolidateStatement(companyId: number, month: number, year: number, createdBy?: number): Promise<MonthlyStatement> {
+    const existing = await this.invoicesRepository.findByCompanyAndPeriod(companyId, month, year);
+    if (existing && ['pending_second_verification', 'verified', 'published', 'sent'].includes(existing.status)) {
+      throw new BadRequestException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'Statement has already been verified or published and cannot be re-generated.',
+      });
+    }
     const statement = await this.invoicesRepository.consolidateStatement(companyId, month, year, createdBy);
     this.logger.log(
       `[Statement Consolidation] Consolidated statement ID ${statement.id} for Company ${companyId} (${month}/${year}) - Trips: ${statement.total_trips}, Net: ₹${statement.net_amount}`,
@@ -787,6 +794,18 @@ export class InvoicesService {
     }
 
     const publisherId = Number(adminUserId || 1);
+
+    // Ownership rule: Segregation of duties - only the statement author/creator can publish to partner portal
+    const creatorId = statement.created_by != null ? Number(statement.created_by) : 1;
+    if (publisherId !== creatorId) {
+      this.logger.warn(
+        `[Statement Publish Denied] Admin User ${publisherId} is not the creator of Statement ${id} (created by ${statement.created_by}).`,
+      );
+      throw new ForbiddenException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Only the statement creator (Author) is authorized to publish verified statements to the client portal.',
+      });
+    }
     const updated = await this.invoicesRepository.publishStatement(id, publisherId);
     const result = updated || {
       ...statement,

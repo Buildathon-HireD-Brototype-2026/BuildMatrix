@@ -28,6 +28,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
     contact_person: 'Rahul Varma',
     contact_phone: '+91 9847012345',
     status: 'received',
+    source: 'portal',
     created_at: new Date(),
     updated_at: new Date(),
   };
@@ -52,12 +53,13 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       create: jest.fn().mockImplementation((data) => {
         return Promise.resolve({ ...mockOrder, ...data, id: 2 });
       }),
-      updateStatus: jest.fn().mockImplementation((id, status, reason, rejectedBy) => {
+      updateStatus: jest.fn().mockImplementation((id, status, reason, rejectedBy, overrides) => {
         return Promise.resolve({
           ...mockOrder,
           status,
           rejection_reason: reason,
           rejected_by: rejectedBy,
+          ...(overrides || {}),
         });
       }),
     };
@@ -80,6 +82,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
         if (id === 20) return Promise.resolve({ id: 20, name: 'Onboarding Co', status: 'onboarding' } as any);
         if (id === 30) return Promise.resolve({ id: 30, name: 'Review Co', status: 'under_review' } as any);
         if (id === 40) return Promise.resolve({ id: 40, name: 'Active Co', status: 'active' } as any);
+        if (id === 50) return Promise.resolve({ id: 50, name: 'Suspended Co', status: 'suspended' } as any);
         return Promise.resolve(null);
       }),
     };
@@ -152,6 +155,58 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       );
     });
 
+    it('should persist overridden pickup, drop, distance, and duration on order and trip', async () => {
+      jest.spyOn(service, 'getOrderById').mockResolvedValueOnce({
+        ...mockOrder,
+        source: 'admin',
+      });
+      const result = await service.acceptOrder(1, {
+        pickup_location: 'New Pickup Hub, Kochi',
+        drop_location: 'New Drop Depot, Aluva',
+        estimated_distance_km: 35.5,
+        estimated_duration_minutes: 60,
+      });
+
+      expect(mockOrdersRepo.updateStatus).toHaveBeenCalledWith(
+        1,
+        'accepted',
+        undefined,
+        undefined,
+        {
+          pickup_location: 'New Pickup Hub, Kochi',
+          drop_location: 'New Drop Depot, Aluva',
+          estimated_distance_km: 35.5,
+          estimated_duration_minutes: 60,
+        },
+      );
+      expect(mockTripsRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          order_id: 1,
+          estimated_distance_km: 35.5,
+          estimated_duration_minutes: 60,
+        }),
+      );
+      expect(mockMailService.sendOrderAcceptanceEmail).toHaveBeenCalledWith(
+        'partner@apexlogistics.com',
+        expect.objectContaining({
+          pickupLocation: 'New Pickup Hub, Kochi',
+          dropLocation: 'New Drop Depot, Aluva',
+        }),
+      );
+    });
+
+    it('should throw BadRequestException if attempting to override pickup or drop locations for non-admin order', async () => {
+      jest.spyOn(service, 'getOrderById').mockResolvedValueOnce({
+        ...mockOrder,
+        source: 'portal',
+      });
+      await expect(
+        service.acceptOrder(1, {
+          pickup_location: 'Different Hub',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('should throw BadRequestException if order is not in received status', async () => {
       jest.spyOn(service, 'getOrderById').mockResolvedValueOnce({
         ...mockOrder,
@@ -186,7 +241,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
     });
   });
 
-  describe('createOrder (Company Verification Enforcement)', () => {
+  describe('createOrder (Company Status Enforcement)', () => {
     it('should create order when company status is verified', async () => {
       const result = await service.createOrder({
         company_id: 10,
@@ -211,22 +266,34 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       expect(mockOrdersRepo.create).toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException if company is in onboarding status', async () => {
-      await expect(
-        service.createOrder({
-          company_id: 20,
-          pickup_location: 'Location A',
-          drop_location: 'Location B',
-          requested_date: '2026-10-15',
-          requested_time: '10:00',
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it('should allow admin to create order when company is in onboarding status', async () => {
+      const result = await service.createOrder({
+        company_id: 20,
+        pickup_location: 'Location A',
+        drop_location: 'Location B',
+        requested_date: '2026-10-15',
+        requested_time: '10:00',
+      });
+      expect(result).toBeDefined();
+      expect(mockOrdersRepo.create).toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException if company is in under_review status', async () => {
+    it('should allow admin to create order when company is in under_review status', async () => {
+      const result = await service.createOrder({
+        company_id: 30,
+        pickup_location: 'Location A',
+        drop_location: 'Location B',
+        requested_date: '2026-10-15',
+        requested_time: '10:00',
+      });
+      expect(result).toBeDefined();
+      expect(mockOrdersRepo.create).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException if company is suspended or blocked', async () => {
       await expect(
         service.createOrder({
-          company_id: 30,
+          company_id: 50,
           pickup_location: 'Location A',
           drop_location: 'Location B',
           requested_date: '2026-10-15',
@@ -247,7 +314,7 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('should create manual order with scheduled_at, passenger_count and receiver_phone', async () => {
+    it('should create manual order with scheduled_at, passenger_count and contact details', async () => {
       const futureDate = new Date(Date.now() + 86400000).toISOString();
       const result = await service.createOrder({
         company_id: 10,
@@ -258,7 +325,6 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
         vehicle_type: 'suv',
         contact_person: 'Anil Kumar',
         contact_phone: '+91 9876543210',
-        receiver_phone: '+91 9876543211',
         notes: 'VIP client from WhatsApp booking',
       });
       expect(result).toBeDefined();
@@ -271,7 +337,6 @@ describe('OrdersService (Order -> Trip Lifecycle & Enhancements)', () => {
           vehicle_type: 'suv',
           contact_person: 'Anil Kumar',
           contact_phone: '+91 9876543210',
-          receiver_phone: '+91 9876543211',
           notes: 'VIP client from WhatsApp booking',
           source: 'admin',
         }),

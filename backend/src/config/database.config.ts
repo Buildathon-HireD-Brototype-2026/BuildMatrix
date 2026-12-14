@@ -1,5 +1,5 @@
 export const databaseConfig = () => ({
-  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/hired_db',
+  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/BuildMatrix_hired_db',
   max: 20,
   idleTimeoutMillis: 300000, // 5 minutes (prevents aggressive teardown & cold reconnects)
   connectionTimeoutMillis: 20000,

@@ -234,15 +234,28 @@ export class TripsService {
     const action = isReassignment ? 'DRIVER_REASSIGNED' : 'DRIVER_ASSIGNED';
 
     if (this.auditService) {
+      const prevDriverId = trip.driver_id ? Number(trip.driver_id) : null;
+      const prevDriverName = trip.driver_name || null;
+      const newDriverId = Number(dto.driver_id);
+      const newDriverName = updated?.driver_name || null;
+
       await this.auditService.log({
         userId: user?.id || user?.sub || null,
         action,
         entityType: 'trip',
         entityId: Number(trip.id),
-        previousValue: { driver_id: trip.driver_id ? Number(trip.driver_id) : null },
-        newValue: { driver_id: Number(dto.driver_id) },
+        previousValue: {
+          driver_id: prevDriverId,
+          ...(prevDriverName ? { driver_name: prevDriverName } : {}),
+        },
+        newValue: {
+          driver_id: newDriverId,
+          ...(newDriverName ? { driver_name: newDriverName } : {}),
+        },
         metadata: {
           trip_number: trip.trip_number,
+          ...(newDriverName ? { driver_name: newDriverName } : {}),
+          ...(prevDriverName ? { previous_driver_name: prevDriverName } : {}),
           reassignment_reason: dto.reassignment_reason || null,
           notes: dto.notes || null,
           trip_status: trip.status,
@@ -689,6 +702,7 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
     this.logger.log(`[Trip Lifecycle] Trip ${trip.id} status changed to 'closed' with OTP verification`);
 
     if (this.auditService && completed?.driver_id) {
+      const payoutDriverName = completed.driver_name || trip.driver_name || null;
       await this.auditService.log({
         userId: user?.id || user?.sub || null,
         action: 'WALLET_TRIP_PAYOUT',
@@ -699,11 +713,14 @@ const tripFare = Number(trip.trip_amount) || Number((trip.company_snapshot as an
           amount: Number(driverShareAmount),
           rate: appliedDriverRate,
           platform_share: Number(platformShareAmount),
+          driver_id: Number(completed.driver_id),
+          ...(payoutDriverName ? { driver_name: payoutDriverName } : {}),
         },
         metadata: {
           trip_id: Number(completed.id),
           trip_number: completed.trip_number,
           driver_id: Number(completed.driver_id),
+          ...(payoutDriverName ? { driver_name: payoutDriverName } : {}),
         },
       });
     }

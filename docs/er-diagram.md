@@ -6,11 +6,11 @@ This document illustrates the entities, primary keys, foreign keys, and cardinal
 
 ## 🔗 Documentation Links
 
-- [Root Project README](../README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/README.md))
-- [Backend NestJS API README](../backend/README.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/backend/README.md))
-- [Database Documentation (Collection & Table Purposes)](database.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/database.md))
-- [Architecture & System Design Document](architecture.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/architecture.md))
-- [Naming Conventions Document](naming-conventions.md) ([file link](file:///c:/Users/user/OneDrive/Desktop/BuildMatrix/docs/naming-conventions.md))
+- [Root Project README](../README.md)
+- [Backend NestJS API README](../backend/README.md)
+- [Database Documentation (Collection & Table Purposes)](./database.md)
+- [Architecture & System Design Document](./architecture.md)
+- [Naming Conventions Document](./naming-conventions.md)
 
 ---
 

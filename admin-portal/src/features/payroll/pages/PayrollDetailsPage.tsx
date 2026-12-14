@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { PayoutStatusBadge, PaymentStatusBadge } from '../components/PayrollStatusBadge';
-import { payrollApi } from '../services/payrollApi';
-import { PayrollRecord } from '../types';
+import { useAdminPayrollRecord } from '../../../hooks/queries/useAdminQueries';
 import { ROUTES } from '../../../app/config';
 
 function formatCurrency(amount?: number | string | null): string {
@@ -46,45 +45,14 @@ export const PayrollDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const [record, setRecord] = useState<PayrollRecord | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isNotFound, setIsNotFound] = useState(false);
+  const { data: record = null, isLoading, error: queryError, refetch } = useAdminPayrollRecord(id);
+  const errorMsg = queryError ? ((queryError as any)?.message || 'Failed to load payroll record.') : null;
+  const isNotFound = !isLoading && !queryError && (!id || !record);
+  const error = !isNotFound ? errorMsg : null;
 
-  const loadRecord = useCallback(async () => {
-    if (!id || !id.trim()) {
-      setIsNotFound(true);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setIsNotFound(false);
-
-    try {
-      const data = await payrollApi.getById(id);
-      if (!data) {
-        setIsNotFound(true);
-      } else {
-        setRecord(data);
-      }
-    } catch (err: any) {
-      console.error('Failed to load payroll record:', err);
-      const msg = err?.message || 'Failed to load payroll record.';
-      if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
-        setIsNotFound(true);
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    loadRecord();
-  }, [loadRecord]);
+  const loadRecord = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   // Loading State
   if (isLoading) {

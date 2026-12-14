@@ -116,14 +116,31 @@ cp .env.example .env
 npm install
 ```
 
-### 2. Start Development Server
+### 2. Infisical Secrets Setup (Recommended)
+
+The Admin Portal is mapped to Infisical via `.infisical.json` and `.infisical.yaml` using the `--env=front` environment scope.
+
+1. **Install Infisical CLI** (if not already installed):
+   - **Windows**: `winget install Infisical.Infisical` or `npm install -g @infisical/cli`
+   - **macOS**: `brew install infisical/get-cli/infisical`
+   - **Linux**: `curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash && sudo apt-get install -y infisical`
+2. **Authenticate with Vault**:
+   ```bash
+   infisical login
+   ```
+3. **Pull Local `.env` (Optional / Offline)**:
+   ```bash
+   npm run pull:env
+   ```
+
+### 3. Start Development Server
 
 ```bash
-# Standard development mode (runs on http://localhost:5173)
-npm run dev
-
-# Development mode with Infisical secrets injection
+# Recommended: Development mode with Infisical secrets injection (port 5173)
 npm run dev:infisical
+
+# Standalone development mode with local .env file
+npm run dev
 ```
 
 Open your browser at: **[http://localhost:5173](http://localhost:5173)**.
@@ -152,9 +169,10 @@ npm run preview
 
 The Admin Portal interacts with the backend exclusively through `src/services/apiClient.ts`:
 
-- **JWT Session Persistence**: On successful login (`POST /api/v1/auth/admin/login`), the access token is stored securely in `sessionStorage` / `localStorage`.
-- **Automatic Bearer Injection**: Every outbound request automatically attaches the `Authorization: Bearer <token>` header.
-- **Automatic Session Expiry**: When receiving a `401 Unauthorized` response, the client clears the expired token and redirects to `/admin/login`.
+- **In-Memory Access Token Storage**: On successful login (`POST /api/v1/admin/login`), short-lived access tokens are held in JavaScript runtime memory (Zustand auth store) to prevent XSS exfiltration.
+- **Automated HttpOnly Cookie Token Refresh**: Token rotation (`POST /api/v1/admin/refresh`) is executed via `credentials: 'include'`. The web browser sends the request without a body; the backend automatically reads the `admin_refreshToken` `HttpOnly` cookie and re-issues refreshed tokens.
+- **Automatic Bearer Injection**: Every outbound API request automatically attaches the active `Authorization: Bearer <token>` header via request interceptors.
+- **Seamless 401 Session Recovery**: When an API call receives a `401 Unauthorized`, `apiClient` queues concurrent requests, triggers background token refresh via the cookie, and replays failed calls transparently. If refresh fails, it redirects to `/login`.
 
 ---
 
@@ -177,9 +195,21 @@ curl http://localhost:5000/api/v1/health
 
 ---
 
-## 10. Related Documentation
+## 10. Phase 1 Scope & Operational Constraints
 
-- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and demo accounts.
+In accordance with the verified HireD Phase 1 PRD:
+- **No Admin Tiers**: All Admin accounts have equal full access across all operational modules.
+- **Two-Person Verification**: At least two distinct Admin accounts must exist to complete monthly corporate statement sign-off (created_by != verified_by).
+- **Manual Payout Splits**: Admin manually configures company payout split percentages (e.g., 30% Driver / 70% Company).
+- **Direct Dispatch Assignment**: Admin directly assigns drivers to trips; drivers do not accept or reject assigned trips.
+- **Document Verification**: A formal external verification checklist is out of scope for Phase 1.
+
+---
+
+## 11. Related Documentation
+
+- 📖 **[Root Documentation](../README.md)**: System overview, architecture, and onboarding.
 - 📖 **[Backend API Server Documentation](../backend/README.md)**: API routes and database schema.
 - 📖 **[B2B Company Portal Documentation](../b2b-portal/README.md)**: Corporate client booking portal.
 - 📖 **[Driver App Documentation](../driver-app/README.md)**: Driver mobile application.
+- 📖 **[Roles & Permissions Guide](../docs/roles-and-permissions.md)**: RBAC architecture and data isolation rules.

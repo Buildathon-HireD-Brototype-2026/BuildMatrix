@@ -9,11 +9,11 @@ import {
   Search,
   TrendingUp,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { canAccessCompanyProfile } from '../../profile/services/companyProfile.service';
-import { companyStatementsService } from '../services/companyStatements.service';
+import { useCompanyStatements } from '../../../hooks/queries/useB2bQueries';
 import type { MonthlyStatement } from '../types';
 import { errorMessage } from '../../../utils/errors';
 import '../../../assets/orders-list.css';
@@ -61,36 +61,14 @@ function formatCurrency(amount: number | string | undefined): string {
 
 export function StatementsPage() {
   const { session } = useAuth();
-  const [state, setState] = useState<StatementsState>({ status: 'loading' });
   const [searchTerm, setSearchTerm] = useState('');
-  const [retryCount, setRetryCount] = useState(0);
+  const { data: statementsData, isLoading, error: queryError, refetch } = useCompanyStatements();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let isMounted = true;
-
-    setState({ status: 'loading' });
-
-    companyStatementsService
-      .list(controller.signal)
-      .then((statements) => {
-        if (isMounted) {
-          setState({ status: 'ready', statements });
-        }
-      })
-      .catch((err) => {
-        if (!isMounted || controller.signal.aborted) return;
-        setState({
-          status: 'error',
-          message: errorMessage(err),
-        });
-      });
-
-    return () => {
-      isMounted = false;
-      controller.abort();
-    };
-  }, [retryCount]);
+  const state: StatementsState = useMemo(() => {
+    if (isLoading) return { status: 'loading' };
+    if (queryError) return { status: 'error', message: errorMessage(queryError) };
+    return { status: 'ready', statements: statementsData || [] };
+  }, [isLoading, queryError, statementsData]);
 
   const filteredStatements = useMemo(() => {
     if (state.status !== 'ready') return [];
@@ -193,7 +171,7 @@ export function StatementsPage() {
         </div>
 
         <button
-          onClick={() => setRetryCount((c) => c + 1)}
+          onClick={() => refetch()}
           className="company-orders-button billing-toolbar-action"
           type="button"
         >
@@ -227,7 +205,7 @@ export function StatementsPage() {
           <h2 id="statements-error-title">Couldn't load your statements</h2>
           <p>{state.message}</p>
           <button
-            onClick={() => setRetryCount((c) => c + 1)}
+            onClick={() => refetch()}
             className="company-orders-button"
             style={{ marginTop: '14px' }}
           >

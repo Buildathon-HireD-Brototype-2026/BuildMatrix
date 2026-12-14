@@ -16,7 +16,6 @@ const testOrder = {
   passenger_count: 4,
   contact_person: 'Rahul Sharma',
   contact_phone: '+91 9876543210',
-  receiver_phone: '+91 9876543211',
   notes: 'Fragile delivery. Call security gate on arrival.',
   estimated_amount: 1250,
   estimated_distance_km: 28.5,

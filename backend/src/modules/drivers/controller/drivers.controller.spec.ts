@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { R2StorageService } from '../../../shared/storage/r2-storage.service';
 import { DriversController } from './drivers.controller';
 import { DriversService } from '../service/drivers.service';
 import { JwtAuthGuard } from '../../../shared/guards/jwt-auth.guard';
@@ -8,8 +9,15 @@ import { MESSAGES, ERROR_CODES } from '../../../shared/constants/messages';
 describe('DriversController (BEA-002)', () => {
   let controller: DriversController;
   let mockDriversService: Partial<DriversService>;
+  let mockR2StorageService: Partial<R2StorageService>;
 
   beforeEach(() => {
+    mockR2StorageService = {
+      verifyLocalSignature: jest.fn().mockImplementation((key, expires, signature) => {
+        return signature === 'valid_signature';
+      }),
+      generateLocalSignature: jest.fn().mockReturnValue('valid_signature'),
+    };
     mockDriversService = {
       getAllDrivers: jest.fn().mockResolvedValue([]),
       getDriverById: jest.fn().mockResolvedValue({ id: 1, user_id: 10 } as any),
@@ -40,7 +48,7 @@ describe('DriversController (BEA-002)', () => {
       }),
     };
 
-    controller = new DriversController(mockDriversService as DriversService);
+    controller = new DriversController(mockDriversService as DriversService, mockR2StorageService as R2StorageService);
   });
 
   describe('uploadDocument', () => {
@@ -152,6 +160,77 @@ describe('DriversController (BEA-002)', () => {
       } as any;
 
       expect(() => guard.canActivate(context)).toThrow();
+    });
+  });
+  describe('SEC-01 & SEC-03: Local Upload & View Security Sandboxing', () => {
+    describe('handleLocalUpload', () => {
+      it('should throw UnauthorizedException when signature is missing and no JWT is provided', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.handleLocalUpload('kyc/driver_1/doc_uuid.jpg', '', '', req, res),
+        ).rejects.toThrow(UnauthorizedException);
+      });
+
+      it('should throw BadRequestException when fileKey contains leading path traversal', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.handleLocalUpload('../../../package.json', '1999999999999', 'valid_signature', req, res),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('should throw BadRequestException when fileKey contains internal path traversal', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.handleLocalUpload('kyc/../../package.json', '1999999999999', 'valid_signature', req, res),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('should throw BadRequestException when fileKey has a dangerous extension (.exe)', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.handleLocalUpload('kyc/driver_1/malware.exe', '1999999999999', 'valid_signature', req, res),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('should throw BadRequestException when fileKey has a dangerous script extension (.sh)', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.handleLocalUpload('kyc/driver_1/exploit.sh', '1999999999999', 'valid_signature', req, res),
+        ).rejects.toThrow(BadRequestException);
+      });
+    });
+
+    describe('viewStoredFile', () => {
+      it('should throw UnauthorizedException when signature is missing and no JWT is provided', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.viewStoredFile('kyc/driver_1/license.jpg', '', '', req, res),
+        ).rejects.toThrow(UnauthorizedException);
+      });
+
+      it('should throw BadRequestException when key contains directory traversal sequences', async () => {
+        const req = {} as any;
+        const res = {} as any;
+        await expect(
+          controller.viewStoredFile('../../secret.env', '1999999999999', 'valid_signature', req, res),
+        ).rejects.toThrow(BadRequestException);
+      });
+
+      it('should return 404 when valid signed request targets non-existent file', async () => {
+        const req = {} as any;
+        const res = {
+          status: jest.fn().mockReturnThis(),
+          json: jest.fn(),
+        } as any;
+        await controller.viewStoredFile('kyc/driver_1/non_existent_random.jpg', '1999999999999', 'valid_signature', req, res);
+        expect(res.status).toHaveBeenCalledWith(404);
+      });
     });
   });
 });

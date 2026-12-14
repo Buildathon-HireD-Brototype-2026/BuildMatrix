@@ -21,9 +21,16 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { canAccessCompanyProfile, companyProfileService } from '../services/companyProfile.service';
+import { canAccessCompanyProfile } from '../services/companyProfile.service';
+import {
+  useCompanyProfile,
+  useCompanyDocuments,
+  useUploadCompanyDocumentMutation,
+  useDeleteCompanyDocumentMutation,
+  useSubmitCompanyReviewMutation,
+} from '../../../hooks/queries/useB2bQueries';
 import { companyDocumentsService } from '../services/companyDocuments.service';
-import type { CompanyDocument, CompanyProfile } from '../types';
+import type { CompanyDocument } from '../types';
 import '../../../assets/profile.css';
 
 interface StatutoryDocConfig {
@@ -83,11 +90,15 @@ export function CompanyDocumentsPage() {
   const { session } = useAuth();
   const user = session?.user;
 
-  const [profile, setProfile] = useState<CompanyProfile | null>(null);
-  const [documents, setDocuments] = useState<CompanyDocument[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: profile = null, isLoading: isProfileLoading, refetch: refetchProfile } = useCompanyProfile(user);
+  const { data: documents = [], isLoading: isDocsLoading, error: docsError, refetch: refetchDocs } = useCompanyDocuments(user?.company_id, Boolean(user && canAccessCompanyProfile(user)));
+  const isLoading = isProfileLoading || isDocsLoading;
+  const error = docsError ? ((docsError as any)?.message || 'Failed to load company documents.') : null;
   const [notice, setNotice] = useState<string | null>(null);
+
+  const uploadMutation = useUploadCompanyDocumentMutation();
+  const deleteMutation = useDeleteCompanyDocumentMutation();
+  const submitReviewMutation = useSubmitCompanyReviewMutation();
 
   // Modal State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -110,27 +121,8 @@ export function CompanyDocumentsPage() {
   }, [notice]);
 
   const loadData = useCallback(async () => {
-    if (!user || !canAccessCompanyProfile(user)) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [profileData, docsData] = await Promise.all([
-        companyProfileService.get(user),
-        companyDocumentsService.getDocuments(user.company_id),
-      ]);
-      setProfile(profileData);
-      setDocuments(docsData);
-    } catch (err: any) {
-      console.error('[LoadDocuments Error]:', err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to load company documents.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    await Promise.all([refetchProfile(), refetchDocs()]);
+  }, [refetchProfile, refetchDocs]);
 
   const companyStatus = (profile?.status || 'onboarding').toLowerCase();
 
@@ -186,13 +178,13 @@ export function CompanyDocumentsPage() {
     setUploadError(null);
 
     try {
-      await companyDocumentsService.uploadDocument(
-        selectedFile,
-        selectedType,
-        expiryDate || undefined,
-        notes || undefined,
-        user?.company_id,
-      );
+      await uploadMutation.mutateAsync({
+        file: selectedFile,
+        documentType: selectedType,
+        expiryDate: expiryDate || undefined,
+        notes: notes || undefined,
+        companyId: user?.company_id,
+      });
       setIsUploadModalOpen(false);
       setNotice('Document uploaded successfully!');
       // Reload profile to refresh onboarding status (auto-moves to under_review)
@@ -210,7 +202,7 @@ export function CompanyDocumentsPage() {
   const handleDelete = async (docId: number) => {
     if (!window.confirm('Are you sure you want to delete this document?')) return;
     try {
-      await companyDocumentsService.deleteDocument(docId, user?.company_id);
+      await deleteMutation.mutateAsync({ documentId: docId, companyId: user?.company_id });
       setNotice('Document deleted successfully.');
       await loadData();
     } catch (err: any) {
@@ -235,7 +227,7 @@ export function CompanyDocumentsPage() {
     }
     setIsSubmittingReview(true);
     try {
-      await companyDocumentsService.submitForReview(user?.company_id);
+      await submitReviewMutation.mutateAsync(user?.company_id);
       setNotice('Compliance documents submitted for review successfully!');
       await loadData();
     } catch (err: any) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
@@ -7,7 +7,7 @@ import { Pagination } from '../../../components/common/Pagination';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { TripStatusBadge } from '../components/TripStatusBadge';
 import { AssignTripDriverModal } from '../components/AssignTripDriverModal';
-import { tripsApi } from '../services/tripsApi';
+import { useAdminTrips } from '../../../hooks/queries/useAdminQueries';
 import { AdminTrip } from '../types';
 
 function formatDuration(mins?: number | null): string | null {
@@ -41,9 +41,19 @@ function formatTripTime(timeStr?: string | null): string {
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [trips, setTrips] = useState<AdminTrip[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: fetchedTrips,
+    isLoading,
+    error: queryError,
+    refetch: loadTrips,
+  } = useAdminTrips();
+
+  const trips = fetchedTrips || [];
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Failed to load trips data from server.'
+    : null;
   const [assignModalTrip, setAssignModalTrip] = useState<AdminTrip | null>(null);
 
   // Filters & Search
@@ -68,23 +78,6 @@ export const TripsPage: React.FC = () => {
     setCurrentPage(1);
   }, [statusFilter, debouncedSearch]);
 
-  const loadTrips = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await tripsApi.getAll();
-      setTrips(data);
-    } catch (err: any) {
-      console.error('Failed to load trips:', err);
-      setError(err?.message || 'Failed to load trips data from server.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadTrips();
-  }, [loadTrips]);
 
   // KPI Metrics Calculation
   const metrics = useMemo(() => {
@@ -388,7 +381,7 @@ export const TripsPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadTrips}
+            onClick={() => loadTrips()}
             isLoading={isLoading}
             leftIcon={<span className="material-symbols-outlined text-[18px]">refresh</span>}
           >
@@ -520,7 +513,7 @@ export const TripsPage: React.FC = () => {
         <div className="p-6 rounded-xl border border-error/30 bg-error/10 text-error flex flex-col items-center justify-center gap-2">
           <span className="material-symbols-outlined text-3xl">warning</span>
           <p className="font-semibold text-sm">{error}</p>
-          <Button variant="secondary" size="sm" onClick={loadTrips}>
+          <Button variant="secondary" size="sm" onClick={() => loadTrips()}>
             Retry Loading Trips
           </Button>
         </div>

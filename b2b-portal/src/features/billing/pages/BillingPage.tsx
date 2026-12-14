@@ -10,10 +10,11 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { billingService } from '../services/billing.service';
-import { MonthlyStatement, StatementDetails } from '../types';
+import { useCompanyStatements } from '../../../hooks/queries/useB2bQueries';
+import { StatementDetails } from '../types';
 import '../../../assets/orders-list.css';
 
 const MONTH_NAMES = [
@@ -33,27 +34,14 @@ const MONTH_NAMES = [
 ];
 
 export function BillingPage() {
-  const [statements, setStatements] = useState<MonthlyStatement[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: statements = [], isLoading: loading, refetch } = useCompanyStatements();
   const [isConsolidating, setIsConsolidating] = useState(false);
   const [selectedStatement, setSelectedStatement] = useState<StatementDetails | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const fetchStatements = async () => {
-    try {
-      setLoading(true);
-      const data = await billingService.getMyStatements();
-      setStatements(data);
-    } catch (err: any) {
-      console.error('Failed to load statements:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchStatements();
-  }, []);
+  const fetchStatements = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   const handleConsolidate = async () => {
     try {
@@ -297,7 +285,7 @@ export function BillingPage() {
             </span>
           </div>
           <button
-            onClick={fetchStatements}
+            onClick={() => fetchStatements()}
             style={{
               background: 'none',
               border: 'none',

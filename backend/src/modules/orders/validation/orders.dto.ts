@@ -72,7 +72,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ description: "Estimated duration (minutes)", example: 45 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 
   @ApiPropertyOptional({ description: "Estimated distance (km)", example: 22.5 })
@@ -90,13 +90,8 @@ export class CreateOrderDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
+  @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "Please enter a valid phone number (e.g. +91 9876543210)" })
   contact_phone?: string;
-
-  @ApiPropertyOptional({ description: "Receiver phone at drop (optional, no strict format validation)", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  receiver_phone?: string;
 
   @ApiPropertyOptional({ description: "Special instructions / dispatch notes", example: "Handle with care" })
   @IsOptional()
@@ -134,8 +129,26 @@ export class AcceptOrderDto {
   @ApiPropertyOptional({ description: "Overridden trip duration in minutes", example: 195 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
+
+  @ApiPropertyOptional({ description: "Overridden pickup address", example: "Kochi Airport, Kerala" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  pickup_location?: string;
+
+  @ApiPropertyOptional({ description: "Overridden drop address", example: "Infopark Kochi, Kerala" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  drop_location?: string;
+
+  @ApiPropertyOptional({ description: "Overridden driving distance in km", example: 42.5 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0, { message: "Estimated distance must be at least 0 km." })
+  estimated_distance_km?: number;
 }
 
 export class RejectOrderDto {
@@ -221,13 +234,8 @@ export class CreateCompanyOrderDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
+  @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "contact_phone must be a valid phone number" })
   contact_phone?: string;
-
-  @ApiPropertyOptional({ description: "Receiver phone at drop", example: "9876543211" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  receiver_phone?: string;
 
   @ApiPropertyOptional({
     description: "Special delivery instructions (max 1000 chars)",
@@ -246,7 +254,7 @@ export class CreateCompanyOrderDto {
   @ApiPropertyOptional({ description: "Estimated duration in minutes", example: 57 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 }
 
@@ -305,13 +313,8 @@ export class UpdateCompanyOrderDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
+  @Matches(/^\+?[0-9\s\-()]{7,20}$/, { message: "contact_phone must be a valid phone number" })
   contact_phone?: string;
-
-  @ApiPropertyOptional({ description: "Updated receiver phone", example: "9000000002" })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  receiver_phone?: string;
 
   @ApiPropertyOptional({ description: "Updated notes", example: "Changed drop to Gate 2" })
   @IsOptional()
@@ -327,7 +330,7 @@ export class UpdateCompanyOrderDto {
   @ApiPropertyOptional({ description: "Updated estimated duration in minutes", example: 57 })
   @IsOptional()
   @IsInt()
-  @Min(1)
+  @Min(1, { message: "Estimated trip duration must be at least 1 minute." })
   estimated_duration_minutes?: number;
 }
 

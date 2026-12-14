@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Button } from '../../../components/common/Button';
 import { ordersApi, TripInfo } from '../services/ordersApi';
+import { useAdminOrder } from '../../../hooks/queries/useAdminQueries';
 import { AdminOrder } from '../types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderSourceBadge } from '../components/OrderSourceBadge';
@@ -101,8 +102,14 @@ export const OrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const {
+    data: queryOrder,
+    isLoading: isQueryLoading,
+    error: queryError,
+    refetch,
+  } = useAdminOrder(id);
+
   const [order, setOrder] = useState<AdminOrder | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
 
@@ -118,6 +125,8 @@ export const OrderDetailsPage: React.FC = () => {
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const isLoading = isQueryLoading && !order;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -135,47 +144,34 @@ export const OrderDetailsPage: React.FC = () => {
     }
   }, [toastMessage]);
 
-  const fetchOrderDetails = useCallback(async () => {
-    if (!id || !id.trim()) {
-      setIsNotFound(true);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setIsNotFound(false);
-
-    try {
-      const data = await ordersApi.getById(id);
-      if (!data) {
-        setIsNotFound(true);
-      } else {
-        setOrder(data);
-        // Fetch linked trip if order is accepted
-        if (data.status === 'accepted') {
-          setIsTripLoading(true);
-          ordersApi.getOrderTrip(id)
-            .then((t) => setTrip(t))
-            .catch(() => setTrip(null))
-            .finally(() => setIsTripLoading(false));
-        }
+  useEffect(() => {
+    if (queryOrder) {
+      setOrder(queryOrder);
+      if (queryOrder.status === 'accepted') {
+        setIsTripLoading(true);
+        ordersApi
+          .getOrderTrip(id!)
+          .then((t) => setTrip(t))
+          .catch(() => setTrip(null))
+          .finally(() => setIsTripLoading(false));
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to fetch order details';
+    }
+  }, [queryOrder, id]);
+
+  useEffect(() => {
+    if (queryError) {
+      const msg = queryError instanceof Error ? queryError.message : 'Failed to fetch order details';
       if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
         setIsNotFound(true);
       } else {
         setError(msg);
       }
-    } finally {
-      setIsLoading(false);
     }
-  }, [id]);
+  }, [queryError]);
 
-  useEffect(() => {
-    fetchOrderDetails();
-  }, [fetchOrderDetails]);
+  const fetchOrderDetails = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   const handleAcceptSuccess = (updatedOrder: AdminOrder) => {
     setOrder(updatedOrder);
